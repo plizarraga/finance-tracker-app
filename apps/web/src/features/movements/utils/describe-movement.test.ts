@@ -9,12 +9,17 @@ const names = namesOf(
 );
 
 test("usa el nombre del movimiento y el de su cuenta", () => {
-  expect(describeMovement(makeMovement(), names)).toEqual({ title: "Despensa", place: "Nómina" });
+  expect(describeMovement(makeMovement(), names)).toEqual({ title: "Despensa", detail: "Nómina" });
 });
 
 test("sin nombre usa la categoría, aunque esté archivada", () => {
   const movement = makeMovement({ name: "", categoryId: testId(201) });
-  expect(describeMovement(movement, names).title).toBe("Gimnasio");
+  expect(describeMovement(movement, names)).toEqual({ title: "Gimnasio", detail: "Nómina" });
+});
+
+test("con nombre, el detalle dice su categoría y su cuenta", () => {
+  const movement = makeMovement({ categoryId: testId(201) });
+  expect(describeMovement(movement, names).detail).toBe("Gimnasio\u00a0· Nómina");
 });
 
 test("sin nombre ni categoría usa el tipo", () => {
@@ -29,5 +34,5 @@ test("una transferencia dice de qué cuenta a cuál, incluidas las archivadas", 
     accountId: testId(102),
     toAccountId: testId(101),
   });
-  expect(describeMovement(movement, names).place).toBe("Vieja a Nómina");
+  expect(describeMovement(movement, names).detail).toBe("Vieja a Nómina");
 });

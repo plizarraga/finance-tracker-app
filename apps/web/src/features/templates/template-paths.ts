@@ -18,13 +18,14 @@ export type NewTemplateState = {
   >;
 };
 
-/** Una pantalla que ya sabe qué falta registrar abre Otro con esto puesto, y al guardar se regresa a ella. */
+/** Con qué abre la captura sin plantilla: el tipo que se tocó y lo demás que ya sepa la pantalla de la que se viene. */
 export type OtherState = {
   start?: {
     type: TemplateType;
-    cents: number;
-    accountId: string;
-    returnTo: string;
+    cents?: number;
+    accountId?: string;
+    /** Al guardar se regresa a esta pantalla, con su aviso. Sin ella se confirma ahí mismo. */
+    returnTo?: string;
     /** `note` se ve mientras la fecha elegida sea posterior a `date`. */
     cutoff?: { date: string; note: string };
   };

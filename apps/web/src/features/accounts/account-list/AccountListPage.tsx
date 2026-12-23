@@ -1,23 +1,32 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Account } from "contract";
-import { ChevronRight, Settings } from "lucide-react";
+import { Plus, Settings } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CaptureCircle } from "@/features/templates/components/CaptureCircle";
 import { cardPath } from "@/features/cards/card-paths";
 import { SETTINGS_PATH } from "@/features/settings/settings-path";
+import { ActionCircle, ActionCircles } from "@/shared/components/ActionCircles";
 import { BigTotal } from "@/shared/components/BigTotal";
+import { Card } from "@/shared/components/Card";
 import { EmptyState } from "@/shared/components/EmptyState";
+import { IconCircle } from "@/shared/components/IconCircle";
 import { Loading } from "@/shared/components/Loading";
 import { LoadError } from "@/shared/components/LoadError";
 import { RowText } from "@/shared/components/RowText";
 import { Screen } from "@/shared/components/Screen";
+import { Section } from "@/shared/components/Section";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
+import { useSheet } from "@/shared/hooks/useSheet";
 import { useToday } from "@/shared/hooks/useToday";
 import { combineQueries } from "@/shared/utils/combine-queries";
 import { shortDate } from "@/shared/utils/dates";
 import { formatMoney } from "@/shared/utils/money";
+import { accountLook } from "../account-look.ts";
+import { ACCOUNTS_PATH, NEW_ACCOUNT_PATH } from "../account-paths.ts";
 import { accountsQuery } from "../api/accounts.queries.ts";
+import { AccountSheet } from "./components/AccountSheet.tsx";
 import { visibleAccounts } from "./visible-accounts.ts";
 
 export function AccountListPage() {
@@ -38,80 +47,116 @@ export function AccountListPage() {
 function Balances() {
   const query = useQuery(accountsQuery);
   const { error, ...retry } = combineQueries([query]);
+  const visible = error ? undefined : query.data && visibleAccounts(query.data);
+  const isEmpty = visible && visible.money.length + visible.cards.length === 0;
 
-  if (error) return <LoadError error={error} {...retry} />;
-  if (!query.data) return <BalancesSkeleton />;
-  const { accounts, totalCents } = visibleAccounts(query.data);
-  if (accounts.length === 0) {
-    return <EmptyState title="Aún no hay cuentas">Aquí vas a ver el saldo de cada una.</EmptyState>;
+  function content() {
+    if (error) return <LoadError error={error} {...retry} />;
+    if (!visible) {
+      return (
+        <Loading label="Cargando cuentas">
+          <Skeleton className="mx-2 mt-7 mb-3 h-4 w-24" />
+          <SkeletonRows count={5} detail icon />
+        </Loading>
+      );
+    }
+    if (isEmpty) {
+      return (
+        <EmptyState title="Aún no hay cuentas">Aquí vas a ver el saldo de cada una.</EmptyState>
+      );
+    }
+    return <AccountSections money={visible.money} cards={visible.cards} />;
   }
+
   return (
     <>
-      <div className="pt-9 pb-7">
-        <BigTotal cents={totalCents} />
-        <p className="mt-1.5 leading-[1.35] text-secondary-foreground">
-          Lo que tienes, ya sin lo que debes
-        </p>
-      </div>
-      <ul>
-        {accounts.map((account) =>
-          account.kind === "credit" ? (
-            <CreditCardRow key={account.id} account={account} />
+      {!error && !isEmpty && (
+        <div className="px-2 pt-2">
+          <p className="text-[15px] text-muted-foreground">Lo que tienes, ya sin lo que debes</p>
+          {visible ? (
+            <BigTotal cents={visible.totalCents} />
           ) : (
-            <li
-              key={account.id}
-              className="flex min-h-15 items-center justify-between gap-4 border-b last:border-0"
-            >
-              <RowText title={account.name} />
-              <span className="shrink-0 font-medium">{formatMoney(account.balanceCents)}</span>
-            </li>
-          ),
-        )}
-      </ul>
+            <div className="flex h-[53px] items-center">
+              <Skeleton className="h-9 w-60 max-w-full" />
+            </div>
+          )}
+        </div>
+      )}
+      {/* Siempre las mismas: si se cambiaran al llegar los saldos, se perdería el toque de ese momento. */}
+      <ActionCircles>
+        <ActionCircle to={NEW_ACCOUNT_PATH} icon={Plus} label="Nueva cuenta" isPrimary />
+        <CaptureCircle type="transfer" returnTo={ACCOUNTS_PATH} />
+      </ActionCircles>
+      {content()}
+    </>
+  );
+}
+
+function AccountSections({ money, cards }: { money: Account[]; cards: Account[] }) {
+  const { sheet, open, close } = useSheet();
+  const opened = money.find(({ id }) => id === sheet);
+  return (
+    <>
+      {money.length > 0 && (
+        <Section title="Tu dinero">
+          <ul className="grid gap-2">
+            {money.map((account) => (
+              <Card as="li" key={account.id}>
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  className={ROW}
+                  onClick={() => open(account.id)}
+                >
+                  <AccountRow account={account} detail={accountLook(account).detail} />
+                </button>
+              </Card>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {cards.length > 0 && (
+        <Section title="Tarjetas de crédito">
+          <ul className="grid gap-2">
+            {cards.map((account) => (
+              <CreditCardRow key={account.id} account={account} />
+            ))}
+          </ul>
+        </Section>
+      )}
+      {opened && <AccountSheet account={opened} onClose={close} />}
+    </>
+  );
+}
+
+const ROW =
+  "-mx-4 flex min-h-[70px] w-[calc(100%+32px)] items-center gap-3 rounded-card px-3.5 text-left transition-opacity active:opacity-55";
+
+function AccountRow({ account, detail }: { account: Account; detail: string }) {
+  return (
+    <>
+      <IconCircle icon={accountLook(account).icon} />
+      <RowText title={account.name} detail={detail} />{" "}
+      <span className="shrink-0 font-medium">{formatMoney(account.balanceCents)}</span>
     </>
   );
 }
 
 /** La tarjeta se abre: ahí se compara y se paga su corte. */
 function CreditCardRow({ account }: { account: Account }) {
-  const { id, name, balanceCents, paymentDueDate } = account;
+  const { id, paymentDueDate } = account;
   const isOverdue = paymentDueDate !== null && paymentDueDate < useToday();
   const dueText = isOverdue ? "La fecha para pagar era el" : "Paga antes del";
   return (
-    <li className="border-b last:border-0">
-      <Link
-        to={cardPath(id)}
-        className="flex min-h-18 items-center justify-between gap-4 transition-opacity active:opacity-55"
-      >
-        <RowText
-          title={name}
-          detail={paymentDueDate ? `${dueText} ${shortDate(paymentDueDate)}` : undefined}
-        />{" "}
-        <span className="flex shrink-0 items-center gap-1.5 font-medium">
-          {formatMoney(balanceCents)}
-          <ChevronRight
-            aria-hidden
-            className="size-[18px] text-muted-foreground"
-            strokeWidth={1.8}
-          />
-        </span>
+    <Card as="li">
+      <Link to={cardPath(id)} className={ROW}>
+        <AccountRow
+          account={account}
+          detail={
+            paymentDueDate ? `${dueText} ${shortDate(paymentDueDate)}` : accountLook(account).detail
+          }
+        />
       </Link>
-    </li>
-  );
-}
-
-function BalancesSkeleton() {
-  return (
-    <Loading label="Cargando cuentas">
-      <div className="pt-9 pb-7">
-        <div className="flex h-[53px] items-center">
-          <Skeleton className="h-9 w-60 max-w-full" />
-        </div>
-        <div className="mt-1.5 flex h-[23px] items-center">
-          <Skeleton className="h-3.5 w-64 max-w-full" />
-        </div>
-      </div>
-      <SkeletonRows count={6} className="h-15 last:border-0" />
-    </Loading>
+    </Card>
   );
 }

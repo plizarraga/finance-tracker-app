@@ -1,8 +1,10 @@
 import type { CardStatement } from "contract";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/shared/components/Card";
 import { RowText } from "@/shared/components/RowText";
+import { Section } from "@/shared/components/Section";
 import { fullDate } from "@/shared/utils/dates";
-import { formatMoney } from "@/shared/utils/money";
+import { signedMoney } from "@/features/movements/utils/signed-money";
 import type { CardView } from "../../api/useCard.ts";
 import { useReturnPurchase } from "../../api/useReturnPurchase.ts";
 
@@ -14,19 +16,16 @@ export function MovedPurchases({ view, statement }: Props) {
   const returnPurchase = useReturnPurchase({ id: account.id, today }, statement.date);
   if (statement.movedPurchases.length === 0) return null;
   return (
-    <section className="mt-10">
-      <h2 className="text-sm text-muted-foreground">Pasaste al siguiente corte</h2>
-      <ul>
+    <Section title="Pasaste al siguiente corte">
+      <Card as="ul">
         {statement.movedPurchases.map((purchase) => (
-          <li
-            key={purchase.id}
-            className="flex min-h-18 items-center justify-between gap-3 border-b"
-          >
+          <li key={purchase.id} className="flex min-h-18 items-center justify-between gap-3">
             <RowText
               title={purchase.name}
-              detail={`${formatMoney(purchase.cents)} · ${fullDate(purchase.date, today)}`}
+              detail={`${signedMoney({ type: "expense", cents: purchase.cents })} · ${fullDate(purchase.date, today)}`}
             />
             <Button
+              className="bg-icon"
               aria-label={`Regresar ${purchase.name} a este corte`}
               onClick={() => returnPurchase(purchase)}
             >
@@ -34,7 +33,7 @@ export function MovedPurchases({ view, statement }: Props) {
             </Button>
           </li>
         ))}
-      </ul>
-    </section>
+      </Card>
+    </Section>
   );
 }

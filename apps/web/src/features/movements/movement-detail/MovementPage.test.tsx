@@ -180,7 +180,7 @@ test("uno de antes de que empezara su cuenta se ve sin botones y dice por qué",
   movements = [{ ...GROCERIES, date: "2026-05-20" }];
   await openFirst();
   await screen.findByText(/cuando empieza la cuenta «Nómina»/);
-  screen.getByText("$845.00");
+  screen.getByText("−$845.00");
   for (const name of ["Guardar", "Borrar", "Guardar como plantilla"]) {
     expect(screen.queryByRole("button", { name })).toBeNull();
   }

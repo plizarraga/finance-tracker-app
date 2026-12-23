@@ -1,21 +1,19 @@
 import { expect, test } from "vite-plus/test";
-import { dayLabel, fullDate, monthName, shortDate } from "./dates.ts";
+import { briefDate, fullDate, monthName, shortDate } from "./dates.ts";
 
 test.each([
   ["2026-12-23", "Mañana"],
   ["2026-12-22", "Hoy"],
   ["2026-12-21", "Ayer"],
-  ["2026-12-20", "Domingo 20"],
-  ["2026-09-20", "Domingo 20 de septiembre"],
-  ["2025-12-22", "Lunes 22 de diciembre de 2025"],
+  ["2026-12-20", "20 dic"],
+  ["2025-12-02", "2 dic 2025"],
 ])("con hoy en 2026-12-22, %s es «%s»", (date, label) => {
-  expect(dayLabel(date, "2026-12-22")).toBe(label);
+  expect(briefDate(date, "2026-12-22")).toBe(label);
 });
 
 test("ayer y mañana cruzan de mes y de año", () => {
-  expect(dayLabel("2026-12-31", "2027-01-01")).toBe("Ayer");
-  expect(dayLabel("2027-01-01", "2026-12-31")).toBe("Mañana");
-  expect(dayLabel("2026-12-30", "2027-01-01")).toBe("Miércoles 30 de diciembre de 2026");
+  expect(briefDate("2026-12-31", "2027-01-01")).toBe("Ayer");
+  expect(briefDate("2027-01-01", "2026-12-31")).toBe("Mañana");
 });
 
 test("fecha corta y nombre del mes", () => {

@@ -22,7 +22,7 @@ export function CardFact({ label, value, to }: Props) {
   );
   const className = "flex min-h-16 items-center justify-between gap-4";
   return (
-    <li className="border-b">
+    <li>
       {to ? (
         <Link to={to} className={`${className} transition-opacity active:opacity-55`}>
           {content}

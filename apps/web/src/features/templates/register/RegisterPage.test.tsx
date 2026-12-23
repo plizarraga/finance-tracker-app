@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { addDays, localDate } from "contract";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { makeAccount, makeCategory } from "@/features/movements/test/movement.factory";
-import { fullDate } from "@/shared/utils/dates";
 import { openApp } from "@/test/open-app";
 import { fail, stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
@@ -46,7 +45,11 @@ const notice = () =>
     .map((status) => status.textContent)
     .join("");
 const row = async (name: RegExp) =>
-  within(await screen.findByRole("list")).findByRole("button", { name });
+  within(await screen.findByRole("main")).findByRole("button", { name });
+const rowsIn = async (title: string) =>
+  within(await screen.findByRole("region", { name: title }))
+    .getAllByRole("listitem")
+    .map((item) => item.textContent);
 const button = (name: string) => screen.findByRole("button", { name });
 const says = (text: string) => waitFor(() => expect(notice()).toContain(text));
 
@@ -63,13 +66,38 @@ test("arriba van todas las que tocan y debajo solo seis más, cada una con su cu
   templates = [...others, PHONE, late];
   stubApi(api);
   openApp("/registrar");
-  const rows = within(await screen.findByRole("list")).getAllByRole("listitem");
-  expect(rows.map((item) => item.textContent)).toEqual([
-    `AguaTocaba el ${fullDate(YESTERDAY, TODAY)}\u00a0· NóminaGasto, $300`,
-    "CelularToca hoy\u00a0· NóminaGasto, $300",
-    ...[0, 1, 2, 3, 4, 5].map((i) => `Otra ${i}NóminaGasto, $10`),
+  expect(await rowsIn("Te toca")).toEqual([
+    "AguaNóminaGasto, −$300Ayer",
+    "CelularNóminaGasto, −$300Hoy",
   ]);
+  expect(await rowsIn("Plantillas")).toEqual(
+    [0, 1, 2, 3, 4, 5].map((i) => `Otra ${i}NóminaGasto, −$10`),
+  );
   expect(screen.getAllByRole("button", { name: /^Opciones de/ })).toHaveLength(2);
+});
+
+test("buscar encuentra cualquier plantilla y quita los círculos; al borrar, regresan", async () => {
+  stubApi(api);
+  openApp("/registrar");
+  await userEvent.type(await screen.findByRole("searchbox", { name: "Buscar plantilla" }), "cafe");
+  expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    "CaféNóminaGasto, −$57.50",
+  ]);
+  expect(screen.queryByRole("link", { name: "Gasto" })).toBeNull();
+  await userEvent.click(await button("Borrar búsqueda"));
+  await screen.findByRole("link", { name: "Gasto" });
+});
+
+test.each([
+  ["Gasto", "Gasto"],
+  ["Ingreso", "Ingreso"],
+  ["Transferir", "Transferencia"],
+  ["Plantilla", "Nueva plantilla"],
+])("el círculo «%s» abre «%s»", async (circle, title) => {
+  stubApi(api);
+  openApp("/registrar");
+  await userEvent.click(await screen.findByRole("link", { name: circle }));
+  await screen.findByRole("heading", { level: 1, name: title });
 });
 
 test("un toque registra con fecha de hoy la que tocaba, y dice «guardado» solo cuando la API responde", async () => {
@@ -103,7 +131,7 @@ test("«Deshacer» borra lo que se registró y vuelve a pedir plantillas", async
   requests.length = 0;
   await userEvent.click(await button("Deshacer"));
   await waitFor(() => expect(requests).toContain(`DELETE /movements/${String(sent[0]?.id)}`));
-  await screen.findByRole("link", { name: "Buscar plantilla" });
+  await screen.findByRole("link", { name: "Ver todas" });
   expect(requests).toContain("/templates");
 });
 
@@ -165,7 +193,7 @@ test("sin respuesta, volver a tocarla manda lo mismo aunque la app se haya cerra
   unmount();
 
   openApp("/registrar");
-  await waitFor(async () => expect((await row(/^Celular/)).textContent).not.toContain("Toca hoy"));
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Te toca" })).toBeNull());
   await userEvent.click(await row(/^Celular/));
   await says("Celular, $300 guardado");
   expect(sent).toHaveLength(2);
@@ -275,7 +303,7 @@ test("al salir de la pantalla el aviso se va, y las listas se vuelven a pedir", 
   await userEvent.click(screen.getByRole("link", { name: "Movimientos" }));
   await screen.findByRole("heading", { level: 1, name: "Movimientos" });
   await userEvent.click(screen.getByRole("link", { name: "Registrar" }));
-  await screen.findByRole("link", { name: "Buscar plantilla" });
+  await screen.findByRole("link", { name: "Ver todas" });
   expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
   expect(requests.filter((request) => request === "/accounts").length).toBeGreaterThan(1);
 });

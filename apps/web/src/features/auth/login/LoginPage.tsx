@@ -28,10 +28,12 @@ export function LoginPage() {
         <form
           noValidate
           onSubmit={form.handleSubmit((credentials) => run(() => signIn.mutateAsync(credentials)))}
-          className="mt-8"
+          className="mt-6"
         >
           <div className="mb-5">
-            <Label htmlFor="email">Correo</Label>
+            <Label htmlFor="email" className="pl-2">
+              Correo
+            </Label>
             <Input
               {...form.register("email", { validate: emailProblem })}
               id="email"
@@ -46,7 +48,9 @@ export function LoginPage() {
             />
             <FieldError id="email-error" message={errors.email?.message} />
           </div>
-          <Label htmlFor="password">Contraseña</Label>
+          <Label htmlFor="password" className="pl-2">
+            Contraseña
+          </Label>
           <Input
             {...form.register("password", {
               validate: (password) => !!password || "Escribe tu contraseña.",
@@ -73,7 +77,7 @@ export function LoginPage() {
 function FieldError({ id, message }: { id: string; message: string | undefined }) {
   if (!message) return null;
   return (
-    <p id={id} role="alert" className="mt-2 text-sm text-destructive">
+    <p id={id} role="alert" className="mt-2 px-2 text-sm text-destructive">
       {message}
     </p>
   );

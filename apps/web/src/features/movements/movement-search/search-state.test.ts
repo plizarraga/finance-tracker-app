@@ -11,7 +11,13 @@ import {
 
 const TODAY = "2026-12-22";
 const read = (query: string) => readSearch(new URLSearchParams(query), TODAY);
-const base: Search = { text: "", categoryId: undefined, month: "2026-12", view: "month" };
+const base: Search = {
+  text: "",
+  categoryId: undefined,
+  accountId: undefined,
+  month: "2026-12",
+  view: "month",
+};
 
 test("sin nada en la dirección empieza vacía y en el mes actual", () => {
   expect(read("")).toEqual(base);
@@ -22,6 +28,7 @@ test.each<Search>([
   { ...base, text: "café & té", month: "2025-03" },
   { ...base, text: "uber", view: "year" },
   { ...base, categoryId: testId(7), month: "2024-01" },
+  { ...base, accountId: testId(8), view: "year" },
 ])("lo que se escribe en la dirección se lee igual: %o", (search) => {
   const url = new URL(searchPath(search), "https://app.example");
   expect(url.pathname).toBe("/movimientos/buscar");
@@ -42,6 +49,21 @@ test.each(["2027-01", "2023-12", "2026-13", "diciembre", ""])(
 test("la categoría gana sobre el texto, y una que no es un id se ignora", () => {
   expect(read(`q=uber&categoria=${testId(7)}`)).toMatchObject({ text: "", categoryId: testId(7) });
   expect(read("q=uber&categoria=x")).toMatchObject({ text: "uber", categoryId: undefined });
+});
+
+test("la cuenta gana sobre el texto, y una que no es un id se ignora", () => {
+  expect(read(`q=uber&cuenta=${testId(8)}`)).toMatchObject({ text: "", accountId: testId(8) });
+  expect(read("q=uber&cuenta=x")).toMatchObject({ text: "uber", accountId: undefined });
+});
+
+test("una cuenta sola ya es una búsqueda, y filtra solo por ella", () => {
+  const search: Search = { ...base, accountId: testId(8) };
+  expect(hasQuery(search)).toBe(true);
+  expect(filtersOf(search)).toEqual({
+    accountId: testId(8),
+    from: "2026-12-01",
+    to: "2026-12-31",
+  });
 });
 
 test("el texto se corta en los 100 caracteres que admite la API", () => {

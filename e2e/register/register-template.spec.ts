@@ -4,16 +4,16 @@ import { loseFirstResponse } from "../support/api.ts";
 test("registra con una plantilla de un toque y lo deshace", async ({ page }) => {
   await page.goto("/registrar");
   const phone = page.getByRole("button", { name: /^Celular/ });
-  await expect(phone).toContainText("Toca hoy");
+  await expect(phone).toContainText("Hoy");
 
   // Dos toques seguidos son uno.
   await phone.dblclick();
   await expect(page.getByText("Celular, $300 guardado")).toBeVisible();
-  await expect(phone).not.toContainText("Toca hoy");
+  await expect(phone).not.toContainText("Hoy");
 
   await page.getByRole("button", { name: "Deshacer" }).click();
-  await expect(page.getByRole("link", { name: "Buscar plantilla" })).toBeVisible();
-  await expect(phone).toContainText("Toca hoy");
+  await expect(page.getByRole("searchbox", { name: "Buscar plantilla" })).toBeVisible();
+  await expect(phone).toContainText("Hoy");
   await page.goto("/movimientos");
   await expect(page.getByRole("listitem").first()).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "Celular" })).toHaveCount(0);
@@ -54,14 +54,14 @@ test("si tocaba hoy y se pierde la respuesta, tocar la fila deja un solo cargo",
 }) => {
   await page.goto("/registrar");
   const phone = page.getByRole("button", { name: /^Celular/ });
-  await expect(phone).toContainText("Toca hoy");
+  await expect(phone).toContainText("Hoy");
   await loseFirstResponse(page);
   await phone.click();
   await expect(page.getByText("No se guardó Celular.")).toBeVisible();
   // Al abrir otra vez, la plantilla ya trae la fecha que sigue.
   await page.reload();
   await expect(phone).toBeVisible();
-  await expect(phone).not.toContainText("Toca hoy");
+  await expect(phone).not.toContainText("Hoy");
   await phone.click();
   await expect(page.getByText("Celular, $300 guardado")).toBeVisible();
 
@@ -73,16 +73,18 @@ test("si tocaba hoy y se pierde la respuesta, tocar la fila deja un solo cargo",
   await page.getByRole("button", { name: "Borrar" }).click();
   await expect(page.getByText("Se borró Celular")).toBeVisible();
   await page.goto("/registrar");
-  await expect(phone).toContainText("Toca hoy");
+  await expect(phone).toContainText("Hoy");
 });
 
 test("saltar una atrasada la quita de arriba, y deshacer la regresa", async ({ page }) => {
   await page.goto("/registrar");
-  const late = page.getByRole("button", { name: /^Mantenimiento/ });
-  await expect(late).toContainText("Tocaba el");
+  const due = page.getByRole("region", { name: "Te toca" });
+  const late = due.getByRole("button", { name: /^Mantenimiento/ });
+  await expect(late).toBeVisible();
   await page.getByRole("button", { name: /^Opciones de Mantenimiento/ }).click();
   await page.getByRole("button", { name: "Saltar esta vez" }).click();
   await expect(page.getByText(/se saltó esta vez$/)).toBeVisible();
+  await expect(late).toHaveCount(0);
   await page.getByRole("button", { name: "Deshacer" }).click();
-  await expect(late).toContainText("Tocaba el");
+  await expect(late).toBeVisible();
 });

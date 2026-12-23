@@ -8,10 +8,10 @@ type Props = { to: string; title: string; detail?: string; children?: ReactNode 
 /** Una fila que abre algo. `children` es la cifra, si lleva. */
 export function LinkRow({ to, title, detail, children }: Props) {
   return (
-    <li className="border-b">
+    <li>
       <Link
         to={to}
-        className="flex min-h-[63px] items-center justify-between gap-4 transition-opacity active:opacity-55"
+        className="flex min-h-16 items-center justify-between gap-4 transition-opacity active:opacity-55"
       >
         <RowText title={title} detail={detail} />
         <span className="flex shrink-0 items-center gap-1.5 font-medium">

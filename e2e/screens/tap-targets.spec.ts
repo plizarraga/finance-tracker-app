@@ -210,6 +210,12 @@ const SCREENS: Screen[] = [
     path: "/cuentas",
     ready: (page) => page.getByRole("listitem").first(),
   },
+  {
+    name: "Hoja de una cuenta",
+    path: "/cuentas",
+    ready: button(/^Nómina/),
+    open: openSheet(/^Nómina/),
+  },
   { name: "Tarjeta", ...CARD, open: (page) => openCard(page) },
   { name: "Comparar el corte", ...CARD, open: (page) => openCard(page, COMPARE) },
   {

@@ -50,13 +50,15 @@ export function UpdateNotice() {
       className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tab-bar)+var(--bottom-bar)+12px)] z-10 px-3 [:root:has([data-task])_&]:hidden"
     >
       {needRefresh && (
-        <div className="pointer-events-auto mx-auto max-w-[456px] rounded-3xl border bg-card p-3">
+        <div className="pointer-events-auto mx-auto max-w-[456px] rounded-card border bg-card p-3">
           <p className="px-3 pt-1 pb-2 font-medium">Hay una versión nueva</p>
           <div className="flex justify-end gap-1">
             <Button variant="text" onClick={() => setNeedRefresh(false)}>
               Después
             </Button>
-            <Button onClick={accept}>Actualizar</Button>
+            <Button className="bg-primary-soft font-semibold text-primary" onClick={accept}>
+              Actualizar
+            </Button>
           </div>
         </div>
       )}

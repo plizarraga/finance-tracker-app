@@ -1,7 +1,7 @@
 import type { Template } from "contract";
 import { useNavigate } from "react-router";
 import { Sheet } from "@/components/ui/sheet";
-import { SheetOption } from "@/shared/components/SheetOption";
+import { SheetAction } from "@/shared/components/SheetAction";
 import type { useTemplateActions } from "../api/useTemplateActions.ts";
 import { capturePath, templatePath } from "../template-paths.ts";
 
@@ -20,28 +20,26 @@ export function TemplateSheet({ template, actions, onClose, canPin = false }: Pr
   const go = (path: string) => void navigate(path, { replace: true });
   return (
     <Sheet title={name} onClose={onClose}>
-      <SheetOption onClick={() => go(capturePath(id))}>Cambiar monto o fecha</SheetOption>
+      <SheetAction label="Cambiar monto o fecha" onClick={() => go(capturePath(id))} />
       {nextDate && (
-        <SheetOption
+        <SheetAction
+          label="Saltar esta vez"
           onClick={() => {
             actions.skip(template, nextDate);
             onClose();
           }}
-        >
-          Saltar esta vez
-        </SheetOption>
+        />
       )}
       {canPin && (
-        <SheetOption
+        <SheetAction
+          label={pinned ? "Quitar de arriba" : "Fijar arriba"}
           onClick={() => {
             actions.pin(template, !pinned);
             onClose();
           }}
-        >
-          {pinned ? "Quitar de arriba" : "Fijar arriba"}
-        </SheetOption>
+        />
       )}
-      <SheetOption onClick={() => go(templatePath(id))}>Editar plantilla</SheetOption>
+      <SheetAction label="Editar plantilla" onClick={() => go(templatePath(id))} />
     </Sheet>
   );
 }

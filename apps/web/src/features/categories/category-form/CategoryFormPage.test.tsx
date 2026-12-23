@@ -61,9 +61,9 @@ test("la lista separa gastos, ingresos y, al final, las archivadas", async () =>
   ).toEqual([[], ["ComidaEsencial"], ["Sueldo"], ["ViejaCategoría de gasto"]]);
 });
 
-test("crea una de ingreso desde su sección, sin preguntar si es esencial", async () => {
+test("crea una de ingreso desde Cuentas y categorías, sin preguntar si es esencial", async () => {
   openApp("/cuentas/ajustes/cuentas-y-categorias");
-  await userEvent.click(await screen.findByRole("link", { name: "Nueva categoría de ingreso" }));
+  await userEvent.click(await screen.findByRole("link", { name: "Categoría de ingreso" }));
   await userEvent.type(await screen.findByLabelText("Nombre"), "Clases");
   expect(screen.queryByRole("switch")).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Guardar" }));

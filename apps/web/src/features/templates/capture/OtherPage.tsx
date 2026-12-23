@@ -1,3 +1,4 @@
+import { MOVEMENT_TYPE_LABELS } from "contract";
 import { REGISTER_PATH } from "@/core/config/paths";
 import { useAccountNames } from "@/features/accounts/api/account-names";
 import { useRankedCategories } from "@/features/movements/api/useRankedCategories";
@@ -26,7 +27,10 @@ export function OtherPage() {
     return <CaptureFlow start={start} accounts={accounts.data} categories={categories.data} />;
   }
   return (
-    <Screen title="Otro" back={<BackButton fallback={start?.returnTo ?? REGISTER_PATH} />}>
+    <Screen
+      title={MOVEMENT_TYPE_LABELS[start?.type ?? "expense"]}
+      back={<BackButton fallback={start?.returnTo ?? REGISTER_PATH} />}
+    >
       {error ? (
         <LoadError error={error} {...retry} />
       ) : (

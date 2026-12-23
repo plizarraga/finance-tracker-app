@@ -24,7 +24,7 @@ export function FieldRow<Field extends object>(props: Props<Field>) {
   const id = useId();
   const help = error ?? note;
   return (
-    <div className={cn("border-b", error && "border-destructive")}>
+    <div>
       <div className="flex min-h-[63px] items-center gap-4">
         <Label
           htmlFor={id}

@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { useActionNotice } from "@/core/notice/ActionNoticeProvider";
 import { latestAccount } from "@/features/accounts/latest-account";
 import { NEW_TEMPLATE_PATH, type NewTemplateState } from "@/features/templates/template-paths";
+import { Card } from "@/shared/components/Card";
 import { DateRow } from "@/shared/components/DateRow";
 import { FieldRow } from "@/shared/components/FieldRow";
 import { FormActions } from "@/shared/components/FormActions";
@@ -127,74 +128,86 @@ export function MovementForm({ movement, title, accounts, categories }: Props) {
   }
 
   return (
-    <form noValidate onSubmit={submit} className="mt-5 flex flex-1 flex-col">
-      <FieldRow label="Nombre" field={register("name")}>
-        {(input) => (
-          <input {...input} autoComplete="off" maxLength={MAX_NAME_LENGTH} placeholder="Opcional" />
-        )}
-      </FieldRow>
-      <FieldRow
-        label="Monto"
-        error={errors.amount?.message}
-        field={register("amount", { validate: isAmount })}
-      >
-        {(input) => <input {...input} inputMode="decimal" autoComplete="off" />}
-      </FieldRow>
-      {!isTransfer && (
-        <Controller
-          control={control}
-          name="categoryId"
-          rules={{
-            validate: (id) => isTransfer || id !== "" || "Elige una categoría.",
-          }}
-          render={({ field }) => (
-            <CategoryField
-              kind={movement.type === "income" ? "income" : "expense"}
-              categories={categories}
-              current={movement.categoryId}
-              error={errors.categoryId?.message}
-              field={field}
+    <form noValidate onSubmit={submit} className="mt-3 flex flex-1 flex-col">
+      <Card>
+        <FieldRow label="Nombre" field={register("name")}>
+          {(input) => (
+            <input
+              {...input}
+              autoComplete="off"
+              maxLength={MAX_NAME_LENGTH}
+              placeholder="Opcional"
             />
           )}
-        />
-      )}
-      <SelectRow
-        label={isTransfer ? "Sale de" : "Cuenta"}
-        options={activeOptions(accounts, movement.accountId)}
-        error={errors.accountId?.message}
-        field={register("accountId")}
-      />
-      {isTransfer && (
+        </FieldRow>
+        <FieldRow
+          label="Monto"
+          error={errors.amount?.message}
+          field={register("amount", { validate: isAmount })}
+        >
+          {(input) => <input {...input} inputMode="decimal" autoComplete="off" />}
+        </FieldRow>
+        {!isTransfer && (
+          <Controller
+            control={control}
+            name="categoryId"
+            rules={{
+              validate: (id) => isTransfer || id !== "" || "Elige una categoría.",
+            }}
+            render={({ field }) => (
+              <CategoryField
+                kind={movement.type === "income" ? "income" : "expense"}
+                categories={categories}
+                current={movement.categoryId}
+                error={errors.categoryId?.message}
+                field={field}
+              />
+            )}
+          />
+        )}
         <SelectRow
-          label="A dónde va"
-          options={activeOptions(accounts, movement.toAccountId)}
-          error={errors.toAccountId?.message}
-          field={register("toAccountId", {
-            validate: (id, values) => id !== values.accountId || "Elige otra cuenta.",
+          label={isTransfer ? "Sale de" : "Cuenta"}
+          options={activeOptions(accounts, movement.accountId)}
+          error={errors.accountId?.message}
+          field={register("accountId")}
+        />
+        {isTransfer && (
+          <SelectRow
+            label="A dónde va"
+            options={activeOptions(accounts, movement.toAccountId)}
+            error={errors.toAccountId?.message}
+            field={register("toAccountId", {
+              validate: (id, values) => id !== values.accountId || "Elige otra cuenta.",
+            })}
+          />
+        )}
+        <DateRow
+          label="Fecha"
+          min={latestAccount(accounts, [accountId, toAccountId])?.openingDate}
+          max={max}
+          error={errors.date?.message}
+          field={register("date", {
+            validate: (date, values) => {
+              const account = latestAccount(accounts, [values.accountId, values.toAccountId]);
+              if (!date) return "Elige una fecha.";
+              if (date > latestMovementDate(new Date())) return "Todavía no llega ese día.";
+              if (!account || date >= account.openingDate) return true;
+              const opening = fullDate(account.openingDate, today);
+              return `Elige del ${opening} en adelante, cuando empieza la cuenta «${account.name}».`;
+            },
           })}
         />
-      )}
-      <DateRow
-        label="Fecha"
-        min={latestAccount(accounts, [accountId, toAccountId])?.openingDate}
-        max={max}
-        error={errors.date?.message}
-        field={register("date", {
-          validate: (date, values) => {
-            const account = latestAccount(accounts, [values.accountId, values.toAccountId]);
-            if (!date) return "Elige una fecha.";
-            if (date > latestMovementDate(new Date())) return "Todavía no llega ese día.";
-            if (!account || date >= account.openingDate) return true;
-            const opening = fullDate(account.openingDate, today);
-            return `Elige del ${opening} en adelante, cuando empieza la cuenta «${account.name}».`;
-          },
-        })}
-      />
-      <FieldRow label="Nota" field={register("note")}>
-        {(input) => (
-          <input {...input} autoComplete="off" maxLength={MAX_NOTE_LENGTH} placeholder="Opcional" />
-        )}
-      </FieldRow>
+        <FieldRow label="Nota" field={register("note")}>
+          {(input) => (
+            <input
+              {...input}
+              autoComplete="off"
+              maxLength={MAX_NOTE_LENGTH}
+              placeholder="Opcional"
+            />
+          )}
+        </FieldRow>
+      </Card>
       <FormActions
         error={errors.root?.server?.message}
         isPending={isPending}

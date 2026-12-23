@@ -4,6 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/core/http/client";
 import { ACCOUNTS_PATH, accountPath } from "@/features/accounts/account-paths";
 import { BackButton } from "@/shared/components/BackButton";
+import { Card } from "@/shared/components/Card";
 import { EmptyState } from "@/shared/components/EmptyState";
 import { LoadError } from "@/shared/components/LoadError";
 import { Loading } from "@/shared/components/Loading";
@@ -32,8 +33,8 @@ export function CardPage() {
     if (error) return <LoadError error={error} {...retry} />;
     return (
       <Loading label="Cargando la tarjeta">
-        <Skeleton className="mt-11 mb-8 h-9 w-52 max-w-full" />
-        <SkeletonRows count={4} className="h-16" />
+        <Skeleton className="mx-2 mt-8 mb-8 h-9 w-52 max-w-full" />
+        <SkeletonRows count={4} />
       </Loading>
     );
   }
@@ -62,7 +63,7 @@ function CardDetail({ view }: { view: CardView }) {
       ) : (
         <NoStatement view={view} />
       )}
-      <ul className="mt-8">
+      <Card as="ul" className="mt-6">
         {captured && (
           <CardFact
             label="Lo que pide el banco"
@@ -82,7 +83,7 @@ function CardDetail({ view }: { view: CardView }) {
           value={availableCents === null ? "Captura tu límite" : formatMoney(availableCents)}
           to={cardLimitPath(account.id)}
         />
-      </ul>
+      </Card>
       {statement && <MovedPurchases view={view} statement={statement} />}
     </>
   );
@@ -92,7 +93,7 @@ function CardDetail({ view }: { view: CardView }) {
 function RefreshError({ error, isRetrying, onRetry }: CardView["refresh"]) {
   return (
     <div className="mt-6">
-      <p role="alert" className="mb-3 text-pretty text-secondary-foreground">
+      <p role="alert" className="mb-3 px-2 text-pretty text-secondary-foreground">
         No se pudo actualizar, y lo que ves puede haber cambiado. {errorMessage(error)}
       </p>
       <Button disabled={isRetrying} onClick={onRetry}>

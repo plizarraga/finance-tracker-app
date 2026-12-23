@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BigTotal } from "@/shared/components/BigTotal";
+import { Card } from "@/shared/components/Card";
 import { Loading } from "@/shared/components/Loading";
 import { LoadError } from "@/shared/components/LoadError";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
@@ -45,7 +46,7 @@ function useResults(search: Search) {
 
 type Props = {
   search: Search;
-  /** Lo buscado, como se lee: el texto o el nombre de la categoría. */
+  /** Lo buscado, como se lee: el texto o el nombre de la categoría o la cuenta. */
   label: string | undefined;
   today: string;
   onChange: (next: Search) => void;
@@ -85,7 +86,7 @@ function Results({ search, label, today, onChange }: Props) {
     const wider = isYear ? year - 1 : year;
     return (
       <>
-        <p role="status" className="mt-7 text-secondary-foreground wrap-anywhere">
+        <p role="status" className="mt-7 px-2 text-secondary-foreground wrap-anywhere">
           Nada coincide{label && ` con «${label}»`} en {period}.
         </p>
         {wider >= FIRST_YEAR && (
@@ -106,7 +107,7 @@ function Results({ search, label, today, onChange }: Props) {
 
   return (
     <>
-      <div aria-live="polite" className="pt-7 pb-5">
+      <div aria-live="polite" className="px-2 pt-7 pb-5">
         <BigTotal cents={summary.cents} />
         <p className="mt-1.5 leading-[1.35] text-secondary-foreground">{summary.phrase}</p>
         {summary.others && (
@@ -115,7 +116,7 @@ function Results({ search, label, today, onChange }: Props) {
       </div>
       {isYear ? (
         <>
-          <ul>
+          <Card as="ul">
             {monthsOf(months.data ?? [], summary.type).map(({ month, name, count, cents }) => (
               <LinkRow
                 key={month}
@@ -126,7 +127,7 @@ function Results({ search, label, today, onChange }: Props) {
                 {formatMoney(cents)}
               </LinkRow>
             ))}
-          </ul>
+          </Card>
           <div className="flex justify-center gap-2 py-3">
             {[year - 1, year + 1]
               .filter((other) => other >= FIRST_YEAR && other <= currentYear)
@@ -139,14 +140,14 @@ function Results({ search, label, today, onChange }: Props) {
         </>
       ) : (
         <>
-          <ul>
+          <Card as="ul">
             {names &&
               pages.data?.pages
                 .flatMap((page) => page.movements)
                 .map((movement) => (
-                  <MovementRow key={movement.id} movement={movement} names={names} withDate />
+                  <MovementRow key={movement.id} movement={movement} names={names} today={today} />
                 ))}
-          </ul>
+          </Card>
           <LoadMore query={pages} />
         </>
       )}
@@ -157,7 +158,7 @@ function Results({ search, label, today, onChange }: Props) {
 function ResultsSkeleton() {
   return (
     <Loading label="Buscando">
-      <div className="pt-7 pb-5">
+      <div className="px-2 pt-7 pb-5">
         <div className="flex h-[53px] items-center">
           <Skeleton className="h-9 w-48" />
         </div>
@@ -165,7 +166,7 @@ function ResultsSkeleton() {
           <Skeleton className="h-3.5 w-72 max-w-full" />
         </div>
       </div>
-      <SkeletonRows count={5} detail />
+      <SkeletonRows count={5} detail icon />
     </Loading>
   );
 }

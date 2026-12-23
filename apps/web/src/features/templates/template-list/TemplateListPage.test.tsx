@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { addDays, localDate } from "contract";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { makeAccount, makeCategory } from "@/features/movements/test/movement.factory";
+import { shortDate } from "@/shared/utils/dates";
 import { openApp } from "@/test/open-app";
 import { stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
@@ -49,18 +50,18 @@ const rows = async () =>
 test("están todas, en el orden de Registrar y con cada cuánto se repiten", async () => {
   openApp("/registrar/plantillas");
   expect(await rows()).toEqual([
-    "CaféNóminaGasto, $57.50",
-    "TeléfonoCada mes, el 22\u00a0· NóminaGasto, $300",
+    "CaféNóminaGasto, −$57.50",
+    `TeléfonoCada mes, el 22\u00a0· NóminaGasto, −$300${shortDate(PHONE.nextDate ?? "")}`,
   ]);
 });
 
-test("busca sin acentos, y si no hay ninguna dice cómo crearla", async () => {
+test("busca sin acentos, y si no hay ninguna lo dice", async () => {
   openApp("/registrar/plantillas");
   const field = await screen.findByRole("searchbox", { name: "Buscar plantilla" });
   await userEvent.type(field, "telefono");
   expect(await rows()).toHaveLength(1);
   await userEvent.type(field, " x");
-  await screen.findByText("No tienes una plantilla con ese nombre. Créala con «Nueva».");
+  await screen.findByText("No tienes una plantilla con ese nombre.");
   await userEvent.click(screen.getByRole("button", { name: "Borrar búsqueda" }));
   expect(await rows()).toHaveLength(2);
 });
