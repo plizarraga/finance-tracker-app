@@ -9,14 +9,18 @@ import { namesOf } from "@/features/movements/utils/describe-movement";
 import { signedMoney } from "@/features/movements/utils/signed-money";
 import { useGoBack } from "@/shared/hooks/useGoBack";
 import { templatesQuery } from "../../api/templates.queries.ts";
-import { NEW_TEMPLATE_PATH, type NewTemplateState, type OtherState } from "../../template-paths.ts";
+import {
+  NEW_TEMPLATE_PATH,
+  type NewTemplateState,
+  type BlankCaptureState,
+} from "../../template-paths.ts";
 import { type CaptureValues, initialValues } from "../capture-values.ts";
 import { CaptureForm, type Saved } from "./CaptureForm.tsx";
 import { Confirmation } from "./Confirmation.tsx";
 
 type Props = {
   template?: Template;
-  start?: OtherState["start"] | undefined;
+  start?: BlankCaptureState["start"] | undefined;
   accounts: AccountName[];
   categories: Category[];
 };

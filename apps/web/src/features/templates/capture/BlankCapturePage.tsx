@@ -11,12 +11,12 @@ import { LoadError } from "@/shared/components/LoadError";
 import { Screen } from "@/shared/components/Screen";
 import { useToday } from "@/shared/hooks/useToday";
 import { combineQueries } from "@/shared/utils/combine-queries";
-import type { OtherState } from "../template-paths.ts";
+import type { BlankCaptureState } from "../template-paths.ts";
 import { CaptureFlow } from "./components/CaptureFlow.tsx";
 
 /** Registra algo que no tiene plantilla. */
-export function OtherPage() {
-  const { start } = (useLocation().state as OtherState | null) ?? {};
+export function BlankCapturePage() {
+  const { start } = (useLocation().state as BlankCaptureState | null) ?? {};
   const accounts = useAccountNames();
   const categories = useQuery(categoriesQuery);
   // El orden de las categorías se pide desde aquí, para que su hoja abra lista.

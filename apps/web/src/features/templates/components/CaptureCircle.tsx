@@ -1,7 +1,7 @@
 import type { TemplateType } from "contract";
 import { ArrowDownToLine, ArrowLeftRight, type LucideIcon, Plus } from "lucide-react";
 import { ActionCircle } from "@/shared/components/ActionCircles";
-import { OTHER_PATH, type OtherState } from "../template-paths.ts";
+import { BLANK_CAPTURE_PATH, type BlankCaptureState } from "../template-paths.ts";
 
 const CAPTURES: Record<TemplateType, { label: string; icon: LucideIcon }> = {
   expense: { label: "Gasto", icon: Plus },
@@ -21,8 +21,8 @@ export function CaptureCircle({ type, returnTo, isPrimary }: Props) {
   const start = { type, ...(returnTo && { returnTo }) };
   return (
     <ActionCircle
-      to={OTHER_PATH}
-      state={{ start } satisfies OtherState}
+      to={BLANK_CAPTURE_PATH}
+      state={{ start } satisfies BlankCaptureState}
       {...CAPTURES[type]}
       {...(isPrimary && { isPrimary })}
     />

@@ -1,7 +1,7 @@
 import type { CardStatement } from "contract";
 import { Link, type LinkProps } from "react-router";
 import { Button } from "@/components/ui/button";
-import { type OtherState, OTHER_PATH } from "@/features/templates/template-paths";
+import { type BlankCaptureState, BLANK_CAPTURE_PATH } from "@/features/templates/template-paths";
 import { fullDate } from "@/shared/utils/dates";
 import { formatMoney } from "@/shared/utils/money";
 import type { CardView } from "../../api/useCard.ts";
@@ -90,7 +90,7 @@ export function StatementSummary({ view, statement }: Props) {
     }
 
     case "asksMore": {
-      const start: OtherState["start"] = {
+      const start: BlankCaptureState["start"] = {
         type: "expense",
         cents: status.cents,
         accountId: account.id,
@@ -111,8 +111,8 @@ export function StatementSummary({ view, statement }: Props) {
           <ConfirmedLink
             isConfirmed={isConfirmed}
             variant="primary"
-            to={OTHER_PATH}
-            state={{ start } satisfies OtherState}
+            to={BLANK_CAPTURE_PATH}
+            state={{ start } satisfies BlankCaptureState}
           >
             Agregar la que falta
           </ConfirmedLink>

@@ -21,14 +21,14 @@ import { useToday } from "@/shared/hooks/useToday";
 import { briefDate } from "@/shared/utils/dates";
 import { keypadCents } from "@/shared/utils/keypad";
 import { type CaptureValues, captureContent, missingChoice } from "../capture-values.ts";
-import type { OtherState } from "../../template-paths.ts";
+import type { BlankCaptureState } from "../../template-paths.ts";
 import { NameSheet } from "./NameSheet.tsx";
 
 export type Saved = SavedMovement & { values: CaptureValues };
 
 type Props = {
   template?: Template | undefined;
-  start?: OtherState["start"] | undefined;
+  start?: BlankCaptureState["start"] | undefined;
   initial: CaptureValues;
   accounts: AccountName[];
   categories: Category[];

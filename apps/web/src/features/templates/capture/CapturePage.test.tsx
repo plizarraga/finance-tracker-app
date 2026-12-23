@@ -11,7 +11,7 @@ import { shortDate } from "@/shared/utils/dates";
 import { openApp } from "@/test/open-app";
 import { fail, stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
-import type { OtherState } from "../template-paths.ts";
+import type { BlankCaptureState } from "../template-paths.ts";
 import { makeTemplate } from "../test/template.factory.ts";
 
 vi.mock("virtual:pwa-register/react", () => ({
@@ -454,7 +454,7 @@ describe("sin plantilla, desde una pantalla que sabe qué falta", () => {
       accountId: CASH,
       returnTo: "/cuentas",
       cutoff: { date: CUTOFF, note: "Entraría en el siguiente corte." },
-    } satisfies OtherState["start"];
+    } satisfies BlankCaptureState["start"];
     await act(() => router.navigate("/registrar/otro", { state: { start } }));
     await button("Volver");
     return router;
