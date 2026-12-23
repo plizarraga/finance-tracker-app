@@ -1,6 +1,7 @@
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/core/http/client";
 import { sessionQuery } from "@/features/auth/api/session.queries";
+import { keepDevice } from "@/features/notifications/keep-device";
 import { keepSavedData } from "./saved-data.ts";
 
 export function createQueryClient() {
@@ -25,5 +26,6 @@ export function createQueryClient() {
     },
   });
   keepSavedData(queryClient);
+  keepDevice(queryClient);
   return queryClient;
 }

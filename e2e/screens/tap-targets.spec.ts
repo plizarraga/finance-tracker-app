@@ -416,6 +416,11 @@ const SCREENS: Screen[] = [
     ready: (page) => page.getByRole("radiogroup", { name: "Tema" }),
   },
   {
+    name: "Notificaciones",
+    path: "/cuentas/ajustes/notificaciones",
+    ready: (page) => page.getByRole("switch", { name: "Cierre de mes" }),
+  },
+  {
     name: "Cuentas y categorías",
     path: CATALOG,
     ready: heading("Archivadas"),
