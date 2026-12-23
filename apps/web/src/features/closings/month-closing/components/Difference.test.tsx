@@ -28,9 +28,7 @@ import {
   yieldHint,
 } from "../../test/closing.factory.ts";
 
-vi.mock("virtual:pwa-register/react", () => ({
-  useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),
-}));
+vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
 beforeEach(startClosingDay);
 afterEach(endClosingDay);

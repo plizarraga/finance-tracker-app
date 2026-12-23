@@ -1,6 +1,6 @@
 import type { MovementTotal } from "contract";
 import { expect, test } from "vite-plus/test";
-import { makeCategory } from "../test/movement.factory.ts";
+import { buildCategory } from "@/features/categories/test/category.factory";
 import { rankCategories } from "./rank-categories.ts";
 
 const used = (key: string | null, count: number): MovementTotal => ({
@@ -14,12 +14,12 @@ const used = (key: string | null, count: number): MovementTotal => ({
 
 test("primero las más usadas, luego el resto por nombre, sin archivadas", () => {
   const categories = [
-    makeCategory("ropa", "Ropa"),
-    makeCategory("agua", "Agua"),
-    makeCategory("exito", "Éxito"),
-    makeCategory("cafe", "Café"),
-    makeCategory("super", "Súper"),
-    makeCategory("gym", "Gimnasio", { archived: true }),
+    buildCategory({ id: "ropa", name: "Ropa" }),
+    buildCategory({ id: "agua", name: "Agua" }),
+    buildCategory({ id: "exito", name: "Éxito" }),
+    buildCategory({ id: "cafe", name: "Café" }),
+    buildCategory({ id: "super", name: "Súper" }),
+    buildCategory({ id: "gym", name: "Gimnasio", archived: true }),
   ];
   const ranked = rankCategories(categories, [
     used("cafe", 3),

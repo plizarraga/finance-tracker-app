@@ -10,11 +10,13 @@ import {
   type Movement,
   updateMovementSchema,
 } from "contract";
-import { makeCard } from "@/features/cards/test/card.factory";
-import { makeCategory, makeMovement } from "@/features/movements/test/movement.factory";
+import { buildCard } from "@/features/cards/test/card.factory";
+import { buildCategory } from "@/features/categories/test/category.factory";
+import { buildMovement } from "@/features/movements/test/movement.factory";
+import { signedInApi } from "@/test/signed-in-api";
 import { fail, stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
-import { makeClosingAccount } from "./closing.factory.ts";
+import { buildClosingAccount } from "./closing.factory.ts";
 
 export const INCOME_CATEGORY = testId(301);
 
@@ -56,7 +58,7 @@ export function closingApi(options: Options) {
     movements.filter((one) => [one.accountId, one.toAccountId].includes(id));
 
   function check(account: Account): ClosingAccount {
-    const row = makeClosingAccount(account.id, answers[account.id]);
+    const row = buildClosingAccount({ accountId: account.id, ...answers[account.id] });
     const expectedCents = movements
       .filter(({ id }) => !row.pendingIds.includes(id))
       .reduce((sum, one) => sum + movedCents(one, account.id), account.openingCents);
@@ -81,15 +83,14 @@ export function closingApi(options: Options) {
   };
 
   const requests = stubApi({
-    "/session": () => ({ user: { name: "Prueba", email: "prueba@example.com" } }),
-    "/accounts": () => ({ accounts }),
-    "/categories": () => ({
-      categories: [
-        makeCategory(testId(201), "Comida"),
-        makeCategory(INCOME_CATEGORY, "Rendimientos", { kind: "income" }),
+    ...signedInApi({
+      accounts: () => accounts,
+      categories: () => [
+        buildCategory({ id: testId(201), name: "Comida" }),
+        buildCategory({ id: INCOME_CATEGORY, name: "Rendimientos", kind: "income" }),
       ],
     }),
-    "/cards/:id": () => take("card") ?? makeCard({ limitCents }),
+    "/cards/:id": () => take("card") ?? buildCard({ limitCents }),
     "/movements/totals": () => ({ totals: [] }),
     "/movements": ({ accountId = "", from = "" }) =>
       take("movements") ?? {
@@ -129,7 +130,7 @@ export function closingApi(options: Options) {
       };
       const failure = take("create", body);
       if (failure) return failure;
-      movements = [...movements.filter(({ id }) => id !== movement.id), makeMovement(movement)];
+      movements = [...movements.filter(({ id }) => id !== movement.id), buildMovement(movement)];
       return { movement };
     },
     "PUT /movements/:id": (_, body, id) => {

@@ -2,25 +2,25 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { addDays, localDate } from "contract";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
-import { makeAccount, makeCategory } from "@/features/movements/test/movement.factory";
+import { buildAccount } from "@/features/accounts/test/account.factory";
+import { buildCategory } from "@/features/categories/test/category.factory";
 import { shortDate } from "@/shared/utils/dates";
 import { openApp } from "@/test/open-app";
+import { signedInApi } from "@/test/signed-in-api";
 import { stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
-import { makeTemplate } from "../test/template.factory.ts";
+import { buildTemplate } from "../test/template.factory.ts";
 
-vi.mock("virtual:pwa-register/react", () => ({
-  useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),
-}));
+vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
 const TODAY = localDate(new Date());
-const PHONE = makeTemplate({
+const PHONE = buildTemplate({
   name: "Teléfono",
   repeatMonths: 1,
   nextDate: addDays(TODAY, 3),
   anchorDay: 22,
 });
-const COFFEE = makeTemplate({ id: testId(302), name: "Café", cents: 5_750, lastUsedAt: 9 });
+const COFFEE = buildTemplate({ id: testId(302), name: "Café", cents: 5_750, lastUsedAt: 9 });
 
 let templates = [PHONE, COFFEE];
 let puts: unknown[];
@@ -29,9 +29,10 @@ beforeEach(() => {
   templates = [PHONE, COFFEE];
   puts = [];
   stubApi({
-    "/session": () => ({ user: { name: "Prueba", email: "prueba@example.com" } }),
-    "/accounts": () => ({ accounts: [makeAccount(testId(101), "Nómina")] }),
-    "/categories": () => ({ categories: [makeCategory(testId(201), "Servicios")] }),
+    ...signedInApi({
+      accounts: () => [buildAccount({ id: testId(101), name: "Nómina" })],
+      categories: () => [buildCategory({ id: testId(201), name: "Servicios" })],
+    }),
     "/templates": () => ({ templates }),
     "PUT /templates/:id": (_query, body, id) => {
       puts.push(body);

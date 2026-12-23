@@ -2,18 +2,17 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type Category, createCategorySchema, updateCategorySchema } from "contract";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
-import { makeCategory } from "@/features/movements/test/movement.factory";
+import { buildCategory } from "@/features/categories/test/category.factory";
 import { openApp } from "@/test/open-app";
+import { signedInApi } from "@/test/signed-in-api";
 import { fail, stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
 
-vi.mock("virtual:pwa-register/react", () => ({
-  useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),
-}));
+vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
-const FOOD = makeCategory(testId(1), "Comida", { essential: true });
-const PAY = makeCategory(testId(2), "Sueldo", { kind: "income" });
-const OLD = makeCategory(testId(3), "Vieja", { archived: true });
+const FOOD = buildCategory({ id: testId(1), name: "Comida", essential: true });
+const PAY = buildCategory({ id: testId(2), name: "Sueldo", kind: "income" });
+const OLD = buildCategory({ id: testId(3), name: "Vieja", archived: true });
 
 let categories: Category[];
 let requests: string[];
@@ -27,9 +26,7 @@ beforeEach(() => {
   edited = () => ({});
   archived = () => ({});
   requests = stubApi({
-    "/session": () => ({ user: { name: "Prueba", email: "prueba@example.com" } }),
-    "/accounts": () => ({ accounts: [] }),
-    "/categories": () => ({ categories }),
+    ...signedInApi({ categories: () => categories }),
     "/movements": () => ({ movements: [], nextCursor: null }),
     "POST /categories": (_, body) => {
       sent.push(createCategorySchema.parse(body));

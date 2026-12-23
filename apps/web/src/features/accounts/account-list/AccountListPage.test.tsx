@@ -1,37 +1,39 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { Account } from "contract";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { makeAccount } from "@/features/movements/test/movement.factory";
+import { buildAccount } from "@/features/accounts/test/account.factory";
 import { openApp } from "@/test/open-app";
+import { signedInApi } from "@/test/signed-in-api";
 import { fail, stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
 
-vi.mock("virtual:pwa-register/react", () => ({
-  useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),
-}));
+vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
 const PAYROLL = testId(102);
-let accounts: () => unknown;
+let accounts: () => Account[] | Response;
 let requests: string[];
 let paymentDueDate: string | null;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T12:00:00") });
   paymentDueDate = null;
-  accounts = () => ({
-    accounts: [
-      makeAccount("1", "Tarjeta", { kind: "credit", balanceCents: -843000, paymentDueDate }),
-      makeAccount(PAYROLL, "Nómina", { balanceCents: 1000000 }),
-      makeAccount("3", "Cerrada", { archived: true }),
-    ],
-  });
+  accounts = () => [
+    buildAccount({
+      id: "1",
+      name: "Tarjeta",
+      kind: "credit",
+      balanceCents: -843000,
+      paymentDueDate,
+    }),
+    buildAccount({ id: PAYROLL, name: "Nómina", balanceCents: 1000000 }),
+    buildAccount({ id: "3", name: "Cerrada", archived: true }),
+  ];
   requests = stubApi({
-    "/session": () => ({ user: { name: "Prueba", email: "prueba@example.com" } }),
-    "/accounts": () => accounts(),
+    ...signedInApi({ accounts: () => accounts() }),
     [`POST /accounts/${PAYROLL}/archive`]: () => ({}),
     [`POST /accounts/${PAYROLL}/restore`]: () => ({}),
     "/templates": () => ({ templates: [] }),
-    "/categories": () => ({ categories: [] }),
     "/movements": () => ({ movements: [], nextCursor: null }),
     "/movements/totals": () => ({ totals: [] }),
   });
@@ -112,9 +114,9 @@ test("«Cancelar» no la archiva y regresa a Cuentas", async () => {
 });
 
 test("una ya archivada que conserva saldo no se ofrece archivar", async () => {
-  accounts = () => ({
-    accounts: [makeAccount(PAYROLL, "Nómina", { balanceCents: 500, archived: true })],
-  });
+  accounts = () => [
+    buildAccount({ id: PAYROLL, name: "Nómina", balanceCents: 500, archived: true }),
+  ];
   openApp("/cuentas");
   await userEvent.click(await screen.findByRole("button", { name: /Nómina/ }));
   screen.getByRole("button", { name: "Editar cuenta" });
@@ -152,7 +154,7 @@ test("si falla, lo dice y al reintentar aparece", async () => {
 });
 
 test("sin cuentas lo dice", async () => {
-  accounts = () => ({ accounts: [] });
+  accounts = () => [];
   openApp("/cuentas");
   await screen.findByText("Aún no hay cuentas");
 });

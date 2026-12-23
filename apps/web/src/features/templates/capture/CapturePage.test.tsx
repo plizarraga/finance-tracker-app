@@ -1,32 +1,37 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { addDays, createMovementSchema, localDate, type Movement } from "contract";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import {
-  makeAccount,
-  makeCategory,
-  makeMovement,
-} from "@/features/movements/test/movement.factory";
+  type Account,
+  addDays,
+  type Category,
+  createMovementSchema,
+  localDate,
+  type Movement,
+  type Template,
+} from "contract";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { buildAccount } from "@/features/accounts/test/account.factory";
+import { buildCategory } from "@/features/categories/test/category.factory";
+import { buildMovement } from "@/features/movements/test/movement.factory";
 import { shortDate } from "@/shared/utils/dates";
 import { openApp } from "@/test/open-app";
+import { signedInApi } from "@/test/signed-in-api";
 import { fail, stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
 import type { BlankCaptureState } from "../template-paths.ts";
-import { makeTemplate } from "../test/template.factory.ts";
+import { buildTemplate } from "../test/template.factory.ts";
 
-vi.mock("virtual:pwa-register/react", () => ({
-  useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),
-}));
+vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
 const TODAY = localDate(new Date());
-const GROCERIES = makeTemplate({ id: testId(303), name: "Despensa", cents: null });
-const PHONE = makeTemplate();
+const GROCERIES = buildTemplate({ id: testId(303), name: "Despensa", cents: null });
+const PHONE = buildTemplate();
 const CHECKING = testId(101);
 const CASH = testId(102);
 
-let templates: ReturnType<typeof makeTemplate>[];
-let accounts: ReturnType<typeof makeAccount>[];
-let categories: ReturnType<typeof makeCategory>[];
+let templates: Template[];
+let accounts: Account[];
+let categories: Category[];
 /** El último movimiento de cada tipo, de donde sale la cuenta que se propone. */
 let last: Record<string, Movement>;
 let sent: Record<string, unknown>[];
@@ -36,23 +41,21 @@ let requests: string[];
 beforeEach(() => {
   templates = [GROCERIES, PHONE];
   accounts = [
-    makeAccount(CHECKING, "Nómina"),
-    makeAccount(CASH, "Efectivo"),
-    makeAccount(testId(103), "Vieja", { archived: true }),
+    buildAccount({ id: CHECKING, name: "Nómina" }),
+    buildAccount({ id: CASH, name: "Efectivo" }),
+    buildAccount({ id: testId(103), name: "Vieja", archived: true }),
   ];
   categories = [
-    makeCategory(testId(201), "Servicios"),
-    makeCategory(testId(202), "Comida"),
-    makeCategory(testId(203), "Sueldo", { kind: "income" }),
-    makeCategory(testId(204), "Antigua", { archived: true }),
+    buildCategory({ id: testId(201), name: "Servicios" }),
+    buildCategory({ id: testId(202), name: "Comida" }),
+    buildCategory({ id: testId(203), name: "Sueldo", kind: "income" }),
+    buildCategory({ id: testId(204), name: "Antigua", archived: true }),
   ];
   last = {};
   sent = [];
   answer = (movement) => ({ movement });
   requests = stubApi({
-    "/session": () => ({ user: { name: "Prueba", email: "prueba@example.com" } }),
-    "/accounts": () => ({ accounts }),
-    "/categories": () => ({ categories }),
+    ...signedInApi({ accounts: () => accounts, categories: () => categories }),
     "/templates": () => ({ templates }),
     "/movements": ({ type = "" }) => ({
       movements: last[type] ? [last[type]] : [],
@@ -164,7 +167,7 @@ describe("con una plantilla", () => {
 
   test("una atrasada se guarda con hoy y dice qué fecha cumple", async () => {
     const due = addDays(TODAY, -4);
-    templates = [makeTemplate({ repeatMonths: 1, nextDate: due, anchorDay: 1 })];
+    templates = [buildTemplate({ repeatMonths: 1, nextDate: due, anchorDay: 1 })];
     capture(PHONE.id);
     await tap("Guardar");
     await button("Listo");
@@ -257,7 +260,7 @@ describe("con una plantilla", () => {
   });
 
   test("con la cuenta o la categoría archivada lo dice y pide elegir otra", async () => {
-    templates = [makeTemplate({ accountId: testId(103), categoryId: testId(204) })];
+    templates = [buildTemplate({ accountId: testId(103), categoryId: testId(204) })];
     capture(PHONE.id);
     await screen.findByText("La cuenta «Vieja» está archivada. Elige otra.");
     await screen.findByText("La categoría «Antigua» está archivada. Elige otra.");
@@ -312,7 +315,7 @@ describe("sin plantilla", () => {
   const other = () => openApp("/registrar", "/registrar/otro");
 
   test("propone la cuenta del último gasto y pide la categoría antes de guardar", async () => {
-    last.expense = makeMovement({ accountId: CASH });
+    last.expense = buildMovement({ accountId: CASH });
     other();
     await button(/Efectivo/);
     await type("120");
@@ -338,7 +341,7 @@ describe("sin plantilla", () => {
   describe("con más de 12 categorías", () => {
     const chooseCategory = async () => {
       categories = Array.from({ length: 13 }, (_, i) =>
-        makeCategory(testId(500 + i), i === 0 ? "Farmacia y más" : `Categoría ${i}`),
+        buildCategory({ id: testId(500 + i), name: i === 0 ? "Farmacia y más" : `Categoría ${i}` }),
       );
       other();
       await type("1");
@@ -367,13 +370,13 @@ describe("sin plantilla", () => {
   });
 
   test("si la última cuenta ya se archivó, propone la primera activa", async () => {
-    last.expense = makeMovement({ accountId: testId(103) });
+    last.expense = buildMovement({ accountId: testId(103) });
     other();
     await button(/Nómina/);
   });
 
   test("cambiar el tipo olvida la categoría y propone la cuenta de ese tipo", async () => {
-    last.income = makeMovement({ type: "income", accountId: CASH });
+    last.income = buildMovement({ type: "income", accountId: CASH });
     other();
     await type("9");
     await tap("Elige la categoría");

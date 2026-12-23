@@ -2,19 +2,19 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { addDays, localDate, type Template } from "contract";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
-import { makeAccount, makeCategory } from "@/features/movements/test/movement.factory";
+import { buildAccount } from "@/features/accounts/test/account.factory";
+import { buildCategory } from "@/features/categories/test/category.factory";
 import { openApp } from "@/test/open-app";
+import { signedInApi } from "@/test/signed-in-api";
 import { fail, stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
-import { makeTemplate } from "../test/template.factory.ts";
+import { buildTemplate } from "../test/template.factory.ts";
 
-vi.mock("virtual:pwa-register/react", () => ({
-  useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),
-}));
+vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
 const TODAY = localDate(new Date());
 const LIST = "/registrar/plantillas";
-const MONTHLY = makeTemplate({ repeatMonths: 1, nextDate: "2026-12-22", anchorDay: 22 });
+const MONTHLY = buildTemplate({ repeatMonths: 1, nextDate: "2026-12-22", anchorDay: 22 });
 
 /** Lo que hay en la API; las pruebas lo cambian como si fuera desde otro lado. */
 let templates: Template[];
@@ -27,22 +27,19 @@ beforeEach(() => {
   answer = () => undefined;
   const save = (method: string) => (_query: unknown, body: unknown, id: string) => {
     sent.push({ method, body: body as Record<string, unknown> });
-    return answer() ?? { ...makeTemplate(), ...(body as object), ...(id && { id }) };
+    return answer() ?? { ...buildTemplate(), ...(body as object), ...(id && { id }) };
   };
   stubApi({
-    "/session": () => ({ user: { name: "Prueba", email: "prueba@example.com" } }),
-    "/accounts": () => ({
-      accounts: [
-        makeAccount(testId(101), "Nómina"),
-        makeAccount(testId(102), "Efectivo"),
-        makeAccount(testId(103), "Vieja", { archived: true }),
+    ...signedInApi({
+      accounts: () => [
+        buildAccount({ id: testId(101), name: "Nómina" }),
+        buildAccount({ id: testId(102), name: "Efectivo" }),
+        buildAccount({ id: testId(103), name: "Vieja", archived: true }),
       ],
-    }),
-    "/categories": () => ({
-      categories: [
-        makeCategory(testId(201), "Servicios"),
-        makeCategory(testId(202), "Comida"),
-        makeCategory(testId(203), "Sueldo", { kind: "income" }),
+      categories: () => [
+        buildCategory({ id: testId(201), name: "Servicios" }),
+        buildCategory({ id: testId(202), name: "Comida" }),
+        buildCategory({ id: testId(203), name: "Sueldo", kind: "income" }),
       ],
     }),
     "/templates": () => ({ templates }),
@@ -206,7 +203,7 @@ describe("al editar", () => {
   });
 
   test("si no se repetía y se activa, aparece hoy", async () => {
-    templates = [makeTemplate()];
+    templates = [buildTemplate()];
     const router = edit();
     await choose("Se repite", "Cada año");
     expect((await field("Próxima fecha")).value).toBe(TODAY);

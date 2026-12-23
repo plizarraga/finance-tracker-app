@@ -1,9 +1,9 @@
 import { expect, test } from "vite-plus/test";
-import { makeTemplate } from "../test/template.factory.ts";
+import { buildTemplate } from "../test/template.factory.ts";
 import { dueDateOf, repeatLabel } from "./template-phrases.ts";
 
 const repeating = (repeatMonths: number, nextDate: string, anchorDay = Number(nextDate.slice(8))) =>
-  makeTemplate({ repeatMonths, nextDate, anchorDay });
+  buildTemplate({ repeatMonths, nextDate, anchorDay });
 
 test.each([
   [1, "2026-12-22", 22, "Cada mes, el 22"],
@@ -16,7 +16,7 @@ test.each([
 });
 
 test("una que no se repite no dice nada", () => {
-  expect(repeatLabel(makeTemplate())).toBeUndefined();
+  expect(repeatLabel(buildTemplate())).toBeUndefined();
 });
 
 test.each([

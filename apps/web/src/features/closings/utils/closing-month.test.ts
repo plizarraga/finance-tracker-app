@@ -1,9 +1,9 @@
 import { expect, test } from "vite-plus/test";
-import { makeAccount } from "@/features/movements/test/movement.factory";
+import { buildAccount } from "@/features/accounts/test/account.factory";
 import { testId } from "@/test/test-id";
 import { closingInvite, isClosable, lastClosedMonth } from "./closing-month.ts";
 
-const ACCOUNT = makeAccount(testId(1), "Nómina");
+const ACCOUNT = buildAccount({ id: testId(1), name: "Nómina" });
 const closed = (month: string) => ({ month, closedAt: 1 });
 const open = (month: string) => ({ month, closedAt: null });
 
@@ -35,7 +35,7 @@ test.each([
   ["archivadas", { archived: true }],
   ["que empezaron después de ese mes", { openingDate: "2027-01-01" }],
 ])("sin cuentas, o con cuentas %s, no hay qué cerrar", (_title, change) => {
-  const account = makeAccount(testId(1), "Nómina", change);
+  const account = buildAccount({ id: testId(1), name: "Nómina", ...change });
   expect(closingInvite("2027-01-02", [], [account])).toBeUndefined();
 });
 

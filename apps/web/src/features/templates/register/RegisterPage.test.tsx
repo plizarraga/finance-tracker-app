@@ -1,25 +1,25 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { addDays, localDate } from "contract";
+import { addDays, localDate, type Template } from "contract";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
-import { makeAccount, makeCategory } from "@/features/movements/test/movement.factory";
+import { buildAccount } from "@/features/accounts/test/account.factory";
+import { buildCategory } from "@/features/categories/test/category.factory";
 import { briefDate } from "@/shared/utils/dates";
 import { openApp } from "@/test/open-app";
+import { signedInApi } from "@/test/signed-in-api";
 import { fail, stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
-import { makeTemplate } from "../test/template.factory.ts";
+import { buildTemplate } from "../test/template.factory.ts";
 
-vi.mock("virtual:pwa-register/react", () => ({
-  useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),
-}));
+vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
 const TODAY = localDate(new Date());
 const YESTERDAY = addDays(TODAY, -1);
-const PHONE = makeTemplate({ repeatMonths: 1, nextDate: TODAY, anchorDay: 31 });
-const COFFEE = makeTemplate({ id: testId(302), name: "Café", cents: 5_750, lastUsedAt: 9 });
-const GROCERIES = makeTemplate({ id: testId(303), name: "Despensa", cents: null, lastUsedAt: 8 });
+const PHONE = buildTemplate({ repeatMonths: 1, nextDate: TODAY, anchorDay: 31 });
+const COFFEE = buildTemplate({ id: testId(302), name: "Café", cents: 5_750, lastUsedAt: 9 });
+const GROCERIES = buildTemplate({ id: testId(303), name: "Despensa", cents: null, lastUsedAt: 8 });
 
-let templates: ReturnType<typeof makeTemplate>[];
+let templates: Template[];
 let sent: Record<string, unknown>[];
 let api: Record<string, Parameters<typeof stubApi>[0][string]>;
 
@@ -27,9 +27,10 @@ beforeEach(() => {
   templates = [PHONE, COFFEE, GROCERIES];
   sent = [];
   api = {
-    "/session": () => ({ user: { name: "Prueba", email: "prueba@example.com" } }),
-    "/accounts": () => ({ accounts: [makeAccount(testId(101), "Nómina")] }),
-    "/categories": () => ({ categories: [makeCategory(testId(201), "Servicios")] }),
+    ...signedInApi({
+      accounts: () => [buildAccount({ id: testId(101), name: "Nómina" })],
+      categories: () => [buildCategory({ id: testId(201), name: "Servicios" })],
+    }),
     "/movements": () => ({ movements: [], nextCursor: null }),
     "/templates": () => ({ templates }),
     "POST /movements": (_query, body) => {
@@ -55,14 +56,14 @@ const button = (name: string) => screen.findByRole("button", { name });
 const says = (text: string) => waitFor(() => expect(notice()).toContain(text));
 
 test("arriba van todas las que tocan y debajo solo seis más, cada una con su cuenta", async () => {
-  const late = makeTemplate({
+  const late = buildTemplate({
     id: testId(304),
     name: "Agua",
     repeatMonths: 1,
     nextDate: YESTERDAY,
   });
   const others = Array.from({ length: 8 }, (_, i) =>
-    makeTemplate({ id: testId(400 + i), name: `Otra ${i}`, cents: 1_000 }),
+    buildTemplate({ id: testId(400 + i), name: `Otra ${i}`, cents: 1_000 }),
   );
   templates = [...others, PHONE, late];
   stubApi(api);
@@ -79,7 +80,7 @@ test("arriba van todas las que tocan y debajo solo seis más, cada una con su cu
 
 test("buscar encuentra cualquier plantilla y quita los círculos; al borrar, regresan", async () => {
   const others = Array.from({ length: 6 }, (_, i) =>
-    makeTemplate({ id: testId(400 + i), name: `Otra ${i}`, lastUsedAt: 10 }),
+    buildTemplate({ id: testId(400 + i), name: `Otra ${i}`, lastUsedAt: 10 }),
   );
   templates = [...others, COFFEE];
   stubApi(api);
@@ -240,11 +241,11 @@ test("si la API no deja deshacer, dice por qué", async () => {
 test("sin monto, o con una cuenta archivada, abre el teclado en vez de registrar", async () => {
   api["/accounts"] = () => ({
     accounts: [
-      makeAccount(testId(101), "Nómina"),
-      makeAccount(testId(102), "Vieja", { archived: true }),
+      buildAccount({ id: testId(101), name: "Nómina" }),
+      buildAccount({ id: testId(102), name: "Vieja", archived: true }),
     ],
   });
-  templates = [GROCERIES, makeTemplate({ accountId: testId(102) })];
+  templates = [GROCERIES, buildTemplate({ accountId: testId(102) })];
   stubApi(api);
   const router = openApp("/registrar");
   await userEvent.click(await row(/^Despensa/));

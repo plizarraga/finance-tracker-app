@@ -1,24 +1,23 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
-import { makeAccount, makeCategory } from "@/features/movements/test/movement.factory";
-import { makeTemplate } from "@/features/templates/test/template.factory";
+import { buildAccount } from "@/features/accounts/test/account.factory";
+import { buildCategory } from "@/features/categories/test/category.factory";
+import { buildTemplate } from "@/features/templates/test/template.factory";
 import { openApp } from "@/test/open-app";
-import { fail, stubApi } from "@/test/stub-api";
+import { USER, signedInApi } from "@/test/signed-in-api";
+import { fail, type Handler, stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
 import { SAVED_DATA_KEY } from "./saved-data.ts";
 
-vi.mock("virtual:pwa-register/react", () => ({
-  useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),
-}));
+vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
-const API = {
-  "/session": () => ({ user: { name: "Prueba", email: "prueba@example.com" } }) as unknown,
-  "/accounts": () => ({
-    accounts: [makeAccount(testId(101), "Nómina", { balanceCents: 987_654 })],
+const API: Record<string, Handler> = {
+  ...signedInApi({
+    accounts: () => [buildAccount({ id: testId(101), name: "Nómina", balanceCents: 987_654 })],
+    categories: () => [buildCategory({ id: testId(201), name: "Servicios" })],
   }),
-  "/categories": () => ({ categories: [makeCategory(testId(201), "Servicios")] }),
-  "/templates": () => ({ templates: [makeTemplate({ name: "Celular" })] }) as unknown,
+  "/templates": () => ({ templates: [buildTemplate({ name: "Celular" })] }),
 };
 const never = () => new Promise(() => {});
 const saved = () => localStorage.getItem(SAVED_DATA_KEY);
@@ -44,7 +43,7 @@ test("la segunda vez se ve sin esperar a la API", async () => {
 test("en el teléfono no queda ningún saldo ni el correo", async () => {
   await openOnce();
   expect(saved()).not.toContain("987654");
-  expect(saved()).not.toContain("prueba@example.com");
+  expect(saved()).not.toContain(USER.email);
 });
 
 test("si la sesión ya no vale, pide iniciarla y borra lo guardado", async () => {
@@ -106,7 +105,7 @@ test.each([
   const damaged = damage(saved() ?? "");
   expect(damaged).not.toBe(saved());
   localStorage.setItem(SAVED_DATA_KEY, damaged);
-  stubApi({ ...API, "/templates": () => ({ templates: [makeTemplate({ name: "Internet" })] }) });
+  stubApi({ ...API, "/templates": () => ({ templates: [buildTemplate({ name: "Internet" })] }) });
   openApp("/registrar");
   await screen.findByText("Internet");
   expect(screen.queryByText("Celular")).toBeNull();

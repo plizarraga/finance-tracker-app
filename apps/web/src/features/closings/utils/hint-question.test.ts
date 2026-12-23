@@ -1,5 +1,6 @@
 import { expect, test } from "vite-plus/test";
-import { makeAccount, makeMovement } from "@/features/movements/test/movement.factory";
+import { buildAccount } from "@/features/accounts/test/account.factory";
+import { buildMovement } from "@/features/movements/test/movement.factory";
 import { testId } from "@/test/test-id";
 import {
   appearedHint,
@@ -10,16 +11,16 @@ import {
 } from "../test/closing.factory.ts";
 import { hintQuestion, nextHint } from "./hint-question.ts";
 
-const BANK = makeAccount(testId(101), "Nómina");
-const CASH = makeAccount(testId(102), "Efectivo", { kind: "cash" });
+const BANK = buildAccount({ id: testId(101), name: "Nómina" });
+const CASH = buildAccount({ id: testId(102), name: "Efectivo", kind: "cash" });
 const NAMES = new Map([
   [BANK.id, "Nómina"],
   [CASH.id, "Efectivo"],
 ]);
 const TODAY = "2027-01-02";
-const TAXI = makeMovement({ id: testId(1), name: "Taxi", cents: 18_000, date: "2026-12-12" });
+const TAXI = buildMovement({ id: testId(1), name: "Taxi", cents: 18_000, date: "2026-12-12" });
 const TAXI_AGAIN = { ...TAXI, id: testId(2), date: "2026-12-13" };
-const TACOS = makeMovement({
+const TACOS = buildMovement({
   id: testId(3),
   name: "Tacos",
   cents: 15_000,

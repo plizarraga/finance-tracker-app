@@ -1,6 +1,6 @@
 import { vi } from "vite-plus/test";
 
-type Handler = (query: Record<string, string>, body: unknown, id: string) => unknown;
+export type Handler = (query: Record<string, string>, body: unknown, id: string) => unknown;
 
 /**
  * Una API de mentira: por ruta (`"/movements"`) o por método y ruta (`"DELETE /movements/:id"`), lo que

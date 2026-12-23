@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
-import { makeMovement } from "@/features/movements/test/movement.factory";
+import { buildMovement } from "@/features/movements/test/movement.factory";
 import { openApp } from "@/test/open-app";
 import { fail } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
@@ -22,9 +22,7 @@ import {
   tap,
 } from "../../test/closing-page.ts";
 
-vi.mock("virtual:pwa-register/react", () => ({
-  useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),
-}));
+vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
 beforeEach(startClosingDay);
 afterEach(endClosingDay);
@@ -160,7 +158,7 @@ test("lo que rechaza la API queda ligado al campo", async () => {
 
 describe("lo que cuadró y después cambió", () => {
   /** Un gasto en efectivo registrado después de cuadrar. */
-  const COFFEE = makeMovement({ id: testId(4), name: "Café", cents: 5_700, accountId: CASH.id });
+  const COFFEE = buildMovement({ id: testId(4), name: "Café", cents: 5_700, accountId: CASH.id });
   const changedAfter = (date?: string) =>
     closingApi({
       accounts: [CASH],

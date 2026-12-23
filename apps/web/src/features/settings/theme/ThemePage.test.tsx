@@ -3,11 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { loadTheme, unloadTheme } from "@/test/load-theme";
 import { openApp } from "@/test/open-app";
+import { signedInApi } from "@/test/signed-in-api";
 import { stubApi } from "@/test/stub-api";
 
-vi.mock("virtual:pwa-register/react", () => ({
-  useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),
-}));
+vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
 const LIGHT_BAR = "#f0f1f6";
 const DARK_BAR = "#0b0d17";
@@ -84,7 +83,7 @@ describe("al abrir la app, antes de pintar", () => {
 
 describe("en Preferencias", () => {
   beforeEach(() => {
-    stubApi({ "/session": () => ({ user: { name: "Prueba", email: "prueba@example.com" } }) });
+    stubApi({ ...signedInApi() });
     loadTheme();
   });
 

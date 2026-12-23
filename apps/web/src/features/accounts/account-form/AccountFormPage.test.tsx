@@ -2,18 +2,19 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { type Account, createAccountSchema, updateAccountSchema } from "contract";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
-import { makeAccount } from "@/features/movements/test/movement.factory";
+import { buildAccount } from "@/features/accounts/test/account.factory";
 import { openApp } from "@/test/open-app";
+import { signedInApi } from "@/test/signed-in-api";
 import { fail, stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
 
-vi.mock("virtual:pwa-register/react", () => ({
-  useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),
-}));
+vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
 const CATALOG = "/cuentas/ajustes/cuentas-y-categorias";
 const NEW = "/cuentas/ajustes/cuentas/nueva";
-const CARD = makeAccount(testId(1), "Tarjeta", {
+const CARD = buildAccount({
+  id: testId(1),
+  name: "Tarjeta",
   kind: "credit",
   openingCents: -843000,
   openingDate: "2026-01-01",
@@ -33,9 +34,7 @@ beforeEach(() => {
   created = () => ({});
   edited = () => ({});
   requests = stubApi({
-    "/session": () => ({ user: { name: "Prueba", email: "prueba@example.com" } }),
-    "/accounts": () => ({ accounts }),
-    "/categories": () => ({ categories: [] }),
+    ...signedInApi({ accounts: () => accounts }),
     "/movements": () => ({ movements: [], nextCursor: null }),
     "POST /accounts": (_, body) => {
       sent.created.push(createAccountSchema.parse(body));

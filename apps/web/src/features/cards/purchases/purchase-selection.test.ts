@@ -1,9 +1,10 @@
 import { expect, test } from "vite-plus/test";
+import { testId } from "@/test/test-id";
 import { selectionStatus } from "./purchase-selection.ts";
-import { makePurchase } from "../test/card.factory.ts";
+import { buildPurchase } from "../test/card.factory.ts";
 
-const TAXI = makePurchase(1, { cents: 18_000 });
-const LUNCH = makePurchase(2, { cents: 9_050 });
+const TAXI = buildPurchase({ id: testId(1), name: "Compra 1", cents: 18_000 });
+const LUNCH = buildPurchase({ id: testId(2), name: "Compra 2", cents: 9_050 });
 
 test.each([
   ["sin elegir falta toda la diferencia", [], { kind: "missing", cents: 18_000 }],
