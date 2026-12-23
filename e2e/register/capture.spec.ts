@@ -29,8 +29,15 @@ test("registra otro con el teclado físico, lo cambia y lo borra", async ({ page
   // Falta la categoría: guardar la pide. La hoja atrapa el foco y al cerrarse lo devuelve.
   const sheet = page.getByRole("dialog");
   await expect(sheet).toBeVisible();
-  for (let i = 0; i < 30; i++) await page.keyboard.press("Tab");
-  expect(await page.evaluate(() => document.activeElement?.closest("dialog") !== null)).toBe(true);
+  // Al dar la vuelta el foco pasa por el navegador, y ahí es `body`: lo que no toca es la pantalla de atrás.
+  for (let i = 0; i < 30; i++) {
+    await page.keyboard.press("Tab");
+    const isBehind = await page.evaluate(() => {
+      const focused = document.activeElement;
+      return focused !== null && focused !== document.body && !focused.closest("dialog");
+    });
+    expect(isBehind).toBe(false);
+  }
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   await button(page, "Elige la categoría").click();
