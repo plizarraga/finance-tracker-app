@@ -2,6 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { follow, title } from "@/test/actions";
+import { fillStorage } from "@/test/full-storage";
 import { loadTheme, unloadTheme } from "@/test/load-theme";
 import { openApp } from "@/test/open-app";
 import { signedInApi } from "@/test/signed-in-api";
@@ -139,9 +140,7 @@ describe("en Preferencias", () => {
   });
 
   test("si no se puede guardar, al menos se aplica", async () => {
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new DOMException("Lleno", "QuotaExceededError");
-    });
+    fillStorage();
     openApp(THEME_PATH);
 
     await choose("Claro");
