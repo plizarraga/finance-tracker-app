@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+}
+
+:root {
+  color-scheme: light dark;
+  --background: #fcfcfc;
+  --card: #ffffff;
+  --heading: #020520;
+  --foreground: #14141e;
+  --secondary-foreground: #374151;
+  --muted-foreground: #6b7280;
+  --border: #e2e8f0;
+  --primary: #145aff;
+  --primary-soft: #f0f4fe;
+  --selection: #d5dffb;
+  --destructive: #c8322b;
+  /* Barra de pestañas: 60 px que se tocan y el área segura del teléfono, con 24 px como mínimo. */
+  --tab-bar-inset: max(24px, env(safe-area-inset-bottom));
+  --tab-bar: calc(60px + var(--tab-bar-inset));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0b0d17;
+    --card: #161926;
+    --heading: #f5f7ff;
+    --foreground: #e6e8f0;
+    --secondary-foreground: #b6bccb;
+    --muted-foreground: #8e96a8;
+    --border: #262b3b;
+    --primary: #7da2ff;
+    --primary-soft: #161e3a;
+    --selection: #2a3a6b;
+    --destructive: #ff7b72;
+  }
+}
+
+@theme inline {
+  --font-sans: "Inter", system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-heading: var(--heading);
+  --color-foreground: var(--foreground);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-destructive: var(--destructive);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    background: var(--background);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: 100dvh;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 17px;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+    text-wrap: pretty;
+    caret-color: var(--primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: var(--selection);
+  }
+
+  a,
+  button {
+    touch-action: manipulation;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
