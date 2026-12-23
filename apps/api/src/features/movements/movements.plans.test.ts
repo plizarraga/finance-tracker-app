@@ -7,13 +7,76 @@ import { findMovements, sumMovements } from "./movements.repository.ts";
 import { createTemplates } from "../templates/test/templates.ts";
 import { createLedger } from "./test/ledger.ts";
 
-const SCANS_TABLE = /\bSCAN (m|movements|t|templates)\b/;
+const CARD_AND_CLOSING_TABLES = [
+  "credit_limits",
+  "card_statements",
+  "month_closings",
+  "closing_accounts",
+];
+/** Las tablas y los alias con que las consultas las nombran. */
+const SCANS_TABLE = new RegExp(
+  `\\bSCAN (m|u|movements|t|templates|l|mc|ca|c|${CARD_AND_CLOSING_TABLES.join("|")})\\b`,
+);
 
 test("la comprobación reconoce una consulta que recorre toda la tabla", async () => {
-  for (const table of ["movements m", "templates t"]) {
-    const plan = await explain(env.DB, `SELECT SUM(cents) FROM ${table} WHERE note = 'x'`);
+  for (const table of ["movements m", "templates t", "month_closings mc"]) {
+    const plan = await explain(env.DB, `SELECT COUNT(*) FROM ${table} WHERE created_at = 1`);
     expect(plan.join()).toMatch(SCANS_TABLE);
   }
+});
+
+test("ninguna consulta de la tarjeta ni del cierre recorre una tabla completa", async () => {
+  const { db, queries } = recordQueries(env.DB);
+  const client = await signedInClient("ana", db);
+  const my = await createLedger(client);
+  const today = new Date().toISOString().slice(0, 10);
+  const month = "2026-02";
+  await client.call("PATCH", `/accounts/${my.card}`, { statementDay: 15 });
+  const purchase = my.expense({ accountId: my.card, date: "2026-02-10" });
+  const { id } = (await my.create(purchase)).body;
+  queries.clear();
+
+  const card = `/cards/${my.card}`;
+  const statement = `${card}/statements/2026-02-15`;
+  const closing = `/closings/${month}`;
+  const check = (accountId: string, answeredCents: number) =>
+    client.call("PUT", `${closing}/accounts/${accountId}`, { today, answeredCents });
+  const replies = [
+    await client.call("PUT", `${card}/limits/2026-01-01`, { cents: 100_000 }),
+    await client.call("PUT", `${card}/limits/2026-01-02`, { cents: 100_000 }),
+    await client.call("DELETE", `${card}/limits/2026-01-02`),
+    await client.call("PUT", statement, { today, bankCents: 1, dueDate: "2026-02-28" }),
+    await client.call("POST", `${statement}/purchases`, { movementIds: [id], to: "next" }),
+    await client.call("GET", `${card}?today=${today}`),
+    // Primero sin cuadrar, para que busque pistas.
+    await check(my.bank, 1),
+    await check(my.bank, 100_000),
+    await check(my.cash, 20_000),
+    await check(my.card, 69_000),
+    await client.call("POST", `${closing}/close`, { today }),
+    await client.call("GET", closing),
+    await client.call("GET", "/closings"),
+    await client.call("GET", "/accounts"),
+  ];
+  // Los rechazos consultan el porqué.
+  await my.edit(id, { ...purchase, note: "x" });
+  await client.call("PATCH", `/accounts/${my.bank}`, { openingCents: 1 });
+  replies.push(await client.call("POST", `${closing}/reopen`));
+  expect(replies.map(({ status }) => status)).toEqual(replies.map(() => 200));
+
+  for (const table of CARD_AND_CLOSING_TABLES) {
+    expect([...queries].some(([sql]) => sql.includes(table))).toBe(true);
+  }
+  const scans: string[] = [];
+  for (const [sql, values] of queries) {
+    if (!/\b(movements|accounts|month_closings|credit_limits|card_statements)\b/.test(sql))
+      continue;
+    const plan = await explain(env.DB, sql, values);
+    if (plan.some((step) => SCANS_TABLE.test(step) || /\bSCAN (a|accounts)\b/.test(step))) {
+      scans.push(`${sql}\n${plan.join("\n")}`);
+    }
+  }
+  expect(scans).toEqual([]);
 });
 
 test("ninguna consulta recorre la tabla completa de movimientos ni de plantillas", async () => {

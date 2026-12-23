@@ -1,6 +1,8 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import type { Account, AccountChange, NewAccount } from "contract";
 import { idAlreadyUsed } from "../../core/errors/api-error.ts";
+import { statementDayNotCredit } from "../cards/card-errors.ts";
+import { closedMonthRejection } from "../closings/closed-months.ts";
 import { accountNameTaken, accountNotFound, openingDateHasMovements } from "./account-errors.ts";
 import { insertAccount, updateAccountArchived, updateAccount } from "./accounts.repository.ts";
 
@@ -11,8 +13,11 @@ export async function createAccount(
   input: NewAccount,
 ): Promise<{ created: boolean; account: Account }> {
   const { id = crypto.randomUUID(), ...content } = input;
+  if (content.statementDay && content.kind !== "credit") throw statementDayNotCredit();
   const { written, current } = await insertAccount(db, userId, id, content);
-  if (!current) throw accountNameTaken();
+  if (!current) {
+    throw (await closedMonthRejection(db, userId, content.openingDate)) ?? accountNameTaken();
+  }
   const same = Object.entries(content).every(
     ([key, value]) => current[key as keyof Account] === value,
   );
@@ -29,9 +34,17 @@ export async function editAccount(
   const { written, current, openingBlocked } = await updateAccount(db, userId, id, change);
   if (!current) throw accountNotFound();
   if (!written) {
-    throw change.openingDate && openingBlocked
-      ? openingDateHasMovements(current, change.openingDate)
-      : accountNameTaken();
+    if (change.openingDate && openingBlocked) {
+      throw openingDateHasMovements(current, change.openingDate);
+    }
+    if (change.statementDay && (change.kind ?? current.kind) !== "credit") {
+      throw statementDayNotCredit();
+    }
+    const { openingCents = current.openingCents, openingDate = current.openingDate } = change;
+    const opens = openingCents !== current.openingCents || openingDate !== current.openingDate;
+    const closed =
+      opens && (await closedMonthRejection(db, userId, current.openingDate, openingDate));
+    throw closed || accountNameTaken();
   }
   return current;
 }
