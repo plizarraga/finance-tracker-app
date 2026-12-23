@@ -1,0 +1,249 @@
+import { createHash } from "node:crypto";
+import type { ACCOUNT_KINDS, CATEGORY_KINDS, MovementType } from "contract";
+
+/*
+ * Datos inventados y repetibles: el mismo mes siempre sale igual y con los mismos `id`. Por eso volver a
+ * sembrar no duplica, y hacerlo otro día solo agrega lo que faltaba.
+ */
+
+/** Un UUID que siempre es el mismo para la misma clave. */
+function demoId(key: string): string {
+  const hex = createHash("sha256").update(`demo:${key}`).digest("hex");
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    `4${hex.slice(13, 16)}`,
+    `8${hex.slice(17, 20)}`,
+    hex.slice(20, 32),
+  ].join("-");
+}
+
+/** Números al azar entre 0 y 1 que siempre salen en el mismo orden para la misma clave (mulberry32). */
+function randomFrom(key: string): () => number {
+  let state = createHash("sha256").update(key).digest().readUInt32LE(0);
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+  };
+}
+
+const FIRST_YEAR = 2024;
+export const OPENING_DATE = `${FIRST_YEAR}-01-01`;
+
+type DemoAccount = {
+  id: string;
+  name: string;
+  kind: (typeof ACCOUNT_KINDS)[number];
+  openingCents: number;
+  earnsYield: boolean;
+  archived: boolean;
+};
+
+const account = (
+  name: string,
+  kind: DemoAccount["kind"],
+  pesos: number,
+  change: Partial<DemoAccount> = {},
+): DemoAccount => ({
+  id: demoId(`account:${name}`),
+  name,
+  kind,
+  openingCents: pesos * 100,
+  earnsYield: false,
+  archived: false,
+  ...change,
+});
+
+const payroll = account("Nómina", "checking", 42_000);
+const cash = account("Efectivo", "cash", 1_500);
+const vouchers = account("Vales de despensa", "voucher", 800);
+const investment = account("Inversión a plazo", "investment", 1_250_000, { earnsYield: true });
+const card = account("Tarjeta Azul", "credit", -4_200);
+const closed = account("Ahorro anterior", "checking", 18_750, { archived: true });
+
+export const DEMO_ACCOUNTS = [card, payroll, cash, vouchers, investment, closed];
+
+type DemoCategory = {
+  id: string;
+  name: string;
+  kind: (typeof CATEGORY_KINDS)[number];
+  essential: boolean;
+  archived: boolean;
+};
+
+const category = (
+  name: string,
+  change: Partial<Pick<DemoCategory, "kind" | "essential" | "archived">> = {},
+): DemoCategory => {
+  const { kind = "expense", essential = false, archived = false } = change;
+  return { id: demoId(`category:${kind}:${name}`), name, kind, essential, archived };
+};
+
+const groceries = category("Súper", { essential: true });
+const home = category("Casa", { essential: true });
+const services = category("Servicios", { essential: true });
+const transport = category("Transporte", { essential: true });
+const health = category("Salud", { essential: true });
+const restaurants = category("Restaurantes");
+const coffee = category("Café");
+const clothes = category("Ropa");
+const fun = category("Entretenimiento");
+const gifts = category("Regalos y celebraciones familiares");
+const gym = category("Gimnasio", { archived: true });
+const salary = category("Sueldo", { kind: "income" });
+const yields = category("Rendimientos", { kind: "income" });
+const refunds = category("Reembolsos", { kind: "income" });
+
+export const DEMO_CATEGORIES = [
+  groceries,
+  home,
+  services,
+  transport,
+  health,
+  restaurants,
+  coffee,
+  clothes,
+  fun,
+  gifts,
+  gym,
+  salary,
+  yields,
+  refunds,
+];
+
+export type DemoMovement = {
+  id: string;
+  type: MovementType;
+  date: string;
+  cents: number;
+  accountId: string;
+  toAccountId: string | null;
+  categoryId: string | null;
+  name: string;
+  note: string;
+};
+
+/** `[nombre, categoría, mínimo, máximo]`, en pesos. */
+const EXTRAS: [string, DemoCategory, number, number][] = [
+  ["Farmacia", health, 90, 850],
+  ["Consulta dental", health, 700, 1_600],
+  ["Zapatos", clothes, 900, 2_400],
+  ["Cine", fun, 160, 480],
+  ["Regalo de cumpleaños para la abuela y pastel para toda la familia", gifts, 600, 2_100],
+  ["Plomero", home, 450, 1_800],
+  ["Veterinaria", health, 350, 1_900],
+];
+
+/** Todo lo de un mes, incluidos los días que todavía no llegan. */
+function movementsOfMonth(month: string): DemoMovement[] {
+  const random = randomFrom(month);
+  const between = (min: number, max: number) => Math.round((min + random() * (max - min)) * 100);
+  const anyDay = () => 1 + Math.floor(random() * 28);
+  const monthNumber = Number(month.slice(5));
+  const movements: DemoMovement[] = [];
+
+  const add = (
+    type: MovementType,
+    day: number,
+    cents: number,
+    from: DemoAccount,
+    rest: { to?: DemoAccount; category?: DemoCategory; name?: string; note?: string } = {},
+  ) =>
+    movements.push({
+      id: demoId(`movement:${month}:${movements.length}`),
+      type,
+      date: `${month}-${String(day).padStart(2, "0")}`,
+      cents,
+      accountId: from.id,
+      toAccountId: rest.to?.id ?? null,
+      categoryId: rest.category?.id ?? null,
+      name: rest.name ?? "",
+      note: rest.note ?? "",
+    });
+  const spend = (
+    day: number,
+    cents: number,
+    from: DemoAccount,
+    inCategory: DemoCategory,
+    name = "",
+  ) => add("expense", day, cents, from, { category: inCategory, name });
+
+  add("income", 1, 24_350_00, payroll, { category: salary, name: "Quincena" });
+  add("income", 15, 24_350_00, payroll, { category: salary, name: "Quincena" });
+  add("transfer", 1, 2_800_00, payroll, { to: vouchers, name: "Vales del mes" });
+  add("transfer", 2, 3_000_00, payroll, { to: cash, name: "Retiro del cajero" });
+  spend(3, 12_500_00, payroll, home, "Renta");
+  spend(8, 649_00, card, services, "Internet y teléfono");
+  spend(anyDay(), between(700, 1_250), vouchers, groceries, "Súper de la semana");
+  spend(anyDay(), between(700, 1_250), vouchers, groceries, "Súper de la semana");
+  spend(anyDay(), between(350, 1_400), card, groceries, "Mercado");
+  spend(anyDay(), between(55, 240), card, transport, "Taxi");
+  spend(anyDay(), between(55, 240), card, transport, "Taxi al aeropuerto");
+  spend(anyDay(), between(180, 900), card, restaurants, "Comida con el equipo");
+  spend(anyDay(), between(120, 600), cash, restaurants, "Tacos");
+  spend(anyDay(), between(45, 130), cash, coffee);
+  const [name, extra, min, max] = EXTRAS[Math.floor(random() * EXTRAS.length)] ?? EXTRAS[0]!;
+  spend(anyDay(), between(min, max), card, extra, name);
+
+  if (monthNumber % 2 === 0) spend(11, between(380, 920), payroll, services, "Luz");
+  if (month < "2025-04") spend(5, 599_00, card, gym, "Mensualidad");
+  if (monthNumber % 3 === 0) {
+    add("income", 28, between(7_800, 9_400), investment, { category: yields });
+    add("adjustment", 27, between(-60, 60) || 100, cash, { note: "Conteo del efectivo" });
+  }
+  if (monthNumber % 4 === 0) {
+    add("income", 19, between(150, 900), payroll, {
+      category: refunds,
+      name: "Devolución de una compra",
+    });
+  }
+  if (monthNumber === 12) {
+    add("income", 18, 36_500_00, payroll, { category: salary, name: "Aguinaldo" });
+    spend(20, between(2_500, 4_800), card, gifts, "Regalos de Navidad");
+  }
+  if (month === "2024-02") {
+    add("transfer", 9, closed.openingCents, closed, { to: payroll, name: "Cierre de la cuenta" });
+  }
+  if (month === "2025-06") {
+    const down = "Enganche del departamento en preventa, primera de tres aportaciones pactadas";
+    spend(17, 385_000_00, investment, home, down);
+  }
+  return movements;
+}
+
+/** Los meses `YYYY-MM` desde el primero hasta el de `today`. */
+function monthsUntil(today: string): string[] {
+  const months: string[] = [];
+  for (let i = 0; ; i++) {
+    const month = `${FIRST_YEAR + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`;
+    if (month > today.slice(0, 7)) return months;
+    months.push(month);
+  }
+}
+
+/** Los movimientos desde 2024 hasta `today`. Cada mes se paga la tarjeta con lo que se compró el anterior. */
+export function demoMovements(today: string): DemoMovement[] {
+  let owed = -card.openingCents;
+  return monthsUntil(today)
+    .flatMap((month) => {
+      const movements = movementsOfMonth(month);
+      const payment: DemoMovement = {
+        id: demoId(`payment:${month}`),
+        type: "transfer",
+        date: `${month}-20`,
+        cents: owed,
+        accountId: payroll.id,
+        toAccountId: card.id,
+        categoryId: null,
+        name: "Pago de la tarjeta",
+        note: "",
+      };
+      owed = movements
+        .filter((movement) => movement.accountId === card.id)
+        .reduce((sum, movement) => sum + movement.cents, 0);
+      return [...movements, payment];
+    })
+    .filter((movement) => movement.date <= today);
+}

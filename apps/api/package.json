@@ -14,6 +14,7 @@
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:measure": "node scripts/measure-movements.ts",
     "user:create": "node scripts/create-user.ts",
+    "demo:seed": "node scripts/demo-seed.ts",
     "deploy:staging": "node scripts/deploy.ts staging",
     "deploy:production": "node scripts/deploy.ts production"
   },
