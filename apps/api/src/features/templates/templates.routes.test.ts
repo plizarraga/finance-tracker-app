@@ -49,7 +49,9 @@ describe("plantillas", () => {
     const body = { type: "transfer", name: "Ahorro", accountId, toAccountId, pinned: true };
     const res = await templates.create({ ...body, repeatMonths: 12, nextDate: "2028-02-29" });
     expect(res).toMatchObject({ status: 201, body: { ...body, categoryId: null, anchorDay: 29 } });
-    expect((await templates.skip(res.body.id, "2028-02-29")).body.nextDate).toBe("2029-02-28");
+    expect((await templates.skip(res.body.id, "2028-02-29")).body.template.nextDate).toBe(
+      "2029-02-28",
+    );
   });
 
   test("repetir el alta con el mismo id no duplica; con otros datos responde 409", async () => {
@@ -85,6 +87,33 @@ describe("plantillas", () => {
     expect(await edit(FEB, { name: "Otro", repeatMonths: 2 })).toMatchObject({ anchorDay: 31 });
     expect(await edit("2026-02-15")).toMatchObject({ anchorDay: 15 });
     expect(await edit(FEB)).toMatchObject({ anchorDay: 28 });
+  });
+
+  test("el día elegido se puede mandar junto con la fecha, al crear y al editar", async () => {
+    const body = { ...templates.monthly(FEB, { anchorDay: 31 }), id: crypto.randomUUID() };
+    expect(await templates.create(body)).toMatchObject({ status: 201, body: { anchorDay: 31 } });
+    expect((await templates.create(body)).status).toBe(200);
+    const edit = async (change: object) =>
+      (await templates.edit(body.id, templates.monthly(FEB, change))).body.anchorDay;
+    expect(await edit({ anchorDay: 28 })).toBe(28);
+    expect(await edit({ anchorDay: 31 })).toBe(31);
+    expect((await templates.skip(body.id, FEB)).body.template.nextDate).toBe(MAR);
+    expect((await templates.edit(body.id, templates.monthly(FEB, { anchorDay: 27 }))).status).toBe(
+      400,
+    );
+  });
+
+  test("una borrada se restaura con su día elegido y su último uso", async () => {
+    const { id } = await newMonthly();
+    await my.create(templates.use(id, JAN));
+    const { anchorDay, lastUsedAt, ...before } = await templates.get(id);
+    await templates.remove(id);
+    const again = { ...templates.monthly(FEB), id, restore: true, anchorDay, lastUsedAt };
+    expect(await templates.create(again)).toEqual({
+      status: 201,
+      body: { ...before, anchorDay: 31, lastUsedAt },
+    });
+    expect(lastUsedAt).not.toBeNull();
   });
 
   test("borrar dos veces no es error y no toca sus movimientos", async () => {
@@ -145,6 +174,16 @@ describe("archivar", () => {
       expect(await templates.edit(body.id, input)).toMatchObject(failsWith(422, code));
     }
     expect(await templates.list()).toEqual([body]);
+  });
+
+  test("restaurar una borrada vale aunque lo suyo ya esté archivado", async () => {
+    const { body } = await templates.create(templates.template());
+    await my.client.call("POST", `/accounts/${my.bank}/archive`);
+    await my.client.call("POST", `/categories/${my.food}/archive`);
+    await templates.remove(body.id);
+    const again = templates.template({ id: body.id });
+    expect(await templates.create(again)).toMatchObject(failsWith(422, "account_archived"));
+    expect(await templates.create({ ...again, restore: true })).toEqual({ status: 201, body });
   });
 });
 
@@ -332,20 +371,27 @@ describe("saltar", () => {
   test("dos toques no saltan dos", async () => {
     const { id } = await newMonthly();
     const replies = await Promise.all([templates.skip(id, JAN), templates.skip(id, JAN)]);
-    for (const res of replies) expect(res).toMatchObject({ status: 200, body: { nextDate: FEB } });
+    for (const res of replies) {
+      expect(res).toMatchObject({ status: 200, body: { template: { nextDate: FEB } } });
+    }
+    // Solo una de las dos dice que saltó: la otra no tiene nada que deshacer.
+    expect(replies.filter((res) => res.body.skipped)).toHaveLength(1);
     expect(await nextDateOf(id)).toBe(FEB);
     expect((await my.page()).movements).toEqual([]);
   });
 
   test("con varios meses atrasados salta uno a la vez", async () => {
     const { id } = await newMonthly();
-    expect((await templates.skip(id, JAN)).body.nextDate).toBe(FEB);
-    expect((await templates.skip(id, FEB)).body.nextDate).toBe(MAR);
+    expect((await templates.skip(id, JAN)).body.template.nextDate).toBe(FEB);
+    expect((await templates.skip(id, FEB)).body.template.nextDate).toBe(MAR);
   });
 
   test("sin fecha la devuelve como está", async () => {
     const { body } = await templates.create(templates.template());
-    expect(await templates.skip(body.id, JAN)).toEqual({ status: 200, body });
+    expect(await templates.skip(body.id, JAN)).toEqual({
+      status: 200,
+      body: { skipped: false, template: body },
+    });
   });
 });
 

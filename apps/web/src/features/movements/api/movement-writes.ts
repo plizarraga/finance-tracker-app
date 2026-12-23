@@ -59,8 +59,14 @@ export const editMovement = (queryClient: QueryClient, id: string, input: Moveme
 export const deleteMovement = (queryClient: QueryClient, id: string) =>
   thenRefresh(queryClient, send(api.movements[":id"].$delete({ param: { id } })));
 
+/** Lo borrado vuelve como estaba, aunque su cuenta o su categoría ya se hayan archivado. */
+export const restoreMovement = (queryClient: QueryClient, movement: Movement) => {
+  const json = { id: movement.id, restore: true, ...movementContent(movement) };
+  return thenRefresh(queryClient, send(api.movements.$post({ json: json as NewMovement })));
+};
+
 /** Lo que hay que mandar para que vuelva a quedar igual. */
-export function movementContent(movement: Movement): MovementContent {
+function movementContent(movement: Movement): MovementContent {
   const { templateId, templateDueDate } = movement;
   return {
     ...movementInput(movement),

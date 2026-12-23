@@ -18,6 +18,19 @@ export const createTemplate = (queryClient: QueryClient, id: string, input: Temp
     }),
   );
 
+/** Lo borrado vuelve como estaba: con su día de repetición, su último uso y aunque use algo archivado. */
+export const restoreTemplate = (queryClient: QueryClient, template: Template) => {
+  const { id, anchorDay, lastUsedAt } = template;
+  const json = {
+    id,
+    restore: true,
+    ...templateInput(template),
+    ...(anchorDay !== null && { anchorDay }),
+    ...(lastUsedAt !== null && { lastUsedAt }),
+  };
+  return thenRefresh(queryClient, send(api.templates.$post({ json: json as NewTemplate })));
+};
+
 export const deleteTemplate = (queryClient: QueryClient, id: string) =>
   thenRefresh(queryClient, send(api.templates[":id"].$delete({ param: { id } })));
 
@@ -25,6 +38,7 @@ export const deleteTemplate = (queryClient: QueryClient, id: string) =>
 export const changeTemplate = (
   queryClient: QueryClient,
   id: string,
+  /** Sin `anchorDay`, el día en que se repite sale de la fecha. */
   change: (fresh: Template) => Partial<Template>,
 ) =>
   thenRefresh(
@@ -32,12 +46,16 @@ export const changeTemplate = (
     (async () => {
       const templates = await queryClient.fetchQuery({ ...templatesQuery, staleTime: 0 });
       const fresh = templates.find((template) => template.id === id);
-      if (!fresh) throw refuse(404, "Esta plantilla ya no existe.");
-      return putTemplate(id, templateInput({ ...fresh, ...change(fresh) }));
+      if (!fresh) throw changedMeanwhile(404, "Esta plantilla ya no existe.");
+      const { anchorDay, ...changes } = change(fresh);
+      return putTemplate(id, {
+        ...templateInput({ ...fresh, ...changes }),
+        ...(typeof anchorDay === "number" && { anchorDay }),
+      });
     })(),
   );
 
-/** Pasa a la fecha que sigue. Repetirlo no salta dos: manda la fecha que se está saltando. */
+/** Pasa a la fecha que sigue, y dice si lo hizo: si ya no toca la fecha que se manda, no salta otra. */
 export const skipTemplate = (queryClient: QueryClient, id: string, dueDate: string) =>
   thenRefresh(
     queryClient,
@@ -47,16 +65,20 @@ export const skipTemplate = (queryClient: QueryClient, id: string, dueDate: stri
     })(),
   );
 
-/** Regresa la fecha saltada, solo si nadie la movió desde entonces. */
-export const undoSkip = (queryClient: QueryClient, skipped: Template, dueDate: string) =>
-  changeTemplate(queryClient, skipped.id, ({ nextDate }) => {
+/** Regresa `before` a la fecha que tenía, solo si nadie la movió desde que se saltó a `skippedTo`. */
+export const undoSkip = (
+  queryClient: QueryClient,
+  before: Template,
+  skippedTo: Template["nextDate"],
+) =>
+  changeTemplate(queryClient, before.id, ({ nextDate }) => {
     // Un «Deshacer» sin respuesta que sí había llegado: ya está como se quería.
-    if (nextDate !== skipped.nextDate && nextDate !== dueDate) {
-      throw refuse(409, "La plantilla cambió mientras tanto. Revisa su fecha.");
+    if (nextDate !== skippedTo && nextDate !== before.nextDate) {
+      throw changedMeanwhile(409, "La plantilla cambió mientras tanto. Revisa su fecha.");
     }
-    return { nextDate: dueDate };
+    return { nextDate: before.nextDate, anchorDay: before.anchorDay };
   });
 
 /** Un «no» que se decide aquí, con la forma de los de la API. */
-export const refuse = (status: number, message: string) =>
+export const changedMeanwhile = (status: number, message: string) =>
   new ApiError(status, { error: { code: "changed_meanwhile", message } });

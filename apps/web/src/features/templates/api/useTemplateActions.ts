@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Template } from "contract";
+import type { SkippedTemplate, Template } from "contract";
 import { useNavigate } from "react-router";
 import { reserveId } from "@/core/http/create-once";
 import { useActionNotice } from "@/core/notice/ActionNoticeProvider";
@@ -8,11 +8,11 @@ import { categoriesQuery } from "@/features/categories/api/categories.queries";
 import { createMovement, deleteMovement } from "@/features/movements/api/movement-writes";
 import { shortMoney } from "@/shared/utils/money";
 import { capturePath } from "../template-paths.ts";
-import { hasArchived, movementFrom, templateInput } from "../utils/template-content.ts";
+import { hasArchived, movementFrom } from "../utils/template-content.ts";
 import {
   changeTemplate,
-  createTemplate,
   deleteTemplate,
+  restoreTemplate,
   skipTemplate,
   undoSkip,
 } from "./template-writes.ts";
@@ -27,7 +27,7 @@ export function useTemplateActions(today: string) {
 
   return {
     /** La registra con fecha de hoy. Si le falta el monto o usa algo archivado, abre el teclado. */
-    use(template: Template) {
+    register(template: Template) {
       const { name, cents } = template;
       if (cents === null || hasArchived(template, [...accounts, ...categories])) {
         return void navigate(capturePath(template.id));
@@ -36,7 +36,7 @@ export function useTemplateActions(today: string) {
       const content = movementFrom(template, today);
       const id = reserveId(queryClient, content);
       notice.start({
-        key: `use:${template.id}`,
+        key: `register:${template.id}`,
         running: "Guardando…",
         done: `${name}, ${shortMoney(cents)} guardado`,
         failed: `No se guardó ${name}.`,
@@ -45,17 +45,20 @@ export function useTemplateActions(today: string) {
       });
     },
 
-    skip({ id, name }: Template, dueDate: string) {
-      let skipped: Template | undefined;
+    skip(template: Template, dueDate: string) {
+      const { id, name } = template;
+      let answer: SkippedTemplate | undefined;
       notice.start({
         key: `skip:${id}`,
         running: "Saltando…",
         done: `${name}: se saltó esta vez`,
+        // La fecha ya había avanzado, por ejemplo en otro teléfono: deshacer regresaría una ya registrada.
+        unchanged: () => (answer?.skipped === false ? `${name} ya estaba al día` : undefined),
         failed: `No se saltó ${name}.`,
         run: async () => {
-          skipped = await skipTemplate(queryClient, id, dueDate);
+          answer = await skipTemplate(queryClient, id, dueDate);
         },
-        undo: async () => skipped && undoSkip(queryClient, skipped, dueDate),
+        undo: async () => answer && undoSkip(queryClient, template, answer.template.nextDate),
       });
     },
 
@@ -79,7 +82,7 @@ export function useTemplateActions(today: string) {
         done: `Se borró ${name}`,
         failed: `No se borró ${name}.`,
         run: () => deleteTemplate(queryClient, id),
-        undo: () => createTemplate(queryClient, id, templateInput(template)),
+        undo: () => restoreTemplate(queryClient, template),
         showOnNext: true,
       });
     },

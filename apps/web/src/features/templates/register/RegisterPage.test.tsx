@@ -14,7 +14,7 @@ vi.mock("virtual:pwa-register/react", () => ({
 
 const TODAY = localDate(new Date());
 const YESTERDAY = addDays(TODAY, -1);
-const PHONE = makeTemplate({ repeatMonths: 1, nextDate: TODAY, anchorDay: 5 });
+const PHONE = makeTemplate({ repeatMonths: 1, nextDate: TODAY, anchorDay: 31 });
 const COFFEE = makeTemplate({ id: testId(302), name: "Café", cents: 5_750, lastUsedAt: 9 });
 const GROCERIES = makeTemplate({ id: testId(303), name: "Despensa", cents: null, lastUsedAt: 8 });
 
@@ -170,7 +170,7 @@ test("«Saltar esta vez» pasa a la fecha que sigue, y deshacer la regresa", asy
   api["POST /templates/:id/skip"] = (_query, body) => {
     sent.push(body as Record<string, unknown>);
     templates = [{ ...PHONE, nextDate: next }, COFFEE];
-    return templates[0];
+    return { skipped: true, template: templates[0] };
   };
   api["PUT /templates/:id"] = (_query, body) => {
     sent.push(body as Record<string, unknown>);
@@ -191,11 +191,32 @@ test("«Saltar esta vez» pasa a la fecha que sigue, y deshacer la regresa", asy
   expect(sent).toEqual([{ dueDate: TODAY }]);
   await userEvent.click(await button("Deshacer"));
   await waitFor(() => expect(sent).toHaveLength(2));
-  expect(sent[1]).toMatchObject({ name: "Celular", nextDate: TODAY, repeatMonths: 1 });
+  expect(sent[1]).toMatchObject({
+    name: "Celular",
+    nextDate: TODAY,
+    repeatMonths: 1,
+    anchorDay: 31,
+  });
+});
+
+test("si ya se había pasado en otro teléfono, dice que está al día y no ofrece deshacer", async () => {
+  api["POST /templates/:id/skip"] = () => ({
+    skipped: false,
+    template: { ...PHONE, nextDate: addDays(TODAY, 30) },
+  });
+  stubApi(api);
+  openApp("/registrar");
+  await userEvent.click(await button("Opciones de Celular"));
+  await userEvent.click(await button("Saltar esta vez"));
+  await says("Celular ya estaba al día");
+  expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
 });
 
 test("deshacer un salto no pisa una fecha que cambió después", async () => {
-  api["POST /templates/:id/skip"] = () => ({ ...PHONE, nextDate: addDays(TODAY, 30) });
+  api["POST /templates/:id/skip"] = () => ({
+    skipped: true,
+    template: { ...PHONE, nextDate: addDays(TODAY, 30) },
+  });
   const requests = stubApi(api);
   openApp("/registrar");
   await userEvent.click(await button("Opciones de Celular"));

@@ -1,4 +1,4 @@
-import { type Movement, type Template, templateListSchema } from "contract";
+import { type Movement, type SkippedTemplate, type Template, templateListSchema } from "contract";
 import type { Ledger } from "../../movements/test/ledger.ts";
 
 /** Atajos para usar las plantillas de una persona por la API, sobre sus cuentas inventadas. */
@@ -22,7 +22,7 @@ export function createTemplates(my: Ledger) {
     edit: (id: string, body: object) => call<Template>("PUT", `/templates/${id}`, body),
     remove: (id: string) => call("DELETE", `/templates/${id}`),
     skip: (id: string, dueDate: string) =>
-      call<Template>("POST", `/templates/${id}/skip`, { dueDate }),
+      call<SkippedTemplate>("POST", `/templates/${id}/skip`, { dueDate }),
     async list() {
       return templateListSchema.parse((await call("GET", "/templates")).body).templates;
     },

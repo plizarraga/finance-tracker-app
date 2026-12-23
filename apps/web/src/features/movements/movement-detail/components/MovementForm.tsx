@@ -26,11 +26,10 @@ import { activeOptions } from "@/shared/utils/active-options";
 import { fullDate } from "@/shared/utils/dates";
 import { amountText, isAmount } from "@/shared/utils/money";
 import {
-  createMovement,
   deleteMovement,
   editMovement,
-  movementContent,
   movementInput,
+  restoreMovement,
 } from "../../api/movement-writes.ts";
 import { MOVEMENTS_PATH } from "../../movement-paths.ts";
 import { latestAccount } from "../read-only.ts";
@@ -119,7 +118,7 @@ export function MovementForm({ movement, title, accounts, categories }: Props) {
       done: `Se borró ${title}`,
       failed: `No se borró ${title}.`,
       run: () => deleteMovement(queryClient, movement.id),
-      undo: () => createMovement(queryClient, movement.id, movementContent(movement)),
+      undo: () => restoreMovement(queryClient, movement),
       showOnNext: true,
     });
     if (isStarted) goBack();

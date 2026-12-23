@@ -6,6 +6,8 @@ export type ActionTask = {
   key: string;
   running: string;
   done: string;
+  /** Al terminar: si no hubo nada que hacer, qué se dice en vez de `done`. Entonces no se deshace. */
+  unchanged?: () => string | undefined;
   /** Lo primero que se dice si no se pudo: «No se guardó.» */
   failed: string;
   /** Repetirla debe pedir exactamente lo mismo: así reintentar no duplica. */
@@ -16,7 +18,13 @@ export type ActionTask = {
 };
 
 type Phase = "running" | "done" | "failed" | "undoing";
-type Current = { task: ActionTask; phase: Phase; message: string; canRetry: boolean };
+type Current = {
+  task: ActionTask;
+  phase: Phase;
+  message: string;
+  canRetry: boolean;
+  canUndo: boolean;
+};
 export type NoticeState = {
   current: Current | undefined;
   /** Hay una acción a medias o recién terminada: lo que se toca no debe moverse de lugar. */
@@ -65,11 +73,18 @@ export function createActionNotice() {
     clearTimeout(timer);
     const message = isUndo ? "Deshaciendo…" : task.running;
     const phase = isUndo ? "undoing" : "running";
-    set({ current: { task, phase, message, canRetry: false }, isHolding: true });
+    set({ current: { task, phase, message, canRetry: false, canUndo: false }, isHolding: true });
     try {
       await task[kind]();
       const isGone = isUndo || (home !== undefined && home !== here);
-      const done: Current = { task, phase: "done", message: task.done, canRetry: false };
+      const unchanged = task.unchanged?.();
+      const done: Current = {
+        task,
+        phase: "done",
+        message: unchanged ?? task.done,
+        canRetry: false,
+        canUndo: unchanged === undefined,
+      };
       settle(isGone ? undefined : done, task.key, wasRetry);
     } catch (error) {
       failedKind = kind;
@@ -79,7 +94,7 @@ export function createActionNotice() {
       const what = isUndo ? "No se deshizo." : task.failed;
       const hint = error instanceof ApiError ? "" : " Revisa tu internet.";
       const message = canRetry ? what + hint : errorMessage(error);
-      settle({ task, phase: "failed", message, canRetry }, task.key, wasRetry);
+      settle({ task, phase: "failed", message, canRetry, canUndo: false }, task.key, wasRetry);
     }
   }
 
@@ -102,7 +117,7 @@ export function createActionNotice() {
     },
     undo: () => {
       const { current } = state;
-      if (current?.phase === "done" && !settled?.wasRetry) {
+      if (current?.canUndo && !settled?.wasRetry) {
         void perform(current.task, "undo", false);
       }
     },

@@ -21,6 +21,10 @@ export function nextDueDate(dueDate: string, repeatMonths: number, anchorDay: nu
   return next.toISOString().slice(0, 10);
 }
 
+/** `date` puede venir del día elegido `anchorDay`: es ese o, si el mes no lo tiene, el último. */
+export const fallsOnAnchor = (date: string, anchorDay: number): boolean =>
+  nextDueDate(date, 0, anchorDay) === date;
+
 /**
  * Primero lo que toca hoy o está atrasado, de lo más atrasado a lo más nuevo; luego lo fijado, lo usado más
  * recientemente y el nombre. `today` es el día local de la persona: el servidor no lo sabe.

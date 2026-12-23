@@ -20,7 +20,7 @@ export function ActionNoticeBar() {
           <span className="line-clamp-3 min-w-0 py-2 leading-[1.35] font-medium wrap-anywhere">
             {current.message}
           </span>
-          {current.phase === "done" && (
+          {current.canUndo && (
             <button type="button" className={BUTTON} onClick={notice.undo}>
               Deshacer
             </button>

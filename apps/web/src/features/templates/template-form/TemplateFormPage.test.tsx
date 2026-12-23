@@ -259,7 +259,8 @@ describe("al editar", () => {
     expect((await field("Cuenta")).getAttribute("aria-invalid")).toBe("true");
   });
 
-  test("se borra, y «Deshacer» en la lista la crea igual", async () => {
+  test("se borra, y «Deshacer» en la lista la deja igual, con su día y su último uso", async () => {
+    templates = [{ ...MONTHLY, nextDate: "2027-02-28", anchorDay: 31, lastUsedAt: 9 }];
     const router = edit();
     await tap("Borrar plantilla");
     await isBack(router);
@@ -271,7 +272,10 @@ describe("al editar", () => {
       id: MONTHLY.id,
       name: "Celular",
       repeatMonths: 1,
-      nextDate: "2026-12-22",
+      nextDate: "2027-02-28",
+      restore: true,
+      anchorDay: 31,
+      lastUsedAt: 9,
     });
   });
 

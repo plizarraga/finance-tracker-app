@@ -121,7 +121,7 @@ test("la fecha se puede cambiar, sin pasar de lo que acepta la API", async () =>
   expect(sent[0]?.body).toMatchObject({ date: "2026-11-05" });
 });
 
-test("se borra, y «Deshacer» en la lista lo deja igual, con su plantilla", async () => {
+test("se borra, y «Deshacer» en la lista lo deja igual, aunque su cuenta ya esté archivada", async () => {
   const router = await openFirst();
   await tap("Borrar");
   await isBack(router);
@@ -131,6 +131,7 @@ test("se borra, y «Deshacer» en la lista lo deja igual, con su plantilla", asy
   expect(sent[0]).toMatchObject({ method: "DELETE", id: GROCERIES.id });
   expect(sent[1]?.body).toMatchObject({
     id: GROCERIES.id,
+    restore: true,
     date: "2026-11-03",
     templateId: testId(301),
     templateDueDate: "2026-11-01",

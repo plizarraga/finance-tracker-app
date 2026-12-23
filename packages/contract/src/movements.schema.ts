@@ -53,9 +53,13 @@ export const updateMovementSchema = z.discriminatedUnion("type", [
 ]);
 export type MovementInput = z.infer<typeof updateMovementSchema>;
 
-const id = { id: newIdSchema };
+const forCreate = {
+  id: newIdSchema,
+  /** Devuelve uno recién borrado: acepta lo que se archivó mientras tanto. Un alta normal, no. */
+  restore: z.boolean().optional(),
+};
 const fromTemplate = {
-  ...id,
+  ...forCreate,
   /** Si la plantilla ya no existe, el movimiento se guarda sin ella. */
   templateId: idSchema.optional(),
   /** La fecha que tocaba, no la del registro. Cada una se registra una sola vez por plantilla. */
@@ -66,7 +70,7 @@ export const createMovementSchema = z
     expense.extend(fromTemplate),
     income.extend(fromTemplate),
     transfer.extend(fromTemplate),
-    adjustment.extend(id),
+    adjustment.extend(forCreate),
   ])
   .refine((m) => m.type === "adjustment" || !m.templateDueDate || Boolean(m.templateId));
 export type NewMovement = z.infer<typeof createMovementSchema>;

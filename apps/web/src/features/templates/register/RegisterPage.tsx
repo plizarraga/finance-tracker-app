@@ -55,7 +55,7 @@ function Templates() {
               template={template}
               details={[due, placeOf(template)]}
               isDue={due !== undefined}
-              onUse={() => actions.use(template)}
+              onUse={() => actions.register(template)}
               {...(due && { onOptions: () => open(template.id) })}
             />
           );

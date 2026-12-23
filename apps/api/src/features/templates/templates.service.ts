@@ -1,5 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import type { NewTemplate, Template, TemplateInput } from "contract";
+import type { NewTemplate, SkippedTemplate, Template, TemplateInput } from "contract";
 import { idAlreadyUsed } from "../../core/errors/api-error.ts";
 import { changedMeanwhile, sameAccount } from "../movements/movement-errors.ts";
 import { referenceRejection } from "../movements/movement-references.ts";
@@ -15,12 +15,20 @@ import {
 export async function createTemplate(
   db: D1Database,
   userId: string,
-  { id = crypto.randomUUID(), ...input }: NewTemplate,
+  { id = crypto.randomUUID(), restore = false, lastUsedAt, ...input }: NewTemplate,
 ): Promise<{ created: boolean; template: Template }> {
   const content = toContent(input);
-  const { written, current } = await insertTemplate(db, userId, id, content);
-  if (!current) throw (await referenceRejection(db, userId, content)) ?? changedMeanwhile();
-  if (!written && !hasContent(current, content)) throw idAlreadyUsed();
+  const { anchorDay = null } = input;
+  const { written, current } = await insertTemplate(db, userId, id, content, anchorDay, {
+    restore,
+    lastUsedAt: lastUsedAt ?? null,
+  });
+  if (!current) {
+    throw (await referenceRejection(db, userId, content, { restore })) ?? changedMeanwhile();
+  }
+  const isSame =
+    hasContent(current, content) && current.anchorDay === (anchorDay ?? current.anchorDay);
+  if (!written && !isSame) throw idAlreadyUsed();
   return { created: written, template: current };
 }
 
@@ -31,10 +39,16 @@ export async function editTemplate(
   input: TemplateInput,
 ): Promise<Template> {
   const content = toContent(input);
-  const { written, current } = await updateTemplate(db, userId, id, content);
+  const { written, current } = await updateTemplate(
+    db,
+    userId,
+    id,
+    content,
+    input.anchorDay ?? null,
+  );
   if (!current) throw templateNotFound();
   if (!written) {
-    throw (await referenceRejection(db, userId, content, current)) ?? changedMeanwhile();
+    throw (await referenceRejection(db, userId, content, { current })) ?? changedMeanwhile();
   }
   return current;
 }
@@ -45,10 +59,10 @@ export async function skipTemplate(
   userId: string,
   id: string,
   dueDate: string,
-): Promise<Template> {
-  const template = await advanceTemplate(db, userId, id, dueDate);
-  if (!template) throw templateNotFound();
-  return template;
+): Promise<SkippedTemplate> {
+  const { written, current } = await advanceTemplate(db, userId, id, dueDate);
+  if (!current) throw templateNotFound();
+  return { skipped: written, template: current };
 }
 
 /** Pone en `null` las referencias que el tipo no usa. */

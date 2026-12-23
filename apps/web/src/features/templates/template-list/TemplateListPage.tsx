@@ -73,7 +73,7 @@ function Templates({ text }: { text: string }) {
             key={template.id}
             template={template}
             details={[repeatLabel(template), placeOf(template)]}
-            onUse={() => actions.use(template)}
+            onUse={() => actions.register(template)}
             onOptions={() => open(template.id)}
           />
         ))}

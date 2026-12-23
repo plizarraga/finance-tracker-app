@@ -118,6 +118,10 @@ describe("esquemas", () => {
     { repeatMonths: 0, nextDate: "2027-01-22" },
     { repeatMonths: 1, nextDate: "9999-12-31" },
     { anchorDay: 5 },
+    { repeatMonths: 1, nextDate: "2027-02-28", anchorDay: 27 },
+    { repeatMonths: 1, nextDate: "2027-02-27", anchorDay: 31 },
+    { repeatMonths: 1, nextDate: "2027-01-31", anchorDay: 32 },
+    { lastUsedAt: 1 },
     { toAccountId: accountId },
   ])("no acepta %o", (change) => {
     expect(accepts(change)).toBe(false);
@@ -125,6 +129,20 @@ describe("esquemas", () => {
 
   test("la fecha y la repetición van juntas", () => {
     expect(accepts({ repeatMonths: 12, nextDate: "2027-01-22" })).toBe(true);
+  });
+
+  test.each([
+    ["2027-02-28", 28],
+    ["2027-02-28", 31],
+    ["2028-02-29", 30],
+    ["2027-04-30", 31],
+    ["2027-01-05", 5],
+  ])("el %s puede venir del día %i", (nextDate, anchorDay) => {
+    expect(accepts({ repeatMonths: 1, nextDate, anchorDay })).toBe(true);
+  });
+
+  test("el último uso solo viene al restaurar", () => {
+    expect(accepts({ restore: true, lastUsedAt: 1 })).toBe(true);
   });
 
   test("un movimiento acepta plantilla, pero no una fecha sin ella ni en un ajuste", () => {

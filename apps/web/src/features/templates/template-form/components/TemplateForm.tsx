@@ -24,7 +24,7 @@ import { useToday } from "@/shared/hooks/useToday";
 import { activeOptions } from "@/shared/utils/active-options";
 import { fullDate } from "@/shared/utils/dates";
 import { isAmount } from "@/shared/utils/money";
-import { changeTemplate, createTemplate, refuse } from "../../api/template-writes.ts";
+import { changedMeanwhile, changeTemplate, createTemplate } from "../../api/template-writes.ts";
 import { useTemplateActions } from "../../api/useTemplateActions.ts";
 import { TEMPLATES_PATH } from "../../template-paths.ts";
 import { templateInput } from "../../utils/template-content.ts";
@@ -91,7 +91,7 @@ export function TemplateForm({ template, draft, accounts, categories }: Props) {
       if (repeat !== "0" && dirtyFields.nextDate && fresh.nextDate !== dateBefore) {
         setDateBefore(undefined);
         form.resetField("nextDate", { defaultValue: fresh.nextDate ?? "" });
-        throw refuse(
+        throw changedMeanwhile(
           409,
           fresh.nextDate
             ? `La plantilla ya pasó al ${fullDate(fresh.nextDate, today)}. Revisa la fecha y guarda.`
