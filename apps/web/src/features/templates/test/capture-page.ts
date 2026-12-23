@@ -22,8 +22,12 @@ export async function openBlank(options?: TemplateApiOptions) {
 }
 
 /** Abre la captura sin plantilla desde otra pantalla, que ya sabe parte de lo que falta. */
-export async function openBlankFrom(path: string, start: BlankCaptureState["start"]) {
-  const api = templateApi();
+export async function openBlankFrom(
+  path: string,
+  start: BlankCaptureState["start"],
+  options?: TemplateApiOptions,
+) {
+  const api = templateApi(options);
   const router = openApp(path);
   await screen.findByRole("heading", { level: 1 });
   await router.navigate(BLANK_CAPTURE_PATH, { state: { start } satisfies BlankCaptureState });

@@ -55,12 +55,12 @@ for (const { link, labels, proposed } of CASES) {
   }
 }
 
-test("con los nombres más largos la tarjeta no crece y todo cabe", async ({ page }) => {
+test("con los nombres más largos la card no crece y todo cabe", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto("/registrar/otro");
   await expect(page.getByRole("button", { name: /^Cuenta: ./ })).toBeVisible();
   const category = cell(page, "Categoría");
-  // Antes de medir: un monto largo se escribe más chico y sube la tarjeta.
+  // Antes de medir: un monto largo se escribe más chico y sube la card.
   await page.keyboard.type("12345.67");
   await expect(page.getByRole("button", { name: "Elige la categoría" })).toBeVisible();
   const before = await category.boundingBox();

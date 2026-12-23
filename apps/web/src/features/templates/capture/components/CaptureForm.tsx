@@ -57,7 +57,7 @@ const ACCOUNT_QUESTIONS = {
   transfer: "¿De dónde sale?",
 };
 
-/** El monto, la tarjeta con lo demás, el teclado y Guardar. Con plantilla es Capturar; sin ella, un movimiento suelto. */
+/** El monto, la card con lo demás, el teclado y Guardar. Con plantilla es Capturar; sin ella, un movimiento suelto. */
 export function CaptureForm(props: Props) {
   const { template, start, corrected, id, initial, accounts, categories, onSaved } = props;
   const queryClient = useQueryClient();

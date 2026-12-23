@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { buildMovement } from "@/features/movements/test/movement.factory";
-import { alerts, button, sheetOptions, tap, title, typeAmount } from "@/test/actions";
+import { alerts, button, sheetOptions, tap, tapInSheet, title, typeAmount } from "@/test/actions";
 import { field, valueOf } from "@/test/fields";
 import { fail } from "@/test/stub-api";
 import { chooseCategory, openBlank } from "../test/capture-page.ts";
@@ -207,4 +207,21 @@ test.each(REJECTIONS)("después de %s se puede volver a guardar", async (code) =
   await tap("Guardar");
 
   expect(await button("Listo")).toBeTruthy();
+});
+
+test.each([
+  ["account_archived", /^Sale de/],
+  ["same_account", /^A dónde va/],
+])("en una transferencia, el error de %s se lee en su celda", async (code, name) => {
+  const { answerNext } = await openBlank();
+  await tap("Gasto");
+  await tap("Transferencia");
+  await typeAmount("5");
+  await tap("Elige a dónde va");
+  await tapInSheet("¿A dónde va?", "Efectivo");
+  answerNext("record", () => fail(422, "No se puede.", code));
+
+  await tap("Guardar");
+
+  expect(await screen.findByRole("button", { name, description: "No se puede." })).toBeTruthy();
 });

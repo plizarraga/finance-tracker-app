@@ -35,8 +35,8 @@ const asMovement = (body: Body) =>
 
 /** Las plantillas de mentira: guarda lo que se le manda, y se puede caer, tardar o rechazar algo. */
 export function templateApi(options: TemplateApiOptions = {}) {
-  let { templates = [] } = options;
-  const { accounts = ACCOUNTS, categories = CATEGORIES, last = {} } = options;
+  let { templates = [], accounts = ACCOUNTS } = options;
+  const { categories = CATEGORIES, last = {} } = options;
   const { totals = () => ({ totals: [] }) } = options;
   let isDown = false;
   let isOnline = true;
@@ -173,6 +173,10 @@ export function templateApi(options: TemplateApiOptions = {}) {
     /** Las plantillas cambian desde otro lado, como otro teléfono. */
     changeTemplates: (changed: Template[]) => {
       templates = changed;
+    },
+    /** Las cuentas cambian desde otro lado: se archiva una o aparece otra. */
+    changeAccounts: (changed: Account[]) => {
+      accounts = changed;
     },
     /** Desde aquí leer las plantillas falla. */
     goDown: () => {

@@ -24,25 +24,34 @@ export type Field = {
  */
 export function FieldGrid({ fields }: { fields: Field[] }) {
   const id = useId();
-  const errorId = ({ label }: Field) => `${id}-${label}`;
+  const loadingId = `${id}-loading`;
+  // Por su lugar: una etiqueta lleva espacios, que separarían un id en varios.
+  const errorId = (index: number) => `${id}-error-${index}`;
   return (
     <div className="grid w-full gap-2">
       {/* La línea entre celdas es el fondo, que asoma por la separación. */}
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-card bg-border">
-        {fields.map((field) => (
+        {fields.map((field, index) => (
           <FieldCell
             key={field.label}
             field={field}
-            errorId={field.error ? errorId(field) : undefined}
+            describedBy={[field.isLoading && loadingId, field.error && errorId(index)]
+              .filter(Boolean)
+              .join(" ")}
           />
         ))}
       </div>
+      {fields.some(({ isLoading }) => isLoading) && (
+        <p id={loadingId} role="status" className="sr-only">
+          Cargando…
+        </p>
+      )}
       {fields.map(
-        (field) =>
+        (field, index) =>
           field.error && (
             <p
               key={field.label}
-              id={errorId(field)}
+              id={errorId(index)}
               role="alert"
               className="text-center text-sm text-pretty text-destructive"
             >
@@ -54,7 +63,7 @@ export function FieldGrid({ fields }: { fields: Field[] }) {
   );
 }
 
-function FieldCell({ field, errorId }: { field: Field; errorId: string | undefined }) {
+function FieldCell({ field, describedBy }: { field: Field; describedBy: string }) {
   const { label, value, placeholder = "Elegir", isLoading, isMissing, error, onClick } = field;
   return (
     <div className="min-w-0 bg-card p-1 last:odd:col-span-2">
@@ -62,7 +71,7 @@ function FieldCell({ field, errorId }: { field: Field; errorId: string | undefin
         type="button"
         // El valor se corta a la vista, no para el lector de pantalla.
         aria-label={value ? `${label}: ${value}` : label}
-        aria-describedby={errorId}
+        aria-describedby={describedBy || undefined}
         onClick={onClick}
         className={cn(
           "flex h-12 w-full flex-col justify-center rounded-[18px] border border-transparent px-[11px] text-left transition-opacity active:opacity-55",
@@ -84,7 +93,7 @@ function FieldCell({ field, errorId }: { field: Field; errorId: string | undefin
               className={cn(
                 "truncate",
                 value ? "font-medium" : "text-muted-foreground",
-                isMissing && "text-primary",
+                isMissing && (error ? "text-destructive" : "text-primary"),
               )}
             >
               {value || placeholder}
