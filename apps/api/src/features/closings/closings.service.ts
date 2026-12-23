@@ -1,8 +1,11 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import {
+  type Account,
   type AccountCheck,
   type AccountCheckResult,
   type Closing,
+  type ClosingAccount,
+  type ClosingHint,
   isReconciled,
   monthEnd,
 } from "contract";
@@ -48,12 +51,57 @@ export async function checkAccount(
   const checked = closing.accounts.find((a) => a.accountId === accountId);
   if (!checked || !account) throw changedMeanwhile();
   const { differenceCents, pendingIds } = checked;
-  if (!differenceCents) return { account: checked, hints: [] };
-  const found = await findHintMovements(db, userId, month, accountId, differenceCents);
-  const { today } = check;
-  const hints = closingHints({ account, month, today, differenceCents, pendingIds, ...found });
-  return { account: checked, hints };
+  const difference = { month, today: check.today, differenceCents, pendingIds };
+  return { account: checked, hints: await hintsFor(db, userId, account, difference) };
 }
+
+type Difference = Pick<ClosingAccount, "differenceCents" | "pendingIds"> & {
+  month: string;
+  today: string;
+};
+
+async function hintsFor(
+  db: D1Database,
+  userId: string,
+  account: Account,
+  { differenceCents, month, ...difference }: Difference,
+): Promise<ClosingHint[]> {
+  if (!differenceCents) return [];
+  const found = await findHintMovements(db, userId, month, account.id, differenceCents);
+  return closingHints({ account, month, differenceCents, ...difference, ...found });
+}
+
+/** La misma comparación, con los pendientes del mes de `today`, sin guardar la respuesta ni empezar un cierre. */
+export async function compareAccount(
+  db: D1Database,
+  userId: string,
+  accountId: string,
+  { today, answeredCents }: Pick<AccountCheck, "today" | "answeredCents">,
+): Promise<AccountComparison> {
+  const month = today.slice(0, 7);
+  const [closing, account, limitCents] = await Promise.all([
+    findClosing(db, userId, month),
+    findAccount(db, userId, accountId),
+    findCurrentLimit(db, userId, accountId, today),
+  ]);
+  if (!account) throw accountNotFound();
+  if (account.archived) throw archivedNotInClosing(account);
+  if (account.kind === "credit" && limitCents === null) throw creditLimitMissing(account);
+  const current = closing.accounts.find((a) => a.accountId === accountId);
+  if (!current) throw changedMeanwhile();
+  const { expectedCents, pendingIds } = current;
+  const bankCents = account.kind === "credit" ? answeredCents - (limitCents ?? 0) : answeredCents;
+  const differenceCents = bankCents - expectedCents;
+  const hints = await hintsFor(db, userId, account, { month, today, differenceCents, pendingIds });
+  return { account, bankCents, expectedCents, differenceCents, pendingIds, hints };
+}
+
+export type AccountComparison = Pick<ClosingAccount, "expectedCents" | "pendingIds"> & {
+  account: Account;
+  bankCents: number;
+  differenceCents: number;
+  hints: ClosingHint[];
+};
 
 /** La base ya rechazó la respuesta; aquí solo se averigua qué decirle a la persona. */
 async function checkRejection(

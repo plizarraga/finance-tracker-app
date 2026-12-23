@@ -14,6 +14,7 @@ import { cardsRoutes } from "./features/cards/cards.routes.ts";
 import { categoriesRoutes } from "./features/categories/categories.routes.ts";
 import { closingsRoutes } from "./features/closings/closings.routes.ts";
 import { healthRoutes } from "./features/health/health.routes.ts";
+import { mcpRoutes } from "./features/mcp/mcp.routes.ts";
 import { movementsRoutes } from "./features/movements/movements.routes.ts";
 import { templatesRoutes } from "./features/templates/templates.routes.ts";
 
@@ -40,10 +41,14 @@ const api = new Hono<AppEnv>()
   .route("/movements", movementsRoutes)
   .route("/templates", templatesRoutes);
 
+// Fuera de `/api/v1`: aquí entra un programa con su token, no el navegador con la sesión de la persona.
+const mcp = new Hono<AppEnv>().use(noStore).use(limitBody).route("/", mcpRoutes);
+
 const app = new Hono<AppEnv>()
   .use(secureHeaders())
   .route("/health", healthRoutes)
   .route("/api/v1", api)
+  .route("/mcp", mcp)
   .route("/assets", assetsRoutes);
 
 app.notFound(handleNotFound);

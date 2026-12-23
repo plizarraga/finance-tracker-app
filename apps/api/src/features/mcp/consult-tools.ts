@@ -1,0 +1,362 @@
+import {
+  addDays,
+  listMovementsSchema,
+  monthEnd,
+  monthLabel,
+  monthSchema,
+  type MovementFilters,
+  type MovementTotal,
+  MOVEMENT_TYPES,
+  sortTemplates,
+  type Template,
+  TOTAL_GROUPS,
+} from "contract";
+import { z } from "zod";
+import { findAccounts } from "../accounts/accounts.repository.ts";
+import { getCard } from "../cards/cards.service.ts";
+import { findCategories } from "../categories/categories.repository.ts";
+import { findLastClosedMonth } from "../closings/closed-months.ts";
+import { compareAccount } from "../closings/closings.service.ts";
+import { findMovements, sumMovements } from "../movements/movements.repository.ts";
+import { findTemplates } from "../templates/templates.repository.ts";
+import { balanceField, dateField, idField } from "./fields.ts";
+import { viewHint } from "./hint-views.ts";
+import { findCardsToPay, findMonthToClose } from "./pending.ts";
+import { defineTool, type ToolContext } from "./tool.ts";
+import {
+  type Catalog,
+  inWords,
+  nameIn,
+  readCatalog,
+  toPesos,
+  viewMovement,
+  viewTemplate,
+} from "./views.ts";
+
+const counted = (count: number, one: string, many: string) =>
+  `${count} ${count === 1 ? one : many}.`;
+
+const listAccounts = defineTool({
+  name: "list_accounts",
+  title: "Listar cuentas",
+  description:
+    "Las cuentas de la persona con su id, tipo y saldo. Incluye las archivadas, marcadas: en ellas no se registra.",
+  effect: "read",
+  input: z.strictObject({}),
+  run: async ({ db, assistant }) => {
+    const accounts = await findAccounts(db, assistant.userId);
+    return {
+      summary: counted(accounts.length, "cuenta", "cuentas"),
+      accounts: accounts.map(({ id, name, kind, archived, openingDate, balanceCents }) => ({
+        id,
+        name,
+        kind,
+        archived,
+        opening_date: openingDate,
+        balance: toPesos(balanceCents),
+      })),
+    };
+  },
+});
+
+const getBalances = defineTool({
+  name: "get_balances",
+  title: "Ver saldos",
+  description:
+    "El saldo de hoy de cada cuenta no archivada y el total. En una tarjeta, el saldo negativo es lo que se debe; trae también lo que se debe y el crédito disponible.",
+  effect: "read",
+  input: z.strictObject({}),
+  run: async ({ db, assistant, today }) => {
+    const accounts = (await findAccounts(db, assistant.userId)).filter((a) => !a.archived);
+    const totalCents = accounts.reduce((total, { balanceCents }) => total + balanceCents, 0);
+    return {
+      summary: `En total hay ${inWords(totalCents)}, ya restado lo que se debe.`,
+      total: toPesos(totalCents),
+      accounts: await Promise.all(
+        accounts.map(async ({ id, name, kind, balanceCents }) => ({
+          id,
+          name,
+          kind,
+          balance: toPesos(balanceCents),
+          ...(kind === "credit" && (await creditOf({ db, assistant, today }, id))),
+        })),
+      ),
+    };
+  },
+});
+
+/** Sin límite capturado no se sabe cuánto queda disponible. */
+async function creditOf({ db, assistant, today }: ToolContext, accountId: string) {
+  const { owedCents, availableCents } = await getCard(db, assistant.userId, accountId, today);
+  return {
+    owed: toPesos(owedCents),
+    available_credit: availableCents === null ? null : toPesos(availableCents),
+  };
+}
+
+const listCategories = defineTool({
+  name: "list_categories",
+  title: "Listar categorías",
+  description:
+    "Las categorías con su id. `kind` dice si es de gastos o de ingresos. Incluye las archivadas, marcadas: ya no se usan al registrar.",
+  effect: "read",
+  input: z.strictObject({}),
+  run: async ({ db, assistant }) => {
+    const categories = await findCategories(db, assistant.userId);
+    return { summary: counted(categories.length, "categoría", "categorías"), categories };
+  },
+});
+
+const listTemplates = defineTool({
+  name: "list_templates",
+  title: "Listar plantillas",
+  description:
+    "Las plantillas con su id: lo que la persona registra seguido. Una con `next_date` se repite. Una con `amount` nulo pide el monto cada vez.",
+  effect: "read",
+  input: z.strictObject({}),
+  run: async ({ db, assistant, today }) => {
+    const [templates, catalog] = await Promise.all([
+      findTemplates(db, assistant.userId),
+      readCatalog(db, assistant.userId),
+    ]);
+    return {
+      summary: counted(templates.length, "plantilla", "plantillas"),
+      templates: sortTemplates(templates, today).map((t) => viewTemplate(catalog, t)),
+    };
+  },
+});
+
+/** Los mismos filtros para buscar y para sumar. */
+const filterFields = {
+  text: listMovementsSchema.shape.q.describe(
+    "Palabras del nombre, la nota, el tipo, la categoría o la cuenta. Deben aparecer todas.",
+  ),
+  from: dateField.optional().describe("Desde este día «YYYY-MM-DD», incluido."),
+  to: dateField.optional().describe("Hasta este día «YYYY-MM-DD», incluido."),
+  account_id: idField("Una cuenta, como origen o como destino.").optional(),
+  category_id: idField("Una categoría.").optional(),
+  type: z.enum(MOVEMENT_TYPES).optional().describe("Un solo tipo de movimiento."),
+};
+type FilterInput = z.output<z.ZodObject<typeof filterFields>>;
+
+const toFilters = ({ text, account_id, category_id, ...same }: FilterInput): MovementFilters => ({
+  ...same,
+  q: text,
+  accountId: account_id,
+  categoryId: category_id,
+});
+
+const searchMovements = defineTool({
+  name: "search_movements",
+  title: "Buscar movimientos",
+  description:
+    "Busca movimientos por texto, fechas, cuenta, categoría y tipo, del más reciente al más viejo. Para saber cuánto suman usa sum_movements, no los sumes tú. Si `next_cursor` no es nulo, hay más.",
+  effect: "read",
+  input: z.strictObject({
+    ...filterFields,
+    limit: z.int().min(1).max(100).default(25).describe("Cuántos por página."),
+    cursor: listMovementsSchema.shape.cursor.describe("El `next_cursor` de la página anterior."),
+  }),
+  run: async ({ db, assistant }, { limit, cursor, ...filters }) => {
+    const [{ movements, nextCursor }, catalog] = await Promise.all([
+      findMovements(db, assistant.userId, { ...toFilters(filters), limit, cursor }),
+      readCatalog(db, assistant.userId),
+    ]);
+    return {
+      summary: counted(movements.length, "movimiento", "movimientos"),
+      movements: movements.map((movement) => viewMovement(catalog, movement.id, movement)),
+      next_cursor: nextCursor,
+    };
+  },
+});
+
+const sumMovementsTool = defineTool({
+  name: "sum_movements",
+  title: "Sumar movimientos",
+  description:
+    "Suma, cuenta y promedia los movimientos con los mismos filtros de search_movements. Cada tipo va aparte: gastos, ingresos, transferencias y ajustes no se mezclan.",
+  effect: "read",
+  input: z.strictObject({
+    ...filterFields,
+    group_by: z
+      .enum(TOTAL_GROUPS)
+      .default("none")
+      .describe("Separa la suma por mes, por categoría o por cuenta de origen."),
+  }),
+  run: async ({ db, assistant }, { group_by, ...filters }) => {
+    const [totals, catalog] = await Promise.all([
+      sumMovements(db, assistant.userId, { ...toFilters(filters), groupBy: group_by }),
+      readCatalog(db, assistant.userId),
+    ]);
+    const count = totals.reduce((sum, total) => sum + total.count, 0);
+    return {
+      summary: counted(count, "movimiento sumado", "movimientos sumados"),
+      totals: totals.map((total) => ({
+        type: total.type,
+        ...viewGroup[group_by](catalog, total),
+        amount: toPesos(total.cents),
+        count: total.count,
+        average: toPesos(total.averageCents),
+      })),
+    };
+  },
+});
+
+const viewGroup: Record<
+  (typeof TOTAL_GROUPS)[number],
+  (catalog: Catalog, total: MovementTotal) => object
+> = {
+  none: () => ({}),
+  month: (_catalog, { key }) => ({ month: key }),
+  category: ({ categories }, { key }) => ({ category_id: key, category: nameIn(categories, key) }),
+  account: ({ accounts }, { key, toAccountId }) => ({
+    account_id: key,
+    account: nameIn(accounts, key),
+    ...(toAccountId && { to_account_id: toAccountId, to_account: nameIn(accounts, toAccountId) }),
+  }),
+};
+
+const getMonthSummary = defineTool({
+  name: "get_month_summary",
+  title: "Resumen de un mes",
+  description:
+    "Cuánto entró, cuánto se gastó y en qué categorías durante un mes, y si ya se cerró. Las transferencias y los ajustes no cuentan como gasto ni como ingreso.",
+  effect: "read",
+  input: z.strictObject({
+    month: monthSchema.optional().describe("Mes «YYYY-MM». Si falta, el mes en curso."),
+  }),
+  run: async ({ db, assistant, today }, { month = today.slice(0, 7) }) => {
+    const [totals, categories, lastClosed] = await Promise.all([
+      sumMovements(db, assistant.userId, {
+        from: `${month}-01`,
+        to: monthEnd(month),
+        groupBy: "category",
+      }),
+      findCategories(db, assistant.userId),
+      findLastClosedMonth(db, assistant.userId),
+    ]);
+    const ofType = (type: MovementTotal["type"]) =>
+      totals.filter((total) => total.type === type).toSorted((a, b) => b.cents - a.cents);
+    const centsOf = (type: MovementTotal["type"]) =>
+      ofType(type).reduce((sum, { cents }) => sum + cents, 0);
+    const byCategory = (type: MovementTotal["type"]) =>
+      ofType(type).map(({ key, cents, count }) => ({
+        category_id: key,
+        category: nameIn(categories, key),
+        amount: toPesos(cents),
+        count,
+      }));
+    const income = centsOf("income");
+    const expenses = centsOf("expense");
+    return {
+      summary: `${monthLabel(month)}: entraron ${inWords(income)} y se gastaron ${inWords(expenses)}.`,
+      month,
+      closed: lastClosed !== null && month <= lastClosed,
+      income: toPesos(income),
+      expenses: toPesos(expenses),
+      net: toPesos(income - expenses),
+      adjustments: toPesos(centsOf("adjustment")),
+      expenses_by_category: byCategory("expense"),
+      income_by_category: byCategory("income"),
+    };
+  },
+});
+
+/** Con cuántos días de anticipación se avisa de una plantilla. */
+const UPCOMING_DAYS = 7;
+
+const getPending = defineTool({
+  name: "get_pending",
+  title: "Ver pendientes",
+  description: `Lo que la persona tiene por hacer: plantillas que ya tocaban, las de los próximos ${UPCOMING_DAYS} días, tarjetas por pagar y el mes que falta cerrar. Cerrar el mes solo se hace en la app.`,
+  effect: "read",
+  input: z.strictObject({}),
+  run: async ({ db, assistant: { userId }, today }) => {
+    const [templates, catalog] = await Promise.all([
+      findTemplates(db, userId),
+      readCatalog(db, userId),
+    ]);
+    const [cards, monthToClose] = await Promise.all([
+      findCardsToPay(db, userId, catalog.accounts, today),
+      findMonthToClose(db, userId, catalog.accounts, today),
+    ]);
+    const scheduledIn = (from: string, to: string) =>
+      templates
+        .filter((t): t is Template & { nextDate: string } => t.nextDate !== null)
+        .filter(({ nextDate }) => nextDate > from && nextDate <= to)
+        .toSorted((a, b) => a.nextDate.localeCompare(b.nextDate))
+        .map((template) => viewTemplate(catalog, template));
+    const due = scheduledIn("", today);
+    const upcoming = scheduledIn(today, addDays(today, UPCOMING_DAYS));
+    const pending = [
+      due.length > 0 && `${due.length} por registrar`,
+      upcoming.length > 0 && `${upcoming.length} en los próximos ${UPCOMING_DAYS} días`,
+      ...cards.map(
+        ({ account, remainingCents }) =>
+          `${inWords(remainingCents)} por pagar en «${account.name}»`,
+      ),
+      monthToClose && `${monthLabel(monthToClose)} sin cerrar`,
+    ].filter(Boolean);
+    return {
+      summary: pending.length > 0 ? `${pending.join("; ")}.` : "No hay nada pendiente.",
+      due_templates: due,
+      upcoming_templates: upcoming,
+      cards_to_pay: cards.map(({ account, statementDate, remainingCents, dueDate }) => ({
+        account_id: account.id,
+        account: account.name,
+        statement_date: statementDate,
+        amount: toPesos(remainingCents),
+        due_date: dueDate,
+      })),
+      month_to_close: monthToClose,
+    };
+  },
+});
+
+const reconcileAccount = defineTool({
+  name: "reconcile_account",
+  title: "Cuadrar una cuenta",
+  description:
+    "Compara el saldo que la persona ve en su banco con el de la app y da la diferencia con pistas de lo que puede explicarla. No guarda ni corrige nada: las pistas son para que la persona decida.",
+  effect: "read",
+  input: z.strictObject({
+    account_id: idField("La cuenta que se cuadra."),
+    balance: balanceField.describe(
+      "Lo que el banco dice hoy, como texto: «1234.50». En una tarjeta de crédito, el crédito disponible.",
+    ),
+  }),
+  run: async ({ db, assistant: { userId }, today }, { account_id, balance }) => {
+    const [comparison, catalog] = await Promise.all([
+      compareAccount(db, userId, account_id, { today, answeredCents: balance }),
+      readCatalog(db, userId),
+    ]);
+    const { account, bankCents, expectedCents, differenceCents, pendingIds, hints } = comparison;
+    const difference = inWords(Math.abs(differenceCents));
+    return {
+      summary:
+        differenceCents === 0
+          ? `«${account.name}» cuadra.`
+          : `En «${account.name}» el banco tiene ${difference} ${differenceCents > 0 ? "más" : "menos"} que la app.`,
+      matches: differenceCents === 0,
+      /** Como saldos: en crédito, negativo es lo que se debe. */
+      bank_balance: toPesos(bankCents),
+      app_balance: toPesos(expectedCents),
+      difference: toPesos(differenceCents),
+      /** Los que la persona apartó en el cierre porque el banco no los muestra: ya no están en `app_balance`. */
+      excluded_pending_ids: pendingIds,
+      hints: hints.map((hint) => viewHint(catalog, hint)),
+    };
+  },
+});
+
+export const consultTools = [
+  getBalances,
+  searchMovements,
+  sumMovementsTool,
+  getMonthSummary,
+  getPending,
+  listAccounts,
+  listCategories,
+  listTemplates,
+  reconcileAccount,
+];
