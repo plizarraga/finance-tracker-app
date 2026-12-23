@@ -1,0 +1,43 @@
+import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
+
+/** La misma base, y el SQL con los valores de cada sentencia que se prepare en ella, sin repetir. */
+export function recordQueries(db: D1Database) {
+  const queries = new Map<string, unknown[]>();
+  const recording = new Proxy(db, {
+    get(target, key) {
+      if (key !== "prepare") {
+        const value: unknown = Reflect.get(target, key, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      }
+      return (sql: string): D1PreparedStatement => {
+        const statement = target.prepare(sql);
+        queries.set(sql, []);
+        // `bind` devuelve la sentencia original: es la que `batch` sabe leer.
+        return new Proxy(statement, {
+          get(inner, name) {
+            const value: unknown = Reflect.get(inner, name, inner);
+            if (typeof value !== "function") return value;
+            return (...values: unknown[]) => {
+              if (name === "bind") queries.set(sql, values);
+              return value.apply(inner, values);
+            };
+          },
+        });
+      };
+    },
+  });
+  return { db: recording, queries };
+}
+
+/** Los pasos que SQLite piensa dar para una sentencia; no la ejecuta. */
+export async function explain(
+  db: D1Database,
+  sql: string,
+  values: unknown[] = [],
+): Promise<string[]> {
+  const { results } = await db
+    .prepare(`EXPLAIN QUERY PLAN ${sql}`)
+    .bind(...values)
+    .all<{ detail: string }>();
+  return results.map((row) => row.detail);
+}
