@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { localDate } from "contract";
 import { executeFile } from "../../apps/api/scripts/d1.ts";
 import { buildDemoSql } from "../../apps/api/scripts/demo-sql.ts";
+import { buildVapidEnv } from "../../apps/api/scripts/vapid-env.ts";
 import { buildCreateUserSql } from "../../apps/api/scripts/user-sql.ts";
 import { USER } from "./user.ts";
 
@@ -25,7 +26,11 @@ executeFile(target, await buildCreateUserSql(USER));
 executeFile(target, buildDemoSql(localDate(new Date())));
 
 const envFile = join(dir, "env");
-writeFileSync(envFile, "BETTER_AUTH_SECRET=secreto-solo-para-pruebas-0123456789abcdef\n");
+writeFileSync(
+  envFile,
+  // Las llaves de los avisos son nuevas en cada corrida.
+  `BETTER_AUTH_SECRET=secreto-solo-para-pruebas-0123456789abcdef\n${await buildVapidEnv("https://app.example.com")}`,
+);
 const server = spawn(
   "wrangler",
   ["dev", "--port", port, "--inspector-port", "0", "--persist-to", dir, "--env-file", envFile],

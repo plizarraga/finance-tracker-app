@@ -159,11 +159,4 @@ describe("en Preferencias", () => {
     expect(await title("Tema")).toBeTruthy();
     expect(router.state.location.pathname).toBe(THEME_PATH);
   });
-
-  test("Preferencias no ofrece notificaciones, que todavía no existen", async () => {
-    openApp(SETTINGS_PATH);
-
-    expect(await title("Preferencias")).toBeTruthy();
-    expect(screen.queryByText("Notificaciones")).toBeNull();
-  });
 });

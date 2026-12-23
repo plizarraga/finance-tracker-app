@@ -148,7 +148,7 @@ _Avoid_: borrar
 ### Avisos
 
 **Aviso**:
-Un mensaje corto que llega a un dispositivo con la app cerrada. Nunca lleva montos ni notas, y no registra nada.
+Un mensaje corto que llega a un dispositivo con la app cerrada. Nunca lleva montos ni notas, y no registra nada. «Notificaciones» es solo el nombre de la pantalla donde se eligen.
 _Avoid_: notificación, alerta, recordatorio
 
 **Dispositivo**:
