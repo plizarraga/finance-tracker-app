@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { testId } from "../test/movement.factory.ts";
+import { testId } from "@/test/test-id";
 import {
   filtersOf,
   hasQuery,

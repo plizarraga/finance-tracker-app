@@ -4,7 +4,8 @@ import { type Category, localDate, type Movement } from "contract";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { openApp } from "@/test/open-app";
 import { fail, stubApi } from "@/test/stub-api";
-import { makeAccount, makeCategory, makeMovement, testId } from "../test/movement.factory.ts";
+import { testId } from "@/test/test-id";
+import { makeAccount, makeCategory, makeMovement } from "../test/movement.factory.ts";
 
 vi.mock("virtual:pwa-register/react", () => ({
   useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),

@@ -9,6 +9,7 @@ import { FormSkeleton } from "@/shared/components/FormSkeleton";
 import { LoadError } from "@/shared/components/LoadError";
 import { Screen } from "@/shared/components/Screen";
 import { combineQueries } from "@/shared/utils/combine-queries";
+import { activeId } from "@/shared/utils/active-options";
 import { templatesQuery } from "../api/templates.queries.ts";
 import { type NewTemplateState, TEMPLATES_PATH } from "../template-paths.ts";
 import { TemplateForm } from "./components/TemplateForm.tsx";
@@ -63,12 +64,10 @@ function withoutArchived(
   draft: Partial<Template>,
   lists: { accounts: Archivable[]; categories: Archivable[] },
 ): Partial<Template> {
-  const active = (list: Archivable[], id: string | null | undefined) =>
-    list.some((one) => one.id === id && !one.archived) ? (id ?? "") : "";
   return {
     ...draft,
-    accountId: active(lists.accounts, draft.accountId),
-    toAccountId: active(lists.accounts, draft.toAccountId),
-    categoryId: active(lists.categories, draft.categoryId),
+    accountId: activeId(lists.accounts, draft.accountId),
+    toAccountId: activeId(lists.accounts, draft.toAccountId),
+    categoryId: activeId(lists.categories, draft.categoryId),
   };
 }

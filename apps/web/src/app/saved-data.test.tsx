@@ -1,10 +1,11 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
-import { makeAccount, makeCategory, testId } from "@/features/movements/test/movement.factory";
+import { makeAccount, makeCategory } from "@/features/movements/test/movement.factory";
 import { makeTemplate } from "@/features/templates/test/template.factory";
 import { openApp } from "@/test/open-app";
 import { fail, stubApi } from "@/test/stub-api";
+import { testId } from "@/test/test-id";
 import { SAVED_DATA_KEY } from "./saved-data.ts";
 
 vi.mock("virtual:pwa-register/react", () => ({

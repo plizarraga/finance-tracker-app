@@ -1,15 +1,6 @@
 import type { Account, Movement } from "contract";
+import { latestAccount } from "@/features/accounts/latest-account";
 import { fullDate } from "@/shared/utils/dates";
-
-/** La cuenta del movimiento que empieza más tarde: antes de ese día no se puede tocar. */
-export const latestAccount = (
-  accounts: readonly Account[],
-  ids: readonly (string | null)[],
-): Account | undefined =>
-  accounts
-    .filter(({ id }) => ids.includes(id))
-    .toSorted((a, b) => a.openingDate.localeCompare(b.openingDate))
-    .at(-1);
 
 /** Por qué no se puede cambiar, o nada si sí se puede. */
 export function readOnlyReason(

@@ -14,6 +14,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { useActionNotice } from "@/core/notice/ActionNoticeProvider";
+import { latestAccount } from "@/features/accounts/latest-account";
 import { NEW_TEMPLATE_PATH, type NewTemplateState } from "@/features/templates/template-paths";
 import { DateRow } from "@/shared/components/DateRow";
 import { FieldRow } from "@/shared/components/FieldRow";
@@ -33,7 +34,6 @@ import {
 } from "../../api/movement-writes.ts";
 import { CategoryField } from "../../components/CategoryField.tsx";
 import { MOVEMENTS_PATH } from "../../movement-paths.ts";
-import { latestAccount } from "../read-only.ts";
 
 type Values = {
   name: string;

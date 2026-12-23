@@ -2,9 +2,10 @@ import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type Category, createCategorySchema, updateCategorySchema } from "contract";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
-import { makeCategory, testId } from "@/features/movements/test/movement.factory";
+import { makeCategory } from "@/features/movements/test/movement.factory";
 import { openApp } from "@/test/open-app";
 import { fail, stubApi } from "@/test/stub-api";
+import { testId } from "@/test/test-id";
 
 vi.mock("virtual:pwa-register/react", () => ({
   useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),

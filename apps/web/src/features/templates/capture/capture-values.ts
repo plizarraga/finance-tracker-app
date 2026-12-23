@@ -1,6 +1,7 @@
 import type { Category, Template, TemplateType } from "contract";
 import type { AccountName } from "@/features/accounts/api/account-names";
 import { type MovementContent, movementInput } from "@/features/movements/api/movement-writes";
+import { activeId } from "@/shared/utils/active-options";
 import { movementFrom } from "../utils/template-content.ts";
 import { keypadCents, keypadText } from "./keypad.ts";
 
@@ -22,15 +23,13 @@ type Lists = { accounts: AccountName[]; categories: Category[] };
 
 /** Con qué abre. Lo archivado queda vacío: hay que elegir otro. */
 export function initialValues(template: Template | undefined, lists: Lists): CaptureValues {
-  const active = (list: readonly { id: string; archived: boolean }[], id?: string | null) =>
-    list.some((one) => one.id === id && !one.archived) ? (id ?? "") : "";
   return {
     kind: template?.type ?? "expense",
     name: template?.name ?? "",
     amount: keypadText(template?.cents ?? null),
-    accountId: active(lists.accounts, template?.accountId),
-    toAccountId: active(lists.accounts, template?.toAccountId),
-    categoryId: active(lists.categories, template?.categoryId),
+    accountId: activeId(lists.accounts, template?.accountId),
+    toAccountId: activeId(lists.accounts, template?.toAccountId),
+    categoryId: activeId(lists.categories, template?.categoryId),
     date: "",
   };
 }

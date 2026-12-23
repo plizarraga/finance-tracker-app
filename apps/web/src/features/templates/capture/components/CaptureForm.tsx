@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  type Account,
   addDays,
   type Category,
   MOVEMENT_TYPE_LABELS,
@@ -8,7 +7,7 @@ import {
   TEMPLATE_TYPES,
 } from "contract";
 import { ChevronDown, Pencil } from "lucide-react";
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { REGISTER_PATH } from "@/core/config/paths";
@@ -17,6 +16,7 @@ import { reserveAttempt } from "@/core/http/create-once";
 import { useActionNotice } from "@/core/notice/ActionNoticeProvider";
 import type { AccountName } from "@/features/accounts/api/account-names";
 import { accountsQuery } from "@/features/accounts/api/accounts.queries";
+import { latestAccount } from "@/features/accounts/latest-account";
 import {
   createMovement,
   deleteMovement,
@@ -24,6 +24,7 @@ import {
 } from "@/features/movements/api/movement-writes";
 import { CategorySheet } from "@/features/movements/components/CategorySheet";
 import { useProposedAccounts } from "@/features/movements/api/useProposedAccounts";
+import { namesOf } from "@/features/movements/utils/describe-movement";
 import { BackButton } from "@/shared/components/BackButton";
 import { OptionSheet } from "@/shared/components/OptionSheet";
 import { useFormAction } from "@/shared/hooks/useFormAction";
@@ -34,6 +35,7 @@ import { shortDate } from "@/shared/utils/dates";
 import { shortMoney } from "@/shared/utils/money";
 import { type CaptureValues, captureContent, missingChoice } from "../capture-values.ts";
 import { type Key, keypadCents, keypadLabel, pressKey } from "../keypad.ts";
+import { usePhysicalKeyboard } from "../usePhysicalKeyboard.ts";
 import { DateSheet } from "./DateSheet.tsx";
 import { Keypad } from "./Keypad.tsx";
 import { NameSheet } from "./NameSheet.tsx";
@@ -88,7 +90,7 @@ export function CaptureForm({ template, initial, accounts, categories, onSaved }
   const { kind } = values;
   const cents = keypadCents(values.amount);
   const missing = missingChoice(values);
-  const nameOf = (id: string) => [...accounts, ...categories].find((one) => one.id === id)?.name;
+  const names = namesOf(accounts, categories);
 
   /** El `id` es de este formulario; al deshacer se monta otro. */
   const [newId] = useState(() => crypto.randomUUID());
@@ -137,7 +139,7 @@ export function CaptureForm({ template, initial, accounts, categories, onSaved }
     const current = attempt.current;
     if (!request || !current) return;
     const { id, content } = current;
-    const title = content.name || nameOf(values.categoryId) || MOVEMENT_TYPE_LABELS[kind];
+    const title = content.name || names.get(values.categoryId) || MOVEMENT_TYPE_LABELS[kind];
     notice.start({
       key: `capture:${id}`,
       running: "Guardando…",
@@ -161,23 +163,13 @@ export function CaptureForm({ template, initial, accounts, categories, onSaved }
     setIsTyping(true);
   }
 
-  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (event.metaKey || event.ctrlKey || event.altKey || document.querySelector("dialog[open]")) {
-      return;
-    }
-    // La coma de los miles no se teclea aquí: se ignora, y «1,234» queda en $1,234.
-    if (/^[0-9.]$/.test(event.key)) press(event.key as Key);
-    else if (event.key === "Backspace") press("<");
-    // Sobre un botón, Enter es ese botón.
-    else if (event.key === "Enter" && !event.repeat && !isOnControl(event.target)) submit();
-  });
-  useEffect(() => {
-    const listener = (event: KeyboardEvent) => onKeyDown(event);
-    window.addEventListener("keydown", listener);
-    return () => window.removeEventListener("keydown", listener);
-  }, []);
+  usePhysicalKeyboard({ onPress: press, onEnter: submit });
 
-  const opening = useQuery(accountsQuery).data;
+  // Sin los saldos todavía no se sabe desde cuándo aceptan movimientos.
+  const opening = latestAccount(useQuery(accountsQuery).data ?? [], [
+    accountId,
+    values.toAccountId,
+  ]);
   const accountOptions = (excluded?: string) =>
     active.filter(({ id }) => id !== excluded).map(({ id, name }) => ({ value: id, label: name }));
   const archived = template ? archivedNotes(template, values, accounts, categories) : [];
@@ -231,7 +223,7 @@ export function CaptureForm({ template, initial, accounts, categories, onSaved }
               isMissing={cents > 0 && missing === "category"}
               onClick={() => open("category")}
             >
-              {nameOf(values.categoryId) ?? "Categoría"}
+              {names.get(values.categoryId) ?? "Categoría"}
             </Pill>
           )}
           <Pill
@@ -239,14 +231,14 @@ export function CaptureForm({ template, initial, accounts, categories, onSaved }
             isMissing={cents > 0 && missing === "account"}
             onClick={() => open("account")}
           >
-            {nameOf(values.accountId) ?? (kind === "transfer" ? "De dónde sale" : "Cuenta")}
+            {names.get(values.accountId) ?? (kind === "transfer" ? "De dónde sale" : "Cuenta")}
           </Pill>
           {kind === "transfer" && (
             <Pill
               isMissing={cents > 0 && missing === "destination"}
               onClick={() => open("destination")}
             >
-              {values.toAccountId ? `A ${nameOf(values.toAccountId)}` : "A dónde va"}
+              {values.toAccountId ? `A ${names.get(values.toAccountId)}` : "A dónde va"}
             </Pill>
           )}
           <Pill onClick={() => open("date")}>{dateLabel(values.date, today)}</Pill>
@@ -348,7 +340,7 @@ export function CaptureForm({ template, initial, accounts, categories, onSaved }
         <DateSheet
           today={today}
           value={typed.date}
-          min={latestOpening(opening, values)}
+          min={opening?.openingDate}
           onSelect={(date) => setValue("date", date)}
           onClose={close}
         />
@@ -363,9 +355,6 @@ export function CaptureForm({ template, initial, accounts, categories, onSaved }
     </>
   );
 }
-
-const isOnControl = (target: EventTarget | null) =>
-  target instanceof Element && target.closest("button, a, input") !== null;
 
 /** La cifra. Entre más larga, más chica: cabe en un renglón a 320 px. */
 function Figure({ text }: { text: string }) {
@@ -395,17 +384,6 @@ function dateLabel(date: string, today: string): string {
     ? shortDate(date)
     : `${shortDate(date)} ${date.slice(0, 4)}`;
 }
-
-/** Desde cuándo aceptan movimientos las cuentas elegidas. Sin sus saldos todavía no se sabe. */
-const latestOpening = (
-  accounts: Account[] | undefined,
-  { accountId, toAccountId }: CaptureValues,
-): string | undefined =>
-  accounts
-    ?.filter(({ id }) => id === accountId || id === toAccountId)
-    .map(({ openingDate }) => openingDate)
-    .toSorted()
-    .at(-1);
 
 /** Por qué hay algo sin elegir en una plantilla que sí lo tenía. */
 function archivedNotes(

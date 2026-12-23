@@ -1,5 +1,5 @@
 import type { Template } from "contract";
-import { testId } from "@/features/movements/test/movement.factory";
+import { testId } from "@/test/test-id";
 
 export const makeTemplate = (change: Partial<Template> = {}): Template => ({
   id: testId(301),

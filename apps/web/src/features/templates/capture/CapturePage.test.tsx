@@ -6,11 +6,11 @@ import {
   makeAccount,
   makeCategory,
   makeMovement,
-  testId,
 } from "@/features/movements/test/movement.factory";
 import { shortDate } from "@/shared/utils/dates";
 import { openApp } from "@/test/open-app";
 import { fail, stubApi } from "@/test/stub-api";
+import { testId } from "@/test/test-id";
 import { makeTemplate } from "../test/template.factory.ts";
 
 vi.mock("virtual:pwa-register/react", () => ({
@@ -182,7 +182,7 @@ describe("con una plantilla", () => {
     fireEvent.change(date, { target: { value: addDays(TODAY, -4) } });
     fireEvent.change(date, { target: { value: other } });
     await tap("Listo");
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await button(new RegExp(shortDate(other)));
     await tap("Guardar");
     await button("Listo");

@@ -1,5 +1,6 @@
 import { expect, test } from "vite-plus/test";
-import { makeAccount, makeCategory, testId } from "@/features/movements/test/movement.factory";
+import { makeAccount, makeCategory } from "@/features/movements/test/movement.factory";
+import { testId } from "@/test/test-id";
 import { makeTemplate } from "../test/template.factory.ts";
 import { hasArchived, movementFrom, templateInput } from "./template-content.ts";
 

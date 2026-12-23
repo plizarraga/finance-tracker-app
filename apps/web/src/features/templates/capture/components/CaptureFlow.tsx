@@ -5,6 +5,7 @@ import { useNavigate } from "react-router";
 import { REGISTER_PATH } from "@/core/config/paths";
 import type { AccountName } from "@/features/accounts/api/account-names";
 import { deleteMovement } from "@/features/movements/api/movement-writes";
+import { namesOf } from "@/features/movements/utils/describe-movement";
 import { useGoBack } from "@/shared/hooks/useGoBack";
 import { templatesQuery } from "../../api/templates.queries.ts";
 import { NEW_TEMPLATE_PATH, type NewTemplateState } from "../../template-paths.ts";
@@ -35,9 +36,9 @@ export function CaptureFlow({ template, accounts, categories }: Props) {
   }
 
   const { id, content, values } = saved;
-  const nameOf = (id: string) => [...accounts, ...categories].find((one) => one.id === id)?.name;
-  const title = content.name || nameOf(values.categoryId) || "";
-  const account = nameOf(values.accountId) ?? "";
+  const names = namesOf(accounts, categories);
+  const title = content.name || names.get(values.categoryId) || "";
+  const account = names.get(values.accountId) ?? "";
 
   async function undo() {
     await deleteMovement(queryClient, id);
@@ -71,7 +72,7 @@ export function CaptureFlow({ template, accounts, categories }: Props) {
       cents={content.cents}
       summary={
         values.kind === "transfer"
-          ? `De ${account} a ${nameOf(values.toAccountId) ?? ""}`
+          ? `De ${account} a ${names.get(values.toAccountId) ?? ""}`
           : `${title}, ${account}`
       }
       onDone={goBack}

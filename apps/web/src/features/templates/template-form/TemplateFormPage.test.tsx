@@ -2,9 +2,10 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { addDays, localDate, type Template } from "contract";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
-import { makeAccount, makeCategory, testId } from "@/features/movements/test/movement.factory";
+import { makeAccount, makeCategory } from "@/features/movements/test/movement.factory";
 import { openApp } from "@/test/open-app";
 import { fail, stubApi } from "@/test/stub-api";
+import { testId } from "@/test/test-id";
 import { makeTemplate } from "../test/template.factory.ts";
 
 vi.mock("virtual:pwa-register/react", () => ({
