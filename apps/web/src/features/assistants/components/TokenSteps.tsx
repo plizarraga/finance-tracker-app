@@ -34,6 +34,7 @@ export function TokenSteps({ token, fallback, isReplacement = false }: Props) {
     if (await copy(what, text)) setIsSaved(true);
   };
 
+  const Steps = isReplacement ? ReplaceSteps : ConnectSteps;
   return (
     <div className="mt-3 flex flex-1 flex-col">
       <p className="px-2 text-secondary-foreground">
@@ -68,19 +69,7 @@ export function TokenSteps({ token, fallback, isReplacement = false }: Props) {
       <Section title="En Claude">
         <Card>
           <ol className="list-decimal space-y-2 py-4 pl-5 text-secondary-foreground">
-            {isReplacement ? (
-              <li>Abre Configuración, Conectores y edita el que ya tienes con esta dirección.</li>
-            ) : (
-              <>
-                <li>Abre Configuración, Conectores y agrega un conector personalizado.</li>
-                <li>Pega la dirección.</li>
-              </>
-            )}
-            <li>
-              En «Request headers» {isReplacement ? "cambia el valor de" : "agrega"}{" "}
-              <code className="font-mono text-[15px]">Authorization</code>{" "}
-              {isReplacement ? "por este" : "con este valor"}; si te pide una «API key», pega solo
-              el token y elige «Authorization: Bearer».
+            <Steps>
               <Button
                 className="mt-2 mb-1 flex bg-icon"
                 aria-label={
@@ -92,10 +81,7 @@ export function TokenSteps({ token, fallback, isReplacement = false }: Props) {
               >
                 {copied === "header" ? "Copiado" : "Copiar valor"}
               </Button>
-            </li>
-            {isReplacement && (
-              <li>Si no te deja cambiarlo, quita el conector y agrégalo otra vez.</li>
-            )}
+            </Steps>
           </ol>
         </Card>
       </Section>
@@ -117,6 +103,34 @@ export function TokenSteps({ token, fallback, isReplacement = false }: Props) {
     </div>
   );
 }
+
+const AUTHORIZATION = <code className="font-mono text-[15px]">Authorization</code>;
+
+/** `children` es el botón que copia el valor de la cabecera. */
+const ConnectSteps = ({ children }: { children: ReactNode }) => (
+  <>
+    <li>Abre Configuración, Conectores y agrega un conector personalizado.</li>
+    <li>Pega la dirección.</li>
+    <li>
+      En «Request headers» agrega {AUTHORIZATION} con este valor; si te pide una «API key», pega
+      solo el token y elige «Authorization: Bearer».
+      {children}
+    </li>
+  </>
+);
+
+/** Igual, para un asistente que ya está puesto. */
+const ReplaceSteps = ({ children }: { children: ReactNode }) => (
+  <>
+    <li>Abre Configuración, Conectores y edita el que ya tienes con esta dirección.</li>
+    <li>
+      En «Request headers» cambia el valor de {AUTHORIZATION} por este; si te pide una «API key»,
+      pega solo el token y elige «Authorization: Bearer».
+      {children}
+    </li>
+    <li>Si no te deja cambiarlo, quita el conector y agrégalo otra vez.</li>
+  </>
+);
 
 type CopyableProps = {
   label: string;

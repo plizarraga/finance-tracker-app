@@ -119,10 +119,10 @@ test("si se desconectó en otra pestaña lo dice y sale de la lista", async () =
   ]);
 });
 
-test("sin asistentes explica para qué sirven y ofrece conectar uno", async () => {
+test("si nunca hubo asistentes explica para qué sirven y ofrece conectar uno", async () => {
   assistantApi({ assistants: [] });
   openApp(ASSISTANTS_PATH);
-  await screen.findByText("No hay asistentes conectados");
+  await screen.findByText("Aún no hay asistentes");
 
   await follow("Conectar un asistente");
 
@@ -142,9 +142,39 @@ test("los desconectados salen aparte, sin interruptor y con la fecha en que se d
   expect(screen.getAllByRole("switch")).toHaveLength(1);
 });
 
+test("si nunca hubo asistentes no ofrece ver lo que han hecho", async () => {
+  assistantApi({ assistants: [] });
+
+  openApp(ASSISTANTS_PATH);
+
+  expect(await screen.findByText("Aún no hay asistentes")).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Lo que han hecho" })).toBeNull();
+});
+
+test("con asistentes, aunque estén desconectados, ofrece el historial sin consultarlo antes", async () => {
+  const { requests } = assistantApi({ assistants: [{ ...CLAUDE, revokedAt: 1 }] });
+
+  openApp(ASSISTANTS_PATH);
+
+  expect(await screen.findByText("No hay asistentes conectados")).toBeTruthy();
+  expect(await link("Lo que han hecho")).toBeTruthy();
+  expect(requests.filter((path) => path.startsWith("/assistants/changes"))).toEqual([]);
+});
+
+test("si no se pudo saber si hay historial, lo ofrece y se puede conectar uno", async () => {
+  const { answers } = assistantApi({ assistants: [] });
+  answers.changes = offline;
+
+  openApp(ASSISTANTS_PATH);
+
+  expect(await link("Lo que han hecho")).toBeTruthy();
+  expect(await link("Conectar un asistente")).toBeTruthy();
+});
+
 test("aunque ya no quede ninguno, lo que hicieron se puede ver", async () => {
   assistantApi({ assistants: [], changes: [buildAssistantChange()] });
   openApp(ASSISTANTS_PATH);
+  await screen.findByText("No hay asistentes conectados");
 
   await follow("Lo que han hecho");
 

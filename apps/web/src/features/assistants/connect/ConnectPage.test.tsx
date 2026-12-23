@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 import { alerts, button, follow, link, tap, tapInSheet, tapTwice, title } from "@/test/actions";
 import { choose, errorOf, fill, optionsOf, valueOf } from "@/test/fields";
 import { openApp } from "@/test/open-app";
-import { fail, held, offline } from "@/test/stub-api";
+import { fail, held, offline, shortenTimeouts } from "@/test/stub-api";
 import { ASSISTANTS_PATH, CONNECT_PATH } from "../assistant-paths.ts";
 import { assistantApi, NEW_TOKEN, TOKEN } from "../test/assistant-api.ts";
 
@@ -13,6 +13,7 @@ afterEach(() => vi.restoreAllMocks());
 
 const LEAVE = "¿Salir sin copiar el token?";
 const LEAVE_EARLY = "¿Salir antes de ver el token?";
+const OFFLINE = "No hay conexión. Revisa tu internet y vuelve a intentar.";
 
 /** Conecta uno con el nombre propuesto y espera su token. */
 async function connect() {
@@ -384,11 +385,38 @@ test("si también se pierde el token que lo reemplaza, se puede volver a intenta
     return offline();
   };
   await tap("Conectar");
-  await waitFor(() => expect(answers.token).toBeTruthy());
   await screen.findByRole("alert");
   answers.token = token;
 
   await tap("Conectar");
 
   expect(await screen.findByText(NEW_TOKEN)).toBeTruthy();
+});
+
+test("si al recuperarlo la lista no contesta, deja de esperar y se puede reintentar", async () => {
+  const { answers } = await connectLosingTheAnswer();
+  const { list } = answers;
+  shortenTimeouts();
+  answers.list = held().respond;
+  await tap("Conectar");
+  await waitFor(() => expect(alerts()).toEqual([OFFLINE]));
+  vi.restoreAllMocks();
+  answers.list = list;
+
+  await tap("Conectar");
+
+  expect(await screen.findByText(NEW_TOKEN)).toBeTruthy();
+});
+
+test("si se eliminó antes de recuperar su token lo dice, en vez de culpar a la conexión", async () => {
+  const { saved } = await connectLosingTheAnswer();
+  saved.assistants = [];
+
+  await tap("Conectar");
+
+  await waitFor(() =>
+    expect(alerts()).toEqual([
+      "Este asistente se eliminó antes de ver su token. Sal de esta pantalla y conecta otro.",
+    ]),
+  );
 });

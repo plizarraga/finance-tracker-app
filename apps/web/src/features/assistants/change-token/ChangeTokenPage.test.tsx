@@ -1,14 +1,15 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test, vi } from "vite-plus/test";
+import { afterEach, expect, test, vi } from "vite-plus/test";
 import { alerts, button, follow, tap, tapInSheet, title } from "@/test/actions";
 import { choose, valueOf } from "@/test/fields";
 import { openApp } from "@/test/open-app";
-import { fail, held, offline } from "@/test/stub-api";
+import { fail, held, offline, shortenTimeouts } from "@/test/stub-api";
 import { assistantPath, assistantTokenPath } from "../assistant-paths.ts";
 import { assistantApi, CLAUDE, NEW_TOKEN } from "../test/assistant-api.ts";
 
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
+afterEach(() => vi.restoreAllMocks());
 
 const CHANGE = "¿Cambiar el token de «Claude»?";
 const LEAVE = "¿Salir sin copiar el token?";
@@ -124,6 +125,26 @@ test("si la respuesta se perdió, se puede volver a cambiar", async () => {
   expect(await screen.findByText(NEW_TOKEN)).toBeTruthy();
   expect(sent.tokens).toMatchObject([{ tokenVersion: 1 }, { tokenVersion: 2 }]);
   expect(saved.assistants).toMatchObject([{ tokenVersion: 3 }]);
+});
+
+test("con la red colgada deja de esperar, lo dice y se puede volver a cambiar", async () => {
+  const { answers } = assistantApi();
+  const { list, token } = answers;
+  openApp(assistantTokenPath(CLAUDE.id));
+  await valueOf("Caducidad");
+  shortenTimeouts();
+  answers.token = held().respond;
+  answers.list = held().respond;
+  await changeToken();
+  await waitFor(() =>
+    expect(alerts()).toEqual(["No hay conexión. Revisa tu internet y vuelve a intentar."]),
+  );
+  vi.restoreAllMocks();
+  Object.assign(answers, { list, token });
+
+  await changeToken();
+
+  expect(await screen.findByText(NEW_TOKEN)).toBeTruthy();
 });
 
 test("si se cambió en otra pestaña lo dice, y al repetir reemplaza el más nuevo", async () => {

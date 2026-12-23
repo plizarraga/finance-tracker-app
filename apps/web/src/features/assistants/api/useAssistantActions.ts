@@ -5,6 +5,16 @@ import { thenRefresh } from "@/features/movements/api/movement-writes";
 import { assistantsQuery } from "./assistants.queries.ts";
 import { inPlainWords } from "./plain-errors.ts";
 
+/** El formulario no puede reintentar: su `id` ya no se vuelve a usar. */
+const deletedMeanwhile = () =>
+  new ApiError(404, {
+    error: {
+      code: "assistant_not_found",
+      message:
+        "Este asistente se eliminó antes de ver su token. Sal de esta pantalla y conecta otro.",
+    },
+  });
+
 /** Lo que cambia a un asistente o a lo que hizo. */
 export function useAssistantActions() {
   const queryClient = useQueryClient();
@@ -54,7 +64,7 @@ export function useAssistantActions() {
   async function reconnect(id: string, name: string, expiresInDays: TokenTerm) {
     const list = await queryClient.fetchQuery({ ...assistantsQuery, staleTime: 0 });
     const lost = list.find((one) => one.id === id);
-    if (!lost) return undefined;
+    if (!lost) throw deletedMeanwhile();
     if (lost.name !== name) await edit(id, { name });
     return changeToken(lost, expiresInDays);
   }
@@ -64,18 +74,14 @@ export function useAssistantActions() {
     connect: async (id: string, name: string, expiresInDays: TokenTerm): Promise<string> => {
       const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
       const json = { id, name, timeZone, expiresInDays };
-      let failure: unknown;
       try {
         const { token } = await (await change(send(api.assistants.$post({ json })))).json();
         if (token) return token;
       } catch (error) {
         // El intento anterior llevaba otro nombre u otro plazo.
         if (!(error instanceof ApiError) || error.code !== "id_already_used") throw error;
-        failure = error;
       }
-      const token = await reconnect(id, name, expiresInDays);
-      if (token) return token;
-      throw failure;
+      return reconnect(id, name, expiresInDays);
     },
     changeToken,
     rename: (id: string, name: string) => edit(id, { name }),
