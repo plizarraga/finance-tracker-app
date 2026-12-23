@@ -1,5 +1,14 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { type Account, type Category, type Movement, normalizeText, type Template } from "contract";
+import {
+  type Account,
+  type Category,
+  type CreditLimit,
+  monthLabel,
+  type Movement,
+  normalizeText,
+  type Template,
+} from "contract";
+import { findLastClosedMonth } from "../../src/features/closings/closed-months.ts";
 import { ownSearchText, searchSql } from "../../src/features/movements/movement-search.ts";
 import { isStableId } from "./ids.ts";
 
@@ -20,6 +29,7 @@ export type ImportMovement = Pick<
 /** Lo que debe quedar en la base, ya validado. */
 export type ImportData = {
   accounts: Omit<Account, "balanceCents">[];
+  limits: (CreditLimit & { accountId: string })[];
   categories: Category[];
   templates: Template[];
   movements: ImportMovement[];
@@ -42,13 +52,22 @@ export async function findOnlyUser(db: D1Database): Promise<string> {
 
 /**
  * Deja lo importado exactamente como `data`, en un solo `batch`: repetirla no cambia nada y lo registrado
- * en la app no se toca. Se detiene antes de escribir si pisaría algo hecho en la app.
+ * en la app no se toca, tampoco los límites, el día de corte ni el corte en que entró una compra. Se detiene
+ * antes de escribir si pisaría algo hecho en la app o si hay un mes cerrado.
  */
 export async function importData(db: D1Database, userId: string, data: ImportData): Promise<void> {
   const conflicts = await findConflicts(db, userId, data);
   if (conflicts.length > 0) {
     throw new Error(`No se escribió nada:\n${conflicts.map((c) => `- ${c}`).join("\n")}`);
   }
+
+  const moved = await db
+    .prepare(
+      `SELECT id, date, account_id AS accountId, statement_date AS statementDate FROM movements
+       WHERE user_id = ?1 AND source = 'import' AND statement_date IS NOT NULL`,
+    )
+    .bind(userId)
+    .all<object>();
 
   const now = Date.now();
   const insert = (sql: string, rows: object[]) =>
@@ -81,19 +100,51 @@ export async function importData(db: D1Database, userId: string, data: ImportDat
           ),
         ];
 
+  const limits =
+    data.limits.length === 0
+      ? []
+      : [
+          insert(
+            `INSERT INTO credit_limits (user_id, account_id, from_date, cents, created_at, updated_at)
+       SELECT ?1, ${fields("accountId", "fromDate", "cents")}, ?3, ?3
+       FROM json_each(?2) AS j WHERE true
+       ON CONFLICT DO NOTHING`,
+            data.limits,
+          ),
+        ];
+
+  // Lo importado se borra y se vuelve a meter: cada compra regresa al corte que se le puso en la app, salvo
+  // que ahora traiga otra fecha u otra cuenta.
+  const statementDates =
+    moved.results.length === 0
+      ? []
+      : [
+          db
+            .prepare(
+              `UPDATE movements AS m SET statement_date = ${field("statementDate")}
+               FROM json_each(?2) AS j
+               WHERE m.user_id = ?1 AND m.id = ${field("id")} AND m.date = ${field("date")}
+                 AND m.account_id = ${field("accountId")}`,
+            )
+            .bind(userId, JSON.stringify(moved.results)),
+        ];
+
   await db.batch([
     insert(
       `INSERT INTO accounts (user_id, id, name, name_search, kind, opening_cents, opening_date,
-         earns_yield, sort_order, archived_at, created_at, updated_at)
+         earns_yield, sort_order, statement_day, archived_at, created_at, updated_at)
        SELECT ?1, ${fields("id", "name", "nameSearch", "kind", "openingCents", "openingDate")},
-         ${fields("earnsYield", "sortOrder")}, CASE ${field("archived")} WHEN 1 THEN ?3 END, ?3, ?3
+         ${fields("earnsYield", "sortOrder", "statementDay")}, CASE ${field("archived")} WHEN 1 THEN ?3 END, ?3, ?3
        FROM json_each(?2) AS j WHERE true
        ON CONFLICT (user_id, id) DO UPDATE SET kind = excluded.kind,
          opening_cents = excluded.opening_cents, opening_date = excluded.opening_date,
          earns_yield = excluded.earns_yield, sort_order = excluded.sort_order,
+         statement_day = CASE WHEN excluded.kind = 'credit'
+           THEN COALESCE(accounts.statement_day, excluded.statement_day) END,
          archived_at = ${archivedAt("accounts")}`,
       data.accounts.map(searchable),
     ),
+    ...limits,
     insert(
       `INSERT INTO categories (user_id, id, name, name_search, kind, essential, archived_at,
          created_at, updated_at)
@@ -129,6 +180,7 @@ export async function importData(db: D1Database, userId: string, data: ImportDat
         )
         .bind(userId, JSON.stringify(movements.map((m) => ({ ...m, text: ownSearchText(m) })))),
     ),
+    ...statementDates,
     ...templates,
   ]);
 }
@@ -158,8 +210,14 @@ async function findConflicts(db: D1Database, userId: string, data: ImportData): 
       .bind(userId),
   ]);
 
-  const conflicts = ((movements?.results ?? []) as Edited[]).map(
-    ({ name, date }) => `El movimiento importado «${name}» del ${date} se editó en la app.`,
+  const closed = await findLastClosedMonth(db, userId);
+  const conflicts = closed
+    ? [`${monthLabel(closed)} está cerrado. Reábrelo antes de importar.`]
+    : [];
+  conflicts.push(
+    ...((movements?.results ?? []) as Edited[]).map(
+      ({ name, date }) => `El movimiento importado «${name}» del ${date} se editó en la app.`,
+    ),
   );
   const compare = (what: string, rows: Named[], ids: Set<string>, names: Set<string>) => {
     for (const { id, name, nameSearch, edited } of rows) {
