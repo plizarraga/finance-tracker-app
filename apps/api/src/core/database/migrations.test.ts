@@ -40,6 +40,7 @@ test.each([
   ["cards_and_closings", { statement_date: null, assistant_id: null }],
   ["assistants", { assistant_id: null }],
   ["notifications", {}],
+  ["assistant_token_lifecycle", {}],
 ])(
   "la migración %s se aplica sobre una base con datos y no los cambia",
   async (name, newColumns) => {
@@ -52,3 +53,18 @@ test.each([
     expect(await rowsOf("accounts")).toEqual(accounts.map((a) => ({ ...a, statement_day: null })));
   },
 );
+
+test("los asistentes que ya existían conservan su token y se quedan sin fecha de caducidad", async () => {
+  await prepareBefore("assistant_token_lifecycle");
+  await env.DB.prepare(
+    `INSERT INTO assistants (user_id, id, name, token_hash, can_record, time_zone, created_at, updated_at)
+     VALUES ('u', 's', 'Claude', 'huella', 1, 'America/Hermosillo', 0, 0)`,
+  ).run();
+  const [before] = await rowsOf("assistants");
+
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+
+  expect(await rowsOf("assistants")).toEqual([
+    { ...before, token_version: 1, expires_in_days: null, expires_at: null, deleted_at: null },
+  ]);
+});

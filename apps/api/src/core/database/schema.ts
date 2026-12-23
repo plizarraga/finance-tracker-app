@@ -409,6 +409,13 @@ export const assistants = sqliteTable(
     timeZone: text("time_zone").notNull(),
     lastUsedAt: integer("last_used_at", { mode: "timestamp_ms" }),
     revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
+    /** Sube con cada token nuevo: un cambio dice cuál reemplaza, y de dos a la vez solo entra uno. */
+    tokenVersion: integer("token_version").notNull().default(1),
+    /** El plazo elegido y el instante en que vence, contado desde el último token. `null` es «Nunca». */
+    expiresInDays: integer("expires_in_days"),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }),
+    /** Fuera de la lista para siempre. La fila se queda, porque su historial la nombra. */
+    deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
     ...timestamps,
   },
   (t) => [

@@ -1,4 +1,5 @@
 import {
+  changeTokenSchema,
   createAssistantSchema,
   idSchema,
   listAssistantChangesSchema,
@@ -11,7 +12,13 @@ import type { SessionEnv } from "../auth/middleware/require-session.middleware.t
 import { findChanges } from "./assistant-changes.repository.ts";
 import { undoChange } from "./assistant-records.service.ts";
 import { findAssistants } from "./assistants.repository.ts";
-import { createAssistant, editAssistant, revokeAssistant } from "./assistants.service.ts";
+import {
+  changeToken,
+  createAssistant,
+  editAssistant,
+  removeAssistant,
+  revokeAssistant,
+} from "./assistants.service.ts";
 
 const validateChange = validate("param", z.object({ id: idSchema, changeId: idSchema }), 404);
 
@@ -31,6 +38,15 @@ export const assistantsRoutes = new Hono<SessionEnv>()
   .patch("/:id", validateId, validate("json", updateAssistantSchema), async (c) =>
     c.json(
       await editAssistant(c.env.DB, c.var.user.id, c.req.valid("param").id, c.req.valid("json")),
+    ),
+  )
+  .delete("/:id", validateId, async (c) => {
+    await removeAssistant(c.env.DB, c.var.user.id, c.req.valid("param").id);
+    return c.body(null, 204);
+  })
+  .post("/:id/token", validateId, validate("json", changeTokenSchema), async (c) =>
+    c.json(
+      await changeToken(c.env.DB, c.var.user.id, c.req.valid("param").id, c.req.valid("json")),
     ),
   )
   .post("/:id/revoke", validateId, async (c) =>
