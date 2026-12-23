@@ -23,7 +23,7 @@ export function StatementCapturePage() {
   return (
     <CardTask>
       {(view) =>
-        view.statement && !view.isClosed ? (
+        view.statement ? (
           <CaptureStatement view={view} statement={view.statement} />
         ) : (
           <Navigate to={cardPath(view.account.id)} replace />

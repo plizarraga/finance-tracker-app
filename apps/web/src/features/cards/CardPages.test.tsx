@@ -4,7 +4,6 @@ import {
   addDays,
   type Card,
   type CardStatement,
-  type Closing,
   captureStatementSchema,
   createMovementSchema,
   type Movement,
@@ -34,6 +33,7 @@ const PAGE = `/cuentas/tarjetas/${CARD}`;
 const TAXI = makePurchase(1, { name: "Taxi", cents: 18_000, date: "2026-12-12" });
 const LUNCH = makePurchase(2, { name: "Comida corrida", cents: 9_050 });
 const LESS = makeStatement({
+  remainingCents: 433_900,
   captured: makeCaptured(433_900, {
     differenceCents: -18_000,
     candidates: [LUNCH, TAXI],
@@ -47,11 +47,14 @@ const BALANCED = makeStatement({
 });
 
 let card: Card;
-let closings: Pick<Closing, "month" | "closedAt">[];
 let transfers: Movement[];
 let sent: { route: string; body: unknown }[];
 let isDown: boolean;
 let requests: string[];
+/** Lo que se espera antes de responder la tarjeta, o un alta. */
+let beforeCard: () => Promise<void> | undefined;
+let beforeMovement: () => Promise<void> | undefined;
+let cardAnswers: number;
 /** Lo que responde capturar o mover, además de quedar como el corte de la tarjeta. */
 let after: CardStatement;
 let failNext: Response | "offline" | undefined;
@@ -67,8 +70,10 @@ function write(route: string, body: unknown, response: () => unknown) {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T12:00:00`) });
   card = makeCard();
-  closings = [];
   isDown = false;
+  beforeCard = () => undefined;
+  beforeMovement = () => undefined;
+  cardAnswers = 0;
   transfers = [];
   sent = [];
   after = BALANCED;
@@ -87,21 +92,26 @@ beforeEach(() => {
       ],
     }),
     "/categories": () => ({ categories: [makeCategory(testId(201), "Comida")] }),
-    "/closings": () => ({ closings }),
     "/movements": ({ type }) => ({
       movements: type === "transfer" ? transfers : [],
       nextCursor: null,
     }),
     "/movements/totals": () => ({ totals: [] }),
-    "/cards/:id": () => (isDown ? fail() : card),
+    "/cards/:id": async () => {
+      await beforeCard();
+      cardAnswers += 1;
+      return isDown ? fail() : card;
+    },
     [`PUT /cards/:id/statements/2026-12-12`]: (_, body) =>
       write("capture", captureStatementSchema.parse(body), saveStatement),
     "POST /cards/:id/statements/2026-12-12/purchases": (_, body) =>
       write("move", movePurchasesSchema.parse(body), saveStatement),
     [`PUT /cards/:id/limits/${TODAY}`]: (_, body) =>
       write("limit", setCreditLimitSchema.parse(body), () => ({ limits: [] })),
-    "POST /movements": (_, body) =>
-      write("movement", createMovementSchema.parse(body), () => ({ movement: body })),
+    "POST /movements": async (_, body) => {
+      await beforeMovement();
+      return write("movement", createMovementSchema.parse(body), () => ({ movement: body }));
+    },
     "DELETE /movements/:id": (_, __, id) => write("delete", id, () => undefined),
   });
 });
@@ -114,6 +124,11 @@ const follow = async (name: string | RegExp) => userEvent.click(await link(name)
 const title = (name: string) => screen.findByRole("heading", { level: 1, name });
 const type = async (keys: string) => {
   for (const key of keys) await tap(key);
+};
+/** El error se lee al llegar a su campo, y una sola vez en la pantalla. */
+const fieldError = async (name: RegExp, message: string) => {
+  await screen.findByRole("button", { name, description: message });
+  expect(screen.getAllByRole("alert").map(({ textContent }) => textContent)).toEqual([message]);
 };
 const bodies = (route: string) => sent.filter((one) => one.route === route).map(({ body }) => body);
 
@@ -179,15 +194,21 @@ describe("la tarjeta", () => {
     expect(screen.queryByRole("link", { name: "Ya la pagué" })).toBeNull();
   });
 
-  test("con el mes cerrado se ve pero no se cambia, y dice por qué; pagarla sí se puede", async () => {
-    closings = [{ month: "2026-12", closedAt: 1 }];
-    card = makeCard({ currentStatement: { ...BALANCED, movedPurchases: [TAXI] } });
+  test("si el primer corte todavía no llega, dice cuándo es y no hay qué comparar", async () => {
+    card = makeCard({ currentStatement: null });
     openApp(PAGE);
-    await screen.findByText("Diciembre ya está cerrado: este corte ya no se cambia.");
-    expect(screen.getByText("Taxi")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Regresar/ })).toBeNull();
-    expect(screen.queryByRole("link", { name: /Lo que pide el banco/ })).toBeNull();
-    await link("Ya la pagué");
+    await screen.findByText("Es lo que debes hoy. El primer corte es el 12 de enero de 2027.");
+    expect(screen.queryByRole("link", { name: /Comparar/ })).toBeNull();
+  });
+
+  test.each([
+    ["de menos", { askedCents: 30_000, captured: makeCaptured(0, { differenceCents: -30_000 }) }],
+    ["a favor", { askedCents: 0, captured: makeCaptured(-5_000, { differenceCents: -5_000 }) }],
+  ])("en $0 y sin pagos no dice que ya se pagó, aunque pida %s", async (_, change) => {
+    card = makeCard({ currentStatement: makeStatement({ remainingCents: 0, ...change }) });
+    openApp(PAGE);
+    await screen.findByText("No hay nada que pagar del corte del 12 de diciembre");
+    expect(screen.queryByText(/^Ya pagaste/)).toBeNull();
   });
 
   test("una compra pasada se regresa a su corte, y se puede deshacer", async () => {
@@ -282,14 +303,41 @@ describe("comparar con el banco", () => {
     expect((await screen.findByLabelText("Monto")).textContent).toBe("$4,339");
   });
 
-  test("con saldo a favor en el corte, el monto se guarda a favor", async () => {
+  test("un corte a favor no se da por hecho: se marca, y el signo se ve junto al monto", async () => {
     card = makeCard({ currentStatement: makeStatement({ askedCents: -5_000, remainingCents: 0 }) });
     await open();
-    expect((await button("Es saldo a mi favor")).getAttribute("aria-pressed")).toBe("true");
+    const toggle = await button("Es saldo a mi favor");
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
     await type("50");
+    expect(screen.getByLabelText("Monto").textContent).toBe("$50");
+    await tap("Es saldo a mi favor");
+    expect(screen.getByLabelText("Monto").textContent).toBe("−$50");
     await tap("Guardar");
     await waitFor(() => expect(bodies("capture")).toHaveLength(1));
     expect(bodies("capture")).toEqual([expect.objectContaining({ bankCents: -5_000 })]);
+  });
+
+  test.each([
+    ["a favor", -5_000, "true", "−$50"],
+    ["por pagar", 5_000, "false", "$50"],
+  ])("al corregir uno guardado %s abre como quedó", async (_, bankCents, pressed, amount) => {
+    card = makeCard({
+      currentStatement: makeStatement({ askedCents: -5_000, captured: makeCaptured(bankCents) }),
+    });
+    openApp(PAGE);
+    await follow(/Lo que pide el banco/);
+    expect((await button("Es saldo a mi favor")).getAttribute("aria-pressed")).toBe(pressed);
+    expect(screen.getByLabelText("Monto").textContent).toBe(amount);
+  });
+
+  test("si la fecha límite no se acepta, el error sale junto a ella", async () => {
+    await open();
+    await type("4339");
+    failNext = fail(422, "Es anterior al corte.", "due_date_before_statement");
+    await tap("Guardar");
+    await fieldError(/^Paga antes del/, "Es anterior al corte.");
+    await tap("Guardar");
+    await link("Ya la pagué");
   });
 });
 
@@ -336,6 +384,7 @@ describe("compras en proceso", () => {
   test("si no hay candidatas no manda a buscarlas", async () => {
     card = makeCard({
       currentStatement: makeStatement({
+        remainingCents: 433_900,
         captured: makeCaptured(433_900, { differenceCents: -18_000 }),
       }),
     });
@@ -348,6 +397,7 @@ describe("compras en proceso", () => {
 test("si el banco pide más, abre Otro con la diferencia y avisa si la fecha cae después del corte", async () => {
   card = makeCard({
     currentStatement: makeStatement({
+      remainingCents: 461_900,
       captured: makeCaptured(461_900, { differenceCents: 10_000 }),
     }),
   });
@@ -362,6 +412,26 @@ test("si el banco pide más, abre Otro con la diferencia y avisa si la fecha cae
   await tap("Guardar");
   await screen.findByText("Comida, $100 guardado");
   expect(router.state.location.pathname).toBe(PAGE);
+});
+
+test("si la que falta cae en un mes cerrado, el error se lee junto a la fecha y se corrige ahí", async () => {
+  card = makeCard({
+    currentStatement: makeStatement({
+      captured: makeCaptured(461_900, { differenceCents: 10_000 }),
+    }),
+  });
+  openApp(PAGE);
+  await follow("Agregar la que falta");
+  await tap("Categoría");
+  await tap("Comida");
+  failNext = fail(422, "Diciembre ya está cerrado.", "month_closed");
+  await tap("Guardar");
+  await fieldError(/Hoy$/, "Diciembre ya está cerrado.");
+  await tap(/Hoy$/);
+  await tap("Ayer");
+  expect(screen.queryByRole("alert")).toBeNull();
+  await tap("Guardar");
+  await screen.findByText("Comida, $100 guardado");
 });
 
 describe("ya la pagué", () => {
@@ -429,13 +499,129 @@ describe("ya la pagué", () => {
     expect(bodies("movement")[1]).toEqual(bodies("movement")[0]);
   });
 
-  test("si la API lo rechaza se ve su mensaje", async () => {
+  test.each([
+    ["month_closed", /^Fecha/],
+    ["date_before_opening", /^Fecha/],
+    ["account_archived", /^Sale de/],
+  ])("si la API responde %s, el error sale junto a su campo", async (code, field) => {
     transfers = [makeMovement({ type: "transfer", accountId: CASH, toAccountId: CARD })];
     await open();
     await button(/Efectivo/);
-    failNext = fail(422, "Diciembre ya está cerrado.", "month_closed");
+    failNext = fail(422, "No se puede.", code);
     await tap("Guardar");
-    expect((await screen.findByRole("alert")).textContent).toBe("Diciembre ya está cerrado.");
+    await fieldError(field, "No se puede.");
+    await tap("Guardar");
+    await screen.findByText("Pago de Azul, $4,339 guardado");
+  });
+});
+
+describe("mientras no se confirme cómo quedó la tarjeta", () => {
+  /** Se resuelve cuando la prueba lo diga. */
+  const later = () => {
+    let release = () => {};
+    const wait = new Promise<void>((resolve) => void (release = resolve));
+    return { wait, release: () => release() };
+  };
+  const pay = async () => {
+    transfers = [makeMovement({ type: "transfer", accountId: CASH, toAccountId: CARD })];
+    const router = openApp(PAGE);
+    await follow("Ya la pagué");
+    await button(/Efectivo/);
+    return router;
+  };
+  const PAID = { ...BALANCED, paidCents: 433_900, remainingCents: 0 };
+  beforeEach(() => {
+    card = makeCard({ currentStatement: BALANCED });
+  });
+
+  test("al pagar no se ofrece pagar otra vez hasta que se recarga", async () => {
+    await pay();
+    const { wait, release } = later();
+    beforeCard = () => wait;
+    await tap("Guardar");
+    await title("Azul");
+    expect((await button("Ya la pagué")).hasAttribute("disabled")).toBe(true);
+    expect(screen.queryByRole("link", { name: "Ya la pagué" })).toBeNull();
+    card = makeCard({ currentStatement: PAID });
+    release();
+    await screen.findByText("Ya pagaste el corte del 12 de diciembre");
+  });
+
+  test("si la recarga falla lo dice, no ofrece pagar y se puede reintentar", async () => {
+    await pay();
+    isDown = true;
+    await tap("Guardar");
+    await title("Azul");
+    expect((await screen.findByRole("alert")).textContent).toContain("No se pudo actualizar");
+    expect(screen.queryByRole("link", { name: "Ya la pagué" })).toBeNull();
+    isDown = false;
+    card = makeCard({ currentStatement: PAID });
+    await tap("Reintentar");
+    await screen.findByText("Ya pagaste el corte del 12 de diciembre");
+    expect(screen.queryByText(/No se pudo actualizar/)).toBeNull();
+  });
+
+  test("salir con el pago a medias tampoco lo ofrece", async () => {
+    await pay();
+    const { wait, release } = later();
+    beforeMovement = () => wait;
+    await tap("Guardar");
+    await tap("Cerrar");
+    await title("Azul");
+    expect((await button("Ya la pagué")).hasAttribute("disabled")).toBe(true);
+    // La recarga al entrar a la tarjeta termina antes que el pago: sigue sin contarlo.
+    await waitFor(() => expect(cardAnswers).toBeGreaterThan(2));
+    expect(screen.queryByRole("link", { name: "Ya la pagué" })).toBeNull();
+    card = makeCard({ currentStatement: PAID });
+    release();
+    await screen.findByText("Ya pagaste el corte del 12 de diciembre");
+  });
+
+  test("la pantalla de pago no propone un monto viejo, y con la recarga propone el nuevo", async () => {
+    const router = await pay();
+    isDown = true;
+    await tap("Guardar");
+    await screen.findByRole("alert");
+    await router.navigate(`${PAGE}/pago`);
+    await button("Reintentar");
+    expect(screen.queryByLabelText("Monto")).toBeNull();
+    isDown = false;
+    card = makeCard({
+      currentStatement: { ...BALANCED, paidCents: 400_000, remainingCents: 33_900 },
+    });
+    await tap("Reintentar");
+    expect((await screen.findByLabelText("Monto")).textContent).toBe("$339");
+  });
+
+  test("agregar la que falta tampoco se ofrece dos veces por la misma diferencia", async () => {
+    card = makeCard({
+      currentStatement: makeStatement({
+        captured: makeCaptured(461_900, { differenceCents: 10_000 }),
+      }),
+    });
+    openApp(PAGE);
+    await follow("Agregar la que falta");
+    await tap("Categoría");
+    await tap("Comida");
+    isDown = true;
+    await tap("Guardar");
+    await screen.findByText(/No se pudo actualizar/);
+    expect((await button("Agregar la que falta")).hasAttribute("disabled")).toBe(true);
+  });
+
+  test("al comparar, lo que falta sale de la respuesta y se paga cuando se confirma", async () => {
+    card = makeCard();
+    openApp(PAGE);
+    await follow("Comparar con Azul");
+    await type("4339");
+    isDown = true;
+    await tap("Guardar");
+    await screen.findByText(/No se pudo actualizar/);
+    expect(screen.getAllByText("$4,339.00").length).toBeGreaterThan(0);
+    expect((await button("Ya la pagué")).hasAttribute("disabled")).toBe(true);
+    isDown = false;
+    await tap("Reintentar");
+    await link("Ya la pagué");
   });
 });
 

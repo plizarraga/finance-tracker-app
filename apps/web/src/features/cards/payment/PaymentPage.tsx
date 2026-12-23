@@ -1,7 +1,10 @@
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { latestAccount } from "@/features/accounts/latest-account";
 import { movementInput } from "@/features/movements/api/movement-writes";
 import { useNewMovement } from "@/features/movements/api/useNewMovement";
+import { FormSkeleton } from "@/shared/components/FormSkeleton";
+import { LoadError } from "@/shared/components/LoadError";
 import { DateSheet } from "@/shared/components/DateSheet";
 import { OptionSheet } from "@/shared/components/OptionSheet";
 import { Pill } from "@/shared/components/Pill";
@@ -16,11 +19,21 @@ import { cardPath } from "../card-paths.ts";
 import { AmountEntry } from "@/shared/components/AmountEntry";
 import { CardTask } from "../components/CardTask.tsx";
 import { TaskTitle } from "../components/TaskTitle.tsx";
-import { payableCents } from "../statement-status.ts";
 
 /** Registra que la tarjeta ya se pagó: una transferencia hacia ella. */
 export function PaymentPage() {
-  return <CardTask>{(view) => <Payment view={view} />}</CardTask>;
+  return <CardTask>{(view) => <ConfirmedPayment view={view} />}</CardTask>;
+}
+
+/** El monto se propone una vez, al abrir: hasta que la tarjeta ya cuente lo último que se registró. */
+function ConfirmedPayment({ view }: { view: CardView }) {
+  const { isConfirmed, refresh } = view;
+  // Ya abierto se queda: guardar el pago vuelve a dejar la tarjeta sin confirmar.
+  const [isOpen, setIsOpen] = useState(isConfirmed);
+  if (isConfirmed && !isOpen) setIsOpen(true);
+  if (isOpen) return <Payment view={view} />;
+  if (refresh.error) return <LoadError {...refresh} />;
+  return <FormSkeleton label="Actualizando la tarjeta" rows={2} />;
 }
 
 function Payment({ view }: { view: CardView }) {
@@ -29,7 +42,7 @@ function Payment({ view }: { view: CardView }) {
   const { sheet, open, close } = useSheet();
   const form = useForm({
     defaultValues: {
-      amount: keypadText((statement && payableCents(statement)) || null),
+      amount: keypadText(statement?.remainingCents || null),
       /** Vacía, la que se propone. */
       accountId: "",
       /** Vacía es hoy, aunque la pantalla se quede abierta de un día a otro. */

@@ -1,11 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Account, Card, CardStatement } from "contract";
 import { useParams } from "react-router";
 import { accountsQuery } from "@/features/accounts/api/accounts.queries";
-import { closingsQuery } from "@/features/closings/api/closings.queries";
+import { useIsChanging } from "@/features/movements/api/movement-writes";
 import { useToday } from "@/shared/hooks/useToday";
 import { combineQueries } from "@/shared/utils/combine-queries";
-import { isStatementClosed } from "../statement-status.ts";
 import { cardQuery } from "./cards.queries.ts";
 
 export type CardView = {
@@ -13,8 +12,10 @@ export type CardView = {
   accounts: Account[];
   card: Card;
   statement: CardStatement | null;
-  /** El corte es de un mes cerrado: se ve, pero no se cambia. */
-  isClosed: boolean;
+  /** Ya cuenta el último cambio. Mientras no, no se propone un monto: el mismo pago se registraría dos veces. */
+  isConfirmed: boolean;
+  /** Por qué no se pudo volver a leer, con cómo reintentar. */
+  refresh: { error: unknown; isRetrying: boolean; onRetry: () => void };
   today: string;
 };
 
@@ -23,20 +24,26 @@ export function useCard() {
   const { id = "" } = useParams();
   const today = useToday();
   const accounts = useQuery(accountsQuery);
-  const card = useQuery(cardQuery(id, today));
-  const closings = useQuery(closingsQuery);
+  const query = cardQuery(id, today);
+  const card = useQuery(query);
+  const isChanging = useIsChanging();
+  const queryClient = useQueryClient();
   const account = accounts.data?.find((one) => one.id === id && one.kind === "credit");
-  const { error, ...retry } = combineQueries([accounts, card, closings]);
+  const { error, ...retry } = combineQueries([accounts, card]);
 
   let view: CardView | undefined;
-  if (account && accounts.data && card.data && closings.data) {
-    const statement = card.data.currentStatement;
+  if (account && accounts.data && card.data) {
     view = {
       account,
       accounts: accounts.data,
       card: card.data,
-      statement,
-      isClosed: statement !== null && isStatementClosed(statement.date, closings.data),
+      statement: card.data.currentStatement,
+      isConfirmed: !isChanging && !queryClient.getQueryState(query.queryKey)?.isInvalidated,
+      refresh: {
+        error: card.error,
+        isRetrying: card.isFetching,
+        onRetry: () => void card.refetch(),
+      },
       today,
     };
   }

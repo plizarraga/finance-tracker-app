@@ -10,7 +10,7 @@ type Props = { view: CardView; statement: CardStatement };
 
 /** Las que se pasaron al siguiente corte, con cómo regresar cada una. */
 export function MovedPurchases({ view, statement }: Props) {
-  const { account, isClosed, today } = view;
+  const { account, today } = view;
   const returnPurchase = useReturnPurchase({ id: account.id, today }, statement.date);
   if (statement.movedPurchases.length === 0) return null;
   return (
@@ -26,14 +26,12 @@ export function MovedPurchases({ view, statement }: Props) {
               title={purchase.name}
               detail={`${formatMoney(purchase.cents)} · ${fullDate(purchase.date, today)}`}
             />
-            {!isClosed && (
-              <Button
-                aria-label={`Regresar ${purchase.name} a este corte`}
-                onClick={() => returnPurchase(purchase)}
-              >
-                Regresar
-              </Button>
-            )}
+            <Button
+              aria-label={`Regresar ${purchase.name} a este corte`}
+              onClick={() => returnPurchase(purchase)}
+            >
+              Regresar
+            </Button>
           </li>
         ))}
       </ul>

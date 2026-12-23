@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { errorMessage } from "@/core/http/client";
 import { ACCOUNTS_PATH, accountPath } from "@/features/accounts/account-paths";
 import { BackButton } from "@/shared/components/BackButton";
 import { EmptyState } from "@/shared/components/EmptyState";
@@ -8,7 +9,7 @@ import { LoadError } from "@/shared/components/LoadError";
 import { Loading } from "@/shared/components/Loading";
 import { Screen } from "@/shared/components/Screen";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
-import { fullDate, monthName } from "@/shared/utils/dates";
+import { fullDate } from "@/shared/utils/dates";
 import { formatMoney, shortMoney } from "@/shared/utils/money";
 import { type CardView, useCard } from "../api/useCard.ts";
 import { cardLimitPath, cardStatementPath } from "../card-paths.ts";
@@ -45,7 +46,7 @@ export function CardPage() {
 }
 
 function CardDetail({ view }: { view: CardView }) {
-  const { account, card, statement, isClosed } = view;
+  const { account, card, statement, refresh } = view;
   const { owedCents, limitCents, availableCents } = card;
   const captured = statement?.captured;
   const debt =
@@ -55,22 +56,18 @@ function CardDetail({ view }: { view: CardView }) {
 
   return (
     <>
+      {refresh.error ? <RefreshError {...refresh} /> : null}
       {statement ? (
         <StatementSummary view={view} statement={statement} />
       ) : (
         <NoStatement view={view} />
-      )}
-      {statement && isClosed && (
-        <p className="mt-6 text-pretty text-secondary-foreground">
-          {monthName(statement.date)} ya está cerrado: este corte ya no se cambia.
-        </p>
       )}
       <ul className="mt-8">
         {captured && (
           <CardFact
             label="Lo que pide el banco"
             value={formatMoney(captured.bankCents)}
-            {...(!isClosed && { to: cardStatementPath(account.id) })}
+            to={cardStatementPath(account.id)}
           />
         )}
         {statement && statement.paidCents > 0 && (
@@ -88,6 +85,20 @@ function CardDetail({ view }: { view: CardView }) {
       </ul>
       {statement && <MovedPurchases view={view} statement={statement} />}
     </>
+  );
+}
+
+/** Se queda lo que ya se veía, pero puede que no cuente lo último que se registró. */
+function RefreshError({ error, isRetrying, onRetry }: CardView["refresh"]) {
+  return (
+    <div className="mt-6">
+      <p role="alert" className="mb-3 text-pretty text-secondary-foreground">
+        No se pudo actualizar, y lo que ves puede haber cambiado. {errorMessage(error)}
+      </p>
+      <Button disabled={isRetrying} onClick={onRetry}>
+        Reintentar
+      </Button>
+    </div>
   );
 }
 

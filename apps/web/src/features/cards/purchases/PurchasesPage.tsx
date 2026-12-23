@@ -32,7 +32,7 @@ function Purchases({ view }: { view: CardView }) {
   const statement = useFrozen(view.statement, isSaving);
   const status = statement && statementStatus(statement);
   const hasCandidates = (statement?.captured?.candidates.length ?? 0) > 0;
-  if (view.isClosed || !statement || status?.kind !== "asksLess" || !hasCandidates) {
+  if (!statement || status?.kind !== "asksLess" || !hasCandidates) {
     return <Navigate to={cardPath(view.account.id)} replace />;
   }
   return (

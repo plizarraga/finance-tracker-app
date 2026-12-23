@@ -1,5 +1,5 @@
 import type { CardStatement } from "contract";
-import { Link } from "react-router";
+import { Link, type LinkProps } from "react-router";
 import { Button } from "@/components/ui/button";
 import { type OtherState, OTHER_PATH } from "@/features/templates/template-paths";
 import { fullDate } from "@/shared/utils/dates";
@@ -11,51 +11,62 @@ import {
   cardPurchasesPath,
   cardStatementPath,
 } from "../../card-paths.ts";
-import { payableCents, statementStatus } from "../../statement-status.ts";
+import { statementStatus } from "../../statement-status.ts";
 import { CardAmount } from "./CardAmount.tsx";
 
 type Props = { view: CardView; statement: CardStatement };
 
 /** Cuánto es el corte y lo único que toca hacer con él. */
 export function StatementSummary({ view, statement }: Props) {
-  const { account, isClosed, today } = view;
+  const { account, isConfirmed, today } = view;
   const status = statementStatus(statement);
-  const payCents = payableCents(statement);
-  const cut = `el corte del ${fullDate(statement.date, today)}`;
-  const due = dueText(statement, today);
+  const { captured, remainingCents } = statement;
+  const date = fullDate(statement.date, today);
+  const nothingToPay = `No hay nada que pagar del corte del ${date}`;
+  const paid = `Ya pagaste el corte del ${date}`;
+
+  /** Lo que se paga, o por qué no hay qué pagar, mientras el corte no cuadra. */
+  const unbalancedText = () => {
+    if (remainingCents > 0) return dueText(statement, today);
+    return captured && captured.bankCents > 0 ? paid : nothingToPay;
+  };
   const pay = (variant: "primary" | "text") =>
-    payCents > 0 && (
-      <Button asChild variant={variant} className="w-full text-[17px]">
-        <Link to={cardPaymentPath(account.id)}>Ya la pagué</Link>
-      </Button>
+    remainingCents > 0 && (
+      <ConfirmedLink
+        isConfirmed={isConfirmed}
+        variant={variant}
+        className="w-full text-[17px]"
+        to={cardPaymentPath(account.id)}
+      >
+        Ya la pagué
+      </ConfirmedLink>
     );
 
   switch (status.kind) {
     case "uncompared":
       return (
-        <CardAmount cents={statement.askedCents} text={`Es lo que registraste hasta ${cut}`}>
-          {isClosed ? (
-            pay("primary")
-          ) : (
-            <Button asChild variant="primary">
-              <Link to={cardStatementPath(account.id)}>
-                <span className="truncate">Comparar con {account.name}</span>
-              </Link>
-            </Button>
-          )}
+        <CardAmount
+          cents={statement.askedCents}
+          text={`Es lo que registraste hasta el corte del ${date}`}
+        >
+          <Button asChild variant="primary">
+            <Link to={cardStatementPath(account.id)}>
+              <span className="truncate">Comparar con {account.name}</span>
+            </Link>
+          </Button>
         </CardAmount>
       );
 
     case "asksLess": {
-      const hasCandidates = (statement.captured?.candidates.length ?? 0) > 0;
+      const hasCandidates = (captured?.candidates.length ?? 0) > 0;
       return (
         <CardAmount
-          cents={payCents}
-          text={payCents > 0 ? due : `Ya pagaste ${cut}`}
+          cents={remainingCents}
+          text={unbalancedText()}
           notice={
             <>
-              <p>{`Pide ${formatMoney(status.cents)} menos de lo que registraste hasta ${cut}`}</p>
-              {!hasCandidates && !isClosed && (
+              <p>{`Pide ${formatMoney(status.cents)} menos de lo que registraste hasta el corte del ${date}`}</p>
+              {!hasCandidates && (
                 <p className="mt-1 text-secondary-foreground">
                   No hay compras cerca del corte que pudieran seguir en proceso. Revisa los montos
                   en Movimientos.
@@ -64,7 +75,7 @@ export function StatementSummary({ view, statement }: Props) {
             </>
           }
         >
-          {hasCandidates && !isClosed ? (
+          {hasCandidates ? (
             <>
               <Button asChild variant="primary">
                 <Link to={cardPurchasesPath(account.id)}>Buscar la compra en proceso</Link>
@@ -86,36 +97,33 @@ export function StatementSummary({ view, statement }: Props) {
         returnTo: cardPath(account.id),
         cutoff: {
           date: statement.date,
-          note: `El corte fue el ${fullDate(statement.date, today)}: con esta fecha entra en el siguiente.`,
+          note: `El corte fue el ${date}: con esta fecha entra en el siguiente.`,
         },
       };
       return (
         <CardAmount
-          cents={payCents}
-          text={payCents > 0 ? due : `Ya pagaste ${cut}`}
+          cents={remainingCents}
+          text={unbalancedText()}
           notice={
-            <p>{`Pide ${formatMoney(status.cents)} más de lo que registraste hasta ${cut}`}</p>
+            <p>{`Pide ${formatMoney(status.cents)} más de lo que registraste hasta el corte del ${date}`}</p>
           }
         >
-          {isClosed ? (
-            pay("primary")
-          ) : (
-            <>
-              <Button asChild variant="primary">
-                <Link to={OTHER_PATH} state={{ start } satisfies OtherState}>
-                  Agregar la que falta
-                </Link>
-              </Button>
-              {pay("text")}
-            </>
-          )}
+          <ConfirmedLink
+            isConfirmed={isConfirmed}
+            variant="primary"
+            to={OTHER_PATH}
+            state={{ start } satisfies OtherState}
+          >
+            Agregar la que falta
+          </ConfirmedLink>
+          {pay("text")}
         </CardAmount>
       );
     }
 
     case "toPay":
       return (
-        <CardAmount cents={payCents} text={due}>
+        <CardAmount cents={remainingCents} text={dueText(statement, today)}>
           {pay("primary")}
         </CardAmount>
       );
@@ -127,10 +135,31 @@ export function StatementSummary({ view, statement }: Props) {
         />
       );
     case "paid":
-      return <CardAmount cents={0} text={`Ya pagaste ${cut}`} />;
+      return <CardAmount cents={0} text={paid} />;
     case "nothingDue":
-      return <CardAmount cents={0} text={`No hay nada que pagar ${cut.replace(/^el /, "del ")}`} />;
+      return <CardAmount cents={0} text={nothingToPay} />;
   }
+}
+
+type ConfirmedLinkProps = Pick<LinkProps, "to" | "state"> & {
+  isConfirmed: boolean;
+  variant: "primary" | "text";
+  className?: string;
+  children: string;
+};
+
+/** Lleva a registrar un monto que se propone: espera a que ya cuente lo último que se registró. */
+function ConfirmedLink(props: ConfirmedLinkProps) {
+  const { isConfirmed, variant, className, children, ...link } = props;
+  return isConfirmed ? (
+    <Button asChild variant={variant} className={className}>
+      <Link {...link}>{children}</Link>
+    </Button>
+  ) : (
+    <Button disabled variant={variant} className={className}>
+      {children}
+    </Button>
+  );
 }
 
 function dueText({ captured, suggestedDueDate }: CardStatement, today: string): string {

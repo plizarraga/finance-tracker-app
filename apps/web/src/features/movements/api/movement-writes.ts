@@ -1,4 +1,4 @@
-import type { InfiniteData, QueryClient } from "@tanstack/react-query";
+import { type InfiniteData, type QueryClient, useIsMutating } from "@tanstack/react-query";
 import type { Movement, MovementInput, MovementPage, NewMovement } from "contract";
 import { api, send } from "@/core/http/client";
 import { createOnce } from "@/core/http/create-once";
@@ -10,14 +10,26 @@ const refreshAfterChange = (queryClient: QueryClient): void => {
   }
 };
 
+const CHANGE_KEY = ["change"];
+
 /** Se actualiza también si falló: no se sabe si llegó, y si la sesión venció así se nota. */
-export async function thenRefresh<T>(queryClient: QueryClient, change: Promise<T>): Promise<T> {
-  try {
-    return await change;
-  } finally {
-    refreshAfterChange(queryClient);
-  }
+export function thenRefresh<T>(queryClient: QueryClient, change: Promise<T>): Promise<T> {
+  const mutationFn = async () => {
+    try {
+      return await change;
+    } finally {
+      refreshAfterChange(queryClient);
+    }
+  };
+  // Como mutación se sabe que sigue en camino aunque ya se haya salido de la pantalla que la mandó.
+  return queryClient
+    .getMutationCache()
+    .build(queryClient, { mutationKey: CHANGE_KEY, mutationFn })
+    .execute(undefined);
 }
+
+/** Hay un cambio sin respuesta: lo que se lea ahora puede no contarlo. */
+export const useIsChanging = () => useIsMutating({ mutationKey: CHANGE_KEY }) > 0;
 
 /** Un movimiento por registrar, sin su `id`. */
 export type MovementContent = MovementInput & { templateId?: string; templateDueDate?: string };

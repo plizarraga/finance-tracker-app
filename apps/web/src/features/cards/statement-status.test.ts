@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { isStatementClosed, statementStatus } from "./statement-status.ts";
+import { statementStatus } from "./statement-status.ts";
 import { makeCaptured, makeStatement } from "./test/card.factory.ts";
 
 describe("en qué va un corte", () => {
@@ -8,32 +8,29 @@ describe("en qué va un corte", () => {
     expect(statementStatus(statement)).toEqual({ kind: "uncompared" });
   });
 
-  test("si el banco pide menos, la app tiene de más, y solo se debe pagar lo que pide", () => {
+  test("si el banco pide menos, la app tiene de más", () => {
     const captured = makeCaptured(433_900, { differenceCents: -18_000 });
     expect(statementStatus(makeStatement({ captured }))).toEqual({
       kind: "asksLess",
       cents: 18_000,
-      payCents: 433_900,
     });
   });
 
   test("si pide más, falta registrar algo", () => {
     const captured = makeCaptured(461_900, { differenceCents: 10_000 });
-    expect(statementStatus(makeStatement({ captured, paidCents: 61_900 }))).toEqual({
+    expect(statementStatus(makeStatement({ captured }))).toEqual({
       kind: "asksMore",
       cents: 10_000,
-      payCents: 400_000,
     });
   });
 
-  test("cuadrada dice lo que falta, también después de un pago parcial", () => {
+  test("cuadrada queda por pagar, también después de un pago parcial", () => {
     const captured = makeCaptured(451_900);
     expect(statementStatus(makeStatement({ captured }))).toEqual({
       kind: "toPay",
-      payCents: 451_900,
     });
     const partial = makeStatement({ captured, paidCents: 51_900, remainingCents: 400_000 });
-    expect(statementStatus(partial)).toEqual({ kind: "toPay", payCents: 400_000 });
+    expect(statementStatus(partial)).toEqual({ kind: "toPay" });
   });
 
   test("pagada, y pagada de más", () => {
@@ -58,12 +55,4 @@ describe("en qué va un corte", () => {
     });
     expect(statementStatus(inFavor)).toEqual({ kind: "nothingDue" });
   });
-});
-
-test("el corte de un mes cerrado, o de uno anterior, ya no se cambia", () => {
-  expect(isStatementClosed("2026-12-12", [])).toBe(false);
-  expect(isStatementClosed("2026-12-12", [{ month: "2026-11", closedAt: 1 }])).toBe(false);
-  expect(isStatementClosed("2026-12-12", [{ month: "2026-12", closedAt: null }])).toBe(false);
-  expect(isStatementClosed("2026-12-12", [{ month: "2026-12", closedAt: 1 }])).toBe(true);
-  expect(isStatementClosed("2026-12-12", [{ month: "2027-01", closedAt: 1 }])).toBe(true);
 });
