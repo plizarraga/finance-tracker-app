@@ -106,7 +106,8 @@ test("si se desconectó en otra pestaña lo dice y sale de la lista", async () =
   openApp(ASSISTANTS_PATH);
   await permission("n8n");
   saved.assistants = [{ ...N8N, revokedAt: 1 }];
-  answers.edit = () => fail(422, "Está revocado.", "assistant_revoked");
+  answers.edit = () =>
+    fail(422, "Ya está desconectado; para volver a usarlo, conecta otro.", "assistant_revoked");
 
   await toggle("n8n");
 

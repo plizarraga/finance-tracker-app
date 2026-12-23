@@ -91,7 +91,8 @@ test("si se desconectó en otra pestaña, al guardar lo explica y deja ver lo qu
   openApp(assistantPath(CLAUDE.id));
   await fill("Nombre", "Otro");
   saved.assistants = [{ ...CLAUDE, revokedAt: 1 }];
-  answers.edit = () => fail(422, "Está revocado.", "assistant_revoked");
+  answers.edit = () =>
+    fail(422, "Ya está desconectado; para volver a usarlo, conecta otro.", "assistant_revoked");
 
   await tap("Guardar");
 

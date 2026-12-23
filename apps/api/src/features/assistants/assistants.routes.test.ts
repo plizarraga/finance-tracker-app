@@ -70,7 +70,7 @@ test.each([
   expect(res).toMatchObject(failsWith(400, "invalid_request"));
 });
 
-test("la lista trae los asistentes de la persona, también los revocados, sin su token", async () => {
+test("la lista trae los asistentes de la persona, también los desconectados, sin su token", async () => {
   const { id, token } = await ana.connect({ name: "Claude" });
   await ana.revoke(id);
 
@@ -103,7 +103,7 @@ test("revocar dos veces deja la primera fecha", async () => {
   expect(second).toEqual(first);
 });
 
-test("un asistente revocado ya no se cambia", async () => {
+test("un asistente desconectado ya no se cambia", async () => {
   const { id } = await ana.connect({});
   await ana.revoke(id);
 
