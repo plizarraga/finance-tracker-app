@@ -21,3 +21,15 @@ App personal de finanzas, en uso desde el 1-ene-2027. Registrar en el teléfono 
 - Identificadores, tablas y archivos en inglés; interfaz, comentarios y commits en español. Conventional Commits, sin atribución a IA.
 - Lo que se toca mide al menos 48×48 px; las acciones principales, 56 o más.
 - Nunca se suben datos reales, correos ni secretos: ni en tests, ni en ejemplos, ni en documentación. Los datos de prueba son inventados.
+
+## Comandos
+- `pnpm dev`, `pnpm preview` (build servido por el Worker, con service worker), `pnpm check:fix`, `pnpm typecheck`, `pnpm test`, `pnpm db:check`. El resto, en el README.
+- Una sola prueba: `pnpm --filter api test <archivo>` o `pnpm --filter web test <archivo>`.
+- Al cambiar `apps/api/src/core/database/schema.ts`: `pnpm db:generate` y `pnpm db:migrate:local`.
+- `deploy:*` y `user:create staging|production` tocan ambientes reales.
+
+## Decisiones que el código no explica solo
+- Vite+ (`vp`) hace dev, build, test, lint y formato; no hay `vitest.config.ts` ni Prettier. `vite` y `vitest` van fijados a las versiones que trae Vite+: se suben juntos.
+- La CSP no permite nada en línea: los scripts sueltos van en `apps/web/public` y los estilos en CSS.
+- Better Auth no se monta como handler: la API llama a sus métodos y responde con su propia forma de error. Los límites de intentos por IP y por cuenta viven en D1.
+- El service worker solo guarda la interfaz. Una ruta nueva del servidor fuera de `/api` se agrega a `apps/web/src/sw/server-routes.ts`, a `run_worker_first` y al proxy de Vite.
