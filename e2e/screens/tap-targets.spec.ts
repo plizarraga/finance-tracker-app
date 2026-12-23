@@ -31,6 +31,28 @@ const openSheet = (name: string | RegExp) => async (page: Page) => {
   await expect(page.getByRole("dialog")).toBeVisible();
 };
 
+const CATALOG = "/cuentas/ajustes/cuentas-y-categorias";
+
+/** Una cuenta o una categoría que ya existe, abierta desde la lista. */
+const saved = (kind: "cuenta" | "categoría", name: string, isArchived = false) => ({
+  path: CATALOG,
+  ready: (page: Page) => page.getByRole("link", { name }),
+  open: async (page: Page) => {
+    await page.getByRole("link", { name }).click();
+    const action = `${isArchived ? "Restaurar" : "Archivar"} ${kind}`;
+    await expect(page.getByRole("button", { name: action })).toBeVisible();
+  },
+});
+
+/** Manda el formulario como está y espera sus errores. */
+const submitWithErrors = (submit: string, errors: string[]) => async (page: Page) => {
+  await page.getByRole("button", { name: submit, exact: true }).click();
+  for (const error of errors) await expect(page.getByText(error)).toBeVisible();
+};
+
+const NEW_ACCOUNT = { path: "/cuentas/ajustes/cuentas/nueva", ready: heading("Nueva cuenta") };
+const NEW_CATEGORY = "/cuentas/ajustes/categorias/nueva";
+
 const OTHER = { path: "/registrar/otro", ready: button("Punto decimal") };
 const CAPTURE = { path: "/registrar", ready: button(/^Despensa/) };
 
@@ -170,18 +192,92 @@ const SCREENS: Screen[] = [
     path: "/cuentas/ajustes",
     ready: (page) => page.getByRole("button", { name: "Cerrar sesión" }),
   },
+  {
+    name: "Tema",
+    path: "/cuentas/ajustes/tema",
+    ready: (page) => page.getByRole("radiogroup", { name: "Tema" }),
+  },
+  {
+    name: "Cuentas y categorías",
+    path: CATALOG,
+    ready: heading("Archivadas"),
+  },
+  { name: "Cuenta nueva", ...NEW_ACCOUNT },
+  {
+    name: "Cuenta nueva con errores",
+    ...NEW_ACCOUNT,
+    open: async (page) => {
+      await page.getByLabel("Saldo inicial").fill("mil");
+      await page.getByLabel("En esta fecha").fill("");
+      await submitWithErrors("Guardar", [
+        "Escribe un nombre.",
+        "Escribe una cantidad",
+        "Elige una fecha.",
+      ])(page);
+    },
+  },
+  {
+    name: "Tarjeta de crédito nueva",
+    ...NEW_ACCOUNT,
+    open: async (page) => {
+      await page.getByLabel("Tipo").selectOption("Tarjeta de crédito");
+      await page.getByLabel("Lo que debías").fill("-250");
+      await expect(page.getByText("saldo a tu favor")).toBeVisible();
+    },
+  },
+  { name: "Cuenta", ...saved("cuenta", "Inversión a plazo") },
+  { name: "Tarjeta de crédito", ...saved("cuenta", "Tarjeta Azul") },
+  { name: "Cuenta archivada", ...saved("cuenta", "Ahorro anterior", true) },
+  {
+    name: "Categoría de gasto nueva",
+    path: `${NEW_CATEGORY}?kind=expense`,
+    ready: heading("Nueva categoría de gasto"),
+  },
+  {
+    name: "Categoría nueva con errores",
+    path: `${NEW_CATEGORY}?kind=expense`,
+    ready: heading("Nueva categoría de gasto"),
+    open: submitWithErrors("Guardar", ["Escribe un nombre."]),
+  },
+  {
+    name: "Categoría de ingreso nueva",
+    path: `${NEW_CATEGORY}?kind=income`,
+    ready: heading("Nueva categoría de ingreso"),
+  },
+  { name: "Categoría de gasto", ...saved("categoría", "Regalos y celebraciones familiares") },
+  { name: "Categoría de ingreso", ...saved("categoría", "Sueldo") },
+  { name: "Categoría archivada", ...saved("categoría", "Gimnasio", true) },
 ];
+
+const LOGIN = { path: "/login", ready: heading("Inicia sesión") };
+
+/** Se miden sin sesión: con ella abierta, `/login` lleva a Registrar. */
+const SIGNED_OUT_SCREENS: Screen[] = [
+  { name: "Iniciar sesión", ...LOGIN },
+  {
+    name: "Iniciar sesión con errores",
+    ...LOGIN,
+    open: submitWithErrors("Entrar", ["Escribe tu correo.", "Escribe tu contraseña."]),
+  },
+];
+
+function measure({ name, path, ready, open }: Screen) {
+  test(`${name}: todo se puede tocar`, async ({ page }) => {
+    await page.goto(path);
+    await expect(ready(page)).toBeVisible();
+    await open?.(page);
+    expect(await findTargetProblems(page)).toEqual([]);
+  });
+}
 
 for (const width of [320, 390]) {
   test.describe(`a ${width} px`, () => {
     test.use({ viewport: { width, height: width === 320 ? 568 : 844 } });
-    for (const { name, path, ready, open } of SCREENS) {
-      test(`${name}: todo se puede tocar`, async ({ page }) => {
-        await page.goto(path);
-        await expect(ready(page)).toBeVisible();
-        await open?.(page);
-        expect(await findTargetProblems(page)).toEqual([]);
-      });
-    }
+    SCREENS.forEach(measure);
+
+    test.describe("sin sesión", () => {
+      test.use({ storageState: { cookies: [], origins: [] } });
+      SIGNED_OUT_SCREENS.forEach(measure);
+    });
   });
 }

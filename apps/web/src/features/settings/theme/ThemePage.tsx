@@ -26,7 +26,9 @@ export function ThemePage() {
             <input
               type="radio"
               name="theme"
-              className="sr-only"
+              // Invisible, pero del tamaño de la fila: es lo que se toca. Con su apariencia nativa, las
+              // esquinas quedarían fuera.
+              className="absolute inset-0 size-full cursor-pointer appearance-none opacity-0"
               aria-label={label}
               checked={chosen === theme}
               onChange={() => choose(theme)}
