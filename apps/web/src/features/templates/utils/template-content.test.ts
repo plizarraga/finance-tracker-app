@@ -24,17 +24,21 @@ test("registrar una que toca manda la fecha que tocaba, y se guarda con la de ho
 
 test("si todavía no toca, registrarla no adelanta su fecha", () => {
   const later = buildTemplate({ repeatMonths: 1, nextDate: "2026-12-23", anchorDay: 23 });
+
   expect(movementFrom(later, TODAY)).not.toHaveProperty("templateDueDate");
 });
 
 test("lo cambiado al capturar gana, sin tocar la plantilla", () => {
   const changed = movementFrom(due, TODAY, { name: "Celular: recarga", cents: 9_900 });
+
   expect(changed).toMatchObject({ name: "Celular: recarga", cents: 9_900 });
+
   expect(due.name).toBe("Celular");
 });
 
 test("una transferencia manda su destino y no una categoría", () => {
   const transfer = buildTemplate({ type: "transfer", categoryId: null, toAccountId: testId(102) });
+
   expect(templateInput(transfer)).toEqual({
     type: "transfer",
     name: "Celular",
@@ -48,20 +52,15 @@ test("una transferencia manda su destino y no una categoría", () => {
   });
 });
 
-test("se nota si usa una cuenta o una categoría archivada", () => {
-  const active = [
-    buildAccount({ id: testId(101), name: "Nómina" }),
-    buildCategory({ id: testId(201), name: "Servicios" }),
+test.each([
+  ["nada archivado", {}, {}, false],
+  ["la cuenta archivada", { archived: true }, {}, true],
+  ["la categoría archivada", {}, { archived: true }, true],
+])("con %s, `hasArchived` lo nota", (_, account, category, expected) => {
+  const references = [
+    buildAccount({ id: testId(101), name: "Nómina", ...account }),
+    buildCategory({ id: testId(201), name: "Servicios", ...category }),
   ];
-  const archivedAccount = [
-    buildAccount({ id: testId(101), name: "Nómina", archived: true }),
-    buildCategory({ id: testId(201), name: "Servicios" }),
-  ];
-  const archivedCategory = [
-    buildAccount({ id: testId(101), name: "Nómina" }),
-    buildCategory({ id: testId(201), name: "Servicios", archived: true }),
-  ];
-  expect(hasArchived(due, active)).toBe(false);
-  expect(hasArchived(due, archivedAccount)).toBe(true);
-  expect(hasArchived(due, archivedCategory)).toBe(true);
+
+  expect(hasArchived(due, references)).toBe(expected);
 });

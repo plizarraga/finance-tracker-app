@@ -1,5 +1,6 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { vi } from "vite-plus/test";
 
 type Name = string | RegExp;
 
@@ -21,3 +22,16 @@ export const typedAmount = async () =>
 
 /** Los errores a la vista. Vacía si no hay. */
 export const alerts = () => screen.queryAllByRole("alert").map(({ textContent }) => textContent);
+
+/** Lo que se puede tocar en una hoja, sin su «Cerrar», que es un icono. */
+export const sheetOptions = async (name: string) =>
+  within(await screen.findByRole("dialog", { name }))
+    .getAllByRole("button")
+    .map(({ textContent }) => textContent)
+    .filter(Boolean);
+
+/** Se vuelve a la app a esa hora. El reloj falso lo declara la prueba. */
+export function resumeAt(now: Date) {
+  vi.setSystemTime(now);
+  fireEvent(document, new Event("visibilitychange", { bubbles: true }));
+}
