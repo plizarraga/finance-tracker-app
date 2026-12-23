@@ -5,15 +5,16 @@ on:
   push:
     branches: [main]
 
-# Un push nuevo a la misma rama cancela la corrida anterior.
+# En un PR, un push nuevo cancela la corrida anterior. En `main` cada commit tiene su grupo: ninguna se corta
+# ni se queda esperando, porque el despliegue a producción pide el resultado de ese commit.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.head_ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
-# Dos jobs en paralelo. No despliega: eso se hace a mano (README). Las actions van fijadas por SHA.
+# Los jobs corren en paralelo y `check` los resume. No despliega: eso se hace a mano (README). Las actions van fijadas por SHA.
 jobs:
   static:
     runs-on: ubuntu-latest
@@ -47,3 +48,14 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+
+  # El único nombre que consulta `deploy:production`. Un job nuevo se agrega a `needs`.
+  check:
+    needs: [static, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1

@@ -28,7 +28,7 @@ App personal de finanzas, en uso desde el 1-ene-2027. Registrar en el teléfono 
 - Una sola prueba: `pnpm --filter api test <archivo>` o `pnpm --filter web test <archivo>`.
 - Al cambiar `apps/api/src/core/database/schema.ts`: `pnpm db:generate` y `pnpm db:migrate:local`.
 - `pnpm demo:seed local` llena la app con datos inventados.
-- `deploy:*`, `user:create staging|production`, `demo:seed staging` e `import:apply staging|production` tocan ambientes reales.
+- `deploy:*`, `user:create staging|production`, `demo:seed staging` e `import:apply staging|production` tocan ambientes reales. `deploy:production` solo publica el commit de `origin/main` con el check `check` en verde.
 
 ## Decisiones que el código no explica solo
 - Vite+ (`vp`) hace dev, build, test, lint y formato; no hay `vitest.config.ts` ni Prettier. `vite` y `vitest` van fijados a las versiones que trae Vite+: se suben juntos.

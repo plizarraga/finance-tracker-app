@@ -1,0 +1,43 @@
+# Lo corre el despachador de Vite+ con `sh -e`. En una emergencia: `git push --no-verify`.
+
+# Git exporta `GIT_DIR` y otras a los hooks, y confunden a los comandos de git de otros repos o worktrees.
+unset $(git rev-parse --local-env-vars)
+
+pushes_branch=
+while read -r _ local_sha remote_ref _; do
+  case $remote_ref in
+    refs/heads/main)
+      echo "A \`main\` se llega por un PR, no con un push directo." >&2
+      exit 1
+      ;;
+    refs/heads/*)
+      # Al borrar una rama, el SHA local llega en ceros.
+      case $local_sha in *[!0]*) pushes_branch=1 ;; esac
+      ;;
+  esac
+done
+[ -n "$pushes_branch" ] || exit 0
+
+if [ -n "$(git status --porcelain)" ]; then
+  echo "Hay cambios sin guardar: se revisaría algo distinto de lo que se sube." >&2
+  exit 1
+fi
+
+logs=$(mktemp -d)
+trap 'rm -rf "$logs"' EXIT
+
+pnpm check >"$logs/check" 2>&1 & check=$!
+pnpm typecheck >"$logs/typecheck" 2>&1 & typecheck=$!
+pnpm db:check >"$logs/db:check" 2>&1 & db_check=$!
+
+failed=
+report() {
+  wait "$2" && return
+  failed=1
+  echo "Falló \`pnpm $1\`:" >&2
+  cat "$logs/$1" >&2
+}
+report check "$check"
+report typecheck "$typecheck"
+report db:check "$db_check"
+[ -z "$failed" ]
