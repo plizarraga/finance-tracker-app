@@ -66,7 +66,8 @@ const getBalances = defineTool({
     "El saldo de hoy de cada cuenta no archivada y el total. En una tarjeta, el saldo negativo es lo que se debe; trae también lo que se debe y el crédito disponible.",
   effect: "read",
   input: z.strictObject({}),
-  run: async ({ db, assistant, today }) => {
+  run: async (context) => {
+    const { db, assistant } = context;
     const accounts = (await findAccounts(db, assistant.userId)).filter((a) => !a.archived);
     const totalCents = accounts.reduce((total, { balanceCents }) => total + balanceCents, 0);
     return {
@@ -78,7 +79,7 @@ const getBalances = defineTool({
           name,
           kind,
           balance: toPesos(balanceCents),
-          ...(kind === "credit" && (await creditOf({ db, assistant, today }, id))),
+          ...(kind === "credit" && (await creditOf(context, id))),
         })),
       ),
     };

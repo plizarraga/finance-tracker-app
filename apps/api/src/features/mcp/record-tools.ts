@@ -38,6 +38,7 @@ const viewBalances = (accounts: Account[]) =>
 /** Guarda una vez por clave y cuenta qué quedó. */
 async function save(
   context: ToolContext,
+  action: "create" | "edit",
   key: string,
   asked: Asked,
   write: (request: AssistantRequest) => Promise<Movement>,
@@ -45,6 +46,7 @@ async function save(
   const { db, assistant, today } = context;
   const recorded = await recordOnce(db, assistant, { key, asked, today }, write);
   const { changeId, movementId, movement, repeated, exists } = recorded;
+  if (!repeated) context.notify(action);
   const [catalog, accounts] = await Promise.all([
     readCatalog(db, assistant.userId),
     accountsAfter(context, movement),
@@ -75,7 +77,7 @@ const recordNew = (
   asked: Asked,
   toMovement: () => NewMovement | Promise<NewMovement>,
 ) =>
-  save(context, key, asked, async (request) => {
+  save(context, "create", key, asked, async (request) => {
     const { db, assistant, today } = context;
     const movement = await toMovement();
     if (movement.date > today) throw dateInFuture();
@@ -256,21 +258,27 @@ const correctMovement = defineTool({
       { error: "Di qué cambia: al menos un dato además del movimiento." },
     ),
   run: (context, { idempotency_key, ...input }) =>
-    save(context, idempotency_key, { tool: "correct_movement", ...input }, async (request) => {
-      const { db, assistant, today } = context;
-      const current = await findMovement(db, assistant.userId, input.movement_id);
-      if (!current) throw movementNotFound();
-      const { type, updatedAt } = current;
-      if (type === "adjustment") throw adjustmentOnlyInApp();
-      const date = input.date ?? current.date;
-      // La fecha futura que ya tenía es de la persona: no estorba para corregir lo demás.
-      if (date !== current.date && date > today) throw dateInFuture();
-      const content = changed({ ...current, type, date }, input);
-      return editMovement(db, assistant.userId, current.id, content, {
-        ...request,
-        readAt: updatedAt,
-      });
-    }),
+    save(
+      context,
+      "edit",
+      idempotency_key,
+      { tool: "correct_movement", ...input },
+      async (request) => {
+        const { db, assistant, today } = context;
+        const current = await findMovement(db, assistant.userId, input.movement_id);
+        if (!current) throw movementNotFound();
+        const { type, updatedAt } = current;
+        if (type === "adjustment") throw adjustmentOnlyInApp();
+        const date = input.date ?? current.date;
+        // La fecha futura que ya tenía es de la persona: no estorba para corregir lo demás.
+        if (date !== current.date && date > today) throw dateInFuture();
+        const content = changed({ ...current, type, date }, input);
+        return editMovement(db, assistant.userId, current.id, content, {
+          ...request,
+          readAt: updatedAt,
+        });
+      },
+    ),
 });
 
 const undoChangeTool = defineTool({
@@ -285,6 +293,7 @@ const undoChangeTool = defineTool({
   run: async (context, { change_id }) => {
     const { db, assistant } = context;
     const { change, alreadyUndone } = await undoChange(db, assistant, change_id);
+    if (!alreadyUndone) context.notify("undo");
     const [catalog, accounts] = await Promise.all([
       readCatalog(db, assistant.userId),
       accountsAfter(context, change.before ?? change.after),

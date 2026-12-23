@@ -4,12 +4,15 @@ import type { z } from "zod";
 import es from "zod/v4/locales/es.js";
 import { ApiError, errorBody } from "../../core/errors/api-error.ts";
 import type { AssistantIdentity } from "../assistants/assistants.repository.ts";
+import type { AssistantNoticeAction } from "../notifications/notices.ts";
 
 export type ToolContext = {
   db: D1Database;
   assistant: AssistantIdentity;
   /** El día en la zona del asistente. */
   today: string;
+  /** Le avisa a la persona lo que se acaba de hacer. Se llama ya guardado; no se espera ni puede fallar. */
+  notify: (action: AssistantNoticeAction) => void;
 };
 
 /** `summary` es la frase para la persona; lo demás, los datos. */

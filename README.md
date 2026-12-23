@@ -27,6 +27,7 @@ pnpm dev                 # app en http://localhost:5173, API en http://localhost
 | `pnpm build` | Construye la web en `apps/web/dist` |
 | `pnpm db:generate` | Genera la migración al cambiar `schema.ts` |
 | `pnpm db:check` | Falla si el esquema y las migraciones difieren |
+| `pnpm vapid:keys https://<dominio>` | Genera llaves para los avisos y las imprime, también la privada |
 | `pnpm demo:seed local` | Llena la única cuenta con datos inventados; `staging` también vale, `production` no. Repetirlo no duplica |
 | `pnpm import:check <carpeta>` | Simula la importación de Notion en una base en memoria y escribe `<carpeta>/reporte.md` |
 | `pnpm import:apply <carpeta> local` | Importa de verdad, después de simular y confirmar; también `staging` y `production` |
@@ -76,6 +77,14 @@ openssl rand -base64 32 | pnpm --filter api exec wrangler secret put BETTER_AUTH
 pnpm deploy:staging
 pnpm user:create staging
 ```
+
+Los avisos necesitan además sus llaves, distintas en cada ambiente. Sin ellas la app funciona y dice que no están disponibles. Este comando las genera y las guarda como secretos sin mostrarlas:
+
+```bash
+node apps/api/scripts/vapid-keys.ts https://<dominio> | pnpm --filter api exec wrangler secret bulk --env staging
+```
+
+Generarlas otra vez obliga a activar los avisos de nuevo en cada dispositivo. En local van en `apps/api/.dev.vars`. Qué se avisa y cómo se apaga: [ADR 0013](docs/adr/0013-notifications-belong-to-a-session.md).
 
 Después basta `pnpm deploy:staging` o `pnpm deploy:production`: construye la web, imprime el marcador de D1, aplica las migraciones, publica y espera a que `GET /health` responda con ese commit. Producción solo acepta el commit de `origin/main` con el check `check` de la CI en verde, y para leerlo usa `gh` con la sesión iniciada.
 

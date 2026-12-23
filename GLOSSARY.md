@@ -133,6 +133,16 @@ _Avoid_: revocar, borrar, eliminar
 Revertir algo que un asistente registró o corrigió, si el movimiento sigue como lo dejó. Lo hace la persona, con cualquiera, o el asistente, solo con lo suyo.
 _Avoid_: borrar
 
+### Avisos
+
+**Aviso**:
+Un mensaje corto que llega a un dispositivo con la app cerrada. Nunca lleva montos ni notas, y no registra nada.
+_Avoid_: notificación, alerta, recordatorio
+
+**Dispositivo**:
+El navegador o la app instalada donde la persona activó los avisos. Dura lo que su sesión.
+_Avoid_: suscripción, teléfono
+
 ### Historia
 
 **Importado**:
