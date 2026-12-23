@@ -23,6 +23,7 @@
   --selection: light-dark(#d5dffb, #2a3a6b);
   --destructive: light-dark(#c8322b, #ff7b72);
   --destructive-soft: light-dark(#fbe9e8, #3a1d22);
+  --warning: light-dark(#ffa64d, #ffb566);
   --income: light-dark(#0b7a4b, #4cc38a);
   --income-soft: light-dark(#e1f4ea, #12322a);
   /* El círculo de un icono neutro, dentro de una card. */
@@ -76,6 +77,7 @@
   --color-primary-soft: var(--primary-soft);
   --color-destructive: var(--destructive);
   --color-destructive-soft: var(--destructive-soft);
+  --color-warning: var(--warning);
   --color-income: var(--income);
   --color-income-soft: var(--income-soft);
   --color-icon: var(--icon);

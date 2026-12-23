@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { buildCategory } from "@/features/categories/test/category.factory";
-import { sheetOptions, tap, typeAmount } from "@/test/actions";
+import { button, sheetOptions, tap, typeAmount } from "@/test/actions";
 import { fail } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
 import { openBlank } from "../test/capture-page.ts";
@@ -25,6 +25,7 @@ test("se ofrecen las activas de un gasto, por nombre si no se han usado", async 
   await openBlank();
 
   await tap("Categoría");
+  await button("Comida");
 
   expect(await sheetOptions("¿En qué fue?")).toEqual(["Comida", "Servicios"]);
 });
@@ -33,6 +34,7 @@ test("si no llega el uso reciente, se ofrecen por nombre", async () => {
   await openBlank({ totals: () => fail() });
 
   await tap("Categoría");
+  await button("Comida");
 
   expect(await sheetOptions("¿En qué fue?")).toEqual(["Comida", "Servicios"]);
 });

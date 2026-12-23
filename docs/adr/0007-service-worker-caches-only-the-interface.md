@@ -1,6 +1,6 @@
 # El service worker solo guarda la interfaz
 
-El service worker guarda los archivos de la app y ninguna respuesta de la API. Guardarlas dejaría leer sin conexión, pero también dejaría saldos y movimientos en el disco del teléfono y podría mostrar un saldo viejo como si fuera el actual.
+El service worker guarda los archivos de la app y ninguna respuesta de la API. Guardarlas dejaría leer sin conexión, pero también dejaría saldos y movimientos en el disco del teléfono y podría mostrar un saldo viejo como si fuera el actual. Lo que la app guarda para registrar sin conexión no pasa por él: ver ADR 0011.
 
 ## Consecuencias
 

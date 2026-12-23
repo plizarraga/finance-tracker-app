@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActionNotice } from "@/core/notice/ActionNoticeProvider";
 import { CaptureCircle } from "@/features/templates/components/CaptureCircle";
+import { UnsentNote } from "@/features/templates/outbox/components/UnsentNote";
 import { cardPath } from "@/features/cards/card-paths";
 import {
   ClosingCircle,
@@ -92,6 +93,7 @@ function Balances() {
           )}
         </div>
       )}
+      <UnsentNote />
       {/* Siempre las mismas: si se cambiaran al llegar los saldos, se perdería el toque de ese momento. */}
       <ActionCircles>
         <ActionCircle to={NEW_ACCOUNT_PATH} icon={Plus} label="Nueva cuenta" isPrimary />

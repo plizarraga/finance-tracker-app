@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-query";
 import type { Movement, MovementInput, MovementPage, NewMovement } from "contract";
 import { api, send } from "@/core/http/client";
-import { createOnce } from "@/core/http/create-once";
+import { createOnce, reserveAttempt } from "@/core/http/create-once";
 
 /** Lo que cambia con cualquier movimiento o plantilla: las listas, los saldos, los cortes, qué toca después y el cierre. */
 const ALL_KEYS: QueryKey[] = [["movements"], ["accounts"], ["templates"], ["cards"], ["closings"]];
@@ -42,16 +42,52 @@ export type MovementContent = MovementInput & { templateId?: string; templateDue
 const putMovement = (id: string, json: MovementInput) =>
   send(api.movements[":id"].$put({ param: { id }, json }));
 
+/** El alta tal cual, sin recordarla ni actualizar las listas. */
+export const postMovement = (id: string, content: MovementContent) =>
+  send(api.movements.$post({ json: { id, ...content } as NewMovement }));
+
+/** Borrar uno que no existe no es un error. */
+export const removeMovement = (id: string) => send(api.movements[":id"].$delete({ param: { id } }));
+
 /** Repetirlo con el mismo `id` y el mismo contenido no lo duplica. */
 export const createMovement = (queryClient: QueryClient, id: string, content: MovementContent) =>
   thenRefresh(
     queryClient,
     createOnce(queryClient, id, content, {
-      create: (json) => send(api.movements.$post({ json: json as NewMovement })),
+      create: () => postMovement(id, content),
       // Editar no cambia de qué plantilla vino.
       replace: (_id, { templateId: _t, templateDueDate: _d, ...input }) => putMovement(id, input),
     }),
   );
+
+/** Un alta con su `id`. */
+export type SavedMovement = { id: string; content: MovementContent };
+
+/** Si ya está en la cuenta o quedó en el teléfono, por enviarse. */
+export type SaveResult = "sent" | "kept";
+
+/** Por dónde se registra un movimiento nuevo. */
+export type MovementWriter = {
+  /** Con qué `id` y contenido mandarlo la primera vez. */
+  reserve: (saved: SavedMovement) => SavedMovement;
+  /** `isOnScreen` dice si lo escrito sigue a la vista: si no se acepta, ahí se corrige. */
+  create: (id: string, content: MovementContent, isOnScreen?: () => boolean) => Promise<SaveResult>;
+  remove: (id: string) => Promise<unknown>;
+};
+
+/** Directo a la API: sin red falla y se dice. */
+export const onlineWriter = (queryClient: QueryClient): MovementWriter => ({
+  reserve: ({ id, content }) => reserveAttempt(queryClient, content, id),
+  create: async (id, content) => {
+    await createMovement(queryClient, id, content);
+    return "sent";
+  },
+  remove: (id) => deleteMovement(queryClient, id),
+});
+
+/** Cómo termina el aviso de lo que se registró. */
+export const savedText = (result: SaveResult) =>
+  result === "sent" ? "guardado" : "quedó en el teléfono";
 
 /** Queda en lo ya cargado: abrirlo antes de que se actualice la lista no debe traer lo de antes. */
 export const editMovement = (queryClient: QueryClient, id: string, input: MovementInput) =>
@@ -74,7 +110,7 @@ export const editMovement = (queryClient: QueryClient, id: string, input: Moveme
   );
 
 export const deleteMovement = (queryClient: QueryClient, id: string) =>
-  thenRefresh(queryClient, send(api.movements[":id"].$delete({ param: { id } })));
+  thenRefresh(queryClient, removeMovement(id));
 
 /** Lo borrado vuelve como estaba, aunque su cuenta o su categoría ya se hayan archivado. */
 export const restoreMovement = (queryClient: QueryClient, movement: Movement) => {

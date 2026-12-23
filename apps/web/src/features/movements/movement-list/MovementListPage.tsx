@@ -2,6 +2,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { Link } from "react-router";
 import { CaptureCircle } from "@/features/templates/components/CaptureCircle";
+import { UnsentNote } from "@/features/templates/outbox/components/UnsentNote";
 import { ActionCircles } from "@/shared/components/ActionCircles";
 import { Card } from "@/shared/components/Card";
 import { EmptyState } from "@/shared/components/EmptyState";
@@ -32,6 +33,7 @@ export function MovementListPage() {
         <CaptureCircle type="income" returnTo={MOVEMENTS_PATH} />
         <CaptureCircle type="transfer" returnTo={MOVEMENTS_PATH} />
       </ActionCircles>
+      <UnsentNote className="mt-3" />
       <Movements />
     </Screen>
   );

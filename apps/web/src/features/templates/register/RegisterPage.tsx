@@ -12,6 +12,7 @@ import { Section } from "@/shared/components/Section";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
 import { useSheet } from "@/shared/hooks/useSheet";
 import { useToday } from "@/shared/hooks/useToday";
+import { OutboxStatus } from "../outbox/components/OutboxStatus.tsx";
 import { useTemplateActions } from "../api/useTemplateActions.ts";
 import { useTemplates } from "../api/useTemplates.ts";
 import { CaptureCircle } from "../components/CaptureCircle.tsx";
@@ -33,6 +34,7 @@ export function RegisterPage() {
   const isSearching = !isEmpty && text.trim() !== "";
   return (
     <Screen title="¿Qué registras?">
+      <OutboxStatus />
       {!isEmpty && (
         <div className="mt-4">
           <SearchField label="Buscar plantilla" value={text} onChange={setText} />

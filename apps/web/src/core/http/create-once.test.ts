@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { fillStorage } from "@/test/full-storage";
 import { ApiError } from "./client.ts";
 import { createOnce, forgetUnsaved, reserveAttempt } from "./create-once.ts";
 
@@ -107,9 +108,7 @@ test("al día siguiente uno igual ya es otro", async () => {
 });
 
 test("sin poder guardar en el teléfono lo recuerda mientras siga abierta", async () => {
-  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-    throw new DOMException("Sin espacio", "QuotaExceededError");
-  });
+  fillStorage();
   await loseAnswer("uno", { name: "Café" });
 
   const again = reserve({ name: "Café" });

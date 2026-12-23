@@ -1,5 +1,6 @@
 import { ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { UnsentNote } from "@/features/templates/outbox/components/UnsentNote";
 import { useGoBack } from "@/shared/hooks/useGoBack";
 import { MOVEMENTS_PATH, SEARCH_PATH } from "../movement-paths.ts";
 import { CategoryList } from "./components/CategoryList.tsx";
@@ -26,6 +27,7 @@ export function MovementSearchPage() {
         </Button>
         <SearchField value={text} focusOnOpen={!isSearching} onSearch={onSearch} />
       </div>
+      <UnsentNote />
       {isSearching ? (
         <>
           <PeriodSwitch search={search} onChange={(view) => change({ view })} />

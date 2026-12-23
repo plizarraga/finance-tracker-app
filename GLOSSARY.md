@@ -73,7 +73,11 @@ _Avoid_: conciliar, balancear
 
 **Pendiente**:
 Un movimiento registrado que el banco todavía no muestra. Al cuadrar se aparta de la diferencia, y sigue apartado en los meses siguientes hasta que la persona dice que ya aparece.
-_Avoid_: en proceso, que es solo de la tarjeta y su corte
+_Avoid_: en proceso, que es solo de la tarjeta y su corte; por enviar, que es lo que sigue en el teléfono
+
+**Por enviar**:
+Un movimiento registrado que sigue en el teléfono porque todavía no se sabe si llegó. No cuenta en ningún saldo. Se envía solo; si el servidor no lo acepta, la persona lo corrige o lo quita.
+_Avoid_: pendiente, en cola, sin sincronizar
 
 **Pista**:
 Una pregunta que la app hace cuando una cuenta no cuadra y un cambio concreto explica la diferencia completa: un pendiente que ya apareció en el banco, un duplicado, otra cuenta, uno que el banco aún no muestra o un rendimiento. No cambia nada hasta que la persona la acepta.

@@ -32,4 +32,6 @@ export type BlankCaptureState = {
     /** `note` se ve mientras la fecha elegida sea posterior a `date`. */
     cutoff?: { date: string; note: string };
   };
+  /** El `id` de uno que el servidor no aceptó: abre con lo suyo, para corregirlo. */
+  correct?: string;
 };

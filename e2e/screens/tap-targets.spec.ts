@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { changeResponse } from "../support/api.ts";
+import { answerRecords, changeResponse } from "../support/api.ts";
 import { findTargetProblems } from "../support/tap-targets.ts";
 
 type Screen = {
@@ -208,6 +208,34 @@ const MONTH: Screen = {
   },
 };
 
+const QUEUE = { path: "/registrar", ready: button(/^Celular/) };
+/** Registra el Celular sin que llegue a la base. */
+const queuePhone = async (page: Page) => {
+  await answerRecords(page, 503, "unavailable", "No disponible.");
+  await page.getByRole("button", { name: /^Celular/ }).click();
+  await expect(page.getByRole("button", { name: "1 por enviar." })).toBeVisible();
+};
+/** El servidor ya no lo acepta, y se abre la lista que lo dice. */
+const openRejected = async (page: Page) => {
+  await queuePhone(page);
+  await answerRecords(page, 409, "month_closed", "Ese mes ya está cerrado.");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await openSheet("1 no se pudo enviar.")(page);
+};
+const openRejectedPhone = async (page: Page) => {
+  await openRejected(page);
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Celular/ })
+    .click();
+  await expect(page.getByRole("button", { name: "Corregir" })).toBeVisible();
+};
+/** De Registrar a Cuentas, sin recargar. */
+const goToAccounts = async (page: Page) => {
+  await page.getByRole("link", { name: "Cuentas" }).click();
+  await expect(page.getByRole("link", { name: "No incluye 1 por enviar." })).toBeVisible();
+};
+
 const SCREENS: Screen[] = [
   {
     name: "Registrar",
@@ -221,6 +249,68 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       await page.getByRole("button", { name: "Opciones de Celular" }).click();
       await expect(page.getByRole("dialog", { name: "Celular" })).toBeVisible();
+    },
+  },
+  { name: "Registrar con algo por enviar", ...QUEUE, open: queuePhone },
+  { name: "Lo que no se pudo enviar", ...QUEUE, open: openRejected },
+  { name: "Uno que no se pudo enviar", ...QUEUE, open: openRejectedPhone },
+  {
+    name: "Pregunta antes de quitar uno por enviar",
+    ...QUEUE,
+    open: async (page) => {
+      await openRejectedPhone(page);
+      await page.getByRole("button", { name: "Quitar" }).click();
+      await expect(page.getByRole("button", { name: "Quitar gasto" })).toBeVisible();
+    },
+  },
+  {
+    name: "Corregir uno que no se pudo enviar",
+    ...QUEUE,
+    open: async (page) => {
+      await openRejectedPhone(page);
+      await page.getByRole("button", { name: "Corregir" }).click();
+      await expect(page.getByRole("button", { name: "Punto decimal" })).toBeVisible();
+    },
+  },
+  {
+    name: "Confirmación de uno por enviar",
+    ...CAPTURE,
+    open: async (page) => {
+      await answerRecords(page, 503, "unavailable", "No disponible.");
+      await capture(page);
+      await typeAmount(page);
+      await page.getByRole("button", { name: "Guardar", exact: true }).click();
+      // Los botones descansan un momento, para el segundo toque de un doble toque.
+      await page.getByRole("button", { name: "Deshacer" }).click({ trial: true });
+    },
+  },
+  {
+    name: "Cuentas con algo por enviar",
+    ...QUEUE,
+    open: async (page) => {
+      await queuePhone(page);
+      await goToAccounts(page);
+    },
+  },
+  {
+    name: "Pregunta antes de cerrar sesión con algo por enviar",
+    ...QUEUE,
+    open: async (page) => {
+      await queuePhone(page);
+      await goToAccounts(page);
+      await page.getByRole("link", { name: "Preferencias" }).click();
+      await openSheet("Cerrar sesión")(page);
+    },
+  },
+  {
+    name: "Iniciar sesión con algo por enviar",
+    ...QUEUE,
+    open: async (page) => {
+      await queuePhone(page);
+      // La sesión vence: la siguiente petición ya no la acepta.
+      await page.context().clearCookies();
+      await page.goto("/registrar");
+      await expect(page.getByText(/^Hay 1 movimiento por enviar/)).toBeVisible();
     },
   },
   {
