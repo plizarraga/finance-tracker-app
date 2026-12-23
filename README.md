@@ -31,6 +31,10 @@ pnpm dev                 # app en http://localhost:5173, API en http://localhost
 | `pnpm import:apply <carpeta> local` | Importa de verdad, después de simular y confirmar; también `staging` y `production` |
 | `pnpm --filter api db:measure` | Mide las consultas con 50,000 movimientos inventados en una D1 local en memoria |
 
+## Antes de cada push
+
+`pnpm install` instala un hook que rechaza el push directo a `main`, pide que no haya cambios sin guardar y corre `pnpm check`, `pnpm typecheck` y `pnpm db:check`. Las pruebas corren en la CI. En una emergencia, `git push --no-verify` lo salta.
+
 ## Importar de Notion
 
 La carpeta lleva las exportaciones y lo que se decide sobre ellas:
@@ -60,6 +64,9 @@ pnpm deploy:staging
 pnpm user:create staging
 ```
 
-Después basta `pnpm deploy:staging` o `pnpm deploy:production`: construye la web, aplica las migraciones y publica. `GET /health` dice qué commit está corriendo.
+Después basta `pnpm deploy:staging` o `pnpm deploy:production`: construye la web, imprime el marcador de D1, aplica las migraciones, publica y espera a que `GET /health` responda con ese commit. Producción solo acepta el commit de `origin/main` con el check `check` de la CI en verde, y para leerlo usa `gh` con la sesión iniciada.
+
+- **Si `/health` no coincide:** el Worker ya se publicó y volver a desplegar no lo arregla. Revisa [cloudflarestatus.com](https://www.cloudflarestatus.com) y abre `/health` de nuevo en unos minutos.
+- **Si una migración salió mal:** corre el comando `wrangler d1 time-travel restore` que se imprimió antes de migrar. Se pierde todo lo registrado después de ese punto, y el código publicado no cambia.
 
 Iniciar sesión gasta unos 160 ms de CPU por el cifrado de la contraseña, así que la cuenta de Cloudflare necesita Workers Paid: el plan gratuito corta a los 10 ms.
