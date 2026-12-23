@@ -13,7 +13,7 @@ test("registra con una plantilla de un toque y lo deshace", async ({ page }) => 
 
   await page.getByRole("button", { name: "Deshacer" }).click();
   // El aviso se va del todo, sin dejar otro.
-  await expect(page.getByRole("status")).toHaveText("");
+  await expect(page.getByRole("status").filter({ hasText: /./ })).toHaveCount(0);
   await expect(phone).toContainText("Hoy");
   await page.goto("/movimientos");
   await expect(page.getByRole("listitem").first()).toBeVisible();
