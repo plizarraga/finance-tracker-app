@@ -8,6 +8,7 @@ import { cardQuery } from "@/features/cards/api/cards.queries";
 import { cardLimitPath } from "@/features/cards/card-paths";
 import { LoadError } from "@/shared/components/LoadError";
 import { Loading } from "@/shared/components/Loading";
+import { useFrozen } from "@/shared/hooks/useFrozen";
 import { fullDate } from "@/shared/utils/dates";
 import { formatMoney } from "@/shared/utils/money";
 import { checkAccount } from "../../api/closing-writes.ts";
@@ -39,8 +40,10 @@ export function AccountCheck({ view, row, goOn, sheets }: Props) {
   const notes = useClosingNotes(view.month, account.id);
   const isCredit = account.kind === "credit";
   const card = useQuery({ ...cardQuery(account.id, today), enabled: isCredit });
+  // Al cambiar el día se pide otra vez: hasta que llegue, o si falla, se queda la de ayer y lo que se teclea.
+  const shownCard = useFrozen(card.data, card.data === undefined);
 
-  if (isCredit && !card.data) {
+  if (isCredit && !shownCard) {
     return card.error ? (
       <>
         <StepHeading>{account.name}</StepHeading>
@@ -57,7 +60,7 @@ export function AccountCheck({ view, row, goOn, sheets }: Props) {
       </Loading>
     );
   }
-  if (isCredit && card.data?.limitCents === null) return <MissingLimit account={account} />;
+  if (isCredit && shownCard?.limitCents === null) return <MissingLimit account={account} />;
 
   const isOld = answeredDate !== null && answeredDate < today;
   const isAsking = mustAnswer(row, today);
