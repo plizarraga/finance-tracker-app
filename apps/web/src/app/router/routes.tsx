@@ -1,9 +1,11 @@
 import { Navigate, type RouteObject } from "react-router";
 import { REGISTER_PATH } from "@/core/config/paths";
-import { AppLayout } from "@/core/layout/AppLayout";
+import { AppLayout, FormLayout } from "@/core/layout/AppLayout";
+import { accountPath, NEW_ACCOUNT_PATH } from "@/features/accounts/account-paths";
 import { PublicOnly, RequireSession } from "@/features/auth/components/SessionGate";
+import { categoryPath, NEW_CATEGORY_PATH } from "@/features/categories/category-paths";
 import { MOVEMENTS_PATH, SEARCH_PATH } from "@/features/movements/movement-paths";
-import { SETTINGS_PATH, THEME_PATH } from "@/features/settings/settings-path";
+import { CATALOG_PATH, SETTINGS_PATH, THEME_PATH } from "@/features/settings/settings-path";
 import { NotFoundPage } from "./NotFoundPage.tsx";
 import { RouteError } from "./RouteError.tsx";
 
@@ -72,6 +74,31 @@ export const routes: RouteObject[] = [
                   Component: (await import("@/features/settings/theme/ThemePage")).ThemePage,
                 }),
               },
+              {
+                path: CATALOG_PATH,
+                lazy: async () => ({
+                  Component: (await import("@/features/settings/catalog/CatalogPage")).CatalogPage,
+                }),
+              },
+            ],
+          },
+          {
+            Component: FormLayout,
+            children: [
+              ...[NEW_ACCOUNT_PATH, accountPath(":id")].map((path) => ({
+                path,
+                lazy: async () => ({
+                  Component: (await import("@/features/accounts/account-form/AccountFormPage"))
+                    .AccountFormPage,
+                }),
+              })),
+              ...[NEW_CATEGORY_PATH, categoryPath(":id")].map((path) => ({
+                path,
+                lazy: async () => ({
+                  Component: (await import("@/features/categories/category-form/CategoryFormPage"))
+                    .CategoryFormPage,
+                }),
+              })),
             ],
           },
         ],
