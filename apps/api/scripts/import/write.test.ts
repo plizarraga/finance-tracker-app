@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import { type Card, cardSchema } from "contract";
 import { beforeEach, expect, test } from "vite-plus/test";
 import { findAccounts } from "../../src/features/accounts/accounts.repository.ts";
@@ -146,6 +147,72 @@ test("con un mes cerrado se detiene y dice cuál", async () => {
   const before = await dump();
   await expect(run()).rejects.toThrow("Enero de 2026 está cerrado");
   expect(await dump()).toEqual(before);
+});
+
+/** La base, con algo que pasa en la app entre lo que lee la importación y lo que escribe. */
+function interrupted(change: () => Promise<unknown>) {
+  let batches = 0;
+  return new Proxy(env.DB, {
+    get(target, key) {
+      if (key === "batch") {
+        return async (statements: D1PreparedStatement[]) => {
+          if (++batches === 2) await change();
+          return target.batch(statements);
+        };
+      }
+      const value: unknown = Reflect.get(target, key, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
+
+test.each([
+  [
+    "se cierra un mes",
+    `INSERT INTO month_closings (user_id, month, closed_at, created_at, updated_at)
+     SELECT id, '2026-01', 1, 1, 1 FROM user`,
+  ],
+  [
+    "una compra cambia de corte",
+    "UPDATE movements SET statement_date = '2026-03-15' WHERE name = 'Café'",
+  ],
+  ["una compra regresa a su corte", "UPDATE movements SET statement_date = NULL"],
+  [
+    "se edita algo importado",
+    "UPDATE movements SET updated_at = updated_at + 1 WHERE name = 'Café'",
+  ],
+])("si justo antes de escribir %s, se deshace todo y pide repetirla", async (_, sql) => {
+  await run();
+  await env.DB.prepare(
+    "UPDATE movements SET statement_date = '2026-02-15' WHERE name = 'Renta'",
+  ).run();
+  let before: unknown;
+  const db = interrupted(async () => {
+    await env.DB.prepare(sql).run();
+    before = await dump();
+  });
+  const data = dataOf();
+  const accounts = data.accounts.map((a) => ({ ...a, openingCents: 1 }));
+  await expect(importData(db, ana.userId, { ...data, accounts })).rejects.toThrow(
+    /^No se escribió nada: algo cambió en la app mientras se importaba\. Córrela otra vez\.$/,
+  );
+  expect(before).toBeDefined();
+  expect(await dump()).toEqual(before);
+});
+
+test("dice qué conservó de la app si el archivo trae otra cosa", async () => {
+  expect(await run(dataOf(baseRows(), cardConfig()))).toEqual([]);
+  expect(await run(dataOf(baseRows(), cardConfig()))).toEqual([]);
+  const card = await idOf("accounts", "Plástico");
+  await ana.call("PATCH", `/accounts/${card}`, { statementDay: 20 });
+  await ana.call("PUT", `/cards/${card}/limits/2026-01-01`, { cents: 95_000 });
+  await ana.call("PUT", `/cards/${card}/limits/2026-02-01`, { cents: 99_000 });
+  expect(await run(dataOf(baseRows(), cardConfig()))).toEqual([
+    "Día de corte de «Plástico»: la app tiene 20 y el archivo dice 15.",
+    "Límite de «Plástico» desde el 2026-01-01: la app tiene $950.00 y el archivo dice $900.00.",
+  ]);
+  // Lo que el archivo no trae no tiene nada que avisar.
+  expect(await run()).toEqual([]);
 });
 
 test.each([

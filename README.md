@@ -53,7 +53,7 @@ El formato de los dos JSON está en `apps/api/scripts/import/config.ts`; un ejem
 
 Se puede repetir con una exportación nueva: lo importado queda como ella dice y lo registrado en la app no se toca. Si algo importado ya se editó en la app, o si hay un mes cerrado, se detiene sin escribir.
 
-Una cuenta de crédito puede llevar `statementDay` (día de corte, 1 a 28) y `limits` (`[{ "fromDate": "2026-01-01", "cents": 9000000 }]`). Solo llenan lo que falte: al repetir gana lo capturado en la app.
+Una cuenta de crédito puede llevar `statementDay` (día de corte, 1 a 28) y `limits` (`[{ "fromDate": "2026-01-01", "cents": 9000000 }]`). Solo llenan lo que falte: al repetir gana lo capturado en la app, y la importación avisa si el archivo dice otra cosa.
 
 ## Desplegar
 

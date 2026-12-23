@@ -74,7 +74,10 @@ async function main() {
         `Para regresar la base a como está ahora:\n  ${restoreCommand(name, readBookmark(name))}`,
       );
     }
-    await importData(db, userId, plan.data);
+    const kept = await importData(db, userId, plan.data);
+    if (kept.length > 0) {
+      console.log(`Se quedó lo que ya tenía la app:\n${kept.map((k) => `- ${k}`).join("\n")}`);
+    }
     const actual = await measure(db, userId, plan.years);
     const found = differences(plan.data, measured, actual);
     if (found.length > 0) {
@@ -83,8 +86,8 @@ async function main() {
       );
     }
     const own = actual.appMovements;
-    const kept = own > 0 ? ` Los ${own} movimientos registrados en la app siguen igual.` : "";
-    console.log(`Importado en ${name}: coincide con la simulación.${kept}`);
+    const same = own > 0 ? ` Los ${own} movimientos registrados en la app siguen igual.` : "";
+    console.log(`Importado en ${name}: coincide con la simulación.${same}`);
   });
 }
 

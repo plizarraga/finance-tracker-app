@@ -3,12 +3,13 @@ import {
   type Account,
   type Category,
   type CreditLimit,
+  formatCents,
   monthLabel,
   type Movement,
   normalizeText,
   type Template,
 } from "contract";
-import { findLastClosedMonth } from "../../src/features/closings/closed-months.ts";
+import { findLastClosedMonth, monthIsOpen } from "../../src/features/closings/closed-months.ts";
 import { ownSearchText, searchSql } from "../../src/features/movements/movement-search.ts";
 import { isStableId } from "./ids.ts";
 
@@ -53,21 +54,20 @@ export async function findOnlyUser(db: D1Database): Promise<string> {
 /**
  * Deja lo importado exactamente como `data`, en un solo `batch`: repetirla no cambia nada y lo registrado
  * en la app no se toca, tampoco los límites, el día de corte ni el corte en que entró una compra. Se detiene
- * antes de escribir si pisaría algo hecho en la app o si hay un mes cerrado.
+ * antes de escribir si pisaría algo hecho en la app o si hay un mes cerrado. Devuelve lo que conservó de la
+ * app aunque `data` diga otra cosa.
  */
-export async function importData(db: D1Database, userId: string, data: ImportData): Promise<void> {
+export async function importData(
+  db: D1Database,
+  userId: string,
+  data: ImportData,
+): Promise<string[]> {
   const conflicts = await findConflicts(db, userId, data);
   if (conflicts.length > 0) {
     throw new Error(`No se escribió nada:\n${conflicts.map((c) => `- ${c}`).join("\n")}`);
   }
 
-  const moved = await db
-    .prepare(
-      `SELECT id, date, account_id AS accountId, statement_date AS statementDate FROM movements
-       WHERE user_id = ?1 AND source = 'import' AND statement_date IS NOT NULL`,
-    )
-    .bind(userId)
-    .all<object>();
+  const statementDates = await findStatementDates(db, userId);
 
   const now = Date.now();
   const insert = (sql: string, rows: object[]) =>
@@ -115,21 +115,24 @@ export async function importData(db: D1Database, userId: string, data: ImportDat
 
   // Lo importado se borra y se vuelve a meter: cada compra regresa al corte que se le puso en la app, salvo
   // que ahora traiga otra fecha u otra cuenta.
-  const statementDates =
-    moved.results.length === 0
-      ? []
-      : [
-          db
-            .prepare(
-              `UPDATE movements AS m SET statement_date = ${field("statementDate")}
-               FROM json_each(?2) AS j
-               WHERE m.user_id = ?1 AND m.id = ${field("id")} AND m.date = ${field("date")}
-                 AND m.account_id = ${field("accountId")}`,
-            )
-            .bind(userId, JSON.stringify(moved.results)),
-        ];
+  const restoreStatementDates = db
+    .prepare(
+      `UPDATE movements AS m SET statement_date = ${field("statementDate")}
+       FROM json_each(?2) AS j
+       WHERE m.user_id = ?1 AND m.id = ${field("id")} AND m.date = ${field("date")}
+         AND m.account_id = ${field("accountId")}`,
+    )
+    .bind(userId, statementDates);
 
-  await db.batch([
+  const statements = [
+    // Lo que se leyó antes del `batch` sigue igual y ningún mes está cerrado (todos son posteriores a la fecha
+    // vacía). Si no, `json` falla a propósito y se deshace todo.
+    db
+      .prepare(
+        `SELECT CASE WHEN ${monthIsOpen("''")} AND ${STATEMENT_DATES} = ?2 THEN 1
+           ELSE json('cambió: ' || ?2) END`,
+      )
+      .bind(userId, statementDates),
     insert(
       `INSERT INTO accounts (user_id, id, name, name_search, kind, opening_cents, opening_date,
          earns_yield, sort_order, statement_day, archived_at, created_at, updated_at)
@@ -180,9 +183,65 @@ export async function importData(db: D1Database, userId: string, data: ImportDat
         )
         .bind(userId, JSON.stringify(movements.map((m) => ({ ...m, text: ownSearchText(m) })))),
     ),
-    ...statementDates,
+    restoreStatementDates,
     ...templates,
+  ];
+  try {
+    await db.batch(statements);
+  } catch (cause) {
+    const changed =
+      (await findConflicts(db, userId, data)).length > 0 ||
+      (await findStatementDates(db, userId)) !== statementDates;
+    if (!changed) throw cause;
+    throw new Error(
+      "No se escribió nada: algo cambió en la app mientras se importaba. Córrela otra vez.",
+      { cause },
+    );
+  }
+  return findKept(db, userId, data);
+}
+
+/** Las compras importadas que en la app se pasaron a otro corte, en JSON. `?1` es el usuario. */
+const STATEMENT_DATES = `(SELECT json_group_array(json_object('id', x.id, 'date', x.date,
+    'accountId', x.account_id, 'statementDate', x.statement_date))
+  FROM (SELECT id, date, account_id, statement_date FROM movements
+        WHERE user_id = ?1 AND source = 'import' AND statement_date IS NOT NULL ORDER BY id) AS x)`;
+
+const findStatementDates = async (db: D1Database, userId: string): Promise<string> =>
+  (await db.prepare(`SELECT ${STATEMENT_DATES} AS dates`).bind(userId).first<string>("dates")) ??
+  "[]";
+
+/** Los días de corte y límites que en la app son distintos de los de `data`: gana la app. */
+async function findKept(db: D1Database, userId: string, data: ImportData): Promise<string[]> {
+  const [days, limits] = await db.batch<{ name: string; own: number; file: number; date: string }>([
+    db
+      .prepare(
+        `SELECT a.name, a.statement_day AS own, ${field("statementDay")} AS file
+         FROM json_each(?2) AS j JOIN accounts a ON a.user_id = ?1 AND a.id = ${field("id")}
+         WHERE a.statement_day <> ${field("statementDay")} ORDER BY a.sort_order, a.id`,
+      )
+      .bind(userId, JSON.stringify(data.accounts)),
+    db
+      .prepare(
+        `SELECT a.name, l.from_date AS date, l.cents AS own, ${field("cents")} AS file
+         FROM json_each(?2) AS j
+         JOIN credit_limits l ON l.user_id = ?1 AND l.account_id = ${field("accountId")}
+           AND l.from_date = ${field("fromDate")}
+         JOIN accounts a ON a.user_id = ?1 AND a.id = l.account_id
+         WHERE l.cents <> ${field("cents")} ORDER BY a.sort_order, a.id, l.from_date`,
+      )
+      .bind(userId, JSON.stringify(data.limits)),
   ]);
+  return [
+    ...(days?.results ?? []).map(
+      ({ name, own, file }) =>
+        `Día de corte de «${name}»: la app tiene ${own} y el archivo dice ${file}.`,
+    ),
+    ...(limits?.results ?? []).map(
+      ({ name, date, own, file }) =>
+        `Límite de «${name}» desde el ${date}: la app tiene $${formatCents(own)} y el archivo dice $${formatCents(file)}.`,
+    ),
+  ];
 }
 
 /** Lo que se hizo en la app y la importación pisaría. */
