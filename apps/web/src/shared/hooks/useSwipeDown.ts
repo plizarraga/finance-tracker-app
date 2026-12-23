@@ -28,7 +28,15 @@ export function useSwipeDown(
     let isDragging = false;
     let distance = 0;
 
+    function settle() {
+      if (!element) return;
+      element.style.transition = "";
+      element.style.transform = "";
+    }
+
     function begin(event: TouchEvent) {
+      // Llegó otro dedo a medio bajar: el gesto ya no cuenta.
+      if (isDragging) settle();
       const [touch] = event.touches;
       const target = event.target as Element;
       const isOnContent = content.current?.contains(target) ?? false;
@@ -60,13 +68,12 @@ export function useSwipeDown(
     }
 
     function end(event: TouchEvent) {
-      if (!start || !isDragging || !element) return;
+      if (!start || !isDragging) return;
       const speed = distance / Math.max(1, event.timeStamp - start.at);
       start = undefined;
       const isFlick = distance > FLICK_PX && speed > FLICK_SPEED;
       if (event.type === "touchend" && (distance > CLOSE_PX || isFlick)) return close();
-      element.style.transition = "";
-      element.style.transform = "";
+      settle();
     }
 
     element.addEventListener("touchstart", begin, { passive: true });

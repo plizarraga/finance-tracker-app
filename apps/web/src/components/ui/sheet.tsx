@@ -1,6 +1,6 @@
 import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
+import { useSwipeDown } from "@/shared/hooks/useSwipeDown";
 import { cn } from "@/shared/utils/cn";
-import { useSwipeDown } from "./useSwipeDown.ts";
 
 type Props = {
   title: string;
