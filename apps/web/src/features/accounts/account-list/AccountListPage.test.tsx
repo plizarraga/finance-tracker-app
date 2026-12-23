@@ -10,11 +10,13 @@ vi.mock("virtual:pwa-register/react", () => ({
 }));
 
 let accounts: () => unknown;
+let paymentDueDate: string | null;
 
 beforeEach(() => {
+  paymentDueDate = null;
   accounts = () => ({
     accounts: [
-      makeAccount("1", "Tarjeta", { kind: "credit", balanceCents: -843000 }),
+      makeAccount("1", "Tarjeta", { kind: "credit", balanceCents: -843000, paymentDueDate }),
       makeAccount("2", "Nómina", { balanceCents: 1000000 }),
       makeAccount("3", "Cerrada", { archived: true }),
     ],
@@ -31,8 +33,17 @@ test("muestra el total y una fila por cuenta, con la de crédito al final", asyn
   expect(screen.getByText("$1,570.00")).toBeTruthy();
   expect(screen.getAllByRole("listitem").map((row) => row.textContent)).toEqual([
     "Nómina$10,000.00",
-    "Tarjeta−$8,430.00",
+    "Tarjeta −$8,430.00",
   ]);
+});
+
+test("la tarjeta se abre, y dice hasta cuándo pagar solo si su corte tiene algo por pagar", async () => {
+  paymentDueDate = "2026-12-31";
+  openApp("/cuentas");
+  const card = await screen.findByRole("link", { name: /Tarjeta/ });
+  expect(card.textContent).toBe("TarjetaPaga antes del 31 dic −$8,430.00");
+  expect(card.getAttribute("href")).toBe("/cuentas/tarjetas/1");
+  expect(screen.queryByRole("link", { name: /Nómina/ })).toBeNull();
 });
 
 test("si falla, lo dice y al reintentar aparece", async () => {

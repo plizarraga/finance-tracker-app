@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { Settings } from "lucide-react";
+import type { Account } from "contract";
+import { ChevronRight, Settings } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cardPath } from "@/features/cards/card-paths";
 import { SETTINGS_PATH } from "@/features/settings/settings-path";
 import { BigTotal } from "@/shared/components/BigTotal";
 import { EmptyState } from "@/shared/components/EmptyState";
@@ -12,6 +14,7 @@ import { RowText } from "@/shared/components/RowText";
 import { Screen } from "@/shared/components/Screen";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
 import { combineQueries } from "@/shared/utils/combine-queries";
+import { shortDate } from "@/shared/utils/dates";
 import { formatMoney } from "@/shared/utils/money";
 import { accountsQuery } from "../api/accounts.queries.ts";
 import { visibleAccounts } from "./visible-accounts.ts";
@@ -50,17 +53,47 @@ function Balances() {
         </p>
       </div>
       <ul>
-        {accounts.map(({ id, name, balanceCents }) => (
-          <li
-            key={id}
-            className="flex min-h-15 items-center justify-between gap-4 border-b last:border-0"
-          >
-            <RowText title={name} />
-            <span className="shrink-0 font-medium">{formatMoney(balanceCents)}</span>
-          </li>
-        ))}
+        {accounts.map((account) =>
+          account.kind === "credit" ? (
+            <CardRow key={account.id} account={account} />
+          ) : (
+            <li
+              key={account.id}
+              className="flex min-h-15 items-center justify-between gap-4 border-b last:border-0"
+            >
+              <RowText title={account.name} />
+              <span className="shrink-0 font-medium">{formatMoney(account.balanceCents)}</span>
+            </li>
+          ),
+        )}
       </ul>
     </>
+  );
+}
+
+/** La tarjeta se abre: ahí se compara y se paga su corte. */
+function CardRow({ account }: { account: Account }) {
+  const { id, name, balanceCents, paymentDueDate } = account;
+  return (
+    <li className="border-b last:border-0">
+      <Link
+        to={cardPath(id)}
+        className="flex min-h-18 items-center justify-between gap-4 transition-opacity active:opacity-55"
+      >
+        <RowText
+          title={name}
+          detail={paymentDueDate ? `Paga antes del ${shortDate(paymentDueDate)}` : undefined}
+        />{" "}
+        <span className="flex shrink-0 items-center gap-1.5 font-medium">
+          {formatMoney(balanceCents)}
+          <ChevronRight
+            aria-hidden
+            className="size-[18px] text-muted-foreground"
+            strokeWidth={1.8}
+          />
+        </span>
+      </Link>
+    </li>
   );
 }
 
