@@ -4,7 +4,7 @@ import { button, follow, link, tap, title } from "@/test/actions";
 import { openApp } from "@/test/open-app";
 import { cardApi } from "../test/card-api.ts";
 import { facts, openCard } from "../test/card-page.ts";
-import { buildCard } from "../test/card.factory.ts";
+import { buildCard, buildStatement } from "../test/card.factory.ts";
 import { CASH, NOON, PAGE } from "../test/december-card.ts";
 
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
@@ -30,6 +30,22 @@ test("debajo dice lo comprado después del corte, lo que se debe y lo disponible
     "Compras después del corte $3,911.00",
     "Debes en total $8,430.00",
     "Disponible de $50,000 $41,570.00",
+  ]);
+});
+
+test("si se pagó de más, en vez de deuda enseña el saldo a favor, sin signo", async () => {
+  openCard({
+    card: buildCard({
+      owedCents: -5_000,
+      availableCents: 5_005_000,
+      currentStatement: buildStatement({ askedCents: -5_000, remainingCents: 0, afterCents: 0 }),
+    }),
+  });
+
+  expect(await facts()).toEqual([
+    "Compras después del corte $0.00",
+    "Saldo a tu favor $50.00",
+    "Disponible de $50,000 $50,050.00",
   ]);
 });
 
