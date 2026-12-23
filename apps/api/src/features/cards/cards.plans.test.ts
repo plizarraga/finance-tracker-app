@@ -1,55 +1,59 @@
 import { env } from "cloudflare:workers";
-import { expect, test } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
-import { findScans, recordQueries } from "../../test/record-queries.ts";
-import { createLedger } from "../movements/test/ledger.ts";
+import { findScans, queriesOn, recordQueries } from "../../test/record-queries.ts";
+import { createLedger, type Ledger } from "../movements/test/ledger.ts";
+import { createMarchCard, type MarchCard, TODAY } from "./test/march-card.ts";
 
-/** Con los alias que usan sus consultas. */
-const TABLES = [
-  "accounts",
-  "a",
-  "movements",
-  "m",
-  "u",
-  "credit_limits",
-  "l",
-  "card_statements",
-  "cs",
-  "last",
-];
+/** Las tablas de las consultas de la tarjeta, que las distinguen de las de la sesión. */
+const TABLES = ["accounts", "credit_limits", "card_statements"];
+/** Las que ninguna debe recorrer completas, con los alias que usan sus consultas. */
+const TABLES_AND_ALIASES = [...TABLES, "movements", "a", "m", "u", "l", "cs", "last"];
 
-test("la comprobación reconoce una consulta que recorre toda la tabla", async () => {
-  const queries = new Map([["SELECT * FROM credit_limits l WHERE l.cents = 1", []]]);
-  expect(await findScans(env.DB, queries, TABLES)).toHaveLength(1);
+const { db, queries } = recordQueries(env.DB);
+let my: Ledger;
+let card: MarchCard;
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T18:00:00Z`) });
+  my = await createLedger(await signedInClient("ana", db));
+  card = await createMarchCard(my);
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
+test("la comprobación reconoce una consulta que recorre toda la tabla", async () => {
+  const scan = new Map([["SELECT * FROM credit_limits l WHERE l.cents = 1", []]]);
+
+  const scans = await findScans(env.DB, scan, TABLES_AND_ALIASES);
+
+  expect(scans).toHaveLength(1);
+});
+
+/** Todo lo que se puede hacer con la tarjeta, y la lista de cuentas, que dice cuándo pagarla. */
+const useCard = async (purchaseId: string) => [
+  await card.setLimit("2026-01-01", 100_000),
+  await card.removeLimit("2026-01-01"),
+  await card.capture(1),
+  await card.movePurchases([purchaseId]),
+  await my.client.call("GET", `/cards/${my.card}?today=${TODAY}`),
+  await my.client.call("GET", "/accounts"),
+];
+
 test("ninguna consulta de la tarjeta recorre una tabla completa", async () => {
-  const { db, queries } = recordQueries(env.DB);
-  const my = await createLedger(await signedInClient("ana", db));
-  const { call } = my.client;
-  await call("PATCH", `/accounts/${my.card}`, { statementDay: 15 });
-  const { id } = (await my.create(my.expense({ accountId: my.card, date: "2026-02-10" }))).body;
-  const today = new Date().toISOString().slice(0, 10);
+  const purchaseId = await card.buy("2026-03-10", 1_000);
   queries.clear();
 
-  const card = `/cards/${my.card}`;
-  const statement = `${card}/statements/2026-02-15`;
-  const replies = [
-    await call("PUT", `${card}/limits/2026-01-01`, { cents: 100_000 }),
-    await call("DELETE", `${card}/limits/2026-01-01`),
-    await call("PUT", statement, { today, bankCents: 1, dueDate: "2026-02-28" }),
-    await call("POST", `${statement}/purchases`, { movementIds: [id], to: "next" }),
-    await call("GET", `${card}?today=${today}`),
-    await call("GET", "/accounts"),
-  ];
-  expect(replies.map(({ status }) => status)).toEqual(replies.map(() => 200));
+  const replies = await useCard(purchaseId);
+  const own = queriesOn(queries, TABLES);
 
-  // Sin las de la sesión, que son de Better Auth.
-  const own = new Map(
-    [...queries].filter(([sql]) => /\b(accounts|credit_limits|card_statements)\b/.test(sql)),
+  expect(replies.map(({ status }) => status)).toEqual(replies.map(() => 200));
+  expect([...own.keys()]).toEqual(
+    expect.arrayContaining([
+      expect.stringContaining("movements"),
+      expect.stringContaining("credit_limits"),
+      expect.stringContaining("card_statements"),
+    ]),
   );
-  for (const table of ["movements", "credit_limits", "card_statements"]) {
-    expect([...own.keys()].some((sql) => sql.includes(table))).toBe(true);
-  }
-  expect(await findScans(env.DB, own, TABLES)).toEqual([]);
+  expect(await findScans(env.DB, own, TABLES_AND_ALIASES)).toEqual([]);
 });
