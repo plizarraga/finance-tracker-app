@@ -56,6 +56,29 @@ const NEW_CATEGORY = "/cuentas/ajustes/categorias/nueva";
 const OTHER = { path: "/registrar/otro", ready: button("Punto decimal") };
 const CAPTURE = { path: "/registrar", ready: button(/^Despensa/) };
 
+/** Las pantallas de la tarjeta se abren desde Cuentas, sea cual sea el estado en que quedó su corte. */
+const CARD = { path: "/cuentas", ready: (page: Page) => page.getByRole("link", { name: /Azul/ }) };
+const openCard = async (page: Page, link?: RegExp) => {
+  await page.getByRole("link", { name: /Azul/ }).click();
+  await expect(page.getByText("Debes en total")).toBeVisible();
+  if (!link) return;
+  await page.getByRole("link", { name: link }).click();
+  await expect(page.getByRole("button", { name: "Punto decimal" })).toBeVisible();
+};
+const COMPARE = /^(Comparar con|Lo que pide el banco)/;
+/** Compara el corte con un monto en pesos, para no depender de cómo quedó en otra prueba. */
+const compareCard = async (page: Page, amount: string) => {
+  await openCard(page, COMPARE);
+  await page.keyboard.type(amount);
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
+};
+/** El banco pide más de lo que se haya pagado: siempre queda algo por pagar. */
+const openPayment = async (page: Page) => {
+  await compareCard(page, "99999");
+  await page.getByRole("link", { name: "Ya la pagué" }).click();
+  await expect(page.getByRole("heading", { name: "¿Cuánto pagaste?" })).toBeVisible();
+};
+
 const SCREENS: Screen[] = [
   {
     name: "Registrar",
@@ -186,6 +209,34 @@ const SCREENS: Screen[] = [
     name: "Cuentas",
     path: "/cuentas",
     ready: (page) => page.getByRole("listitem").first(),
+  },
+  { name: "Tarjeta", ...CARD, open: (page) => openCard(page) },
+  { name: "Comparar el corte", ...CARD, open: (page) => openCard(page, COMPARE) },
+  {
+    name: "Fecha límite del corte",
+    ...CARD,
+    open: async (page) => {
+      await openCard(page, COMPARE);
+      await openSheet(/^Paga antes del/)(page);
+    },
+  },
+  {
+    name: "Compras en proceso",
+    ...CARD,
+    open: async (page) => {
+      await compareCard(page, "1");
+      await expect(page.getByRole("button", { name: "No es ninguna" })).toBeVisible();
+    },
+  },
+  { name: "Límite de la tarjeta", ...CARD, open: (page) => openCard(page, /^Disponible/) },
+  { name: "Pago de la tarjeta", ...CARD, open: openPayment },
+  {
+    name: "Cuenta del pago",
+    ...CARD,
+    open: async (page) => {
+      await openPayment(page);
+      await openSheet(/^Sale de:/)(page);
+    },
   },
   {
     name: "Ajustes",

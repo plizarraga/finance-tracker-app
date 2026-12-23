@@ -1,4 +1,4 @@
-import type { Template } from "contract";
+import type { Template, TemplateType } from "contract";
 import { REGISTER_PATH } from "@/core/config/paths";
 
 export const TEMPLATES_PATH = `${REGISTER_PATH}/plantillas`;
@@ -16,4 +16,16 @@ export type NewTemplateState = {
     Template,
     "type" | "name" | "cents" | "accountId" | "toAccountId" | "categoryId" | "note"
   >;
+};
+
+/** Una pantalla que ya sabe qué falta registrar abre Otro con esto puesto, y al guardar se regresa a ella. */
+export type OtherState = {
+  start?: {
+    type: TemplateType;
+    cents: number;
+    accountId: string;
+    returnTo: string;
+    /** `note` se ve mientras la fecha elegida sea posterior a `date`. */
+    cutoff?: { date: string; note: string };
+  };
 };

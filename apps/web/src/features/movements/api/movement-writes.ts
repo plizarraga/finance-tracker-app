@@ -1,23 +1,35 @@
-import type { InfiniteData, QueryClient } from "@tanstack/react-query";
+import { type InfiniteData, type QueryClient, useIsMutating } from "@tanstack/react-query";
 import type { Movement, MovementInput, MovementPage, NewMovement } from "contract";
 import { api, send } from "@/core/http/client";
 import { createOnce } from "@/core/http/create-once";
 
-/** Lo que cambia con cualquier movimiento o plantilla: las listas, los saldos y qué toca después. */
+/** Lo que cambia con cualquier movimiento o plantilla: las listas, los saldos, los cortes y qué toca después. */
 const refreshAfterChange = (queryClient: QueryClient): void => {
-  for (const key of ["movements", "accounts", "templates"]) {
+  for (const key of ["movements", "accounts", "templates", "cards"]) {
     void queryClient.invalidateQueries({ queryKey: [key] });
   }
 };
 
+const CHANGE_KEY = ["change"];
+
 /** Se actualiza también si falló: no se sabe si llegó, y si la sesión venció así se nota. */
-export async function thenRefresh<T>(queryClient: QueryClient, change: Promise<T>): Promise<T> {
-  try {
-    return await change;
-  } finally {
-    refreshAfterChange(queryClient);
-  }
+export function thenRefresh<T>(queryClient: QueryClient, change: Promise<T>): Promise<T> {
+  const mutationFn = async () => {
+    try {
+      return await change;
+    } finally {
+      refreshAfterChange(queryClient);
+    }
+  };
+  // Como mutación se sabe que sigue en camino aunque ya se haya salido de la pantalla que la mandó.
+  return queryClient
+    .getMutationCache()
+    .build(queryClient, { mutationKey: CHANGE_KEY, mutationFn })
+    .execute(undefined);
 }
+
+/** Hay un cambio sin respuesta: lo que se lea ahora puede no contarlo. */
+export const useIsChanging = () => useIsMutating({ mutationKey: CHANGE_KEY }) > 0;
 
 /** Un movimiento por registrar, sin su `id`. */
 export type MovementContent = MovementInput & { templateId?: string; templateDueDate?: string };
@@ -61,7 +73,13 @@ export const deleteMovement = (queryClient: QueryClient, id: string) =>
 
 /** Lo borrado vuelve como estaba, aunque su cuenta o su categoría ya se hayan archivado. */
 export const restoreMovement = (queryClient: QueryClient, movement: Movement) => {
-  const json = { id: movement.id, restore: true, ...movementContent(movement) };
+  const { id, statementDate } = movement;
+  const json = {
+    id,
+    restore: true,
+    ...movementContent(movement),
+    ...(statementDate && { statementDate }),
+  };
   return thenRefresh(queryClient, send(api.movements.$post({ json: json as NewMovement })));
 };
 
@@ -77,7 +95,7 @@ function movementContent(movement: Movement): MovementContent {
 
 type Fields = Omit<
   Movement,
-  "id" | "source" | "templateId" | "templateDueDate" | "createdAt" | "updatedAt"
+  "id" | "source" | "templateId" | "templateDueDate" | "statementDate" | "createdAt" | "updatedAt"
 >;
 
 /** El movimiento como lo pide la API: cada tipo, solo con lo suyo. */

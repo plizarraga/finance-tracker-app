@@ -32,9 +32,10 @@ export const accountSchema = fields.extend({
   archived: z.boolean(),
   /** Apertura + entradas − salidas desde la fecha de apertura. */
   balanceCents: z.int(),
-  statementDay: fields.shape.statementDay.optional(),
   /** El último día en que su saldo coincidió con lo que había en el banco. */
-  lastReconciledDate: localDateSchema.nullable().optional(),
+  lastReconciledDate: localDateSchema.nullable(),
+  /** Hasta cuándo se paga el último corte comparado de una tarjeta. `null` si no falta nada por pagar. */
+  paymentDueDate: localDateSchema.nullable(),
 });
 export type Account = z.infer<typeof accountSchema>;
 

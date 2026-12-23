@@ -1,3 +1,4 @@
+import { ACCOUNTS_PATH } from "@/features/accounts/account-paths";
 import { errorMessage } from "@/core/http/client";
 import { useSignOut } from "@/features/auth/api/session.queries";
 import { BackButton } from "@/shared/components/BackButton";
@@ -11,7 +12,7 @@ export function SettingsPage() {
   const signOut = useSignOut();
   const theme = THEMES.find((option) => option.theme === currentTheme());
   return (
-    <Screen title="Preferencias" back={<BackButton fallback="/cuentas" />}>
+    <Screen title="Preferencias" back={<BackButton fallback={ACCOUNTS_PATH} />}>
       <ul className="mt-5">
         <NavRow to={THEME_PATH} title="Tema" value={theme?.label ?? ""} />
         <NavRow to={CATALOG_PATH} title="Cuentas y categorías" />

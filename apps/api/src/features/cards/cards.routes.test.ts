@@ -10,6 +10,7 @@ import { type AccountBody, buildStatementCapture, type ExpenseBody } from "contr
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
 import { createAccounts } from "../accounts/test/accounts.ts";
+import { createClosings } from "../closings/test/closings.ts";
 import { createLedger, type Ledger } from "../movements/test/ledger.ts";
 import { statementDateSql } from "./statement-date.ts";
 import { createCards } from "./test/cards.ts";
@@ -19,11 +20,13 @@ const CUT = "2026-03-15";
 
 let my: Ledger;
 let cards: ReturnType<typeof createCards>;
+let accounts: ReturnType<typeof createAccounts>;
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T18:00:00Z`) });
   my = await createLedger(await signedInClient("ana"));
   cards = createCards(my.client);
-  await createAccounts(my.client).edit(my.card, { statementDay: 15 });
+  accounts = createAccounts(my.client);
+  await accounts.edit(my.card, { statementDay: 15 });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -240,6 +243,17 @@ describe("pasar compras de corte", () => {
     expect((await move([id, id])).status).toBe(200);
   });
 
+  test("solo se pasa al siguiente del suyo, no dos cortes después", async () => {
+    vi.setSystemTime(new Date("2026-04-20T18:00:00Z"));
+    const id = await buy("2026-03-14", 400);
+    expect((await move([id])).status).toBe(200);
+    expect(await move([id], "next", "2026-04-15")).toMatchObject({
+      status: 422,
+      body: { error: { code: "purchases_not_in_statement" } },
+    });
+    expect((await movementOf(id)).statementDate).toBe("2026-04-15");
+  });
+
   test("cambiar la fecha o la cuenta la regresa a su corte; cambiar otra cosa no", async () => {
     const id = await buy("2026-03-14", 400);
     const edit = (change: Partial<ExpenseBody>) =>
@@ -251,6 +265,172 @@ describe("pasar compras de corte", () => {
     await move([id]);
     expect((await edit({ accountId: my.bank })).body.statementDate).toBeNull();
     expect((await edit({})).body.statementDate).toBeNull();
+  });
+});
+
+describe("la fecha para pagar en la lista de cuentas", () => {
+  const dueDates = async () =>
+    (await accounts.list()).flatMap(({ paymentDueDate }) => paymentDueDate ?? []);
+
+  test("sale al comparar el corte y se quita al terminar de pagarlo", async () => {
+    await buy("2026-03-18", 5_000);
+    expect(await dueDates()).toEqual([]);
+    await capture(30_000);
+    expect(await dueDates()).toEqual(["2026-03-31"]);
+    await pay("2026-03-20", 29_999);
+    expect(await dueDates()).toEqual(["2026-03-31"]);
+    await pay("2026-03-21", 1);
+    expect(await dueDates()).toEqual([]);
+  });
+
+  test.each([
+    ["el banco pide más de lo registrado: falta la diferencia", 33_000, 3_000],
+    ["el banco pide menos de lo registrado: ya está pagado", 27_000, 0],
+  ])("lo que falta es lo mismo que en la tarjeta si %s", async (_, bankCents, missing) => {
+    await capture(bankCents);
+    await pay("2026-03-20", Math.min(bankCents, 30_000));
+    expect((await current()).remainingCents).toBe(missing);
+    expect(await dueDates()).toEqual(missing > 0 ? ["2026-03-31"] : []);
+  });
+
+  test("devoluciones y ajustes a favor posteriores al corte también cuentan como pagado", async () => {
+    await capture(30_000);
+    await my.create(my.income({ accountId: my.card, date: "2026-03-17", cents: 20_000 }));
+    await my.create(my.adjustment({ accountId: my.card, date: "2026-03-17", cents: 9_999 }));
+    await my.create(my.adjustment({ accountId: my.card, date: "2026-03-17", cents: -500 }));
+    expect((await current()).remainingCents).toBe(1);
+    expect(await dueDates()).toEqual(["2026-03-31"]);
+    await my.create(my.adjustment({ accountId: my.card, date: "2026-03-18", cents: 1 }));
+    expect((await current()).remainingCents).toBe(0);
+    expect(await dueDates()).toEqual([]);
+  });
+
+  test("con lo que pide el banco pagado no hay fecha, aunque la app tenga una compra de más", async () => {
+    const id = await buy("2026-03-14", 400);
+    await capture(30_000);
+    await pay("2026-03-20", 30_000);
+    expect(await dueDates()).toEqual([]);
+    await move([id]);
+    expect(await dueDates()).toEqual([]);
+  });
+
+  test("manda el último corte comparado", async () => {
+    await capture(30_000, { dueDate: "2026-03-10" }, "2026-02-15");
+    await capture(30_000);
+    expect(await dueDates()).toEqual(["2026-03-31"]);
+  });
+});
+
+describe("la apertura de la tarjeta", () => {
+  const openOn = (openingDate: string) => accounts.edit(my.card, { openingDate });
+
+  test("un corte anterior no se compara: se dice cuál será el primero", async () => {
+    await openOn("2026-03-16");
+    expect(await card()).toMatchObject({
+      currentStatement: null,
+      nextStatement: { date: "2026-04-15" },
+    });
+    expect(await capture(30_000)).toMatchObject({
+      status: 422,
+      body: { error: { code: "statement_not_found" } },
+    });
+  });
+
+  test("el del mismo día sí: ya trae lo que se debía al abrir y las compras de ese día", async () => {
+    await openOn(CUT);
+    await buy(CUT, 1_000);
+    expect((await current()).askedCents).toBe(31_000);
+    expect((await capture(31_000)).status).toBe(200);
+  });
+
+  test("si todavía no llega, el primer corte es el siguiente a ella", async () => {
+    await openOn("2026-04-20");
+    expect(await card()).toMatchObject({
+      currentStatement: null,
+      nextStatement: { date: "2026-05-15" },
+    });
+  });
+
+  test("al moverla después de un corte ya comparado, Cuentas tampoco pide pagarlo", async () => {
+    await capture(30_000);
+    await openOn("2026-03-16");
+    const reopened = (await accounts.list()).find(({ id }) => id === my.card);
+    expect(reopened?.paymentDueDate).toBeNull();
+  });
+});
+
+/** Cierra marzo con las tres cuentas cuadradas; la de crédito se contesta con su disponible. */
+async function closeMarch() {
+  const closings = createClosings(my.client);
+  const limit = 100_000;
+  await setLimit("2026-01-01", limit);
+  const { Débito = 0, Efectivo = 0, Tarjeta = 0 } = await my.balances();
+  await closings.check("2026-03", my.bank, { today: TODAY, answeredCents: Débito });
+  await closings.check("2026-03", my.cash, { today: TODAY, answeredCents: Efectivo });
+  await closings.check("2026-03", my.card, { today: TODAY, answeredCents: limit + Tarjeta });
+  const { status } = await closings.close("2026-03", TODAY);
+  if (status !== 200) throw new Error(`No se cerró el mes de prueba: ${status}`);
+}
+
+test("con el mes cerrado se compara y se pasan compras: ninguna mueve un saldo", async () => {
+  const id = await buy("2026-03-14", 400);
+  await closeMarch();
+  expect((await my.create(my.expense({ date: "2026-03-14" }))).body).toMatchObject({
+    error: { code: "month_closed" },
+  });
+  const before = await my.balances();
+  expect((await capture(30_000)).status).toBe(200);
+  expect((await move([id])).status).toBe(200);
+  expect((await move([id], "own")).status).toBe(200);
+  expect(await my.balances()).toEqual(before);
+});
+
+describe("restaurar una compra pasada de corte", () => {
+  const purchase = (change: Partial<ExpenseBody> = {}) =>
+    my.expense({ date: "2026-03-14", cents: 400, accountId: my.card, ...change });
+
+  test("vuelve en el corte en que estaba", async () => {
+    const id = await buy("2026-03-14", 400);
+    await move([id]);
+    const before = await movementOf(id);
+    await my.remove(id);
+    const back = await my.create(purchase({ id, restore: true, statementDate: "2026-04-15" }));
+    expect(back).toMatchObject({ status: 201, body: { statementDate: before.statementDate } });
+    expect((await current()).movedPurchases.map((one) => one.id)).toEqual([id]);
+  });
+
+  test.each([
+    ["un alta normal", { statementDate: "2026-04-15" }],
+    ["un corte anterior a la compra", { restore: true, statementDate: "2026-02-15" }],
+  ])("no lo acepta %s", async (_, change) => {
+    expect((await my.create(purchase(change))).status).toBe(400);
+  });
+
+  test.each([
+    ["el que le toca por su fecha", { date: "2026-03-16" }],
+    ["uno que no es el siguiente al suyo", { date: "2026-02-14" }],
+  ])("no guarda como excepción %s", async (_, change) => {
+    const back = await my.create(
+      purchase({ ...change, restore: true, statementDate: "2026-04-15" }),
+    );
+    expect(back).toMatchObject({ status: 201, body: { statementDate: null } });
+  });
+
+  test("si mientras tanto cambió el día de corte, vuelve sin la excepción", async () => {
+    const id = await buy("2026-03-14", 400);
+    await move([id]);
+    await my.remove(id);
+    await accounts.edit(my.card, { statementDay: 20 });
+    const back = await my.create(purchase({ id, restore: true, statementDate: "2026-04-15" }));
+    expect(back).toMatchObject({ status: 201, body: { statementDate: null } });
+  });
+
+  test("solo se guarda en una tarjeta con ese día de corte", async () => {
+    const restore = { restore: true, statementDate: "2026-04-15" };
+    const other = await my.create(purchase({ ...restore, accountId: my.bank }));
+    expect(other).toMatchObject({ status: 201, body: { statementDate: null } });
+    const oldDay = await my.create(purchase({ ...restore, statementDate: "2026-04-10" }));
+    expect(oldDay).toMatchObject({ status: 201, body: { statementDate: null } });
   });
 });
 

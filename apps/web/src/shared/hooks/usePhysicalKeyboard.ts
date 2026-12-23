@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent } from "react";
-import type { Key } from "./keypad.ts";
+import type { Key } from "@/shared/utils/keypad";
 
 type Handlers = { onPress: (key: Key) => void; onEnter: () => void };
 

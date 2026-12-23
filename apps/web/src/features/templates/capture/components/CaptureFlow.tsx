@@ -8,18 +8,26 @@ import { deleteMovement } from "@/features/movements/api/movement-writes";
 import { namesOf } from "@/features/movements/utils/describe-movement";
 import { useGoBack } from "@/shared/hooks/useGoBack";
 import { templatesQuery } from "../../api/templates.queries.ts";
-import { NEW_TEMPLATE_PATH, type NewTemplateState } from "../../template-paths.ts";
+import { NEW_TEMPLATE_PATH, type NewTemplateState, type OtherState } from "../../template-paths.ts";
 import { type CaptureValues, initialValues } from "../capture-values.ts";
 import { CaptureForm, type Saved } from "./CaptureForm.tsx";
 import { Confirmation } from "./Confirmation.tsx";
 
-type Props = { template?: Template; accounts: AccountName[]; categories: Category[] };
+type Props = {
+  template?: Template;
+  start?: OtherState["start"] | undefined;
+  accounts: AccountName[];
+  categories: Category[];
+};
 
-/** Se captura, se confirma y, al deshacer, se vuelve a lo tecleado. */
-export function CaptureFlow({ template, accounts, categories }: Props) {
+/**
+ * Se captura, se confirma y, al deshacer, se vuelve a lo tecleado. Con `start` se regresa a donde se estaba y
+ * la confirmación es el aviso de esa pantalla.
+ */
+export function CaptureFlow({ template, start, accounts, categories }: Props) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const goBack = useGoBack(REGISTER_PATH);
+  const goBack = useGoBack(start?.returnTo ?? REGISTER_PATH);
   const [saved, setSaved] = useState<Saved>();
   const [undone, setUndone] = useState<CaptureValues>();
 
@@ -27,10 +35,11 @@ export function CaptureFlow({ template, accounts, categories }: Props) {
     return (
       <CaptureForm
         template={template}
-        initial={undone ?? initialValues(template, { accounts, categories })}
+        start={start}
+        initial={undone ?? initialValues(template ?? start, { accounts, categories })}
         accounts={accounts}
         categories={categories}
-        onSaved={setSaved}
+        onSaved={start ? goBack : setSaved}
       />
     );
   }

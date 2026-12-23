@@ -28,7 +28,9 @@ export async function createMovement(
 ): Promise<{ created: boolean; movement: Movement }> {
   const content = toContent(input);
   const use = toTemplateUse(input);
-  const { written, current } = await insertMovement(db, userId, id, content, use, restore);
+  const statementDate = ("statementDate" in input && input.statementDate) || null;
+  const restored = { restore, statementDate };
+  const { written, current } = await insertMovement(db, userId, id, content, use, restored);
   if (!current) {
     if (await isTemplateDateRecorded(db, userId, use)) throw templateAlreadyRecorded();
     throw await rejectionOf(db, userId, content, { restore });

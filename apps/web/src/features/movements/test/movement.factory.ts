@@ -11,6 +11,9 @@ export const makeAccount = (id: string, name: string, change: Partial<Account> =
   sortOrder: 0,
   archived: false,
   balanceCents: 0,
+  statementDay: null,
+  lastReconciledDate: null,
+  paymentDueDate: null,
   ...change,
 });
 
@@ -33,6 +36,7 @@ export const makeMovement = (change: Partial<Movement> = {}): Movement => ({
   source: "app",
   templateId: null,
   templateDueDate: null,
+  statementDate: null,
   createdAt: 0,
   updatedAt: 0,
   ...change,

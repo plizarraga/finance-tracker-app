@@ -74,6 +74,7 @@ describe("cuenta nueva", () => {
         openingCents: -125050,
         openingDate: "2026-12-31",
         earnsYield: false,
+        statementDay: null,
         sortOrder: 0,
       },
     ]);
@@ -133,6 +134,38 @@ describe("cuenta nueva", () => {
     expect((await field("Saldo inicial")).getAttribute("aria-invalid")).toBe("true");
     expect(screen.getAllByRole("alert")).toHaveLength(2);
     expect(sent.created).toEqual([]);
+  });
+});
+
+describe("día de corte", () => {
+  test("solo lo lleva una de crédito, y se guarda como número", async () => {
+    openApp(NEW);
+    await userEvent.type(await field("Nombre"), "Azul");
+    expect(screen.queryByLabelText("Día de corte")).toBeNull();
+    await userEvent.selectOptions(await field("Tipo"), "Tarjeta de crédito");
+    await userEvent.selectOptions(await field("Día de corte"), "12");
+    await userEvent.click(save());
+    await inCatalog();
+    expect(sent.created).toEqual([expect.objectContaining({ statementDay: 12 })]);
+  });
+
+  test("una que ya lo tiene abre con él y se le puede quitar", async () => {
+    accounts = [{ ...CARD, statementDay: 12 }];
+    openApp(EDIT);
+    expect((await field("Día de corte")).value).toBe("12");
+    await userEvent.selectOptions(await field("Día de corte"), "Sin capturar");
+    await userEvent.click(save());
+    await inCatalog();
+    expect(sent.edited).toEqual([expect.objectContaining({ statementDay: null })]);
+  });
+
+  test("si deja de ser de crédito no se manda", async () => {
+    accounts = [{ ...CARD, statementDay: 12 }];
+    openApp(EDIT);
+    await userEvent.selectOptions(await field("Tipo"), "Efectivo");
+    await userEvent.click(save());
+    await inCatalog();
+    expect(sent.edited).toEqual([expect.not.objectContaining({ statementDay: 12 })]);
   });
 });
 

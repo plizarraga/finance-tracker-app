@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
-import { expect, test } from "vite-plus/test";
+import { describe, expect, test } from "vite-plus/test";
 import { findAccounts } from "../src/features/accounts/accounts.repository.ts";
+import { getCard } from "../src/features/cards/cards.service.ts";
 import { findMovements, sumMovements } from "../src/features/movements/movements.repository.ts";
 import { findTemplates } from "../src/features/templates/templates.repository.ts";
 import { runSql } from "../src/test/run-sql.ts";
@@ -92,6 +93,39 @@ test("ninguna cuenta que no sea de crédito queda en rojo", async () => {
   expect(accounts).not.toHaveLength(0);
   expect(accounts.filter((a) => a.kind !== "credit" && a.balanceCents < 0)).toEqual([]);
 });
+
+// El día 20 se paga lo del mes anterior: en cualquier día queda algo de este corte por pagar.
+describe.each(["2026-12-12", "2026-12-13", "2026-12-22", "2027-01-05"])(
+  "la tarjeta el %s",
+  (today) => {
+    /** La tarjeta de los datos de ese día, recién escritos. */
+    const createDemoCard = async () => {
+      const userId = await withUser();
+      await runSql(buildDemoSql(today));
+      const accounts = await findAccounts(env.DB, userId);
+      const id = accounts.find((a) => a.kind === "credit")?.id ?? "";
+      return getCard(env.DB, userId, id, today);
+    };
+
+    test("tiene límite y un corte por pagar", async () => {
+      const card = await createDemoCard();
+
+      expect(card.limitCents).toBe(50_000_00);
+      expect(card.currentStatement?.remainingCents).toBeGreaterThan(0);
+    });
+
+    test("tiene compras a los dos lados del corte", async () => {
+      const { currentStatement } = await createDemoCard();
+
+      const onCutDay = await count(
+        `date = '${currentStatement?.date}' AND name = 'Taxi de regreso'`,
+      );
+
+      expect(currentStatement?.afterCents).toBeGreaterThan(0);
+      expect(onCutDay).toBe(1);
+    });
+  },
+);
 
 test.each([
   ["nombre", "taxi"],

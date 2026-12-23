@@ -14,6 +14,19 @@ export function statementDateOf(date: string, statementDay: number): string {
 export const lastStatementDate = (today: string, statementDay: number): string =>
   shiftStatementDate(statementDateOf(today, statementDay), -1);
 
+/** `askedCents` es lo registrado en la app hasta el corte; solo hace falta mientras no se compara. */
+type StatementAmounts = { paidCents: number } & (
+  | { bankCents: number; askedCents?: number }
+  | { bankCents: number | null; askedCents: number }
+);
+
+/**
+ * Lo que falta pagar de un corte; negativo es lo que se pagó de más. Ya comparado manda lo que pide el banco:
+ * es lo que evita intereses, aunque a la app le falte o le sobre algo.
+ */
+export const statementPendingCents = (statement: StatementAmounts): number =>
+  (statement.bankCents ?? statement.askedCents ?? 0) - statement.paidCents;
+
 /** Cuántos días antes del corte se busca una compra que el banco pudo dejar para el siguiente. */
 export const NEAR_STATEMENT_DAYS = 7;
 

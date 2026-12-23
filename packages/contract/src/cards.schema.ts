@@ -38,14 +38,14 @@ export const cardPurchaseSchema = z.strictObject({
 });
 export type CardPurchase = z.infer<typeof cardPurchaseSchema>;
 
-/** Lo que se debe en total es `remainingCents − overpaidCents + afterCents`. */
+/** Lo que se debe en total es `askedCents − paidCents + afterCents`. */
 export const cardStatementSchema = z.strictObject({
   date: localDateSchema,
   /** Lo que se debía al cierre. Negativo si ya había saldo a favor. */
   askedCents: z.int(),
   /** Pagos, devoluciones y ajustes a favor posteriores al corte. */
   paidCents: z.int(),
-  /** Lo que falta pagar; nunca menos de cero. */
+  /** Lo que falta pagar según `statementPendingCents`; nunca menos de cero. */
   remainingCents: z.int(),
   /** Lo que se pagó de más: se descuenta de lo que hay después del corte. */
   overpaidCents: z.int(),
@@ -80,7 +80,7 @@ export const cardSchema = z.strictObject({
   availableCents: z.int().nullable(),
   /** Negativo si hay saldo a favor. */
   owedCents: z.int(),
-  /** El último ya pasado. `null` si la tarjeta no tiene día de corte. */
+  /** El último ya pasado. `null` sin día de corte o si fue antes de la apertura: de ese no hay nada registrado. */
   currentStatement: cardStatementSchema.nullable(),
   nextStatement: z
     .strictObject({ date: localDateSchema, suggestedDueDate: localDateSchema })

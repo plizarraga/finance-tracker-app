@@ -5,6 +5,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { CATALOG_PATH } from "@/features/settings/settings-path";
 import { FieldRow } from "@/shared/components/FieldRow";
 import { FormActions } from "@/shared/components/FormActions";
+import { SelectRow } from "@/shared/components/SelectRow";
 import { SwitchRow } from "@/shared/components/SwitchRow";
 import { useFormAction } from "@/shared/hooks/useFormAction";
 import { useGoBack } from "@/shared/hooks/useGoBack";
@@ -21,7 +22,15 @@ type Values = {
   opening: string;
   openingDate: string;
   earnsYield: boolean;
+  /** Solo de una de crédito. Vacío si no se ha capturado. */
+  statementDay: string;
 };
+
+/** Hasta el 28, que todos los meses lo tienen. */
+const STATEMENT_DAYS = [
+  { value: "", label: "Sin capturar" },
+  ...Array.from({ length: 28 }, (_, i) => ({ value: `${i + 1}`, label: `${i + 1}` })),
+];
 
 /** El navegador solo entrega días que existen, o vacío. Un año de cinco cifras sí lo deja pasar. */
 const isDay = (date: string) => /^\d{4}-\d{2}-\d{2}$/.test(date);
@@ -37,6 +46,7 @@ export function AccountForm({ account }: { account?: Account }) {
       opening: account ? openingText(account.kind, account.openingCents) : "",
       openingDate: account?.openingDate ?? today,
       earnsYield: account?.earnsYield ?? false,
+      statementDay: account?.statementDay ? `${account.statementDay}` : "",
     },
   });
   const { control, register } = form;
@@ -49,6 +59,7 @@ export function AccountForm({ account }: { account?: Account }) {
     fieldOf: {
       account_name_taken: "name",
       opening_date_has_movements: "openingDate",
+      statement_day_not_credit: "statementDay",
       month_closed: "openingDate",
     },
     onDone: useGoBack(CATALOG_PATH),
@@ -63,6 +74,9 @@ export function AccountForm({ account }: { account?: Account }) {
       openingDate: values.openingDate,
       // Una de crédito no da rendimientos: ahí ni se pregunta.
       earnsYield: values.earnsYield && values.kind !== "credit",
+      ...(values.kind === "credit" && {
+        statementDay: values.statementDay ? Number(values.statementDay) : null,
+      }),
     };
     run(() => (account ? actions.edit(account.id, content) : actions.create(newId, content)));
   });
@@ -131,7 +145,15 @@ export function AccountForm({ account }: { account?: Account }) {
           />
         )}
       </FieldRow>
-      {!isCredit && (
+      {isCredit ? (
+        <SelectRow
+          label="Día de corte"
+          note="El día en que cierra tu estado de cuenta."
+          options={STATEMENT_DAYS}
+          error={errors.statementDay?.message}
+          field={register("statementDay")}
+        />
+      ) : (
         <Controller
           control={control}
           name="earnsYield"

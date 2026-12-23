@@ -3,6 +3,7 @@ import { ownSearchText, searchSql } from "../src/features/movements/movement-sea
 import {
   DEMO_ACCOUNTS,
   DEMO_CATEGORIES,
+  DEMO_LIMITS,
   demoMovements,
   demoTemplates,
   OPENING_DATE,
@@ -49,10 +50,13 @@ export function buildDemoSql(today: string): string {
 
   const statements = [
     `INSERT INTO accounts (user_id, id, name, name_search, kind, opening_cents, opening_date,
-       earns_yield, sort_order, archived_at, created_at, updated_at)
+       earns_yield, statement_day, sort_order, archived_at, created_at, updated_at)
      SELECT u.id, ${fields("id", "name", "nameSearch", "kind", "openingCents")}, '${OPENING_DATE}',
-       ${fields("earnsYield", "sortOrder")}, ${archivedAt}, ${now}, ${now}
+       ${fields("earnsYield", "statementDay", "sortOrder")}, ${archivedAt}, ${now}, ${now}
      ${from(DEMO_ACCOUNTS.map(searchable))}`,
+    `INSERT INTO credit_limits (user_id, account_id, from_date, cents, created_at, updated_at)
+     SELECT u.id, ${fields("accountId", "fromDate", "cents")}, ${now}, ${now}
+     ${from(DEMO_LIMITS)}`,
     `INSERT INTO categories (user_id, id, name, name_search, kind, essential, archived_at,
        created_at, updated_at)
      SELECT u.id, ${fields("id", "name", "nameSearch", "kind", "essential")}, ${archivedAt},
