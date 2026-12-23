@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { SETTINGS_PATH } from "@/features/settings/settings-path";
@@ -11,11 +11,12 @@ import { NavRow } from "@/shared/components/NavRow";
 import { Screen } from "@/shared/components/Screen";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
 import { combineQueries } from "@/shared/utils/combine-queries";
-import { assistantsQuery } from "../api/assistants.queries.ts";
+import { assistantChangesQuery, assistantsQuery } from "../api/assistants.queries.ts";
 import { CHANGES_PATH, CONNECT_PATH } from "../assistant-paths.ts";
 import { AssistantRows } from "./components/AssistantRows.tsx";
+import { DisconnectedRows } from "./components/DisconnectedRows.tsx";
 
-/** Los asistentes conectados y si cada uno puede registrar. */
+/** Los asistentes conectados, si cada uno puede registrar y, aparte, los desconectados. */
 export function AssistantListPage() {
   return (
     <Screen title="Asistentes" back={<BackButton fallback={SETTINGS_PATH} />}>
@@ -27,9 +28,12 @@ export function AssistantListPage() {
 function Assistants() {
   const query = useQuery(assistantsQuery);
   const { error, ...retry } = combineQueries([query]);
+  const isEmpty = query.data?.length === 0;
+  // Con la lista vacía falta saber si nunca hubo asistentes o si se eliminaron: lo que hicieron se sigue viendo.
+  const history = useInfiniteQuery({ ...assistantChangesQuery(), enabled: isEmpty });
 
   if (error) return <LoadError error={error} {...retry} />;
-  if (!query.data) {
+  if (!query.data || (isEmpty && history.isPending)) {
     return (
       <Loading label="Cargando asistentes" className="mt-6">
         <SkeletonRows count={2} detail />
@@ -37,7 +41,9 @@ function Assistants() {
     );
   }
   const isAnyConnected = query.data.some(({ revokedAt }) => revokedAt === null);
-  const hasHistory = query.data.length > 0;
+  // Si no se pudo saber, se ofrece: ahí se ve el error y se reintenta.
+  const hasHistory =
+    !isEmpty || history.isError || history.data?.pages.some(({ changes }) => changes.length > 0);
   return (
     <>
       {isAnyConnected ? (
@@ -54,6 +60,7 @@ function Assistants() {
       <Button asChild variant="primary" className="mt-4">
         <Link to={CONNECT_PATH}>{isAnyConnected ? "Conectar otro" : "Conectar un asistente"}</Link>
       </Button>
+      <DisconnectedRows assistants={query.data} />
       {hasHistory && (
         <Card as="ul" className="mt-6">
           <NavRow to={CHANGES_PATH} title="Lo que han hecho" />

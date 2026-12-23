@@ -39,7 +39,7 @@ pnpm dev                 # app en http://localhost:5173, API en http://localhost
 
 ## Conectar un asistente
 
-Un asistente (Claude, n8n u otro cliente MCP) consulta las cuentas y, si se lo permites, registra. Se conecta en la app, en Cuentas → Preferencias → Asistentes → Conectar otro: ahí salen la dirección (`https://<dominio>/mcp`) y su token, que se ve solo esa vez. En el cliente van la dirección y la cabecera; por ejemplo, en Claude Code:
+Un asistente (Claude, n8n u otro cliente MCP) consulta las cuentas y, si se lo permites, registra. Se conecta en la app, en Cuentas → Preferencias → Asistentes → Conectar otro: ahí salen la dirección (`https://<dominio>/mcp`) y su token, que se ve solo esa vez y dura 90 días, 1 año o para siempre, según se elija. Si se pierde o caduca, se cambia en la pantalla del asistente. En el cliente van la dirección y la cabecera; por ejemplo, en Claude Code:
 
 ```bash
 claude mcp add --transport http finanzas https://<dominio>/mcp --header "Authorization: Bearer <token>"

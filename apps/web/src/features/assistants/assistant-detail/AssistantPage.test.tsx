@@ -1,6 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
-import { expect, test, vi } from "vite-plus/test";
-import { alerts, follow, link, tap, tapInSheet, title } from "@/test/actions";
+import { afterEach, expect, test, vi } from "vite-plus/test";
+import { alerts, follow, link, resumeAt, tap, tapInSheet, title } from "@/test/actions";
 import { errorOf, fill } from "@/test/fields";
 import { openApp } from "@/test/open-app";
 import { fail, offline } from "@/test/stub-api";
@@ -9,8 +9,11 @@ import { assistantPath, ASSISTANTS_PATH } from "../assistant-paths.ts";
 import { assistantApi, CLAUDE } from "../test/assistant-api.ts";
 
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
+afterEach(() => vi.useRealTimers());
 
 const DISCONNECT = "¿Desconectar «Claude»?";
+const DELETE = "¿Eliminar «Claude»?";
+const REVOKED = { ...CLAUDE, revokedAt: 1 };
 const HOUR = 3_600_000;
 
 test("se le cambia el nombre y la lista lo muestra", async () => {
@@ -60,7 +63,7 @@ test("desconectar pregunta antes y dice qué pasa con lo registrado", async () =
   expect(requests.some((request) => request.endsWith("/revoke"))).toBe(false);
 });
 
-test("al desconectarlo sale de la lista", async () => {
+test("al desconectarlo pasa a los desconectados", async () => {
   assistantApi();
   openApp(ASSISTANTS_PATH);
   await follow(/^Claude/);
@@ -70,6 +73,7 @@ test("al desconectarlo sale de la lista", async () => {
 
   expect(await title("Asistentes")).toBeTruthy();
   expect(await screen.findByText("No hay asistentes conectados")).toBeTruthy();
+  expect(await link(/^Claude.*Desconectado/)).toBeTruthy();
 });
 
 test("si no se pudo desconectar lo dice y sigue ahí", async () => {
@@ -99,6 +103,70 @@ test("si se desconectó en otra pestaña, al guardar lo explica y deja ver lo qu
   expect(await screen.findByText("Este asistente ya está desconectado")).toBeTruthy();
   expect(screen.queryByLabelText("Nombre")).toBeNull();
   expect(await link("Lo que ha hecho")).toBeTruthy();
+});
+
+test.each([
+  ["No caduca", null],
+  ["Caduca en 7 días", new Date(2026, 2, 17, 9).getTime()],
+  ["Caducó ayer", new Date(2026, 2, 9, 9).getTime()],
+])("del token dice «%s» y ofrece cambiarlo", async (text, expiresAt) => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 2, 10, 12) });
+  assistantApi({ assistants: [{ ...CLAUDE, expiresAt }] });
+
+  openApp(assistantPath(CLAUDE.id));
+
+  expect(await screen.findByText(text)).toBeTruthy();
+  expect(await link("Cambiar token")).toBeTruthy();
+});
+
+test("si caduca con la pantalla abierta, lo dice sin recargar", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 2, 10, 12) });
+  const expiresAt = new Date(2026, 2, 10, 13).getTime();
+  assistantApi({ assistants: [{ ...CLAUDE, expiresAt }] });
+  openApp(assistantPath(CLAUDE.id));
+  await screen.findByText("Caduca hoy");
+
+  resumeAt(new Date(2026, 2, 10, 13));
+
+  expect(await screen.findByText("Caducó hoy")).toBeTruthy();
+});
+
+test("eliminar uno desconectado pregunta antes y dice qué se conserva", async () => {
+  const { requests } = assistantApi({ assistants: [REVOKED] });
+  openApp(assistantPath(CLAUDE.id));
+
+  await tap("Eliminar");
+  const sheet = await screen.findByRole("dialog", { name: DELETE });
+
+  expect(sheet.textContent).toContain("No se puede recuperar");
+  expect(sheet.textContent).toContain("Lo que registró se queda con su nombre");
+  expect(requests.some((request) => request.startsWith("DELETE"))).toBe(false);
+});
+
+test("al eliminarlo sale de la lista", async () => {
+  assistantApi({ assistants: [REVOKED] });
+  openApp(ASSISTANTS_PATH);
+  await follow(/^Claude/);
+  await tap("Eliminar");
+
+  await tapInSheet(DELETE, "Eliminar");
+
+  expect(await title("Asistentes")).toBeTruthy();
+  await waitFor(() => expect(screen.queryByText("Claude")).toBeNull());
+});
+
+test("si no se pudo eliminar lo dice y sigue ahí", async () => {
+  const { answers } = assistantApi({ assistants: [REVOKED] });
+  answers.remove = offline;
+  openApp(assistantPath(CLAUDE.id));
+  await tap("Eliminar");
+
+  await tapInSheet(DELETE, "Eliminar");
+
+  await waitFor(() =>
+    expect(alerts()).toEqual(["No hay conexión. Revisa tu internet y vuelve a intentar."]),
+  );
+  expect(await title("Claude")).toBeTruthy();
 });
 
 test("uno que no existe lo dice", async () => {

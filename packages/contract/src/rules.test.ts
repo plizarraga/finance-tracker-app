@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import {
   addDays,
+  daysBetween,
   createMovementSchema,
   formatCents,
   importedMovementSchema,
@@ -102,6 +103,17 @@ describe("fechas", () => {
     const result = addDays(date, days);
 
     expect(result).toBe(expected);
+  });
+
+  test.each([
+    ["el mismo día", "2026-03-10", "2026-03-10", 0],
+    ["cruzando el año", "2026-12-31", "2027-01-01", 1],
+    ["cruzando un 29 de febrero", "2028-02-28", "2028-03-01", 2],
+    ["hacia atrás", "2026-03-10", "2026-03-03", -7],
+  ])("cuenta los días entre dos fechas: %s", (_, from, to, expected) => {
+    const days = daysBetween(from, to);
+
+    expect(days).toBe(expected);
   });
 
   test("la fecha más lejana es un día después del de UTC", () => {

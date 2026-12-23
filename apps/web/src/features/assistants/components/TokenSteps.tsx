@@ -4,8 +4,7 @@ import { Card } from "@/shared/components/Card";
 import { FormError } from "@/shared/components/FormError";
 import { Section } from "@/shared/components/Section";
 import { useGoBack } from "@/shared/hooks/useGoBack";
-import { ASSISTANTS_PATH } from "../../assistant-paths.ts";
-import { useCopy } from "../useCopy.ts";
+import { useCopy } from "../hooks/useCopy.ts";
 import { LeaveGuard } from "./LeaveGuard.tsx";
 
 type Copied = "address" | "token" | "header";
@@ -16,17 +15,26 @@ const ANNOUNCEMENTS: Record<Copied, string> = {
   header: "Valor copiado",
 };
 
+type Props = {
+  token: string;
+  /** A dónde va «Listo» si no hay pantalla anterior. */
+  fallback: string;
+  /** Reemplaza al de un asistente que ya está puesto: se cambia el valor, no se agrega otro conector. */
+  isReplacement?: boolean;
+};
+
 /** Lo que hay que llevar al asistente. El token no se vuelve a ver: salir sin haberlo copiado pregunta antes. */
-export function TokenSteps({ token }: { token: string }) {
+export function TokenSteps({ token, fallback, isReplacement = false }: Props) {
   const address = `${window.location.origin}/mcp`;
   const [isSaved, setIsSaved] = useState(false);
   const { copied, failed, copy } = useCopy<Copied>();
-  const goBack = useGoBack(ASSISTANTS_PATH);
+  const goBack = useGoBack(fallback);
 
   const copyToken = async (what: Copied, text: string) => {
     if (await copy(what, text)) setIsSaved(true);
   };
 
+  const Steps = isReplacement ? ReplaceSteps : ConnectSteps;
   return (
     <div className="mt-3 flex flex-1 flex-col">
       <p className="px-2 text-secondary-foreground">
@@ -61,12 +69,7 @@ export function TokenSteps({ token }: { token: string }) {
       <Section title="En Claude">
         <Card>
           <ol className="list-decimal space-y-2 py-4 pl-5 text-secondary-foreground">
-            <li>Abre Configuración, Conectores y agrega un conector personalizado.</li>
-            <li>Pega la dirección.</li>
-            <li>
-              En «Request headers» agrega{" "}
-              <code className="font-mono text-[15px]">Authorization</code> con este valor; si te
-              pide una «API key», pega solo el token y elige «Authorization: Bearer».
+            <Steps>
               <Button
                 className="mt-2 mb-1 flex bg-icon"
                 aria-label={
@@ -78,7 +81,7 @@ export function TokenSteps({ token }: { token: string }) {
               >
                 {copied === "header" ? "Copiado" : "Copiar valor"}
               </Button>
-            </li>
+            </Steps>
           </ol>
         </Card>
       </Section>
@@ -93,13 +96,41 @@ export function TokenSteps({ token }: { token: string }) {
       {!isSaved && (
         <LeaveGuard
           title="¿Salir sin copiar el token?"
-          consequence="No se vuelve a ver. Si te hace falta, tendrás que desconectar este asistente y crear otro."
+          consequence="No se vuelve a ver. Si te hace falta, tendrás que cambiarlo por otro."
           action="Salir sin copiarlo"
         />
       )}
     </div>
   );
 }
+
+const AUTHORIZATION = <code className="font-mono text-[15px]">Authorization</code>;
+
+/** `children` es el botón que copia el valor de la cabecera. */
+const ConnectSteps = ({ children }: { children: ReactNode }) => (
+  <>
+    <li>Abre Configuración, Conectores y agrega un conector personalizado.</li>
+    <li>Pega la dirección.</li>
+    <li>
+      En «Request headers» agrega {AUTHORIZATION} con este valor; si te pide una «API key», pega
+      solo el token y elige «Authorization: Bearer».
+      {children}
+    </li>
+  </>
+);
+
+/** Igual, para un asistente que ya está puesto. */
+const ReplaceSteps = ({ children }: { children: ReactNode }) => (
+  <>
+    <li>Abre Configuración, Conectores y edita el que ya tienes con esta dirección.</li>
+    <li>
+      En «Request headers» cambia el valor de {AUTHORIZATION} por este; si te pide una «API key»,
+      pega solo el token y elige «Authorization: Bearer».
+      {children}
+    </li>
+    <li>Si no te deja cambiarlo, quita el conector y agrégalo otra vez.</li>
+  </>
+);
 
 type CopyableProps = {
   label: string;

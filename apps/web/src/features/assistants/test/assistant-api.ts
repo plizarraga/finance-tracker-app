@@ -1,6 +1,7 @@
 import {
   type Assistant,
   type AssistantMovementChange,
+  changeTokenSchema,
   createAssistantSchema,
   updateAssistantSchema,
 } from "contract";
@@ -13,10 +14,11 @@ import { buildAssistant } from "./assistant.factory.ts";
 
 /** Inventado: el de verdad tiene 43 caracteres. */
 export const TOKEN = "ftmcp_token-inventado-para-pruebas";
+export const NEW_TOKEN = "ftmcp_token-nuevo-inventado";
 export const CLAUDE = buildAssistant({ id: testId(1), name: "Claude" });
 
 type Options = { assistants?: Assistant[]; changes?: AssistantMovementChange[] };
-type Answer = "list" | "create" | "edit" | "revoke" | "changes" | "undo";
+type Answer = "list" | "create" | "edit" | "token" | "revoke" | "remove" | "changes" | "undo";
 
 /**
  * Los asistentes de la persona, que cambian con lo que se manda, como en la API. `answers` se cambia a media prueba
@@ -24,7 +26,11 @@ type Answer = "list" | "create" | "edit" | "revoke" | "changes" | "undo";
  */
 export function assistantApi({ assistants = [CLAUDE], changes = [] }: Options = {}) {
   const saved = { assistants, changes };
-  const sent: Record<"created" | "edited", unknown[]> = { created: [], edited: [] };
+  const sent: Record<"created" | "edited" | "tokens", unknown[]> = {
+    created: [],
+    edited: [],
+    tokens: [],
+  };
   const change = (id: string, values: Partial<Assistant>) => {
     saved.assistants = saved.assistants.map((one) => (one.id === id ? { ...one, ...values } : one));
     return saved.assistants.find((one) => one.id === id);
@@ -32,13 +38,21 @@ export function assistantApi({ assistants = [CLAUDE], changes = [] }: Options = 
   const answers: Record<Answer, Handler> = {
     list: () => ({ assistants: saved.assistants }),
     create: (_query, body) => {
-      const { id = "", name } = createAssistantSchema.parse(body);
-      const assistant = buildAssistant({ id, name });
+      const { id = "", name, expiresInDays } = createAssistantSchema.parse(body);
+      const assistant = buildAssistant({ id, name, expiresInDays });
       saved.assistants = [assistant, ...saved.assistants];
       return { assistant, token: TOKEN };
     },
     edit: (_query, body, id) => change(id, updateAssistantSchema.parse(body) as Partial<Assistant>),
+    token: (_query, body, id) => {
+      const { tokenVersion, expiresInDays } = changeTokenSchema.parse(body);
+      const values = { tokenVersion: tokenVersion + 1, expiresInDays, expiresAt: null };
+      return { assistant: change(id, values), token: NEW_TOKEN };
+    },
     revoke: (_query, _body, id) => change(id, { revokedAt: 1 }),
+    remove: (_query, _body, id) => {
+      saved.assistants = saved.assistants.filter((one) => one.id !== id);
+    },
     changes: ({ assistantId }) => ({
       changes: saved.changes.filter((one) => !assistantId || one.assistantId === assistantId),
       nextCursor: null,
@@ -70,6 +84,11 @@ export function assistantApi({ assistants = [CLAUDE], changes = [] }: Options = 
       sent.edited.push(updateAssistantSchema.parse(args[1]));
       return answers.edit(...args);
     },
+    "POST /assistants/:id/token": (...args) => {
+      sent.tokens.push(changeTokenSchema.parse(args[1]));
+      return answers.token(...args);
+    },
+    "DELETE /assistants/:id": (...args) => answers.remove(...args),
     "POST /assistants/:id/revoke": (...args) => answers.revoke(...args),
     ...Object.fromEntries(
       undoPaths.map((path): [string, Handler] => [path, (...args) => answers.undo(...args)]),

@@ -65,6 +65,86 @@ test("el token de un asistente desconectado deja de servir en la siguiente petic
   expect([before.status, after.status]).toEqual([200, 401]);
 });
 
+test("al cambiar el token, el de antes deja de servir en la siguiente petición y el nuevo entra", async () => {
+  const { id, token } = await assistants.connect({});
+  const { body } = await assistants.changeToken(id, { tokenVersion: 1, expiresInDays: 90 });
+
+  const old = await requestMcp({ authorization: `Bearer ${token}` });
+  const current = await requestMcp({ authorization: `Bearer ${body.token}` });
+
+  expect([old.status, current.status]).toEqual([401, 200]);
+});
+
+test("uno caducado vuelve a entrar al cambiarle el token", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-10T18:00:00Z") });
+  const { id } = await assistants.connect({ expiresInDays: 90 });
+  vi.setSystemTime(new Date("2026-09-10T18:00:00Z"));
+  const { body } = await assistants.changeToken(id, { tokenVersion: 1, expiresInDays: 90 });
+
+  const res = await requestMcp({ authorization: `Bearer ${body.token}` });
+
+  expect(res.status).toBe(200);
+});
+
+test("de dos cambios de token a la vez, el token que se recibió es el que sirve", async () => {
+  const { id } = await assistants.connect({});
+  const change = { tokenVersion: 1, expiresInDays: 90 } as const;
+  const replies = await Promise.all([
+    assistants.changeToken(id, change),
+    assistants.changeToken(id, change),
+  ]);
+  const received = replies.flatMap(({ body }) => body.token ?? []);
+
+  const res = await requestMcp({ authorization: `Bearer ${received[0]}` });
+
+  expect(received).toHaveLength(1);
+  expect(res.status).toBe(200);
+});
+
+test("un token deja de servir en el instante en que caduca", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-10T18:00:00Z") });
+  const { token } = await assistants.connect({ expiresInDays: 90 });
+  const useAt = async (time: string) => {
+    vi.setSystemTime(new Date(time));
+    return (await requestMcp({ authorization: `Bearer ${token}` })).status;
+  };
+
+  const statuses = [
+    await useAt("2026-06-08T17:59:59.999Z"),
+    await useAt("2026-06-08T18:00:00.000Z"),
+  ];
+
+  expect(statuses).toEqual([200, 401]);
+});
+
+test("un token sin plazo sigue sirviendo años después", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-10T18:00:00Z") });
+  const { token } = await assistants.connect({ expiresInDays: null });
+  vi.setSystemTime(new Date("2036-03-10T18:00:00Z"));
+
+  const res = await requestMcp({ authorization: `Bearer ${token}` });
+
+  expect(res.status).toBe(200);
+});
+
+test("uno caducado se rechaza con lo mismo que uno desconectado y que uno que no existe", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-10T18:00:00Z") });
+  const expired = await assistants.connect({ expiresInDays: 90 });
+  const revoked = await assistants.connect({ expiresInDays: null });
+  await assistants.revoke(revoked.id);
+  vi.setSystemTime(new Date("2026-09-10T18:00:00Z"));
+  const rejectionOf = async (token: string) => {
+    const res = await requestMcp({ authorization: `Bearer ${token}` });
+    return [res.status, await res.text(), res.headers.get("www-authenticate")];
+  };
+
+  const unknown = await rejectionOf(UNKNOWN_TOKEN);
+
+  expect(unknown[0]).toBe(401);
+  expect(await rejectionOf(expired.token)).toEqual(unknown);
+  expect(await rejectionOf(revoked.token)).toEqual(unknown);
+});
+
 test("la cookie de la sesión no sirve en /mcp", async () => {
   const res = await requestMcp({ cookie: ana.cookie, origin: "http://app.test" });
 
