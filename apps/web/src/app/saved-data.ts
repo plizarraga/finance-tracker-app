@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { Category, Template } from "contract";
+import { forgetUnsaved } from "@/core/http/create-once";
 import { type AccountName, savedAccountNamesQuery } from "@/features/accounts/api/account-names";
 import { accountsQuery } from "@/features/accounts/api/accounts.queries";
 import { restoredQuery, sessionQuery } from "@/features/auth/api/session.queries";
@@ -9,7 +10,8 @@ import { tryStorage } from "@/shared/utils/try-storage";
 
 /*
  * Lo que Registrar necesita para pintarse, guardado en el teléfono: la app abre con eso y lo confirma en
- * segundo plano. Van los nombres y las plantillas; nunca saldos, movimientos ni el correo.
+ * segundo plano. Van los nombres y las plantillas; nunca saldos, movimientos ni el correo. Lo que se registró
+ * y quedó sin respuesta lo guarda aparte `create-once.ts`.
  */
 
 export const SAVED_DATA_KEY = "saved-data";
@@ -94,8 +96,10 @@ export function keepSavedData(queryClient: QueryClient): void {
     const hasNoSession = queryClient.getQueryData(sessionQuery.queryKey) === null;
     if (hasNoSession) {
       if (key === "session") {
+        // Al cerrarla o al vencer se va todo, también lo que estaba en memoria: puede entrar otra persona.
         tryStorage(() => localStorage.removeItem(SAVED_DATA_KEY));
-        queryClient.removeQueries({ queryKey: restoredQuery.queryKey });
+        forgetUnsaved(queryClient);
+        queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== "session" });
       }
       return;
     }

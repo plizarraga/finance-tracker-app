@@ -63,6 +63,38 @@ test("se borra al cerrar sesión", async () => {
   expect(saved()).toBeNull();
 });
 
+test("si la sesión vence, quien entra después no ve ni reenvía nada de quien estaba", async () => {
+  const signedIn = {
+    ...API,
+    "POST /movements": () => {
+      throw new TypeError("Failed to fetch");
+    },
+  };
+  stubApi(signedIn);
+  openApp("/registrar");
+  await userEvent.click(await screen.findByRole("button", { name: /^Celular/ }));
+  await screen.findByText(/No se guardó Celular/);
+  expect(JSON.stringify(localStorage)).toContain("Celular");
+
+  stubApi({ ...signedIn, "/templates": () => fail(401) });
+  await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+  await screen.findByRole("heading", { level: 1, name: "Inicia sesión" });
+  expect(JSON.stringify(localStorage)).not.toContain("Celular");
+
+  stubApi({
+    ...API,
+    "POST /auth/sign-in/email": () => ({}),
+    "/accounts": never,
+    "/categories": never,
+    "/templates": never,
+  });
+  await userEvent.type(screen.getByLabelText("Correo"), "otra@example.com");
+  await userEvent.type(screen.getByLabelText("Contraseña"), "una-clave-inventada{Enter}");
+  await screen.findByRole("heading", { level: 1, name: "¿Qué registras?" });
+  expect(screen.queryByText("Celular")).toBeNull();
+  expect(screen.queryByText(/No se guardó/)).toBeNull();
+});
+
 test.each([
   ["no es JSON", () => "{"],
   ["es de otra versión", (text: string) => text.replace('"version":1', '"version":0')],

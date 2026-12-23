@@ -41,10 +41,7 @@ export function useSignOut() {
         if (!(error instanceof ApiError && error.status === 401)) throw error;
       }
     },
-    onSuccess: () => {
-      // Se va todo lo que estaba en memoria, no solo la sesión.
-      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== "session" });
-      queryClient.setQueryData(sessionQuery.queryKey, null);
-    },
+    // Lo demás que estaba en memoria lo quita `keepSavedData`, igual que cuando la sesión vence.
+    onSuccess: () => void queryClient.setQueryData(sessionQuery.queryKey, null),
   });
 }
