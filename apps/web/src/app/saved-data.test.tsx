@@ -98,7 +98,7 @@ test("si la sesión vence, quien entra después no ve ni reenvía nada de quien 
 
 test.each([
   ["no es JSON", () => "{"],
-  ["es de otra versión", (text: string) => text.replace(/"version":\d+/, '"version":1')],
+  ["es de otra versión", (text: string) => text.replace('"version":1', '"version":0')],
   ["le falta un campo", (text: string) => text.replace('"pinned":false,', "")],
   ["un campo cambió de tipo", (text: string) => text.replace('"cents":30000', '"cents":"300"')],
 ])("un dato guardado que %s se descarta, y la app abre igual", async (_case, damage) => {
