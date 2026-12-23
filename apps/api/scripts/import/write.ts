@@ -30,7 +30,10 @@ export type ImportMovement = Pick<
 
 /** Lo que debe quedar en la base, ya validado. */
 export type ImportData = {
-  accounts: (Omit<Account, "balanceCents" | "statementDay" | "lastReconciledDate"> &
+  accounts: (Omit<
+    Account,
+    "balanceCents" | "statementDay" | "lastReconciledDate" | "paymentDueDate"
+  > &
     Pick<NewAccount, "statementDay">)[];
   limits: (CreditLimit & { accountId: string })[];
   categories: Category[];

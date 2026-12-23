@@ -14,6 +14,7 @@ const account = (name: string, balanceCents: number, change: Partial<Account> = 
   balanceCents,
   statementDay: null,
   lastReconciledDate: null,
+  paymentDueDate: null,
   ...change,
 });
 

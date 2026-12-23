@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import {
+  type Account,
   type Card,
   cardSchema,
   type CardStatement,
@@ -253,6 +254,39 @@ describe("pasar compras de corte", () => {
     await move([id]);
     expect((await edit({ accountId: my.bank })).body.statementDate).toBeNull();
     expect((await edit({})).body.statementDate).toBeNull();
+  });
+});
+
+describe("la fecha para pagar en la lista de cuentas", () => {
+  const dueDates = async () => {
+    const { body } = await my.client.call<{ accounts: Account[] }>("GET", "/accounts");
+    return body.accounts.flatMap(({ paymentDueDate }) => paymentDueDate ?? []);
+  };
+
+  test("sale al comparar el corte y se quita al terminar de pagarlo", async () => {
+    await buy("2026-03-18", 5_000);
+    expect(await dueDates()).toEqual([]);
+    await capture(30_000);
+    expect(await dueDates()).toEqual(["2026-03-31"]);
+    await pay("2026-03-20", 29_999);
+    expect(await dueDates()).toEqual(["2026-03-31"]);
+    await pay("2026-03-21", 1);
+    expect(await dueDates()).toEqual([]);
+  });
+
+  test("una compra que pasó al siguiente corte ya no la mantiene", async () => {
+    const id = await buy("2026-03-14", 400);
+    await capture(30_000);
+    await pay("2026-03-20", 30_000);
+    expect(await dueDates()).toEqual(["2026-03-31"]);
+    await move([id]);
+    expect(await dueDates()).toEqual([]);
+  });
+
+  test("manda el último corte comparado", async () => {
+    await capture(30_000, { dueDate: "2026-03-10" }, "2026-02-15");
+    await capture(30_000);
+    expect(await dueDates()).toEqual(["2026-03-31"]);
   });
 });
 

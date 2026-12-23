@@ -1,5 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { type Account, type AccountChange, type NewAccount, normalizeText } from "contract";
+import { EFFECTIVE_STATEMENT } from "../cards/statement-date.ts";
 import { monthIsOpen } from "../closings/closed-months.ts";
 import { relabelMovements } from "../movements/movement-search.ts";
 
@@ -29,12 +30,28 @@ export const ACCOUNT_BALANCE = `(a.opening_cents
       FROM movements m
       WHERE m.user_id = ?1 AND m.to_account_id = a.id AND m.date >= a.opening_date), 0))`;
 
+/**
+ * Cuándo vence el último corte comparado de la tarjeta `a`, si todavía se debe algo de él: todo lo que se
+ * debe, menos lo que salió después de ese corte. Los pagos cuentan sin importar su fecha.
+ */
+const PAYMENT_DUE_DATE = `(SELECT s.due_date FROM (
+    SELECT cs.statement_date, cs.due_date FROM card_statements cs
+    WHERE cs.user_id = ?1 AND cs.account_id = a.id
+      AND CAST(substr(cs.statement_date, 9) AS INTEGER) = a.statement_day
+    ORDER BY cs.statement_date DESC LIMIT 1) AS s
+  WHERE 0 - ${ACCOUNT_BALANCE} > COALESCE((
+    SELECT SUM(abs(m.cents)) FROM movements m
+    WHERE m.user_id = ?1 AND m.account_id = a.id AND m.date >= a.opening_date
+      AND (m.type IN ('expense', 'transfer') OR m.cents < 0)
+      AND ${EFFECTIVE_STATEMENT} > s.statement_date), 0))`;
+
 const SELECT_ACCOUNTS = `
   SELECT a.id, a.name, a.kind, a.opening_cents AS openingCents, a.opening_date AS openingDate,
     a.earns_yield AS earnsYield, a.sort_order AS sortOrder, a.archived_at IS NOT NULL AS archived,
     a.statement_day AS statementDay, ${ACCOUNT_BALANCE} AS balanceCents,
     (SELECT MAX(ca.reconciled_date) FROM closing_accounts ca
-     WHERE ca.user_id = ?1 AND ca.account_id = a.id) AS lastReconciledDate
+     WHERE ca.user_id = ?1 AND ca.account_id = a.id) AS lastReconciledDate,
+    ${PAYMENT_DUE_DATE} AS paymentDueDate
   FROM accounts a
   WHERE a.user_id = ?1`;
 

@@ -5,7 +5,17 @@ import { findScans, recordQueries } from "../../test/record-queries.ts";
 import { createLedger } from "../movements/test/ledger.ts";
 
 /** Con los alias que usan sus consultas. */
-const TABLES = ["accounts", "a", "movements", "m", "u", "credit_limits", "l", "card_statements"];
+const TABLES = [
+  "accounts",
+  "a",
+  "movements",
+  "m",
+  "u",
+  "credit_limits",
+  "l",
+  "card_statements",
+  "cs",
+];
 
 test("la comprobación reconoce una consulta que recorre toda la tabla", async () => {
   const queries = new Map([["SELECT * FROM credit_limits l WHERE l.cents = 1", []]]);
@@ -29,6 +39,7 @@ test("ninguna consulta de la tarjeta recorre una tabla completa", async () => {
     await call("PUT", statement, { today, bankCents: 1, dueDate: "2026-02-28" }),
     await call("POST", `${statement}/purchases`, { movementIds: [id], to: "next" }),
     await call("GET", `${card}?today=${today}`),
+    await call("GET", "/accounts"),
   ];
   expect(replies.map(({ status }) => status)).toEqual(replies.map(() => 200));
 

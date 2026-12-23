@@ -13,6 +13,7 @@ export const makeAccount = (id: string, name: string, change: Partial<Account> =
   balanceCents: 0,
   statementDay: null,
   lastReconciledDate: null,
+  paymentDueDate: null,
   ...change,
 });
 
