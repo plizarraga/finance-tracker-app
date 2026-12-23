@@ -1,10 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { CardStatement } from "contract";
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Navigate, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/shared/components/Pill";
 import { useFormAction } from "@/shared/hooks/useFormAction";
+import { useFrozen } from "@/shared/hooks/useFrozen";
 import { useGoBack } from "@/shared/hooks/useGoBack";
 import { useSheet } from "@/shared/hooks/useSheet";
 import { cn } from "@/shared/utils/cn";
@@ -33,9 +35,12 @@ export function StatementCapturePage() {
   );
 }
 
-function CaptureStatement({ view, statement }: { view: CardView; statement: CardStatement }) {
-  const { account, today } = view;
-  const { date, captured, askedCents, suggestedDueDate } = statement;
+function CaptureStatement(props: { view: CardView; statement: CardStatement }) {
+  const { account, today } = props.view;
+  // Si a medianoche hay otro corte, lo tecleado sigue siendo del que se abrió.
+  const [date] = useState(props.statement.date);
+  const statement = useFrozen(props.statement, props.statement.date !== date);
+  const { captured, askedCents, suggestedDueDate } = statement;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const goBack = useGoBack(cardPath(account.id));
