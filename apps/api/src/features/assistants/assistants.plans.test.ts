@@ -27,6 +27,7 @@ test("registrar, corregir, deshacer y leer el historial no recorren una tabla co
   const { nextCursor } = await mcp.changes({ limit: "1" });
   await mcp.changes({ cursor: nextCursor ?? "" });
   await mcp.changes({ assistantId: mcp.id });
+  await mcp.changes({ assistantId: mcp.id, cursor: nextCursor ?? "" });
   const own = queriesOn(queries, TABLES);
 
   expect(undone.map(({ isError }) => isError)).toEqual([false, false]);

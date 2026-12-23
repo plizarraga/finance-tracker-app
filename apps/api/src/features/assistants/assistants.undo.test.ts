@@ -55,12 +55,18 @@ test("deshacer deja el cambio marcado en el historial", async () => {
 });
 
 test("deshacer dos veces lo dice y no cambia nada más", async () => {
-  const { change_id } = await mcp.recorded();
-  await app.undo(mcp.id, change_id);
+  const { body: before } = await my.create(my.expense({ name: "Tacos" }));
+  const { body: corrected } = await mcp.correct(before.id, { name: "Cena" });
+  await app.undo(mcp.id, corrected.change_id);
+  await my.edit(before.id, my.expense({ name: "Mío" }));
+  vi.setSystemTime(new Date("2026-04-02T20:00:00Z"));
 
-  const res = await app.undo(mcp.id, change_id);
+  const res = await app.undo(mcp.id, corrected.change_id);
 
+  const { changes } = await app.changes();
   expect(res).toEqual({ status: 200, body: { alreadyUndone: true } });
+  expect(await my.names()).toEqual(["Mío"]);
+  expect(changes).toMatchObject([{ undoneAt: NOW.getTime() }]);
 });
 
 test("también se deshace lo de un asistente desconectado", async () => {
