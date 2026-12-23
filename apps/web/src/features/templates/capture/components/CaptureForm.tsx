@@ -194,17 +194,20 @@ export function CaptureForm({ template, initial, accounts, categories, onSaved }
           >
             <span className="line-clamp-2 leading-tight wrap-anywhere">
               {template ? values.name : MOVEMENT_TYPE_LABELS[kind]}
+              {template && (
+                <>
+                  <span className="sr-only">, cambiar nombre</span>
+                  {/* El espacio duro lo deja junto a la última palabra si el nombre ocupa dos líneas. */}
+                  {"\u00a0"}
+                  <Pencil
+                    aria-hidden
+                    className="inline size-4 text-muted-foreground"
+                    strokeWidth={1.8}
+                  />
+                </>
+              )}
             </span>
-            {template ? (
-              <>
-                <span className="sr-only">, cambiar nombre</span>
-                <Pencil
-                  aria-hidden
-                  className="size-4 shrink-0 text-muted-foreground"
-                  strokeWidth={1.8}
-                />
-              </>
-            ) : (
+            {!template && (
               <ChevronDown
                 aria-hidden
                 className="size-4 shrink-0 text-muted-foreground"
