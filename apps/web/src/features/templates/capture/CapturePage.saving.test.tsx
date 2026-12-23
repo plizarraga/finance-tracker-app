@@ -1,6 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { button, resumeAt, tap, title, typeAmount, typedAmount } from "@/test/actions";
+import { fillStorage } from "@/test/full-storage";
 import { offline } from "@/test/stub-api";
 import { openCapture } from "../test/capture-page.ts";
 import { GROCERIES, NOON, PHONE } from "../test/december-templates.ts";
@@ -8,7 +9,7 @@ import { GROCERIES, NOON, PHONE } from "../test/december-templates.ts";
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
 beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: NOON }));
-afterEach(() => void vi.useRealTimers());
+afterEach(() => void vi.useRealTimers().restoreAllMocks());
 
 test("«Deshacer» lo borra y vuelve a lo tecleado", async () => {
   const { bodies } = await openCapture(GROCERIES);
@@ -35,8 +36,9 @@ test("guardar otra vez después de deshacer registra otro movimiento", async () 
   expect(second?.id).not.toBe(first?.id);
 });
 
-test("sin red dice que no se guardó", async () => {
+test("si tampoco cabe en el teléfono, sin red dice que no se guardó", async () => {
   const { answerNext } = await openCapture(PHONE);
+  fillStorage();
   answerNext("record", offline);
 
   await tap("Guardar");
@@ -47,14 +49,15 @@ test("sin red dice que no se guardó", async () => {
 
 test("«Reintentar» manda lo mismo, aunque ya sea otro día", async () => {
   const { bodies, answerNext } = await openCapture(PHONE);
+  fillStorage();
   answerNext("record", offline);
   await tap("Guardar");
   await button("Reintentar");
   resumeAt(new Date("2026-12-23T00:05:00"));
 
   await tap("Reintentar");
+  await button("Listo");
 
-  expect(await button("Listo")).toBeTruthy();
   const [first] = bodies("record");
   expect(first).toMatchObject({ date: "2026-12-22" });
   expect(bodies("record")).toEqual([first, first]);

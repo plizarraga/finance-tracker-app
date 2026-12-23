@@ -1,17 +1,18 @@
 import { ApiError, errorMessage, isUnresolved } from "../http/client.ts";
 
 /** Lo que se hace con un toque y se cuenta en un aviso. */
-export type ActionTask = {
+export type ActionTask<Result = unknown> = {
   /** Qué se tocó: dos toques seguidos con la misma llave son uno. */
   key: string;
   running: string;
-  done: string;
+  /** Una función si depende de cómo terminó `run`. */
+  done: string | ((result: Result) => string);
   /** Al terminar: si no hubo nada que hacer, qué se dice en vez de `done`. Entonces no se deshace. */
   unchanged?: () => string | undefined;
   /** Lo primero que se dice si no se pudo: «No se guardó.» */
   failed: string;
   /** Repetirla debe pedir exactamente lo mismo: así reintentar no duplica. */
-  run: () => Promise<unknown>;
+  run: () => Promise<Result>;
   undo: () => Promise<unknown>;
   /** Se toca justo antes de cambiar de pantalla, y el aviso se ve en la que sigue. */
   showOnNext?: boolean;
@@ -109,14 +110,15 @@ export function createActionNotice() {
     putLast(entry);
     publish();
     try {
-      await task[kind]();
+      const result = await task[kind]();
       const isGone = isUndo || (entry.home !== undefined && entry.home !== here);
       const later = entries.slice(entries.indexOf(entry) + 1);
       if (isGone || !later.every(isFailed)) remove(entry);
       const unchanged = task.unchanged?.();
+      const done = typeof task.done === "string" ? task.done : task.done(result);
       Object.assign(entry, {
         phase: "done",
-        message: unchanged ?? task.done,
+        message: unchanged ?? done,
         canUndo: unchanged === undefined,
       } satisfies Partial<Entry>);
     } catch (error) {
@@ -144,7 +146,9 @@ export function createActionNotice() {
       return () => void listeners.delete(listener);
     },
     /** `false` si esa misma está a medias o fue su segundo toque. */
-    start: (task: ActionTask): boolean => {
+    start: <Result>(started: ActionTask<Result>): boolean => {
+      // Aquí se guardan todas juntas; a cada `done` solo le llega lo de su propio `run`.
+      const task = started as ActionTask;
       const isSame = (entry: Entry) => entry.task.key === task.key;
       if (settled.has(task.key) || entries.some((one) => isSame(one) && isBusy(one))) return false;
       void perform(task, {

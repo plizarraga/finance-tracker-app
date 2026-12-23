@@ -33,7 +33,7 @@ Lo que `code-review` comprueba en un diff y las pruebas, los tipos o el lint no 
 
 - Los datos se piden con las consultas de `features/<feature>/api/`, y toda petición pasa por `send`, que convierte la respuesta en `ApiError`.
 - Los formularios usan React Hook Form con `noValidate`: validan con las funciones de `contract`, sin adaptador de Zod, y mandan con `useFormAction`. El error de la API aparece junto a su campo (`fieldOf`), sin borrar lo escrito.
-- El `id` de un alta se crea una vez por formulario abierto, para que reintentar no duplique. Las de Registrar pasan por `createOnce`, que además recuerda las que quedaron sin respuesta (ADR 0011).
+- El `id` de un alta se crea una vez por formulario abierto, para que reintentar no duplique. Lo que se registra desde Registrar pasa por `outboxWriter`, que lo guarda en el teléfono y lo manda después; las demás altas de movimientos, por `createOnce`, que recuerda las que quedaron sin respuesta (ADR 0011).
 - Cada consulta tiene sus tres estados: cargando, fallo con reintento y vacío. Si falló una actualización, se queda lo que ya se veía (`combineQueries`).
 - Lo que se toca mide al menos 48×48 px; las acciones principales, 56 o más. Una pantalla nueva se agrega a `e2e/screens/tap-targets.spec.ts`, que falla si algo mide menos, se encima o queda tapado.
 - Lo que borra o archiva va en rojo y pregunta antes con `ConfirmSheet`: qué se borra, qué cambia de verdad y el foco en «Cancelar». Restaurar, deshacer y saltar una fecha no preguntan, salvo cuando deshacer borra: deshacer el alta de un asistente quita el movimiento, así que pregunta.

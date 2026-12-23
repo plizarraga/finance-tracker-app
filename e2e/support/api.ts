@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
+import { localDate } from "contract";
 
 const post = async (page: Page, path: string, data?: object) => {
   const { origin } = new URL(page.url());
@@ -18,6 +19,24 @@ export async function createCategory(page: Page, name: string): Promise<string> 
 }
 
 export const archiveCategory = (page: Page, id: string) => post(page, `/categories/${id}/archive`);
+
+/** Los movimientos de hoy que hay en la base. No pasa por la página: contesta aunque ella no tenga red. */
+export async function readMovementIds(page: Page): Promise<string[]> {
+  const response = await page.request.get(
+    `${new URL(page.url()).origin}/api/v1/movements?limit=100&from=${localDate(new Date())}`,
+  );
+  expect(response.ok()).toBe(true);
+  const { movements } = (await response.json()) as { movements: { id: string }[] };
+  return movements.map(({ id }) => id);
+}
+
+export async function deleteMovement(page: Page, id: string) {
+  const { origin } = new URL(page.url());
+  const response = await page.request.delete(`${origin}/api/v1/movements/${id}`, {
+    headers: { origin },
+  });
+  expect(response.ok()).toBe(true);
+}
 
 /** Cambia lo que contesta la API en esas rutas, sin tocar lo guardado: las pruebas comparten la base. */
 export const changeResponse = (page: Page, url: RegExp, change: (body: object) => object) =>
@@ -38,3 +57,11 @@ export async function loseFirstResponse(page: Page): Promise<string[]> {
   });
   return ids;
 }
+
+/** Contesta a las altas de movimientos sin que lleguen a la base. */
+export const answerRecords = (page: Page, status: number, code: string, message: string) =>
+  page.route("**/api/v1/movements", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ status, json: { error: { code, message } } })
+      : route.fallback(),
+  );
