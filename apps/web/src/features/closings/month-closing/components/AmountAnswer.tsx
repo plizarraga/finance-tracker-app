@@ -143,6 +143,7 @@ export function AmountAnswer(props: Props) {
           isPending={isPending}
           isEmpty={typed === ""}
           submitLabel="Comprobar"
+          pendingLabel="Comprobando…"
           onSubmit={submitKeypad}
         >
           {canBeNegative && (

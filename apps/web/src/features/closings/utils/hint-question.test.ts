@@ -2,6 +2,7 @@ import { expect, test } from "vite-plus/test";
 import { makeAccount, makeMovement } from "@/features/movements/test/movement.factory";
 import { testId } from "@/test/test-id";
 import {
+  appearedHint,
   duplicateHint,
   inTransitHint,
   otherAccountHint,
@@ -58,6 +59,15 @@ test("de uno en otra cuenta dice dónde está y qué se cambia", () => {
   expect(ask(otherAccountHint(TACOS, BANK.id))).toMatchObject({
     detail: "Es de $150.00, del 21 de diciembre de 2026, y está en Efectivo.",
     confirm: "Sí, cambiar a Nómina",
+  });
+});
+
+test("de un pendiente pregunta si el banco ya lo muestra", () => {
+  expect(ask(appearedHint(TAXI))).toEqual({
+    title: "¿Taxi ya aparece en Nómina?",
+    detail:
+      "Es de $180.00, del 12 de diciembre de 2026. Lo apartaste porque el banco aún no lo mostraba.",
+    confirm: "Sí, ya aparece",
   });
 });
 

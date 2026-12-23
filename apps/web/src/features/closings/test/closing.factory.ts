@@ -39,6 +39,12 @@ export const inTransitHint = (movement: Movement): ClosingHint => ({
   action: { type: "mark_pending", movementId: movement.id },
 });
 
+export const appearedHint = (movement: Movement): ClosingHint => ({
+  kind: "appeared",
+  movements: [movement],
+  action: { type: "unmark_pending", movementId: movement.id },
+});
+
 type YieldHint = Extract<ClosingHint, { kind: "yield" }>;
 export const yieldHint = (
   action: Pick<YieldHint["action"], "cents" | "accountId"> & Partial<YieldHint["action"]>,

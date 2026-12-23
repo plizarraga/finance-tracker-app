@@ -1,5 +1,5 @@
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { isReconciled } from "../utils/progress.ts";
+import { isReconciled } from "contract";
 import { recordQuery } from "./closing-writes.ts";
 import { type ClosingView, checkKey } from "./useClosing.ts";
 
@@ -10,7 +10,7 @@ import { type ClosingView, checkKey } from "./useClosing.ts";
 export function useRecordReconciled(view: ClosingView) {
   const queryClient = useQueryClient();
   const unrecorded = view.rows.filter(
-    (row) => isReconciled(row) && !row.answerReconciled && row.answeredDate === view.today,
+    (row) => isReconciled(row, view.today) && !row.answerReconciled,
   );
   useQueries({
     queries: (view.isConfirmed ? unrecorded : []).map((row) =>

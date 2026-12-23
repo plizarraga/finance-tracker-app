@@ -23,6 +23,11 @@ export function differenceText(kind: Account["kind"], cents: number) {
     : { title: `Hay ${amount} más de lo registrado`, detail: causes.more };
 }
 
+/** Mientras un pendiente que ya apareció pueda explicarla: decir que falta registrar algo lo duplicaría. */
+export const unexplainedText = (cents: number) => ({
+  title: `No cuadra por ${formatMoney(Math.abs(cents))}`,
+});
+
 type Missing = Pick<
   NonNullable<BlankCaptureState["start"]>,
   "type" | "cents" | "accountId" | "toAccountId"

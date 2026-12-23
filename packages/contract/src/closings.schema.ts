@@ -23,8 +23,9 @@ export const closingAccountSchema = z.strictObject({
   accountId: idSchema,
   answeredCents: z.int().nullable(),
   answeredDate: localDateSchema.nullable(),
+  /** Lo que el banco aún no muestra. Sin respuesta en el mes, lo que sigue pendiente del cierre anterior. */
   pendingIds: z.array(idSchema),
-  /** El último día en que cuadró en este cierre. No dice si cuadra ahora: eso es `differenceCents`. */
+  /** El último día en que cuadró en este cierre. No dice si cuadra ahora: eso es `isReconciled`. */
   reconciledDate: localDateSchema.nullable(),
   /** La respuesta guardada cuadraba al darla: si ahora hay diferencia, algo cambió después. */
   answerReconciled: z.boolean(),
@@ -32,7 +33,7 @@ export const closingAccountSchema = z.strictObject({
   bankCents: z.int().nullable(),
   /** El saldo de la app sin los movimientos pendientes. */
   expectedCents: z.int(),
-  /** Banco − esperado: positivo si el banco tiene de más, cero si cuadra. */
+  /** Banco − esperado: positivo si el banco tiene de más, cero si coinciden. */
   differenceCents: z.int().nullable(),
 });
 export type ClosingAccount = z.infer<typeof closingAccountSchema>;
@@ -52,6 +53,13 @@ export const closingListSchema = z.strictObject({
 
 /** Qué puede explicar una diferencia y qué se haría con ello. Nada de esto se aplica solo. */
 export const closingHintSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    /** Un pendiente que explica la diferencia: el banco ya lo muestra. */
+    kind: z.literal("appeared"),
+    movements: z.array(movementSchema),
+    /** Quitarlo de `pendingIds`. */
+    action: z.strictObject({ type: z.literal("unmark_pending"), movementId: idSchema }),
+  }),
   z.strictObject({
     kind: z.literal("duplicate"),
     /** Los dos que se parecen; se sugiere quitar el que se registró después. */

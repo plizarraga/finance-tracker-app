@@ -103,7 +103,7 @@ function SelectedAccount({ view }: { view: ClosingView }) {
   const [params, setParams] = useSearchParams();
   const sheets = useSheet();
   const accountId = params.get(ACCOUNT_PARAM) ?? undefined;
-  const missing = nextToReconcile(view.rows);
+  const missing = nextToReconcile(view.rows, view.today);
 
   function select(id: string) {
     const go = () => setParams({ [ACCOUNT_PARAM]: id }, { replace: true });

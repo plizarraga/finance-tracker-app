@@ -15,16 +15,29 @@ import { monthIsOpen } from "./closed-months.ts";
 const bankSql = (answered: string, date: string) =>
   `(CASE a.kind WHEN 'credit' THEN ${answered} - ${creditLimitSql(date)} ELSE ${answered} END)`;
 
+const IN_ACCOUNT = `m.user_id = ?1 AND a.id IN (m.account_id, m.to_account_id)
+  AND m.date >= a.opening_date`;
 const pendingIn = (pendingIds: string) =>
-  `m.user_id = ?1 AND m.id IN (SELECT value FROM json_each(${pendingIds}))
-     AND a.id IN (m.account_id, m.to_account_id) AND m.date >= a.opening_date`;
+  `${IN_ACCOUNT} AND m.id IN (SELECT value FROM json_each(${pendingIds}))`;
 
 const expectedSql = (pendingIds: string) => `(${ACCOUNT_BALANCE} - COALESCE((
   SELECT SUM(${MOVEMENT_EFFECT})
   FROM movements m WHERE ${pendingIn(pendingIds)}), 0))`;
 
 const BANK = bankSql("ca.answered_cents", "ca.answered_date");
-const EXPECTED = expectedSql("COALESCE(ca.pending_ids, '[]')");
+/**
+ * Sin respuesta en el mes `?2`, lo que siga en la cuenta de lo apartado en su cierre anterior: un cheque puede tardar
+ * meses en cobrarse, y su mes ya cerrado. Con respuesta manda la suya, aunque esté vacía.
+ */
+const PENDING = `COALESCE(ca.pending_ids, (
+  SELECT json_group_array(p.value) FROM json_each((
+    SELECT pc.pending_ids FROM closing_accounts pc
+    WHERE pc.user_id = ?1 AND pc.account_id = a.id AND pc.month < ?2
+    ORDER BY pc.month DESC LIMIT 1)) p
+  WHERE EXISTS (SELECT 1 FROM movements m WHERE ${IN_ACCOUNT} AND m.id = p.value)))`;
+const EXPECTED = expectedSql(PENDING);
+/** La respuesta guardada cuadraba al darla: `saveAccountCheck` deja iguales las dos horas solo entonces. */
+const ANSWER_RECONCILED = "COALESCE(ca.reconciled_at = ca.updated_at, 0)";
 
 const ACCOUNTS_OF_MONTH = `accounts a LEFT JOIN closing_accounts ca
   ON ca.user_id = ?1 AND ca.account_id = a.id AND ca.month = ?2`;
@@ -35,7 +48,7 @@ type ClosingAccountRow = Omit<
 > & { pendingIds: string; answerReconciled: number };
 type ClosingRow = Omit<Closing, "accounts">;
 
-/** Un mes sin empezar se lee como abierto y sin respuestas. */
+/** Un mes sin empezar se lee como abierto y sin respuestas, con lo pendiente del anterior. */
 export async function findClosing(db: D1Database, userId: string, month: string): Promise<Closing> {
   const [closing, accounts] = await db.batch<ClosingRow | ClosingAccountRow>([
     db
@@ -46,9 +59,9 @@ export async function findClosing(db: D1Database, userId: string, month: string)
     db
       .prepare(
         `SELECT a.id AS accountId, ca.answered_cents AS answeredCents,
-           ca.answered_date AS answeredDate, COALESCE(ca.pending_ids, '[]') AS pendingIds,
+           ca.answered_date AS answeredDate, ${PENDING} AS pendingIds,
            ca.reconciled_date AS reconciledDate,
-           COALESCE(ca.reconciled_at = ca.updated_at, 0) AS answerReconciled,
+           ${ANSWER_RECONCILED} AS answerReconciled,
            CASE WHEN c.closed_at IS NULL THEN ${BANK} ELSE ca.closed_cents END AS bankCents,
            CASE WHEN c.closed_at IS NULL THEN ${EXPECTED} ELSE ca.closed_cents END AS expectedCents
          FROM ${ACCOUNTS_OF_MONTH}
@@ -139,13 +152,22 @@ export async function saveAccountCheck(
   return Boolean(saved?.results.length);
 }
 
-/** El mes `?2` se puede cerrar: ni él ni uno posterior lo está, y cuadran todas las cuentas no archivadas. */
+/**
+ * El mes `?2` se puede cerrar el día `?3`: ni él ni uno posterior lo está, y cuadran todas las cuentas no archivadas.
+ * Qué es cuadrar lo dice `isReconciled`, en `contract`.
+ */
 const CLOSABLE = `${monthIsOpen("?2")} AND NOT EXISTS (
   SELECT 1 FROM ${ACCOUNTS_OF_MONTH}
-  WHERE a.user_id = ?1 AND a.archived_at IS NULL AND ${BANK} IS NOT ${EXPECTED})`;
+  WHERE a.user_id = ?1 AND a.archived_at IS NULL
+    AND NOT (${BANK} IS ${EXPECTED} AND (${ANSWER_RECONCILED} OR ca.answered_date >= ?3)))`;
 
 /** Guarda lo que cuadró y cierra, las dos cosas con la misma condición. */
-export async function closeMonth(db: D1Database, userId: string, month: string): Promise<boolean> {
+export async function closeMonth(
+  db: D1Database,
+  userId: string,
+  month: string,
+  today: string,
+): Promise<boolean> {
   const [, closed] = await db.batch([
     db
       .prepare(
@@ -155,14 +177,14 @@ export async function closeMonth(db: D1Database, userId: string, month: string):
          WHERE closing_accounts.user_id = ?1 AND closing_accounts.month = ?2
            AND closing_accounts.account_id = n.id AND ${CLOSABLE}`,
       )
-      .bind(userId, month),
+      .bind(userId, month, today),
     db
       .prepare(
-        `UPDATE month_closings SET closed_at = ?3, updated_at = ?3
+        `UPDATE month_closings SET closed_at = ?4, updated_at = ?4
          WHERE user_id = ?1 AND month = ?2 AND ${CLOSABLE}
          RETURNING month`,
       )
-      .bind(userId, month, Date.now()),
+      .bind(userId, month, today, Date.now()),
   ]);
   return Boolean(closed?.results.length);
 }

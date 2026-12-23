@@ -76,6 +76,41 @@ describe("una cuenta que cuadró y luego se movió", () => {
   });
 });
 
+describe("una cuenta que respondió algo que no cuadraba y ahora coincide", () => {
+  /** Débito respondió 1,000 menos ese día; después se registra un gasto por esa misma cantidad. */
+  const answerThenMatch = async (answeredOn: string) => {
+    await march.reconcileAll();
+    await march.resultOfCheck(my.bank, Débito - 1_000, { today: answeredOn });
+    await my.create(my.expense({ accountId: my.bank, cents: 1_000 }));
+  };
+
+  test("no deja cerrar si respondió otro día: el banco también pudo cambiar", async () => {
+    await answerThenMatch("2026-04-01");
+
+    const res = await march.close();
+
+    expect(res).toMatchObject(failsWith(422, "accounts_not_reconciled"));
+    expect(res.body.error?.message).toContain("Débito");
+    expect((await march.get()).accounts[0]).toMatchObject({ differenceCents: 0 });
+  });
+
+  test("deja cerrar si respondió hoy: el gasto era el que faltaba", async () => {
+    await answerThenMatch(TODAY);
+
+    const { status } = await march.close();
+
+    expect(status).toBe(200);
+  });
+});
+
+test("lo que cuadró otro día y sigue igual deja cerrar", async () => {
+  await march.reconcileAll(MONTH, "2026-04-01");
+
+  const { status } = await march.close();
+
+  expect(status).toBe(200);
+});
+
 test("las archivadas no hacen falta", async () => {
   await my.accounts.archive(my.cash);
   await march.resultOfCheck(my.bank, Débito);

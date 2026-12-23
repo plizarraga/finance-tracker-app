@@ -1,3 +1,4 @@
+import { isReconciled } from "contract";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { ChevronDown } from "lucide-react";
@@ -9,7 +10,7 @@ import { monthName } from "@/shared/utils/dates";
 import { closeMonth } from "../../api/closing-writes.ts";
 import type { ClosingView } from "../../api/useClosing.ts";
 import { useRecordReconciled } from "../../api/useRecordReconciled.ts";
-import { isReconciled, nextToReconcile } from "../../utils/progress.ts";
+import { nextToReconcile } from "../../utils/progress.ts";
 import type { Sheets } from "@/shared/hooks/useSheet";
 import { AccountCheck } from "./AccountCheck.tsx";
 import { AccountSteps } from "./AccountSteps.tsx";
@@ -30,10 +31,12 @@ export function OpenMonth(props: Props) {
   useRecordReconciled(view);
   const close = useMutation({ mutationFn: () => closeMonth(queryClient, month, today) });
   const row = rows.find((one) => one.accountId === accountId);
-  const next = nextToReconcile(rows, accountId);
-  const reconciled = rows.filter(isReconciled).length;
+  const next = nextToReconcile(rows, today, accountId);
+  const reconciled = rows.filter((one) => isReconciled(one, today)).length;
   const isFirst = useRef(true);
-  const steps = <AccountSteps rows={rows} currentId={accountId} onSelect={onSelect} />;
+  const steps = (
+    <AccountSteps rows={rows} today={today} currentId={accountId} onSelect={onSelect} />
+  );
 
   // El error de cerrar habla de las cuentas de ese momento.
   const { reset } = close;

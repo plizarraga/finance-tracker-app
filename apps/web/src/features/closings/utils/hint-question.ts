@@ -43,6 +43,12 @@ export function hintQuestion(hint: ClosingHint, { account, names, today }: Conte
 
   const [first, second] = hint.movements as [Movement, Movement | undefined];
   switch (hint.kind) {
+    case "appeared":
+      return {
+        title: `¿${title(first)} ya aparece en ${account.name}?`,
+        detail: `${about(first)}. Lo apartaste porque el banco aún no lo mostraba.`,
+        confirm: "Sí, ya aparece",
+      };
     case "duplicate": {
       const extra = second ?? first;
       const isSameDay = first.date === extra.date;

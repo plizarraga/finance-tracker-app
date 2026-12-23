@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { type ClosingHint, type Movement, MOVEMENT_TYPE_LABELS, monthEnd } from "contract";
 import { useState } from "react";
 import { useNavigate } from "react-router";
@@ -18,14 +18,14 @@ import { combineQueries } from "@/shared/utils/combine-queries";
 import { fullDate, monthName } from "@/shared/utils/dates";
 import { formatMoney } from "@/shared/utils/money";
 import { closingListQuery } from "../../api/closings.queries.ts";
-import { hintsQuery } from "../../api/closing-writes.ts";
 import { type ClosingRow, type ClosingView, checkKey } from "../../api/useClosing.ts";
 import { useClosingNotes } from "../../api/useClosingNotes.ts";
 import { useCorrections } from "../../api/useCorrections.ts";
+import { useHint } from "../../api/useHint.ts";
 import { closingPath } from "../../closing-paths.ts";
-import { lastClosedMonth, lastFinishedMonth } from "../../utils/closing-month.ts";
+import { lastClosedMonth, previousMonth } from "../../utils/closing-month.ts";
 import { missingMovement } from "../../utils/difference.ts";
-import { hintQuestion, nextHint } from "../../utils/hint-question.ts";
+import { hintQuestion } from "../../utils/hint-question.ts";
 import type { Sheets } from "@/shared/hooks/useSheet";
 import { ActionSheet } from "./ActionSheet.tsx";
 import { MovementsToTick } from "./MovementsToTick.tsx";
@@ -41,11 +41,10 @@ export function Difference({ view, row, sheets }: Props) {
   const { sheet, open, close, closeThen } = sheets;
   const differenceCents = row.differenceCents ?? 0;
   const key = checkKey(view, row);
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const notes = useClosingNotes(month, account.id);
   const corrections = useCorrections(key, row);
-  const hints = useQuery({ ...hintsQuery(queryClient, key, row), enabled: isConfirmed });
+  const { hints, isSearching, offered } = useHint(view, row);
   const categories = useQuery(categoriesQuery);
   const { names, queries } = useNames();
   const closings = useQuery(closingListQuery);
@@ -54,20 +53,17 @@ export function Difference({ view, row, sheets }: Props) {
   const [toDelete, setToDelete] = useState<{ movement: Movement; title: string }>();
   const [hasPrevious, setHasPrevious] = useState(false);
   const monthStart = `${month}-01`;
-  const previous = lastFinishedMonth(monthStart);
+  const previous = previousMonth(month);
   const from = [hasPrevious ? `${previous}-01` : monthStart, account.openingDate].sort().at(-1);
   const movements = useQuery(accountMovementsQuery(account.id, from ?? monthStart));
   const { error, ...retry } = combineQueries([movements, ...queries]);
   // Un mes cerrado ya cuadró y no se puede tocar: buscar ahí no sirve.
+  const hasMoreBefore = !hasPrevious && account.openingDate < monthStart;
   const canSeePrevious =
-    !hasPrevious &&
-    account.openingDate < monthStart &&
+    hasMoreBefore &&
     closings.data !== undefined &&
     (lastClosedMonth(closings.data) ?? "") < previous;
 
-  const isSearching = hints.isFetching || (!names && !error);
-  const offered =
-    isConfirmed && !isSearching ? nextHint(hints.data ?? [], notes.discarded, account) : undefined;
   const question = offered && names && hintQuestion(offered.hint, { account, names, today });
 
   function apply(hint: ClosingHint) {
@@ -84,6 +80,7 @@ export function Difference({ view, row, sheets }: Props) {
       setToDelete({ movement, title });
       open("delete");
     } else if (action.type === "move") corrections.move(movement, action.field, title);
+    else if (action.type === "unmark_pending") corrections.unmarkPending(movement.id, title);
     else corrections.markPending(movement, title);
   }
 
@@ -127,6 +124,14 @@ export function Difference({ view, row, sheets }: Props) {
           <Button variant="text" className="mt-2 self-start" onClick={() => setHasPrevious(true)}>
             Ver también {monthName(previous).toLowerCase()}
           </Button>
+        )}
+        {hasMoreBefore && !closings.data && closings.error && (
+          <RetryLine
+            className="mt-2"
+            message={`No se pudo saber si ${monthName(previous).toLowerCase()} se puede revisar.`}
+            isRetrying={closings.isFetching}
+            onRetry={() => void closings.refetch()}
+          />
         )}
       </>
     );

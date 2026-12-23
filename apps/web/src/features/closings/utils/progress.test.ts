@@ -1,8 +1,17 @@
 import { expect, test } from "vite-plus/test";
-import { closedSummary, nextToReconcile } from "./progress.ts";
+import { closedSummary, mustAnswer, nextToReconcile } from "./progress.ts";
 
+const TODAY = "2027-01-02";
+const YESTERDAY = "2027-01-01";
+
+/** Cuentas respondidas hoy; `null`, sin respuesta. */
 const rows = (...differences: (number | null)[]) =>
-  differences.map((differenceCents, i) => ({ accountId: `cuenta ${i}`, differenceCents }));
+  differences.map((differenceCents, i) => ({
+    accountId: `cuenta ${i}`,
+    differenceCents,
+    answeredDate: differenceCents === null ? null : TODAY,
+    answerReconciled: differenceCents === 0,
+  }));
 
 test.each([
   ["sigue con la próxima que falta", rows(0, 0, null, 5), "cuenta 0", "cuenta 2"],
@@ -12,8 +21,28 @@ test.each([
   ["no propone la misma en la que se está", rows(null, 0), "cuenta 0", undefined],
   ["si todas cuadran no hay siguiente", rows(0, 0), "cuenta 0", undefined],
 ])("%s", (_title, accounts, current, expected) => {
-  expect(nextToReconcile(accounts, current)?.accountId).toBe(expected);
+  expect(nextToReconcile(accounts, TODAY, current)?.accountId).toBe(expected);
 });
+
+test.each([
+  ["sin respuesta", null, null, false, true],
+  ["hoy no cuadró", 5, TODAY, false, false],
+  ["hoy cuadró", 0, TODAY, true, false],
+  ["hoy se corrigió hasta cuadrar", 0, TODAY, false, false],
+  ["hoy cuadraba y algo cambió", 5, TODAY, true, true],
+  ["otro día cuadró y sigue igual", 0, YESTERDAY, true, false],
+  ["otro día cuadraba y algo cambió", 5, YESTERDAY, true, true],
+  ["otro día no cuadró", 5, YESTERDAY, false, true],
+  ["otro día no cuadró, aunque ahora coincida", 0, YESTERDAY, false, true],
+])(
+  "hay que preguntar cuánto hay hoy: %s",
+  (_title, differenceCents, answeredDate, answerReconciled, expected) => {
+    const answeredCents = answeredDate === null ? null : 100;
+    const row = { answeredCents, answeredDate, differenceCents, answerReconciled };
+
+    expect(mustAnswer(row, TODAY)).toBe(expected);
+  },
+);
 
 test.each([
   [["checking", "cash", "credit"], "Tus 3 cuentas cuadran con el banco y el efectivo."],

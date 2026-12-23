@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { isReconciled } from "contract";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -11,10 +12,12 @@ import { fullDate } from "@/shared/utils/dates";
 import { formatMoney } from "@/shared/utils/money";
 import { checkAccount } from "../../api/closing-writes.ts";
 import { type ClosingRow, type ClosingView, checkKey } from "../../api/useClosing.ts";
+import { useClosingNotes } from "../../api/useClosingNotes.ts";
+import { useHint } from "../../api/useHint.ts";
 import { amountQuestion } from "../../utils/account-texts.ts";
 import type { Sheets } from "@/shared/hooks/useSheet";
-import { differenceText } from "../../utils/difference.ts";
-import { isReconciled } from "../../utils/progress.ts";
+import { differenceText, unexplainedText } from "../../utils/difference.ts";
+import { mustAnswer } from "../../utils/progress.ts";
 import { AmountAnswer } from "./AmountAnswer.tsx";
 import { Difference } from "./Difference.tsx";
 import { PendingMovements } from "./PendingMovements.tsx";
@@ -31,9 +34,9 @@ type Props = {
 /** Cuánto hay hoy en una cuenta y si coincide con lo registrado. */
 export function AccountCheck({ view, row, goOn, sheets }: Props) {
   const { today, isConfirmed, refresh } = view;
-  const { account, answeredCents, answeredDate, pendingIds, differenceCents, answerReconciled } =
-    row;
+  const { account, answeredCents, answeredDate, differenceCents, answerReconciled } = row;
   const queryClient = useQueryClient();
+  const notes = useClosingNotes(view.month, account.id);
   const isCredit = account.kind === "credit";
   const card = useQuery({ ...cardQuery(account.id, today), enabled: isCredit });
 
@@ -56,16 +59,17 @@ export function AccountCheck({ view, row, goOn, sheets }: Props) {
   }
   if (isCredit && card.data?.limitCents === null) return <MissingLimit account={account} />;
 
-  // Con días de por medio, o si cuadraba y algo cambió, la diferencia no dice qué falta: hay que volver a ver el banco.
   const isOld = answeredDate !== null && answeredDate < today;
-  const mustAskAgain = answeredCents !== null && !isReconciled(row) && (isOld || answerReconciled);
+  const isAsking = mustAnswer(row, today);
+  const mustAskAgain = isAsking && answeredCents !== null;
+  const pendingIds = (isAsking && notes.pendingIds) || row.pendingIds;
   const answeredDay = answeredDate && fullDate(answeredDate, today);
 
   function whyAgain() {
     if (!mustAskAgain) return undefined;
     const amount = formatMoney(answeredCents ?? 0);
     if (!answerReconciled) {
-      return `El ${answeredDay} respondiste ${amount} y no cuadró. Escribe cuánto hay hoy.`;
+      return `El ${answeredDay} respondiste ${amount} y en ese momento no cuadraba. Escribe cuánto hay hoy.`;
     }
     const when = isOld ? `El ${answeredDay} cuadraba` : "Cuadraba";
     return `${when} con ${amount}, pero después hubo cambios. Escribe cuánto hay hoy.`;
@@ -82,10 +86,10 @@ export function AccountCheck({ view, row, goOn, sheets }: Props) {
         />
       );
     }
-    return <Verdict {...differenceText(account.kind, differenceCents)} />;
+    return <DifferenceVerdict view={view} row={row} cents={differenceCents} />;
   }
 
-  return (
+  const answer = (
     <AmountAnswer
       // Volver a preguntar empieza en blanco: el monto de antes ya no vale.
       key={mustAskAgain ? "again" : "answer"}
@@ -101,7 +105,7 @@ export function AccountCheck({ view, row, goOn, sheets }: Props) {
     >
       {!isConfirmed && refresh.error && !refresh.isRetrying ? (
         <LoadError {...refresh} />
-      ) : isReconciled(row) ? (
+      ) : isReconciled(row, today) ? (
         <>
           <div className="mt-8">{goOn}</div>
           {!isOld && <PendingMovements view={view} row={row} />}
@@ -110,6 +114,25 @@ export function AccountCheck({ view, row, goOn, sheets }: Props) {
         <Difference view={view} row={row} sheets={sheets} />
       )}
     </AmountAnswer>
+  );
+  return (
+    <>
+      {answer}
+      {isAsking && <PendingMovements view={view} row={{ ...row, pendingIds }} />}
+    </>
+  );
+}
+
+/** Por cuánto no cuadra. Si puede ser un pendiente que ya apareció, no dice que falte registrar algo. */
+function DifferenceVerdict({ view, row, cents }: Pick<Props, "view" | "row"> & { cents: number }) {
+  const { isSearching, offered } = useHint(view, row);
+  const mayHaveAppeared = isSearching
+    ? row.pendingIds.length > 0
+    : offered?.hint.kind === "appeared";
+  return (
+    <Verdict
+      {...(mayHaveAppeared ? unexplainedText(cents) : differenceText(row.account.kind, cents))}
+    />
   );
 }
 

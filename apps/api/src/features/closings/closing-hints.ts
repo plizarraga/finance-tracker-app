@@ -35,7 +35,16 @@ export function closingHints(difference: Difference): ClosingHint[] {
   // Quitar cualquiera de estos deja la cuenta cuadrada.
   const matching = own.filter((m) => effectOn(account.id, m) === -differenceCents);
   const removable = matching.filter((m) => m.isRecent && !pendingIds.includes(m.id));
+  // Volver a contar cualquiera de estos también.
+  const appeared = own.filter(
+    (m) => pendingIds.includes(m.id) && effectOn(account.id, m) === differenceCents,
+  );
   return [
+    ...appeared.slice(0, MAX_HINTS_PER_KIND).map((movement): ClosingHint => ({
+      kind: "appeared",
+      movements: [toMovement(movement)],
+      action: { type: "unmark_pending", movementId: movement.id },
+    })),
     ...duplicates(removable, matching),
     ...elsewhere.map((movement): ClosingHint => ({
       kind: "other_account",

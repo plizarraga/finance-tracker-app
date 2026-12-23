@@ -1,13 +1,13 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { useNames } from "@/features/movements/api/useNames";
+import { Amount } from "@/features/movements/components/Amount";
 import { describeMovement } from "@/features/movements/utils/describe-movement";
 import { Card } from "@/shared/components/Card";
 import { RowText } from "@/shared/components/RowText";
 import { Section } from "@/shared/components/Section";
 import { combineQueries } from "@/shared/utils/combine-queries";
 import { fullDate } from "@/shared/utils/dates";
-import { formatMoney } from "@/shared/utils/money";
 import { pendingMovementsQuery } from "../../api/pending-movements.ts";
 import { type ClosingRow, type ClosingView, checkKey } from "../../api/useClosing.ts";
 import { useCorrections } from "../../api/useCorrections.ts";
@@ -33,7 +33,11 @@ export function PendingMovements({ view, row }: Props) {
   function describe(id: string) {
     const movement = names && movements.data?.find((one) => one.id === id);
     if (movement) {
-      const detail = `${fullDate(movement.date, today)} · ${formatMoney(movement.cents)}`;
+      const detail = (
+        <>
+          {fullDate(movement.date, today)} · <Amount type={movement.type} cents={movement.cents} />
+        </>
+      );
       return { title: describeMovement(movement, names).title, detail };
     }
     const isKnown = names && movements.data && !movements.isPlaceholderData;

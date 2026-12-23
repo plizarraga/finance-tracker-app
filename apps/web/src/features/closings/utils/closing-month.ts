@@ -2,9 +2,11 @@ import { type Account, addDays, type Closing, monthEnd } from "contract";
 
 type ClosingMonth = Pick<Closing, "month" | "closedAt">;
 
+/** El mes antes de otro: el de «2027-01» es «2026-12». */
+export const previousMonth = (month: string): string => addDays(`${month}-01`, -1).slice(0, 7);
+
 /** El mes que ya terminó más reciente: el 1 de enero, diciembre del año anterior. */
-export const lastFinishedMonth = (today: string): string =>
-  addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7);
+export const lastFinishedMonth = (today: string): string => previousMonth(today.slice(0, 7));
 
 /** Un mes escrito en la dirección: solo se cierra uno que ya terminó. */
 export const isClosable = (month: string, today: string): boolean =>

@@ -7,8 +7,10 @@ import {
 } from "contract";
 import { ApiError, api, send } from "@/core/http/client";
 import { thenRefresh } from "@/features/movements/api/movement-writes";
+import { mustAnswer } from "../utils/progress.ts";
 import { closingListQuery, closingQuery } from "./closings.queries.ts";
 import { pendingMovementsQuery } from "./pending-movements.ts";
+import { notePendings } from "./useClosingNotes.ts";
 
 /** Qué cuenta de qué mes, y qué día es hoy para quien responde. */
 export type CheckKey = { month: string; accountId: string; openingDate: string; today: string };
@@ -124,6 +126,7 @@ export const checkAccount = (queryClient: QueryClient, key: CheckKey, answer: An
       const { account, hints } = await compare(queryClient, key, answer);
       queryClient.setQueryData(hintsQuery(queryClient, key, account).queryKey, hints);
       showAccount(queryClient, key.month, account);
+      notePendings(queryClient, key, () => undefined);
     })(),
     CHECK_KEYS,
   );
@@ -149,8 +152,11 @@ export const closeMonth = (queryClient: QueryClient, month: string, today: strin
 export const reopenMonth = (queryClient: QueryClient, month: string) =>
   changeMonth(queryClient, () => send(api.closings[":month"].reopen.$post({ param: { month } })));
 
-/** Un movimiento que todavía no aparece en el banco no cuenta en la comparación; al aparecer, vuelve a contar. */
-export const setPending = (
+/**
+ * Un movimiento que todavía no aparece en el banco no cuenta en la comparación; al aparecer, vuelve a contar.
+ * Si falta decir cuánto hay hoy solo se anota: mandarlo repetiría un monto que ya no vale, o uno que nadie dio.
+ */
+export const setPending = async (
   queryClient: QueryClient,
   key: CheckKey,
   movementId: string,
@@ -160,9 +166,16 @@ export const setPending = (
   const row = queryClient
     .getQueryData(closingQuery(key.month).queryKey)
     ?.accounts.find(({ accountId }) => accountId === key.accountId);
-  const others = (row?.pendingIds ?? []).filter((id) => id !== movementId);
-  return checkAccount(queryClient, key, {
-    answeredCents: row?.answeredCents ?? 0,
-    pendingIds: isPending ? [...others, movementId] : others,
+  if (!row) throw new Error("El cierre ya no está cargado.");
+  const change = (pendingIds: string[]) => {
+    const others = pendingIds.filter((id) => id !== movementId);
+    return isPending ? [...others, movementId] : others;
+  };
+  if (row.answeredCents === null || mustAnswer(row, key.today)) {
+    return notePendings(queryClient, key, (noted) => change(noted ?? row.pendingIds));
+  }
+  await checkAccount(queryClient, key, {
+    answeredCents: row.answeredCents,
+    pendingIds: change(row.pendingIds),
   });
 };

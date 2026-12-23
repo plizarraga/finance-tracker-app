@@ -43,7 +43,7 @@ export function closingApi(options: Options) {
   const answers: Answers = { ...options.answers };
   const sent: { route: string; body: unknown }[] = [];
   /** Lo siguiente que responde esa ruta, en vez de lo suyo. */
-  const failures: Record<string, (() => Response) | undefined> = {};
+  const failures: Record<string, (() => Response | Promise<Response>) | undefined> = {};
 
   function take(route: string, body?: unknown) {
     sent.push({ route, body });
@@ -98,7 +98,11 @@ export function closingApi(options: Options) {
       },
     "/closings": () => take("list") ?? { closings },
     "/closings/2026-12": () => take("month") ?? closing(),
-    "PUT /closings/2026-12/accounts/:id": (_, body, id): AccountCheckResult | Response => {
+    "PUT /closings/2026-12/accounts/:id": (
+      _,
+      body,
+      id,
+    ): AccountCheckResult | Response | Promise<Response> => {
       const { today, ...answer } = checkAccountSchema.parse(body);
       const failure = take("check", { accountId: id, ...answer });
       if (failure) return failure;
@@ -145,7 +149,7 @@ export function closingApi(options: Options) {
 
   return {
     requests,
-    failNext: (route: string, respond: () => Response) => {
+    failNext: (route: string, respond: () => Response | Promise<Response>) => {
       failures[route] = respond;
     },
     bodies: (route: string) =>
