@@ -1,8 +1,18 @@
 import { env } from "cloudflare:workers";
-import { addDays, type Movement, movementSchema } from "contract";
+import {
+  type AccountChange,
+  addDays,
+  type Movement,
+  movementSchema,
+  type MovementTotal,
+} from "contract";
+import type { ExpenseBody } from "contract/test";
 import { beforeEach, describe, expect, test } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
+import { failsWith } from "../../test/fails-with.ts";
+import { createAccounts } from "../accounts/test/accounts.ts";
 import { importMovements } from "./test/import-movements.ts";
+import type { ImportedMovement } from "./test/imported-movement.factory.ts";
 import { createLedger, type Ledger, OPENING } from "./test/ledger.ts";
 
 const BEFORE = "2025-12-31";
@@ -12,7 +22,6 @@ beforeEach(async () => {
   my = await createLedger(await signedInClient("ana"));
 });
 
-const failsWith = (status: number, code: string) => ({ status, body: { error: { code } } });
 const names = (movements: Movement[]) => movements.map((m) => m.name);
 
 describe("saldos", () => {
@@ -297,7 +306,7 @@ describe("id en la URL", () => {
 
 describe("cambiar la fecha de apertura", () => {
   const FROM = "2026-03-01";
-  const change = (id: string, body: object) => my.client.call("PATCH", `/accounts/${id}`, body);
+  const change = (id: string, input: AccountChange) => createAccounts(my.client).edit(id, input);
   const rejected = failsWith(422, "opening_date_has_movements");
 
   beforeEach(async () => {
@@ -350,7 +359,7 @@ describe("cambiar la fecha de apertura", () => {
       openingDate: "2026-04-01",
     });
     expect(res).toMatchObject(rejected);
-    expect(res.body.error.message).toBe(
+    expect(res.body.error?.message).toBe(
       "La cuenta «Débito» tiene movimientos desde el 2026-03-01 y antes del 2026-04-01: cambiar su apertura alteraría el saldo. Elige una fecha que no deje movimientos en medio.",
     );
     expect(await my.balances()).toEqual(before);
@@ -515,7 +524,12 @@ describe("sumatorias", () => {
     await my.create(my.adjustment({ cents: 10, date: "2026-02-14" }));
   });
 
-  const total = (type: string, cents: number, count: number, averageCents: number) => ({
+  const total = (
+    type: MovementTotal["type"],
+    cents: number,
+    count: number,
+    averageCents: number,
+  ): MovementTotal => ({
     type,
     cents,
     count,
@@ -523,56 +537,67 @@ describe("sumatorias", () => {
     key: null,
     toAccountId: null,
   });
-  /** Compara sin importar el orden. */
-  const expectTotals = async (query: Record<string, string>, expected: object[]) => {
-    const totals = await my.totals(query);
-    expect(totals).toHaveLength(expected.length);
-    expect(totals).toEqual(expect.arrayContaining(expected));
-  };
 
   test("separa siempre por tipo; los ajustes nunca entran en gastos o ingresos", async () => {
-    await expectTotals({}, [
-      total("expense", 301, 2, 151),
-      total("income", 1_000, 1, 1_000),
-      total("transfer", 400, 1, 400),
-      total("adjustment", -20, 2, -10),
-    ]);
+    const totals = await my.totals({});
+    expect(totals).toHaveLength(4);
+    expect(totals).toEqual(
+      expect.arrayContaining([
+        total("expense", 301, 2, 151),
+        total("income", 1_000, 1, 1_000),
+        total("transfer", 400, 1, 400),
+        total("adjustment", -20, 2, -10),
+      ]),
+    );
   });
 
   test("por mes", async () => {
-    await expectTotals({ groupBy: "month", type: "expense" }, [
-      { ...total("expense", 100, 1, 100), key: "2026-01" },
-      { ...total("expense", 201, 1, 201), key: "2026-02" },
-    ]);
+    const totals = await my.totals({ groupBy: "month", type: "expense" });
+    expect(totals).toHaveLength(2);
+    expect(totals).toEqual(
+      expect.arrayContaining([
+        { ...total("expense", 100, 1, 100), key: "2026-01" },
+        { ...total("expense", 201, 1, 201), key: "2026-02" },
+      ]),
+    );
   });
 
   test("por categoría", async () => {
-    await expectTotals({ groupBy: "category", from: "2026-02-01" }, [
-      { ...total("expense", 201, 1, 201), key: my.food },
-      { ...total("income", 1_000, 1, 1_000), key: my.salary },
-      total("transfer", 400, 1, 400),
-      total("adjustment", -20, 2, -10),
-    ]);
+    const totals = await my.totals({ groupBy: "category", from: "2026-02-01" });
+    expect(totals).toHaveLength(4);
+    expect(totals).toEqual(
+      expect.arrayContaining([
+        { ...total("expense", 201, 1, 201), key: my.food },
+        { ...total("income", 1_000, 1, 1_000), key: my.salary },
+        total("transfer", 400, 1, 400),
+        total("adjustment", -20, 2, -10),
+      ]),
+    );
   });
 
   test("por cuenta, una transferencia cuenta una vez y dice hacia dónde fue", async () => {
-    await expectTotals({ groupBy: "account" }, [
-      { ...total("expense", 100, 1, 100), key: my.bank },
-      { ...total("expense", 201, 1, 201), key: my.cash },
-      { ...total("income", 1_000, 1, 1_000), key: my.bank },
-      { ...total("transfer", 400, 1, 400), key: my.bank, toAccountId: my.cash },
-      { ...total("adjustment", -20, 2, -10), key: my.bank },
-    ]);
+    const totals = await my.totals({ groupBy: "account" });
+    expect(totals).toHaveLength(5);
+    expect(totals).toEqual(
+      expect.arrayContaining([
+        { ...total("expense", 100, 1, 100), key: my.bank },
+        { ...total("expense", 201, 1, 201), key: my.cash },
+        { ...total("income", 1_000, 1, 1_000), key: my.bank },
+        { ...total("transfer", 400, 1, 400), key: my.bank, toAccountId: my.cash },
+        { ...total("adjustment", -20, 2, -10), key: my.bank },
+      ]),
+    );
   });
 
   test("usa los mismos filtros que la lista", async () => {
-    await expectTotals({ q: "uno gasto" }, [total("expense", 100, 1, 100)]);
-    await expectTotals({ accountId: my.cash }, [
-      total("expense", 201, 1, 201),
-      total("transfer", 400, 1, 400),
-    ]);
-    await expectTotals({ categoryId: my.salary }, [total("income", 1_000, 1, 1_000)]);
-    await expectTotals({ from: "2027-01-01" }, []);
+    expect(await my.totals({ q: "uno gasto" })).toEqual([total("expense", 100, 1, 100)]);
+    const totals = await my.totals({ accountId: my.cash });
+    expect(totals).toHaveLength(2);
+    expect(totals).toEqual(
+      expect.arrayContaining([total("expense", 201, 1, 201), total("transfer", 400, 1, 400)]),
+    );
+    expect(await my.totals({ categoryId: my.salary })).toEqual([total("income", 1_000, 1, 1_000)]);
+    expect(await my.totals({ from: "2027-01-01" })).toEqual([]);
   });
 });
 
@@ -591,7 +616,7 @@ describe("dos personas", () => {
     expect((await other.remove(body.id)).status).toBe(204);
 
     // Idéntico a algo que no existe: no revela que es de alguien más.
-    const reference = async (change: object) =>
+    const reference = async (change: Partial<ExpenseBody>) =>
       (await other.create(other.expense(change))) as unknown;
     const nothing = crypto.randomUUID();
     expect(await reference({ accountId: my.bank })).toEqual(
@@ -619,7 +644,7 @@ describe("dos personas", () => {
     const other = await createLedger(await signedInClient("beto"));
     const { bank: accountId, food: categoryId } = my;
     const row = { type: "expense" as const, date: "2026-03-01", cents: 1, accountId, categoryId };
-    const insert = (change: object) =>
+    const insert = (change: Partial<ImportedMovement>) =>
       importMovements(env.DB, my.client.userId, [{ ...row, ...change }]);
     await expect(insert({ accountId: other.bank })).rejects.toThrow("FOREIGN KEY");
     await expect(insert({ categoryId: other.food })).rejects.toThrow("FOREIGN KEY");
@@ -629,13 +654,13 @@ describe("dos personas", () => {
 
 describe("restricciones de la base", () => {
   test.each([
-    ["transferencia sin destino", { type: "transfer", categoryId: undefined }, "to_account"],
+    ["transferencia sin destino", { type: "transfer", categoryId: null }, "to_account"],
     ["gasto con destino", { toAccountId: "cash" }, "to_account"],
-    ["gasto sin categoría", { categoryId: undefined }, "category"],
+    ["gasto sin categoría", { categoryId: null }, "category"],
     ["ajuste con categoría", { type: "adjustment" }, "category"],
     ["categoría de otro tipo", { type: "income" }, "FOREIGN KEY"],
     ["gasto negativo", { cents: -1 }, "cents"],
-    ["ajuste de cero", { type: "adjustment", categoryId: undefined, cents: 0 }, "cents"],
+    ["ajuste de cero", { type: "adjustment", categoryId: null, cents: 0 }, "cents"],
     ["centavos con decimales", { cents: 1.5 }, "cents"],
     ["fecha que no existe", { date: "2026-02-30" }, "date"],
   ])("rechaza %s", async (_, change, message) => {
@@ -649,7 +674,7 @@ describe("restricciones de la base", () => {
     };
     if ("toAccountId" in row) row.toAccountId = my.cash;
     await expect(
-      importMovements(env.DB, my.client.userId, [row as Parameters<typeof importMovements>[2][0]]),
+      importMovements(env.DB, my.client.userId, [row as ImportedMovement]),
     ).rejects.toThrow(message);
   });
 

@@ -83,7 +83,7 @@ describe("esquemas", () => {
   const accountId = "11111111-1111-4111-8111-111111111111";
   const other = "22222222-2222-4222-8222-222222222222";
   const base = { date: "2027-01-05", accountId };
-  const accepts = (value: object) => createMovementSchema.safeParse(value).success;
+  const accepts = (value: unknown) => createMovementSchema.safeParse(value).success;
 
   test("cada tipo de movimiento pide lo suyo y no acepta lo de otro", () => {
     expect(accepts({ ...base, type: "expense", cents: 100, categoryId: other })).toBe(true);

@@ -1,3 +1,5 @@
+import type { ImportConfigInput, TemplateEntry } from "./config.ts";
+import { buildAccountEntry, buildCategoryEntry } from "./import-config.factory.ts";
 import type { CsvType, ImportSource } from "./plan.ts";
 
 /** Una exportación inventada: cada prueba cambia solo lo que le interesa. */
@@ -12,48 +14,39 @@ export const TRANSFERS = "Name,Transfer From,Transfer To,Amount,Date,Created tim
 
 const count = (n: number, cents: number) => ({ count: n, cents });
 
-export const baseConfig = () => ({
+export const baseConfig = (): ImportConfigInput => ({
   timeZone: "America/Tijuana",
   accounts: [
-    account("Nómina", { openingCents: 100_000, from: ["Banco Uno"] }),
-    account("Cartera", { kind: "cash", openingCents: 20_000, sortOrder: 1, from: ["Cartera"] }),
-    account("Plástico", { kind: "credit", openingCents: -5_000, sortOrder: 2, from: ["Plástico"] }),
+    buildAccountEntry({ name: "Nómina", openingCents: 100_000, from: ["Banco Uno"] }),
+    buildAccountEntry({
+      name: "Cartera",
+      kind: "cash",
+      openingCents: 20_000,
+      sortOrder: 1,
+      from: ["Cartera"],
+    }),
+    buildAccountEntry({
+      name: "Plástico",
+      kind: "credit",
+      openingCents: -5_000,
+      sortOrder: 2,
+      from: ["Plástico"],
+    }),
   ],
   categories: [
-    category("Comer fuera", { from: ["Fonda, Antojo", "Fonda"] }),
-    category("Casa", { essential: true, from: ["Casa"] }),
-    category("Sueldo", { kind: "income", from: ["Sueldo"] }),
+    buildCategoryEntry({ name: "Comer fuera", from: ["Fonda, Antojo", "Fonda"] }),
+    buildCategoryEntry({ name: "Casa", essential: true, from: ["Casa"] }),
+    buildCategoryEntry({ name: "Sueldo", kind: "income", from: ["Sueldo"] }),
   ],
   adjustmentCategories: { expense: ["Ajuste (gasto)"], income: ["Ajuste (ingreso)"] },
-  extra: [] as object[],
+  extra: [],
   expected: {
     totals: {
       "2025": { expense: count(2, 30_050), income: count(1, 50_000), transfer: count(1, 10_000) },
       "2026": { expense: count(3, 9_200), income: count(2, 60_300), transfer: count(1, 15_000) },
-    } as Record<string, object>,
-    balances: { Nómina: 137_000, Cartera: 34_300, Plástico: -5_200 } as Record<string, number>,
+    },
+    balances: { Nómina: 137_000, Cartera: 34_300, Plástico: -5_200 },
   },
-});
-
-export const account = (name: string, change: object = {}) => ({
-  name,
-  kind: "checking",
-  openingCents: 0,
-  openingDate: "2026-01-01",
-  earnsYield: false,
-  sortOrder: 0,
-  archived: false,
-  from: [] as string[],
-  ...change,
-});
-
-export const category = (name: string, change: object = {}) => ({
-  name,
-  kind: "expense",
-  essential: false,
-  archived: false,
-  from: [] as string[],
-  ...change,
 });
 
 export const url = (name: string, id = "a1") => `${name} (https://www.notion.so/x-${id}?pvs=21)`;
@@ -138,8 +131,8 @@ export const baseRows = (): Record<string, Record<CsvType, string[][]>> => ({
 
 export function source(
   rows = baseRows(),
-  config: object = baseConfig(),
-  templates?: object[],
+  config = baseConfig(),
+  templates?: TemplateEntry[],
 ): ImportSource {
   return {
     config: JSON.stringify(config),

@@ -15,5 +15,8 @@ export default defineConfig({
       },
     })),
   ],
-  test: { include: ["{src,scripts}/**/*.test.ts"], setupFiles: ["./src/test/setup.ts"] },
+  test: {
+    include: ["{src,scripts}/**/*.test.ts"],
+    setupFiles: ["contract/test/seed", "./src/test/setup.ts"],
+  },
 });

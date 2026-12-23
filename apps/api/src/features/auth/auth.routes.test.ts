@@ -1,4 +1,5 @@
 import { env, exports } from "cloudflare:workers";
+import type { PasswordChange } from "contract";
 import { beforeEach, describe, expect, test } from "vite-plus/test";
 import { buildCreateUserSql } from "../../../scripts/user-sql.ts";
 import { runSql } from "../../test/run-sql.ts";
@@ -116,9 +117,19 @@ describe("límite de intentos", () => {
   const passWindow = () =>
     env.DB.prepare("UPDATE rate_limit SET last_request = last_request - 61000").run();
 
-  const failFromManyIps = async (attempts: number) => {
+  const attemptFromManyIps = async (attempts: number) => {
+    const statuses: number[] = [];
     for (let i = 1; i <= attempts; i++) {
-      expect((await signIn(WRONG, { ip: `198.51.100.${i}` })).status).toBe(401);
+      statuses.push((await signIn(WRONG, { ip: `198.51.100.${i}` })).status);
+    }
+    return statuses;
+  };
+
+  /** Deja la cuenta con esos intentos fallidos. */
+  const failFromManyIps = async (attempts: number) => {
+    const statuses = await attemptFromManyIps(attempts);
+    if (statuses.some((status) => status !== 401)) {
+      throw new Error(`No se prepararon los intentos fallidos: ${statuses.join()}`);
     }
   };
 
@@ -173,7 +184,7 @@ describe("límite de intentos", () => {
   test("entrar bien pone la cuenta en cero", async () => {
     await failFromManyIps(29);
     expect((await signIn({}, { ip: "203.0.113.9" })).status).toBe(204);
-    await failFromManyIps(2);
+    expect(await attemptFromManyIps(2)).toEqual([401, 401]);
   });
 });
 
@@ -252,7 +263,8 @@ describe("con sesión", () => {
 
   test("no cambia la contraseña si la actual está mal o la nueva es corta", async () => {
     const cookie = cookieFrom(await signIn());
-    const change = (body: object) => send("POST", "/auth/change-password", body, { cookie });
+    const change = (body: PasswordChange) =>
+      send("POST", "/auth/change-password", body, { cookie });
     const wrong = await change({
       currentPassword: "equivocada",
       newPassword: "otra-clave-de-prueba",

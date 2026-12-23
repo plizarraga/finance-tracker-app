@@ -4,6 +4,7 @@ import { expect, test } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
 import { explain, recordQueries } from "../../test/record-queries.ts";
 import { findMovements, sumMovements } from "./movements.repository.ts";
+import { ledgerTemplates } from "../templates/test/ledger-templates.ts";
 import { createTemplates } from "../templates/test/templates.ts";
 import { createLedger } from "./test/ledger.ts";
 
@@ -22,13 +23,14 @@ test("ninguna consulta recorre la tabla completa de movimientos ni de plantillas
   const my = await createLedger(client);
 
   // Escrituras, renombres y los rechazos que consultan el porqué.
-  const templates = createTemplates(my);
-  const { body: template } = await templates.create(templates.monthly("2026-03-31"));
-  await templates.create(templates.template({ categoryId: my.salary }));
-  await templates.edit(template.id, templates.monthly("2026-03-31", { name: "Otra" }));
-  const use = templates.use(template.id, "2026-03-31");
+  const templates = createTemplates(my.client);
+  const make = ledgerTemplates(my);
+  const { body: template } = await templates.create(make.monthly("2026-03-31"));
+  await templates.create(make.template({ categoryId: my.salary }));
+  await templates.edit(template.id, make.monthly("2026-03-31", { name: "Otra" }));
+  const use = make.use(template.id, "2026-03-31");
   await my.create(use);
-  await my.create(templates.use(template.id, "2026-03-31"));
+  await my.create(make.use(template.id, "2026-03-31"));
   await my.remove(use.id);
   await templates.skip(template.id, "2026-03-31");
   await templates.list();
