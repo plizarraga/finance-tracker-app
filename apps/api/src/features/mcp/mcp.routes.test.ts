@@ -40,6 +40,11 @@ test.each([
     { authorization: "Bearer hola" },
     'Bearer realm="mcp", error="invalid_token"',
   ],
+  [
+    "con «Bearer» dos veces",
+    { authorization: `Bearer Bearer ${UNKNOWN_TOKEN}` },
+    'Bearer realm="mcp"',
+  ],
   ["con otro tipo de credencial", { authorization: "Basic YTpi" }, 'Bearer realm="mcp"'],
 ])("no se entra a /mcp %s", async (_case, headers: Record<string, string>, challenge) => {
   const res = await requestMcp(headers);
@@ -49,7 +54,7 @@ test.each([
   expect(res.headers.get("cache-control")).toBe("no-store");
 });
 
-test("un token revocado deja de servir en la siguiente petición", async () => {
+test("el token de un asistente desconectado deja de servir en la siguiente petición", async () => {
   const { id, token } = await assistants.connect({});
   const headers = { authorization: `Bearer ${token}` };
   const before = await requestMcp(headers);

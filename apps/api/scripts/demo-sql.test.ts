@@ -2,6 +2,9 @@ import { env } from "cloudflare:workers";
 import { describe, expect, test } from "vite-plus/test";
 import { findAccounts } from "../src/features/accounts/accounts.repository.ts";
 import { getCard } from "../src/features/cards/cards.service.ts";
+import { findChanges } from "../src/features/assistants/assistant-changes.repository.ts";
+import { undoChange } from "../src/features/assistants/assistant-records.service.ts";
+import { findAssistants } from "../src/features/assistants/assistants.repository.ts";
 import { findMovements, sumMovements } from "../src/features/movements/movements.repository.ts";
 import { findTemplates } from "../src/features/templates/templates.repository.ts";
 import { runSql } from "../src/test/run-sql.ts";
@@ -217,6 +220,51 @@ test("repetirlo otro día no duplica ni cambia las plantillas", async () => {
 
   expect(before).not.toHaveLength(0);
   expect(await findTemplates(env.DB, userId)).toEqual(before);
+});
+
+const changesOf = async (userId: string) =>
+  (await findChanges(env.DB, userId, { limit: 100 })).changes;
+
+test("hay un asistente que registró y corrigió, y su token no lo tiene nadie", async () => {
+  const userId = await withUser();
+
+  await runSql(buildDemoSql(TODAY));
+
+  const actions = new Set((await changesOf(userId)).map(({ action }) => action));
+  const hash = await env.DB.prepare("SELECT token_hash FROM assistants").first<string>(
+    "token_hash",
+  );
+  expect(await findAssistants(env.DB, userId)).toMatchObject([{ name: "Claude", canRecord: true }]);
+  expect(actions).toEqual(new Set(["create", "edit"]));
+  // La huella de un token son 64 dígitos hexadecimales: ninguno da esta.
+  expect(hash).not.toMatch(/^[\da-f]{64}$/);
+});
+
+test.each(["create", "edit"])("lo que hizo con «%s» se puede deshacer", async (action) => {
+  const userId = await withUser();
+  await runSql(buildDemoSql(TODAY));
+  const change = (await changesOf(userId)).find((one) => one.action === action);
+
+  const undone = await undoChange(
+    env.DB,
+    { id: change?.assistantId ?? "", userId },
+    change?.id ?? "",
+  );
+
+  expect(undone.alreadyUndone).toBe(false);
+});
+
+test("repetirlo no duplica lo que hizo ni revive lo que se deshizo", async () => {
+  const userId = await withUser();
+  await runSql(buildDemoSql(TODAY));
+  const [last] = await changesOf(userId);
+  await undoChange(env.DB, { id: last?.assistantId ?? "", userId }, last?.id ?? "");
+  const before = await changesOf(userId);
+
+  await runSql(buildDemoSql(TODAY));
+
+  expect(before).not.toHaveLength(0);
+  expect(await changesOf(userId)).toEqual(before);
 });
 
 test("sus propios movimientos no estorban para volver a correrlo", async () => {

@@ -133,6 +133,35 @@ const openClosedMonth = async (page: Page) => {
   await expect(page.getByRole("button", { name: /^Reabrir / })).toBeVisible();
 };
 
+const ASSISTANTS = "/cuentas/ajustes/asistentes";
+const CONNECT = { path: `${ASSISTANTS}/conectar`, ready: heading("Conectar asistente") };
+/** Un nombre sin espacios donde partirlo, del largo máximo. */
+const LONG_NAME = "Asistente".padEnd(60, "o");
+/** Cambia al asistente sembrado, sin guardarlo. */
+const showAssistant = (page: Page, changes: object) =>
+  changeResponse(page, /\/assistants$/, (body) => ({
+    assistants: (body as { assistants: object[] }).assistants.map((one) => ({
+      ...one,
+      ...changes,
+    })),
+  }));
+/** Enseña un token inventado, sin dar de alta a nadie. */
+const seeToken = async (page: Page) => {
+  await page.route(/\/api\/v1\/assistants$/, (route) =>
+    route.fulfill({ status: 201, json: { assistant: {}, token: `ftmcp_${"x".repeat(43)}` } }),
+  );
+  await page.getByRole("button", { name: "Conectar", exact: true }).click();
+  await expect(page.getByText(/^ftmcp_/)).toBeVisible();
+};
+const openAssistant = async (page: Page) => {
+  await page.getByRole("link", { name: /^Claude/ }).click();
+  await expect(page.getByRole("button", { name: "Desconectar" })).toBeVisible();
+};
+const HISTORY = {
+  path: `${ASSISTANTS}/historial`,
+  ready: (page: Page) => page.getByRole("button", { name: /^Deshacer/ }).first(),
+};
+
 const SCREENS: Screen[] = [
   {
     name: "Registrar",
@@ -395,6 +424,70 @@ const SCREENS: Screen[] = [
     name: "Cuentas y categorías",
     path: CATALOG,
     ready: heading("Archivadas"),
+  },
+  { name: "Asistentes", path: ASSISTANTS, ready: (page) => page.getByRole("switch") },
+  {
+    name: "Asistentes con un nombre larguísimo",
+    path: "/cuentas/ajustes",
+    ready: heading("Preferencias"),
+    open: async (page) => {
+      await showAssistant(page, { name: LONG_NAME });
+      await page.getByRole("link", { name: "Asistentes" }).click();
+      await expect(page.getByText(LONG_NAME)).toBeVisible();
+    },
+  },
+  {
+    name: "Permiso para registrar",
+    path: "/cuentas/ajustes",
+    ready: heading("Preferencias"),
+    open: async (page) => {
+      await showAssistant(page, { canRecord: false });
+      await page.getByRole("link", { name: "Asistentes" }).click();
+      await page.getByRole("switch").click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+    },
+  },
+  { name: "Conectar asistente", ...CONNECT },
+  {
+    name: "Conectar asistente con errores",
+    ...CONNECT,
+    open: async (page) => {
+      await page.getByLabel("Nombre").fill("");
+      await submitWithErrors("Conectar", ["Escribe un nombre."])(page);
+    },
+  },
+  { name: "Token del asistente", ...CONNECT, open: seeToken },
+  {
+    name: "Pregunta antes de salir sin el token",
+    ...CONNECT,
+    open: async (page) => {
+      await seeToken(page);
+      await openSheet("Listo")(page);
+    },
+  },
+  {
+    name: "Asistente",
+    path: ASSISTANTS,
+    ready: (page) => page.getByRole("switch"),
+    open: openAssistant,
+  },
+  {
+    name: "Pregunta antes de desconectar",
+    path: ASSISTANTS,
+    ready: (page) => page.getByRole("switch"),
+    open: async (page) => {
+      await openAssistant(page);
+      await openSheet("Desconectar")(page);
+    },
+  },
+  { name: "Lo que han hecho los asistentes", ...HISTORY },
+  {
+    name: "Pregunta antes de deshacer",
+    ...HISTORY,
+    open: async (page) => {
+      await page.getByRole("button", { name: "Deshacer Comida corrida" }).first().click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+    },
   },
   { name: "Cuenta nueva", ...NEW_ACCOUNT },
   {

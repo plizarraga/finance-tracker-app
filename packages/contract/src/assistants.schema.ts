@@ -27,7 +27,7 @@ export const assistantSchema = z.strictObject({
   createdAt: z.int(),
   /** Aproximado: se guarda a lo más una vez por hora. */
   lastUsedAt: z.int().nullable(),
-  /** Uno revocado se conserva: sus movimientos lo nombran. */
+  /** Uno desconectado se conserva: sus movimientos lo nombran. */
   revokedAt: z.int().nullable(),
 });
 export type Assistant = z.infer<typeof assistantSchema>;
@@ -42,6 +42,8 @@ export const createdAssistantSchema = z.strictObject({
 export type CreatedAssistant = z.infer<typeof createdAssistantSchema>;
 
 export const listAssistantChangesSchema = z.strictObject({
+  /** Sin él vienen los de todos, también los desconectados. */
+  assistantId: idSchema.optional(),
   /** El `nextCursor` de la página anterior: `createdAt,id`. */
   cursor: z
     .string()

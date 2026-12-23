@@ -1,10 +1,11 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { buildAccount } from "@/features/accounts/test/account.factory";
 import { buildMovement } from "@/features/movements/test/movement.factory";
-import { button } from "@/test/actions";
+import { button, resumeAt } from "@/test/actions";
 import { openApp } from "@/test/open-app";
-import { fail } from "@/test/stub-api";
+import { fail, offline } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
 import { closingApi } from "../../test/closing-api.ts";
 import {
@@ -70,6 +71,41 @@ test("si no se supo el límite de la tarjeta, se puede reintentar", async () => 
   await tap("Reintentar");
 
   expect(await screen.findByRole("heading", { name: "Falta el límite de Azul" })).toBeTruthy();
+});
+
+describe("al cambiar el día con el crédito disponible a medio escribir", () => {
+  const AFTER_MIDNIGHT = new Date("2027-01-02T00:05:00");
+  const creditField = (name: string) =>
+    screen.findByRole<HTMLInputElement>("textbox", {
+      name: `¿Cuánto crédito disponible tienes hoy en ${name}?`,
+    });
+
+  test.each([
+    ["la tarjeta se vuelve a leer", undefined],
+    ["no hay red", offline],
+  ])("se conserva si %s", async (_, failure) => {
+    const api = closingApi({ accounts: [CARD] });
+    openApp(PAGE);
+    await userEvent.type(await creditField("Azul"), "48500");
+    if (failure) api.failNext("card", failure);
+
+    resumeAt(AFTER_MIDNIGHT);
+    await waitFor(() => expect(api.bodies("card")).toHaveLength(2));
+
+    expect((await creditField("Azul")).value).toBe("48500");
+  });
+
+  test("no pasa a otra tarjeta", async () => {
+    const other = buildAccount({ id: testId(104), name: "Verde", kind: "credit" });
+    closingApi({ accounts: [CARD, other] });
+    openApp(PAGE);
+    await userEvent.type(await creditField("Azul"), "48500");
+    resumeAt(AFTER_MIDNIGHT);
+
+    await tap("Verde");
+
+    expect((await creditField("Verde")).value).toBe("");
+  });
 });
 
 test("al pasar a una tarjeta sin límite, el foco va a lo que falta", async () => {

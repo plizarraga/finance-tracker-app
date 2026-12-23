@@ -7,7 +7,7 @@ export const assistantRevoked = () =>
   new ApiError(
     422,
     "assistant_revoked",
-    "Ese asistente está revocado y ya no se puede cambiar. Crea otro para volver a conectarlo.",
+    "Ya está desconectado; para volver a usarlo, conecta otro.",
   );
 
 export const requestKeyUsed = () =>

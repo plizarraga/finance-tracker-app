@@ -1,5 +1,10 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import type { Assistant, AssistantChange, NewAssistant } from "contract";
+import {
+  type Assistant,
+  ASSISTANT_USE_INTERVAL_MS,
+  type AssistantChange,
+  type NewAssistant,
+} from "contract";
 
 /** Quién hace la petición en `/mcp`, sin importar cómo se autenticó. */
 export type AssistantIdentity = Pick<Assistant, "id" | "name" | "canRecord" | "timeZone"> & {
@@ -49,7 +54,7 @@ export async function insertAssistant(
   return result(inserted, found);
 }
 
-/** Cambia solo lo que venga en `change`. No escribe si está revocado. */
+/** Cambia solo lo que venga en `change`. No escribe si está desconectado. */
 export async function updateAssistant(
   db: D1Database,
   userId: string,
@@ -93,8 +98,6 @@ export async function revokeAssistant(
   return result(undefined, found).current;
 }
 
-const USE_INTERVAL_MS = 60 * 60 * 1000;
-
 /** El asistente de un token vigente. Guarda que se usó, a lo más una vez por hora. */
 export async function identifyAssistant(
   db: D1Database,
@@ -111,7 +114,7 @@ export async function identifyAssistant(
   if (!row) return undefined;
   const { id, name, userId, canRecord, timeZone, lastUsedAt } = row;
   const now = Date.now();
-  if (lastUsedAt === null || lastUsedAt <= now - USE_INTERVAL_MS) {
+  if (lastUsedAt === null || lastUsedAt <= now - ASSISTANT_USE_INTERVAL_MS) {
     await db
       .prepare("UPDATE assistants SET last_used_at = ?3 WHERE user_id = ?1 AND id = ?2")
       .bind(userId, id, now)

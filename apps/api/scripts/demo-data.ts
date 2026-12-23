@@ -275,6 +275,40 @@ export function demoMovements(today: string): DemoMovement[] {
     .filter((movement) => movement.date <= today);
 }
 
+/** Un asistente conectado, con permiso de registrar. */
+export const DEMO_ASSISTANT = {
+  id: demoId("assistant:Claude"),
+  name: "Claude",
+  timeZone: "America/Mexico_City",
+};
+
+/** Lo que hizo con unos movimientos de cada mes: los registró, o los corrigió y antes costaban esto. */
+const ASSISTANT_WORK: Record<string, { action: "create" } | { action: "edit"; from: number }> = {
+  "Comida corrida": { action: "create" },
+  "Taxi de regreso": { action: "edit", from: 150_00 },
+  "Libro para regalar": { action: "create" },
+};
+
+export type DemoChange = {
+  id: string;
+  movementId: string;
+  action: "create" | "edit";
+  /** Lo que costaba antes de corregirlo. */
+  from: number | null;
+  createdAt: number;
+};
+
+/** Lo que hizo el asistente, el mismo día de cada movimiento. */
+export function demoChanges(today: string): DemoChange[] {
+  return demoMovements(today).flatMap(({ id, name, date }) => {
+    const work = ASSISTANT_WORK[name];
+    if (!work) return [];
+    const createdAt = Math.min(Date.parse(`${date}T20:15:00Z`), Date.now());
+    const from = work.action === "edit" ? work.from : null;
+    return [{ id: demoId(`change:${id}`), movementId: id, action: work.action, from, createdAt }];
+  });
+}
+
 export type DemoTemplate = {
   id: string;
   type: TemplateType;

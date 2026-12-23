@@ -1,4 +1,5 @@
 import { ACCOUNTS_PATH } from "@/features/accounts/account-paths";
+import { ASSISTANTS_PATH } from "@/features/assistants/assistant-paths";
 import { errorMessage } from "@/core/http/client";
 import { useSignOut } from "@/features/auth/api/session.queries";
 import { BackButton } from "@/shared/components/BackButton";
@@ -18,6 +19,7 @@ export function SettingsPage() {
         <NavRow to={THEME_PATH} title="Tema" value={theme?.label ?? ""} />
         <NavRow to={NOTIFICATIONS_PATH} title="Notificaciones" />
         <NavRow to={CATALOG_PATH} title="Cuentas y categorías" />
+        <NavRow to={ASSISTANTS_PATH} title="Asistentes" />
       </Card>
       <button
         type="button"

@@ -8,7 +8,7 @@ export type AssistantEnv = { Bindings: Env; Variables: { assistant: AssistantIde
 
 const REALM = 'Bearer realm="mcp"';
 const NOT_VALID = {
-  message: "El token no es válido o el asistente está revocado. Crea otro en la app.",
+  message: "El token no es válido o el asistente está desconectado. Conecta otro en la app.",
 };
 
 /** Exige el token de un asistente vigente y lo deja en `c.var.assistant`. */
