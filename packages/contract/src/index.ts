@@ -6,4 +6,5 @@ export * from "./ids.ts";
 export * from "./local-date.ts";
 export * from "./money.ts";
 export * from "./movements.ts";
+export * from "./templates.ts";
 export * from "./text.ts";

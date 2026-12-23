@@ -1,4 +1,4 @@
-import { ACCOUNT_KINDS, CATEGORY_KINDS, MOVEMENT_TYPES } from "contract";
+import { ACCOUNT_KINDS, CATEGORY_KINDS, MOVEMENT_TYPES, TEMPLATE_TYPES } from "contract";
 import { sql } from "drizzle-orm";
 import {
   check,
@@ -164,6 +164,10 @@ export const movements = sqliteTable(
     /** `app` o `import`. Sin `CHECK`, para sumar otros orígenes sin rehacer la tabla. */
     source: text("source").notNull(),
     importRef: text("import_ref"),
+    /** Sin llave foránea: borrar una plantilla no toca sus movimientos. */
+    templateId: text("template_id"),
+    /** La fecha que tocaba. Sin `CHECK`, porque agregarlo obligaría a rehacer la tabla. */
+    templateDueDate: text("template_due_date"),
     ...timestamps,
   },
   (t) => [
@@ -211,5 +215,70 @@ export const movements = sqliteTable(
     uniqueIndex("movements_user_import_ref_unique")
       .on(t.userId, t.importRef)
       .where(sql`import_ref IS NOT NULL`),
+    // La misma fecha de una plantilla no se paga dos veces.
+    uniqueIndex("movements_user_template_due_unique")
+      .on(t.userId, t.templateId, t.templateDueDate)
+      .where(sql`template_due_date IS NOT NULL`),
+  ],
+);
+
+export const templates = sqliteTable(
+  "templates",
+  {
+    id: text("id").notNull(),
+    userId: userId(),
+    type: text("type", { enum: TEMPLATE_TYPES }).notNull(),
+    name: text("name").notNull(),
+    cents: integer("cents"),
+    accountId: text("account_id").notNull(),
+    toAccountId: text("to_account_id"),
+    categoryId: text("category_id"),
+    note: text("note").notNull(),
+    pinned: integer("pinned", { mode: "boolean" }).notNull(),
+    lastUsedAt: integer("last_used_at", { mode: "timestamp_ms" }),
+    repeatMonths: integer("repeat_months"),
+    /** El día elegido, aunque el mes de `next_date` no lo tenga. */
+    anchorDay: integer("anchor_day"),
+    nextDate: text("next_date"),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    foreignKey({
+      name: "templates_account_fk",
+      columns: [t.userId, t.accountId],
+      foreignColumns: [accounts.userId, accounts.id],
+    }),
+    foreignKey({
+      name: "templates_to_account_fk",
+      columns: [t.userId, t.toAccountId],
+      foreignColumns: [accounts.userId, accounts.id],
+    }),
+    foreignKey({
+      name: "templates_category_fk",
+      columns: [t.userId, t.categoryId, t.type],
+      foreignColumns: [categories.userId, categories.id, categories.kind],
+    }),
+    check("templates_type", oneOf("type", TEMPLATE_TYPES)),
+    check("templates_name", sql`name <> ''`),
+    check("templates_cents", sql`cents IS NULL OR (typeof(cents) = 'integer' AND cents > 0)`),
+    check(
+      "templates_to_account",
+      sql`(type = 'transfer') = (to_account_id IS NOT NULL) AND to_account_id IS NOT account_id`,
+    ),
+    check("templates_category", sql`(type IN ('expense', 'income')) = (category_id IS NOT NULL)`),
+    check(
+      "templates_repeat_months",
+      sql`repeat_months IS NULL OR (typeof(repeat_months) = 'integer' AND repeat_months >= 1)`,
+    ),
+    check(
+      "templates_anchor_day",
+      sql`anchor_day IS NULL OR (typeof(anchor_day) = 'integer' AND anchor_day BETWEEN 1 AND 31)`,
+    ),
+    check("templates_next_date", isLocalDate("next_date")),
+    check(
+      "templates_schedule",
+      sql`(repeat_months IS NULL) = (next_date IS NULL) AND (anchor_day IS NULL) = (next_date IS NULL)`,
+    ),
   ],
 );

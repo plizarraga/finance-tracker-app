@@ -12,6 +12,7 @@ import { requireSession } from "./features/auth/middleware/require-session.middl
 import { categoriesRoutes } from "./features/categories/categories.routes.ts";
 import { healthRoutes } from "./features/health/health.routes.ts";
 import { movementsRoutes } from "./features/movements/movements.routes.ts";
+import { templatesRoutes } from "./features/templates/templates.routes.ts";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -25,7 +26,8 @@ const api = new Hono<AppEnv>()
   .route("/", authRoutes)
   .route("/accounts", accountsRoutes)
   .route("/categories", categoriesRoutes)
-  .route("/movements", movementsRoutes);
+  .route("/movements", movementsRoutes)
+  .route("/templates", templatesRoutes);
 
 const app = new Hono<AppEnv>()
   .use(secureHeaders())

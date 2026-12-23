@@ -37,4 +37,6 @@ App personal de finanzas, en uso desde el 1-ene-2027. Registrar en el teléfono 
 - Las tablas de la app usan llave `(user_id, id)` y llaves foráneas con `user_id`: la base misma impide apuntar a algo de otra persona, y el `id` que manda un cliente no revela si otro ya lo usa.
 - D1 no tiene transacciones interactivas: las reglas que dependen de otras filas van dentro del `INSERT ... SELECT` o `UPDATE`; si no escribe, el servicio averigua por qué y lanza un `ApiError`. Lo atómico va en un solo `batch`.
 - D1 admite 100 parámetros por sentencia y patrones `LIKE` de 50 bytes: la búsqueda usa `instr`, y varias filas a la vez van en un solo parámetro JSON con `json_each`.
+- Una plantilla con fecha avanza en el mismo `batch` que su movimiento, antes de insertarlo y con la misma condición (`INSERTABLE`): después, un alta nueva y una repetida se verían igual. La siguiente fecha vive en `contract` (`nextDueDate`) y en SQL (`template-schedule.ts`); un test las compara.
+- `movements.template_id` no tiene llave foránea a propósito: borrar una plantilla no toca sus movimientos.
 - `movements.search` lo arma solo `movement-search.ts`; renombrar una cuenta o categoría lo actualiza en el mismo `batch`. Cada palabra lleva un espacio delante y la puntuación separa, para que `q` coincida solo al inicio de una palabra.
