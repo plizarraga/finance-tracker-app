@@ -31,6 +31,7 @@ App personal de finanzas, en uso desde el 1-ene-2027. Registrar en el teléfono 
 - `deploy:*`, `user:create staging|production`, `demo:seed staging` e `import:apply staging|production` tocan ambientes reales. `deploy:production` solo publica el commit de `origin/main` con el check `check` en verde.
 
 ## Decisiones que el código no explica solo
+- En `contract`, lo que usa Zod va en `*.schema.ts` y las reglas puras aparte: la web importa valores de las reglas y el empaquetador deja fuera a Zod (`sideEffects: false`). Un valor de un esquema importado en la web le suma 26 kB.
 - Vite+ (`vp`) hace dev, build, test, lint y formato; no hay `vitest.config.ts` ni Prettier. `vite` y `vitest` van fijados a las versiones que trae Vite+: se suben juntos.
 - La CSP no permite nada en línea: los scripts sueltos van en `apps/web/public` y los estilos en CSS.
 - El inicio y cierre de sesión y el cambio de contraseña pasan por el `handler` de Better Auth, porque solo ahí aplica el límite por IP; la API traduce su respuesta a su propia forma de error. El límite por cuenta corre después, en `hooks.before`, y es más alto: una sola IP no puede dejar fuera a la dueña. Los dos viven en D1.

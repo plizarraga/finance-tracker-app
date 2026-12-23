@@ -1,8 +1,3 @@
-import { z } from "zod";
-
-/** Día local `YYYY-MM-DD`, sin hora. Solo acepta días que existen. */
-export const localDateSchema = z.iso.date();
-
 /** El día que marca el reloj de quien la llama. En el Worker, ese reloj es UTC. */
 export function localDate(at: Date): string {
   const month = String(at.getMonth() + 1).padStart(2, "0");
