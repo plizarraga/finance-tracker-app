@@ -45,6 +45,7 @@ type DemoAccount = {
   kind: (typeof ACCOUNT_KINDS)[number];
   openingCents: number;
   earnsYield: boolean;
+  statementDay: number | null;
   archived: boolean;
 };
 
@@ -59,6 +60,7 @@ const account = (
   kind,
   openingCents,
   earnsYield: false,
+  statementDay: null,
   archived: false,
   ...change,
 });
@@ -67,10 +69,19 @@ const payroll = account("Nómina", "checking", 42_000_00);
 const cash = account("Efectivo", "cash", 1_500_00);
 const vouchers = account("Vales de despensa", "voucher", 800_00);
 const investment = account("Inversión a plazo", "investment", 1_250_000_00, { earnsYield: true });
-const card = account("Tarjeta Azul", "credit", -4_200_00);
+const card = account("Tarjeta Azul", "credit", -4_200_00, { statementDay: 12 });
 const closed = account("Ahorro anterior", "checking", 18_750_00, { archived: true });
 
 export const DEMO_ACCOUNTS = [card, payroll, cash, vouchers, investment, closed];
+
+/** La tarjeta ha tenido dos límites. */
+export const DEMO_LIMITS = [
+  { accountId: card.id, fromDate: OPENING_DATE, cents: 40_000_00 },
+  { accountId: card.id, fromDate: "2026-03-01", cents: 50_000_00 },
+];
+
+/** Desde este mes hay siempre compras justo antes y después del corte de la tarjeta. */
+const FIRST_MONTH_AROUND_CUT = "2026-11";
 
 type DemoCategory = {
   id: string;
@@ -216,6 +227,12 @@ function movementsOfMonth(month: string): DemoMovement[] {
   if (month === "2025-06") {
     const down = "Enganche del departamento en preventa, primera de tres aportaciones pactadas";
     spend(17, 385_000_00, investment, home, down);
+  }
+  // Al final, para que lo ya sembrado conserve sus `id`.
+  if (month >= FIRST_MONTH_AROUND_CUT) {
+    spend(11, 90_50, card, restaurants, "Comida corrida");
+    spend(12, 180_00, card, transport, "Taxi de regreso");
+    spend(13, 320_00, card, gifts, "Libro para regalar");
   }
   return movements;
 }
