@@ -1,0 +1,20 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Vite+ trae su propia copia de Vite y de Vitest. Sin este pin los plugins instalarían otra y quedarían dos Vitest.
+# Al subir `vite-plus`, toma las versiones de `pnpm vp toolchain vite-plus-core` y `pnpm vp toolchain vitest`.
+overrides:
+  "vite@*": "npm:@voidzero-dev/vite-plus-core@8.4.4001"
+  "vitest@*": "5.1.2"
+
+# drizzle-kit importa `drizzle-orm` sin declararlo: pnpm debe enlazarlo a su lado.
+packageExtensions:
+  drizzle-kit@0.31.11:
+    peerDependencies:
+      drizzle-orm: "*"
+
+allowBuilds:
+  esbuild: true
+  workerd: true
+  sharp: false
