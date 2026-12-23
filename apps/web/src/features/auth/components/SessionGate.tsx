@@ -15,7 +15,7 @@ export function RequireSession() {
   if (data) return <Outlet />;
   if (isPending) return null;
   if (data === null) {
-    // De Ajustes se sale al cerrar sesión: la siguiente vez se empieza por el inicio.
+    // De Preferencias se sale al cerrar sesión: la siguiente vez se empieza por el inicio.
     const next = pathname === SETTINGS_PATH ? "" : `?next=${encodeURIComponent(pathname + search)}`;
     return <Navigate to={`/login${next}`} replace />;
   }

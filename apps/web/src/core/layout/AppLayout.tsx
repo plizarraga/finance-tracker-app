@@ -8,6 +8,18 @@ import { isTab, TabBar } from "./TabBar.tsx";
  */
 const scrollKey = ({ pathname, key }: Location) => (isTab(pathname) ? pathname : key);
 
+/** Lo mismo sin pestañas, para un formulario: abajo va su botón de Guardar. */
+export function FormLayout() {
+  return (
+    <>
+      <PageContainer className="flex flex-col pb-[max(32px,env(safe-area-inset-bottom))]">
+        <Outlet />
+      </PageContainer>
+      <ScrollRestoration getKey={scrollKey} />
+    </>
+  );
+}
+
 /** El armazón: contenido en una columna y las tres pestañas abajo. */
 export function AppLayout() {
   return (

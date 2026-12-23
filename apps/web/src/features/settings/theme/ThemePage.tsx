@@ -1,0 +1,42 @@
+import { Check } from "lucide-react";
+import { useState } from "react";
+import { BackButton } from "@/shared/components/BackButton";
+import { RowText } from "@/shared/components/RowText";
+import { Screen } from "@/shared/components/Screen";
+import { SETTINGS_PATH } from "../settings-path.ts";
+import { currentTheme, type Theme, THEMES } from "./theme.ts";
+
+export function ThemePage() {
+  const [chosen, setChosen] = useState(currentTheme);
+
+  function choose(theme: Theme) {
+    window.appTheme?.set(theme);
+    setChosen(theme);
+  }
+
+  return (
+    <Screen title="Tema" back={<BackButton fallback={SETTINGS_PATH} />}>
+      <div role="radiogroup" aria-label="Tema" className="mt-5">
+        {THEMES.map(({ theme, label, detail }) => (
+          <label
+            key={theme}
+            className="relative flex min-h-17 cursor-pointer items-center justify-between gap-4 border-b transition-opacity active:opacity-55 has-focus-visible:rounded-lg has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary"
+          >
+            <RowText title={label} detail={detail} />
+            <input
+              type="radio"
+              name="theme"
+              className="sr-only"
+              aria-label={label}
+              checked={chosen === theme}
+              onChange={() => choose(theme)}
+            />
+            {chosen === theme && (
+              <Check aria-hidden className="size-5 shrink-0 text-primary" strokeWidth={2.2} />
+            )}
+          </label>
+        ))}
+      </div>
+    </Screen>
+  );
+}

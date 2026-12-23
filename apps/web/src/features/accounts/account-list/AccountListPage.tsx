@@ -19,7 +19,7 @@ import { visibleAccounts } from "./visible-accounts.ts";
 export function AccountListPage() {
   const settings = (
     <Button asChild variant="icon">
-      <Link to={SETTINGS_PATH} aria-label="Ajustes">
+      <Link to={SETTINGS_PATH} aria-label="Preferencias">
         <Settings aria-hidden strokeWidth={1.8} />
       </Link>
     </Button>
