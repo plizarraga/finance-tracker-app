@@ -8,6 +8,7 @@ import {
   type Movement,
   normalizeText,
   type Template,
+  type NewAccount,
 } from "contract";
 import { findLastClosedMonth, monthIsOpen } from "../../src/features/closings/closed-months.ts";
 import { ownSearchText, searchSql } from "../../src/features/movements/movement-search.ts";
@@ -29,7 +30,8 @@ export type ImportMovement = Pick<
 
 /** Lo que debe quedar en la base, ya validado. */
 export type ImportData = {
-  accounts: Omit<Account, "balanceCents">[];
+  accounts: (Omit<Account, "balanceCents" | "statementDay" | "lastReconciledDate"> &
+    Pick<NewAccount, "statementDay">)[];
   limits: (CreditLimit & { accountId: string })[];
   categories: Category[];
   templates: Template[];

@@ -58,7 +58,7 @@ export async function getCard(
     findCreditLimits(db, userId, id),
     findCurrentLimit(db, userId, id, today),
   ]);
-  const statementDay = card.statementDay ?? null;
+  const statementDay = card.statementDay;
   const owedCents = 0 - card.balanceCents;
   const nextDate = statementDay && statementDateOf(today, statementDay);
   return {

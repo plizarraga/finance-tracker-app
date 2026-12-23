@@ -16,7 +16,7 @@ import { tryStorage } from "@/shared/utils/try-storage";
 
 export const SAVED_DATA_KEY = "saved-data";
 /** Se sube si cambia la forma de lo guardado. */
-const VERSION = 1;
+const VERSION = 2;
 
 type SavedData = { accounts: AccountName[]; categories: Category[]; templates: Template[] };
 type Kind = "string" | "number" | "boolean";

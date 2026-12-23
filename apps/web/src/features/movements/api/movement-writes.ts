@@ -3,9 +3,9 @@ import type { Movement, MovementInput, MovementPage, NewMovement } from "contrac
 import { api, send } from "@/core/http/client";
 import { createOnce } from "@/core/http/create-once";
 
-/** Lo que cambia con cualquier movimiento o plantilla: las listas, los saldos y qué toca después. */
+/** Lo que cambia con cualquier movimiento o plantilla: las listas, los saldos, los cortes y qué toca después. */
 const refreshAfterChange = (queryClient: QueryClient): void => {
-  for (const key of ["movements", "accounts", "templates"]) {
+  for (const key of ["movements", "accounts", "templates", "cards"]) {
     void queryClient.invalidateQueries({ queryKey: [key] });
   }
 };
@@ -61,7 +61,13 @@ export const deleteMovement = (queryClient: QueryClient, id: string) =>
 
 /** Lo borrado vuelve como estaba, aunque su cuenta o su categoría ya se hayan archivado. */
 export const restoreMovement = (queryClient: QueryClient, movement: Movement) => {
-  const json = { id: movement.id, restore: true, ...movementContent(movement) };
+  const { id, statementDate } = movement;
+  const json = {
+    id,
+    restore: true,
+    ...movementContent(movement),
+    ...(statementDate && { statementDate }),
+  };
   return thenRefresh(queryClient, send(api.movements.$post({ json: json as NewMovement })));
 };
 
@@ -77,7 +83,7 @@ function movementContent(movement: Movement): MovementContent {
 
 type Fields = Omit<
   Movement,
-  "id" | "source" | "templateId" | "templateDueDate" | "createdAt" | "updatedAt"
+  "id" | "source" | "templateId" | "templateDueDate" | "statementDate" | "createdAt" | "updatedAt"
 >;
 
 /** El movimiento como lo pide la API: cada tipo, solo con lo suyo. */

@@ -256,6 +256,36 @@ describe("pasar compras de corte", () => {
   });
 });
 
+describe("restaurar una compra pasada de corte", () => {
+  const purchase = (change: object = {}) =>
+    my.expense({ date: "2026-03-14", cents: 400, accountId: my.card, ...change });
+
+  test("vuelve en el corte en que estaba", async () => {
+    const id = await buy("2026-03-14", 400);
+    await move([id]);
+    const before = await movementOf(id);
+    await my.remove(id);
+    const back = await my.create(purchase({ id, restore: true, statementDate: "2026-04-15" }));
+    expect(back).toMatchObject({ status: 201, body: { statementDate: before.statementDate } });
+    expect((await current()).movedPurchases.map((one) => one.id)).toEqual([id]);
+  });
+
+  test.each([
+    ["un alta normal", { statementDate: "2026-04-15" }],
+    ["un corte anterior a la compra", { restore: true, statementDate: "2026-02-15" }],
+  ])("no lo acepta %s", async (_, change) => {
+    expect((await my.create(purchase(change))).status).toBe(400);
+  });
+
+  test("solo se guarda en una tarjeta con ese día de corte", async () => {
+    const restore = { restore: true, statementDate: "2026-04-15" };
+    const other = await my.create(purchase({ ...restore, accountId: my.bank }));
+    expect(other).toMatchObject({ status: 201, body: { statementDate: null } });
+    const oldDay = await my.create(purchase({ ...restore, statementDate: "2026-04-10" }));
+    expect(oldDay).toMatchObject({ status: 201, body: { statementDate: null } });
+  });
+});
+
 describe("solo tarjetas propias", () => {
   test("el día de corte es de crédito y del 1 al 28", async () => {
     const patch = (id: string, body: object) => my.client.call("PATCH", `/accounts/${id}`, body);

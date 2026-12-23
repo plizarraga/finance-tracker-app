@@ -77,13 +77,21 @@ const fromTemplate = {
   /** La fecha que tocaba, no la del registro. Cada una se registra una sola vez por plantilla. */
   templateDueDate: localDateSchema.optional(),
 };
+const fromCard = {
+  ...fromTemplate,
+  /** Solo al restaurar: el corte al que se había pasado la compra. Pasarla es otra petición. */
+  statementDate: localDateSchema.optional(),
+};
 export const createMovementSchema = z
   .discriminatedUnion("type", [
-    expense.extend(fromTemplate),
+    expense.extend(fromCard),
     income.extend(fromTemplate),
-    transfer.extend(fromTemplate),
+    transfer.extend(fromCard),
     adjustment.extend(forCreate),
   ])
+  .refine(
+    (m) => !("statementDate" in m && m.statementDate) || (m.restore && m.statementDate > m.date),
+  )
   .refine((m) => m.type === "adjustment" || !m.templateDueDate || Boolean(m.templateId));
 export type NewMovement = z.infer<typeof createMovementSchema>;
 
@@ -103,7 +111,7 @@ export const movementSchema = z.strictObject({
   templateId: idSchema.nullable(),
   templateDueDate: localDateSchema.nullable(),
   /** El corte en que entró una compra con tarjeta, solo si no es el que le toca por su fecha. */
-  statementDate: localDateSchema.nullable().optional(),
+  statementDate: localDateSchema.nullable(),
   createdAt: z.int(),
   updatedAt: z.int(),
 });
