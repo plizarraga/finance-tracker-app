@@ -8,9 +8,12 @@ type Named = { id: string; name: string };
 export const namesOf = (accounts: Named[], categories: Named[]): Names =>
   new Map([...accounts, ...categories].map(({ id, name }) => [id, name]));
 
+/** Lo que se necesita para describir un movimiento, o cómo era antes de que alguien lo cambiara. */
+type Described = Pick<Movement, "type" | "name" | "categoryId" | "accountId" | "toAccountId">;
+
 /** Lo que se lee en la fila de un movimiento: qué fue y, debajo, su categoría y su cuenta. */
 export function describeMovement(
-  movement: Movement,
+  movement: Described,
   names: Names,
 ): { title: string; detail: string } {
   const nameOf = (id: string | null) => (id && names.get(id)) || "";
