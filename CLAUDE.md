@@ -13,7 +13,7 @@ App personal de finanzas, en uso desde el 1-ene-2027. Registrar en el teléfono 
 
 ## Arquitectura
 - Monorepo pnpm: `apps/api` (Hono en un Worker, D1 + Drizzle, Better Auth), `apps/web` (React + shadcn, PWA), `packages/contract` (Zod y reglas puras). Un solo Worker sirve la API y la app.
-- La lógica vive en servicios sin `Context` de Hono; las rutas y las herramientas MCP solo los llaman.
+- Las reglas viven en servicios sin `Context` de Hono; las rutas y las herramientas MCP solo los llaman. Una lectura sin reglas puede ir directo al repositorio.
 - `user_id` en todas las tablas de la app y como primera columna de cada índice; las internas de Better Auth siguen su esquema. Las sumas las hace la base; ninguna consulta recorre la tabla completa (lo comprueba un test con `EXPLAIN QUERY PLAN`).
 - Estructura: skills `hono-project-structure` y `react-vite-shadcn-project-structure`.
 
@@ -34,3 +34,7 @@ App personal de finanzas, en uso desde el 1-ene-2027. Registrar en el teléfono 
 - El inicio y cierre de sesión y el cambio de contraseña pasan por el `handler` de Better Auth, porque solo ahí aplica el límite por IP; la API traduce su respuesta a su propia forma de error. El límite por cuenta corre después, en `hooks.before`, y es más alto: una sola IP no puede dejar fuera a la dueña. Los dos viven en D1.
 - Cada dominio define sus códigos y mensajes de error en su carpeta y los pasa a `errorBody`; `core/errors` solo tiene los generales.
 - El service worker solo guarda la interfaz. Una ruta nueva del servidor fuera de `/api` se agrega a `apps/web/src/sw/server-routes.ts` y a `run_worker_first`; al proxy de Vite, solo si también existe en desarrollo (`/assets` no).
+- Las tablas de la app usan llave `(user_id, id)` y llaves foráneas con `user_id`: la base misma impide apuntar a algo de otra persona, y el `id` que manda un cliente no revela si otro ya lo usa.
+- D1 no tiene transacciones interactivas: las reglas que dependen de otras filas van dentro del `INSERT ... SELECT` o `UPDATE`; si no escribe, el servicio averigua por qué y lanza un `ApiError`. Lo atómico va en un solo `batch`.
+- D1 admite 100 parámetros por sentencia y patrones `LIKE` de 50 bytes: la búsqueda usa `instr`, y varias filas a la vez van en un solo parámetro JSON con `json_each`.
+- `movements.search` lo arma solo `movement-search.ts`; renombrar una cuenta o categoría lo actualiza en el mismo `batch`. Cada palabra lleva un espacio delante y la puntuación separa, para que `q` coincida solo al inicio de una palabra.
