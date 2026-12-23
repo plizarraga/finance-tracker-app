@@ -1,87 +1,145 @@
 import { env } from "cloudflare:workers";
 import { type MovementFilters, TOTAL_GROUPS } from "contract";
-import { expect, test } from "vite-plus/test";
+import { beforeEach, expect, test } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
-import { explain, recordQueries } from "../../test/record-queries.ts";
+import { explain, findScans, queriesOn, recordQueries } from "../../test/record-queries.ts";
+import { templatesOf } from "../templates/test/templates-of.ts";
 import { findMovements, sumMovements } from "./movements.repository.ts";
-import { ledgerTemplates } from "../templates/test/ledger-templates.ts";
-import { createTemplates } from "../templates/test/templates.ts";
-import { createLedger } from "./test/ledger.ts";
+import { createLedger, type Ledger } from "./test/ledger.ts";
 
-const SCANS_TABLE = /\bSCAN (m|movements|t|templates)\b/;
+const TABLES = ["movements", "templates"];
+/** Con los alias que usan sus consultas. */
+const TABLES_AND_ALIASES = [...TABLES, "m", "t"];
 
-test("la comprobación reconoce una consulta que recorre toda la tabla", async () => {
-  for (const table of ["movements m", "templates t"]) {
-    const plan = await explain(env.DB, `SELECT SUM(cents) FROM ${table} WHERE note = 'x'`);
-    expect(plan.join()).toMatch(SCANS_TABLE);
-  }
+const { db, queries } = recordQueries(env.DB);
+let my: Ledger;
+beforeEach(async () => {
+  queries.clear();
+  my = await createLedger(await signedInClient("ana", db));
 });
 
-test("ninguna consulta recorre la tabla completa de movimientos ni de plantillas", async () => {
-  const { db, queries } = recordQueries(env.DB);
-  const client = await signedInClient("ana", db);
-  const my = await createLedger(client);
+const startsWith = (sql: string) => expect.stringMatching(new RegExp(`^${sql}\\b`));
 
-  // Escrituras, renombres y los rechazos que consultan el porqué.
-  const templates = createTemplates(my.client);
-  const make = ledgerTemplates(my);
-  const { body: template } = await templates.create(make.monthly("2026-03-31"));
-  await templates.create(make.template({ categoryId: my.salary }));
-  await templates.edit(template.id, make.monthly("2026-03-31", { name: "Otra" }));
-  const use = make.use(template.id, "2026-03-31");
-  await my.create(use);
-  await my.create(make.use(template.id, "2026-03-31"));
-  await my.remove(use.id);
-  await templates.skip(template.id, "2026-03-31");
-  await templates.list();
-  await templates.remove(template.id);
+test.each(["movements m", "templates t"])(
+  "la comprobación reconoce una consulta que recorre toda la tabla: %s",
+  async (table) => {
+    const scan = new Map([[`SELECT SUM(cents) FROM ${table} WHERE note = 'x'`, []]]);
+
+    const scans = await findScans(env.DB, scan, TABLES_AND_ALIASES);
+
+    expect(scans).toHaveLength(1);
+  },
+);
+
+/** Escribe plantillas y registra con ellas, también lo que se rechaza y consulta el porqué. */
+const writeTemplates = async () => {
+  const templates = templatesOf(my);
+  const DUE = "2026-03-31";
+  const { id } = await templates.createMonthly(DUE);
+  const use = templates.use(id, DUE);
+  return [
+    await templates.create(templates.template({ categoryId: my.salary })),
+    await templates.edit(id, templates.monthly(DUE, { name: "Otra" })),
+    await my.create(use),
+    await my.create(templates.use(id, DUE)),
+    await my.remove(use.id),
+    await templates.skip(id, DUE),
+    await my.client.call("GET", "/templates"),
+    await templates.remove(id),
+  ].map(({ status }) => status);
+};
+
+/** Escribe movimientos y renombra lo que usan, también lo que se rechaza y consulta el porqué. */
+const writeMovements = async () => {
   const { body } = await my.create(my.expense());
-  await my.edit(body.id, my.transfer());
-  await my.create(my.expense({ date: "2025-01-01" }));
-  await my.create(my.expense({ categoryId: my.salary }));
-  await client.call("PATCH", `/accounts/${my.bank}`, { name: "Otra" });
-  await client.call("PATCH", `/accounts/${my.bank}`, { openingDate: "2026-02-01" });
-  await client.call("PATCH", `/categories/${my.food}`, { name: "Otra" });
-  await my.balances();
-  await my.remove(body.id);
+  return [
+    await my.edit(body.id, my.transfer()),
+    await my.create(my.expense({ date: "2025-01-01" })),
+    await my.create(my.expense({ categoryId: my.salary })),
+    await my.accounts.edit(my.bank, { name: "Otra" }),
+    await my.accounts.edit(my.bank, { openingDate: "2026-02-01" }),
+    await my.categories.edit(my.food, { name: "Otra" }),
+    await my.client.call("GET", "/accounts"),
+    await my.remove(body.id),
+  ].map(({ status }) => status);
+};
 
-  // Lecturas con todas las combinaciones de filtros.
-  const options: MovementFilters[] = [
+test("las consultas de las plantillas no recorren una tabla completa", async () => {
+  const statuses = await writeTemplates();
+
+  const own = queriesOn(queries, TABLES);
+
+  expect(statuses).toEqual([422, 200, 201, 409, 204, 200, 200, 204]);
+  expect([...own.keys()]).toEqual(
+    expect.arrayContaining([
+      startsWith("INSERT INTO templates"),
+      startsWith("UPDATE templates"),
+      startsWith("DELETE FROM templates"),
+    ]),
+  );
+  expect(await findScans(env.DB, own, TABLES_AND_ALIASES)).toEqual([]);
+});
+
+test("las consultas que escriben movimientos no recorren una tabla completa", async () => {
+  const statuses = await writeMovements();
+
+  const own = queriesOn(queries, TABLES);
+
+  expect(statuses).toEqual([200, 422, 422, 200, 200, 200, 200, 204]);
+  expect([...own.keys()]).toEqual(
+    expect.arrayContaining([startsWith("UPDATE OR IGNORE accounts")]),
+  );
+  expect(await findScans(env.DB, own, TABLES_AND_ALIASES)).toEqual([]);
+});
+
+test("saber si una fecha ya se registró usa su índice, no los movimientos de la persona", async () => {
+  await writeTemplates();
+  const lookups = [...queries].filter(([sql]) => sql.includes("m.template_id ="));
+
+  const plans = await Promise.all(lookups.map(([sql, values]) => explain(env.DB, sql, values)));
+
+  expect(plans.length).toBeGreaterThanOrEqual(3);
+  expect(plans.map((steps) => steps.join("\n"))).toEqual(
+    plans.map(() => expect.stringContaining("movements_user_template_due_unique")),
+  );
+});
+
+/** Todas las combinaciones de `options`: ninguna, cada una sola, y juntas de todas las formas. */
+const combinationsOf = (options: MovementFilters[]) =>
+  options.reduce<MovementFilters[]>(
+    (combinations, option) => [
+      ...combinations,
+      ...combinations.map((combination) => ({ ...combination, ...option })),
+    ],
+    [{}],
+  );
+
+/** Las dos listas (la primera página y otra) y las cuatro sumatorias con esos filtros. */
+const readWith = async (filters: MovementFilters) => {
+  const { userId } = my.client;
+  const cursor = `2026-05-05,${my.food}`;
+  await findMovements(db, userId, { ...filters, limit: 50 });
+  await findMovements(db, userId, { ...filters, limit: 50, cursor });
+  await Promise.all(
+    TOTAL_GROUPS.map((groupBy) => sumMovements(db, userId, { ...filters, groupBy })),
+  );
+};
+
+test("ninguna lectura recorre una tabla completa, con cualquier combinación de filtros", async () => {
+  const combinations = combinationsOf([
     { type: "expense" },
     { accountId: my.bank },
     { categoryId: my.food },
     { q: "pan dulce" },
     { from: "2026-01-01" },
     { to: "2026-12-31" },
-  ];
-  for (let mask = 0; mask < 2 ** options.length; mask++) {
-    const filters = Object.assign({}, ...options.filter((_, i) => mask & (1 << i)));
-    await findMovements(db, client.userId, { ...filters, limit: 50 });
-    await findMovements(db, client.userId, {
-      ...filters,
-      limit: 50,
-      cursor: `2026-05-05,${my.food}`,
-    });
-    for (const groupBy of TOTAL_GROUPS)
-      await sumMovements(db, client.userId, { ...filters, groupBy });
-  }
+  ]);
+  queries.clear();
 
-  const own = [...queries].filter(([sql]) => /\b(movements|templates)\b/.test(sql));
-  // 64 combinaciones × (2 listas + 4 sumatorias), y además las escrituras y los saldos.
-  expect(own.length).toBeGreaterThan(64 * 6);
-  expect(own.some(([sql]) => sql.startsWith("UPDATE OR IGNORE accounts"))).toBe(true);
-  for (const write of ["INSERT INTO", "UPDATE", "DELETE FROM"]) {
-    expect(own.some(([sql]) => sql.startsWith(`${write} templates`))).toBe(true);
-  }
-  const scans: string[] = [];
-  const indexes: string[] = [];
-  for (const [sql, values] of own) {
-    const plan = await explain(env.DB, sql, values);
-    if (sql.includes("m.template_id =")) indexes.push(plan.join("\n"));
-    if (plan.some((step) => SCANS_TABLE.test(step))) scans.push(`${sql}\n${plan.join("\n")}`);
-  }
-  expect(scans).toEqual([]);
-  // Saber si una fecha ya se registró no recorre los movimientos de la persona.
-  expect(indexes.length).toBeGreaterThanOrEqual(3);
-  for (const plan of indexes) expect(plan).toContain("movements_user_template_due_unique");
+  await Promise.all(combinations.map(readWith));
+  const own = queriesOn(queries, TABLES);
+
+  expect(combinations).toHaveLength(64);
+  expect(own.size).toBe(64 * 6);
+  expect(await findScans(env.DB, own, TABLES_AND_ALIASES)).toEqual([]);
 });
