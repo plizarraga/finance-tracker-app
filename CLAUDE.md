@@ -24,8 +24,9 @@ App personal de finanzas, en uso desde el 1-ene-2027. Registrar en el teléfono 
 - Nunca se suben datos reales, correos ni secretos: ni en tests, ni en ejemplos, ni en documentación. Los datos de prueba son inventados.
 
 ## Comandos
-- `pnpm dev`, `pnpm preview` (build servido por el Worker, con service worker), `pnpm check:fix`, `pnpm typecheck`, `pnpm test`, `pnpm db:check`. El resto, en el README.
+- `pnpm dev`, `pnpm preview` (build servido por el Worker, con service worker), `pnpm check:fix`, `pnpm typecheck`, `pnpm test`, `pnpm test:e2e`, `pnpm db:check`. El resto, en el README.
 - Una sola prueba: `pnpm --filter api test <archivo>` o `pnpm --filter web test <archivo>`.
+- Una pantalla nueva se agrega a `e2e/screens/tap-targets.spec.ts`, que falla si algo mide menos de 48×48, se encima o queda tapado.
 - Al cambiar `apps/api/src/core/database/schema.ts`: `pnpm db:generate` y `pnpm db:migrate:local`.
 - `pnpm demo:seed local` llena la app con datos inventados.
 - `deploy:*`, `user:create staging|production`, `demo:seed staging` e `import:apply staging|production` tocan ambientes reales. `deploy:production` solo publica el commit de `origin/main` con el check `check` en verde.

@@ -23,6 +23,7 @@ pnpm dev                 # app en http://localhost:5173, API en http://localhost
 | `pnpm check` / `pnpm check:fix` | Lint y formato; el segundo corrige |
 | `pnpm typecheck` | Tipos de todos los paquetes |
 | `pnpm test` | Pruebas; la API corre en el runtime de Workers con una D1 local |
+| `pnpm test:e2e` | Construye la web y la recorre con Playwright sobre una D1 local recién hecha, que se borra al terminar. La primera vez: `pnpm --filter e2e exec playwright install --only-shell chromium` |
 | `pnpm build` | Construye la web en `apps/web/dist` |
 | `pnpm db:generate` | Genera la migración al cambiar `schema.ts` |
 | `pnpm db:check` | Falla si el esquema y las migraciones difieren |
