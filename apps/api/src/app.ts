@@ -1,0 +1,35 @@
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { secureHeaders } from "hono/secure-headers";
+import { assetsRoutes } from "./core/assets/assets.routes.ts";
+import type { AppEnv } from "./core/config/env.ts";
+import { errorBody, handleError, handleNotFound } from "./core/errors/api-error.ts";
+import { noStore } from "./core/middleware/no-store.middleware.ts";
+import { sameOrigin } from "./core/middleware/same-origin.middleware.ts";
+import { authRoutes, signInRoutes } from "./features/auth/auth.routes.ts";
+import { requireSession } from "./features/auth/middleware/require-session.middleware.ts";
+import { healthRoutes } from "./features/health/health.routes.ts";
+
+const MAX_BODY_BYTES = 64 * 1024;
+
+// El orden importa: lo que se registra después de `requireSession` ya exige sesión.
+const api = new Hono<AppEnv>()
+  .use(noStore)
+  .use(sameOrigin)
+  .use(bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json(errorBody(413), 413) }))
+  .route("/", signInRoutes)
+  .use(requireSession)
+  .route("/", authRoutes);
+
+const app = new Hono<AppEnv>()
+  .use(secureHeaders())
+  .route("/health", healthRoutes)
+  .route("/api/v1", api)
+  .route("/assets", assetsRoutes);
+
+app.notFound(handleNotFound);
+app.onError(handleError);
+
+export { app };
+/** Para el cliente RPC de `apps/web`. */
+export type AppType = typeof app;
