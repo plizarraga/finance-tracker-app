@@ -1,47 +1,32 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  addDays,
-  type Category,
-  MOVEMENT_TYPE_LABELS,
-  type Template,
-  TEMPLATE_TYPES,
-} from "contract";
+import { useQuery } from "@tanstack/react-query";
+import { type Category, MOVEMENT_TYPE_LABELS, type Template, TEMPLATE_TYPES } from "contract";
 import { ChevronDown, Pencil } from "lucide-react";
-import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { REGISTER_PATH } from "@/core/config/paths";
-import { isUnresolved } from "@/core/http/client";
-import { reserveAttempt } from "@/core/http/create-once";
-import { useActionNotice } from "@/core/notice/ActionNoticeProvider";
 import type { AccountName } from "@/features/accounts/api/account-names";
 import { accountsQuery } from "@/features/accounts/api/accounts.queries";
 import { latestAccount } from "@/features/accounts/latest-account";
-import {
-  createMovement,
-  deleteMovement,
-  type MovementContent,
-} from "@/features/movements/api/movement-writes";
+import { type SavedMovement, useNewMovement } from "@/features/movements/api/useNewMovement";
 import { CategorySheet } from "@/features/movements/components/CategorySheet";
 import { useProposedAccounts } from "@/features/movements/api/useProposedAccounts";
 import { namesOf } from "@/features/movements/utils/describe-movement";
+import { AmountFigure } from "@/shared/components/AmountFigure";
 import { BackButton } from "@/shared/components/BackButton";
+import { DateSheet } from "@/shared/components/DateSheet";
+import { Keypad } from "@/shared/components/Keypad";
 import { OptionSheet } from "@/shared/components/OptionSheet";
+import { Pill } from "@/shared/components/Pill";
 import { useFormAction } from "@/shared/hooks/useFormAction";
 import { useSheet } from "@/shared/hooks/useSheet";
 import { useToday } from "@/shared/hooks/useToday";
 import { cn } from "@/shared/utils/cn";
-import { shortDate } from "@/shared/utils/dates";
-import { shortMoney } from "@/shared/utils/money";
+import { briefDate } from "@/shared/utils/dates";
+import { keypadCents } from "@/shared/utils/keypad";
 import { type CaptureValues, captureContent, missingChoice } from "../capture-values.ts";
-import { type Key, keypadCents, keypadLabel, pressKey } from "../keypad.ts";
-import { usePhysicalKeyboard } from "../usePhysicalKeyboard.ts";
-import { DateSheet } from "./DateSheet.tsx";
-import { Keypad } from "./Keypad.tsx";
 import { NameSheet } from "./NameSheet.tsx";
-import { Pill } from "./Pill.tsx";
 
-export type Saved = { id: string; content: MovementContent; values: CaptureValues };
+export type Saved = SavedMovement & { values: CaptureValues };
 
 type Props = {
   template?: Template | undefined;
@@ -64,16 +49,11 @@ const ACCOUNT_QUESTIONS = {
 
 /** El teclado, las píldoras con lo demás y Guardar. Con plantilla es Capturar; sin ella, Otro. */
 export function CaptureForm({ template, initial, accounts, categories, onSaved }: Props) {
-  const queryClient = useQueryClient();
-  const notice = useActionNotice();
   const today = useToday();
   const { sheet, open, close } = useSheet();
   const form = useForm<CaptureValues>({ defaultValues: initial });
   const { control, setValue } = form;
   const typed = useWatch({ control }) as CaptureValues;
-  // El monto que ya venía se reemplaza con el primer número, como en una calculadora.
-  const [isTyping, setIsTyping] = useState(false);
-  const [isUnsaved, setIsUnsaved] = useState(false);
 
   const active = accounts.filter((account) => !account.archived);
   const proposed = useProposedAccounts(typed.kind, active, template === undefined);
@@ -92,39 +72,20 @@ export function CaptureForm({ template, initial, accounts, categories, onSaved }
   const missing = missingChoice(values);
   const names = namesOf(accounts, categories);
 
-  /** El `id` es de este formulario; al deshacer se monta otro. */
-  const [newId] = useState(() => crypto.randomUUID());
-  const attempt = useRef<{ key: string; id: string; content: MovementContent }>(undefined);
-  const inFlight = useRef<Promise<unknown>>(undefined);
-
+  const movement = useNewMovement(({ name }) => name || (names.get(values.categoryId) ?? ""));
+  const { isUnsaved } = movement;
   const { isPending, run } = useFormAction({
     form,
     onDone: () => {
-      if (attempt.current) onSaved({ ...attempt.current, values: { ...values, date: typed.date } });
+      const saved = movement.latest();
+      if (saved) onSaved({ ...saved, values: { ...values, date: typed.date } });
     },
   });
 
   async function save() {
     // Desde aquí la fecha es esta, aunque cambie el día antes de reintentar.
     setValue("date", values.date);
-    const key = JSON.stringify(values);
-    if (attempt.current?.key !== key) {
-      const content = captureContent(values, template, today);
-      // Con el `id` del intento de antes, si hubo: corregirlo no crea otro.
-      const id = attempt.current?.id ?? newId;
-      attempt.current = { key, ...reserveAttempt(queryClient, content, id) };
-    }
-    const { id, content } = attempt.current;
-    setIsUnsaved(false);
-    inFlight.current = createMovement(queryClient, id, content);
-    try {
-      await inFlight.current;
-    } catch (error) {
-      setIsUnsaved(isUnresolved(error));
-      throw error;
-    } finally {
-      inFlight.current = undefined;
-    }
+    await movement.save(JSON.stringify(values), () => captureContent(values, template, today));
   }
 
   function submit() {
@@ -132,38 +93,6 @@ export function CaptureForm({ template, initial, accounts, categories, onSaved }
     if (missing) open(missing);
     else void form.handleSubmit(() => run(save))();
   }
-
-  /** Se salió a medio guardar: el resultado se cuenta en la pantalla que sigue. */
-  const handOver = useEffectEvent(() => {
-    let request = inFlight.current;
-    const current = attempt.current;
-    if (!request || !current) return;
-    const { id, content } = current;
-    const title = content.name || names.get(values.categoryId) || MOVEMENT_TYPE_LABELS[kind];
-    notice.start({
-      key: `capture:${id}`,
-      running: "Guardando…",
-      done: `${title}, ${shortMoney(content.cents)} guardado`,
-      failed: `No se guardó ${title}.`,
-      run: () => {
-        const sent = request ?? createMovement(queryClient, id, content);
-        request = undefined;
-        return sent;
-      },
-      undo: () => deleteMovement(queryClient, id),
-      showOnNext: true,
-    });
-  });
-  // Antes de que la otra pantalla se presente al aviso.
-  useLayoutEffect(() => () => handOver(), []);
-
-  function press(key: Key) {
-    if (isPending) return;
-    setValue("amount", pressKey(isTyping || key === "<" ? values.amount : "", key));
-    setIsTyping(true);
-  }
-
-  usePhysicalKeyboard({ onPress: press, onEnter: submit });
 
   // Sin los saldos todavía no se sabe desde cuándo aceptan movimientos.
   const opening = latestAccount(useQuery(accountsQuery).data ?? [], [
@@ -215,7 +144,7 @@ export function CaptureForm({ template, initial, accounts, categories, onSaved }
       </header>
 
       <div className="flex flex-1 flex-col items-center justify-center gap-6 py-4">
-        <Figure text={values.amount} />
+        <AmountFigure text={values.amount} />
         <div className="flex max-w-full flex-wrap justify-center gap-2">
           {kind !== "transfer" && values.categoryId !== template?.categoryId && (
             <Pill
@@ -241,7 +170,7 @@ export function CaptureForm({ template, initial, accounts, categories, onSaved }
               {values.toAccountId ? `A ${names.get(values.toAccountId)}` : "A dónde va"}
             </Pill>
           )}
-          <Pill onClick={() => open("date")}>{dateLabel(values.date, today)}</Pill>
+          <Pill onClick={() => open("date")}>{briefDate(values.date, today)}</Pill>
           {!template && (
             <Pill label={values.name && "Nombre"} onClick={() => open("name")}>
               {values.name || "Nombre"}
@@ -255,7 +184,12 @@ export function CaptureForm({ template, initial, accounts, categories, onSaved }
         ))}
       </div>
 
-      <Keypad onPress={press} />
+      <Keypad
+        amount={values.amount}
+        onChange={(amount) => setValue("amount", amount)}
+        onEnter={submit}
+        isDisabled={isPending}
+      />
       <div className="mt-4">
         {error && (
           <p role="alert" className="pb-3 text-center text-sm text-destructive">
@@ -354,35 +288,6 @@ export function CaptureForm({ template, initial, accounts, categories, onSaved }
       )}
     </>
   );
-}
-
-/** La cifra. Entre más larga, más chica: cabe en un renglón a 320 px. */
-function Figure({ text }: { text: string }) {
-  const label = keypadLabel(text);
-  return (
-    <output
-      aria-label="Monto"
-      className={cn(
-        "font-semibold tracking-[-0.03em] whitespace-nowrap",
-        text ? "text-heading" : "text-muted-foreground",
-        label.length <= 7 && "text-[64px]",
-        label.length > 7 && label.length <= 10 && "text-[min(52px,14vw)]",
-        label.length > 10 && "text-[min(44px,11.5vw)]",
-        // Al final: `cn` descarta un interlineado que va antes del tamaño.
-        "leading-[1.05]",
-      )}
-    >
-      {label}
-    </output>
-  );
-}
-
-function dateLabel(date: string, today: string): string {
-  if (date === today) return "Hoy";
-  if (date === addDays(today, -1)) return "Ayer";
-  return date.slice(0, 4) === today.slice(0, 4)
-    ? shortDate(date)
-    : `${shortDate(date)} ${date.slice(0, 4)}`;
 }
 
 /** Por qué hay algo sin elegir en una plantilla que sí lo tenía. */

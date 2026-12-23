@@ -3,7 +3,7 @@ import type { AccountName } from "@/features/accounts/api/account-names";
 import { type MovementContent, movementInput } from "@/features/movements/api/movement-writes";
 import { activeId } from "@/shared/utils/active-options";
 import { movementFrom } from "../utils/template-content.ts";
-import { keypadCents, keypadText } from "./keypad.ts";
+import { keypadCents, keypadText } from "@/shared/utils/keypad";
 
 /** Lo que se captura. */
 export type CaptureValues = {

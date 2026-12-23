@@ -29,6 +29,14 @@ export function fullDate(date: string, today: string): string {
   return date.slice(0, 4) === today.slice(0, 4) ? day : `${day} de ${date.slice(0, 4)}`;
 }
 
+/** «Hoy», «Ayer», «22 dic»: con el año solo si no es el de `today`. */
+export function briefDate(date: string, today: string): string {
+  if (date === today) return "Hoy";
+  if (date === addDays(today, -1)) return "Ayer";
+  const day = shortDate(date);
+  return date.slice(0, 4) === today.slice(0, 4) ? day : `${day} ${date.slice(0, 4)}`;
+}
+
 /** «Hoy», «Domingo 20», «Domingo 20 de septiembre»: solo lo que hace falta para ubicar el día. */
 export function dayLabel(date: string, today: string): string {
   if (date === today) return "Hoy";
