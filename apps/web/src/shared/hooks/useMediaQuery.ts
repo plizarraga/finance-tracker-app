@@ -11,3 +11,8 @@ export function useMediaQuery(query: string): boolean {
     () => window.matchMedia?.(query).matches ?? false,
   );
 }
+
+/** El ancho de `lg:` en Tailwind. Desde aquí hay barra arriba, mes y tabla; antes, todo es como en el teléfono. */
+const DESKTOP = "(min-width: 64rem)";
+
+export const useIsDesktop = (): boolean => useMediaQuery(DESKTOP);

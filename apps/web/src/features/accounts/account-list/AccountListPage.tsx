@@ -39,8 +39,9 @@ import { AccountSheet } from "./components/AccountSheet.tsx";
 import { visibleAccounts } from "../visible-accounts.ts";
 
 export function AccountListPage() {
+  // En la computadora ya está en la barra de arriba.
   const settings = (
-    <Button asChild variant="icon">
+    <Button asChild variant="icon" className="lg:hidden">
       <Link to={SETTINGS_PATH} aria-label="Preferencias">
         <Settings aria-hidden strokeWidth={1.8} />
       </Link>

@@ -5,6 +5,7 @@ import { vi } from "vite-plus/test";
 import { buildAccount } from "@/features/accounts/test/account.factory";
 import { buildMovement } from "@/features/movements/test/movement.factory";
 import { testId } from "@/test/test-id";
+import { onDesktop } from "@/test/viewport";
 
 /** El día en que se hace el cierre de diciembre. */
 export const TODAY = "2027-01-01";
@@ -39,11 +40,7 @@ export const TAXI = buildMovement({
 /** El 1 de enero, en la computadora: el monto se escribe en un campo. */
 export function startClosingDay() {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T12:00:00`) });
-  vi.stubGlobal("matchMedia", () => ({
-    matches: true,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }));
+  onDesktop();
 }
 /** El monto se escribe con el teclado de la app. */
 export const onPhone = () => vi.stubGlobal("matchMedia", undefined);

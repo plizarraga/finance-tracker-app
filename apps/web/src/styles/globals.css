@@ -38,6 +38,16 @@
   --tab-bar: calc(60px + var(--tab-bar-inset));
   /* Lo que ocupa el aviso que va encima de la barra, cuando hay. */
   --bottom-bar: 0px;
+  /* La barra de la computadora, que va arriba. */
+  --top-bar: 0px;
+}
+
+/* Con la barra arriba, abajo no queda nada que esquivar. El ancho es el de `useIsDesktop`. */
+@media (min-width: 64rem) {
+  :root {
+    --tab-bar: env(safe-area-inset-bottom, 0px);
+    --top-bar: 80px;
+  }
 }
 
 :root:has([data-bottom-bar]) {
