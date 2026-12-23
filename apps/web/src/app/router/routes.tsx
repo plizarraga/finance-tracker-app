@@ -2,6 +2,13 @@ import { Navigate, type RouteObject } from "react-router";
 import { REGISTER_PATH } from "@/core/config/paths";
 import { AppLayout, FormLayout, WideTaskLayout } from "@/core/layout/AppLayout";
 import { ACCOUNTS_PATH, accountPath, NEW_ACCOUNT_PATH } from "@/features/accounts/account-paths";
+import {
+  assistantChangesPath,
+  assistantPath,
+  ASSISTANTS_PATH,
+  CHANGES_PATH,
+  CONNECT_PATH,
+} from "@/features/assistants/assistant-paths";
 import { CLOSING_ROUTE } from "@/features/closings/closing-paths";
 import {
   cardLimitPath,
@@ -115,6 +122,21 @@ export const routes: RouteObject[] = [
                         .CatalogPage,
                     }),
                   },
+                  {
+                    path: ASSISTANTS_PATH,
+                    lazy: async () => ({
+                      Component: (
+                        await import("@/features/assistants/assistant-list/AssistantListPage")
+                      ).AssistantListPage,
+                    }),
+                  },
+                  ...[CHANGES_PATH, assistantChangesPath(":id")].map((path) => ({
+                    path,
+                    lazy: async () => ({
+                      Component: (await import("@/features/assistants/change-list/ChangeListPage"))
+                        .ChangeListPage,
+                    }),
+                  })),
                 ],
               },
               {
@@ -203,6 +225,21 @@ export const routes: RouteObject[] = [
                       ).CategoryFormPage,
                     }),
                   })),
+                  {
+                    path: CONNECT_PATH,
+                    lazy: async () => ({
+                      Component: (await import("@/features/assistants/connect/ConnectPage"))
+                        .ConnectPage,
+                    }),
+                  },
+                  {
+                    path: assistantPath(":id"),
+                    lazy: async () => ({
+                      Component: (
+                        await import("@/features/assistants/assistant-detail/AssistantPage")
+                      ).AssistantPage,
+                    }),
+                  },
                 ],
               },
             ],

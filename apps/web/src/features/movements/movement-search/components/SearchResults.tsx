@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { BigTotal } from "@/shared/components/BigTotal";
 import { Card } from "@/shared/components/Card";
 import { Loading } from "@/shared/components/Loading";
+import { LoadMore } from "@/shared/components/LoadMore";
 import { LoadError } from "@/shared/components/LoadError";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
 import { combineQueries } from "@/shared/utils/combine-queries";
@@ -12,7 +13,6 @@ import { monthName } from "@/shared/utils/dates";
 import { formatMoney } from "@/shared/utils/money";
 import { movementPagesQuery, movementTotalsQuery } from "../../api/movements.queries.ts";
 import { useNames } from "../../api/useNames.ts";
-import { LoadMore } from "../../components/LoadMore.tsx";
 import { MovementRow } from "../../components/MovementRow.tsx";
 import {
   FIRST_YEAR,

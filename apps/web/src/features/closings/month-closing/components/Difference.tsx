@@ -27,7 +27,7 @@ import { lastClosedMonth, previousMonth } from "../../utils/closing-month.ts";
 import { missingMovement } from "../../utils/difference.ts";
 import { hintQuestion } from "../../utils/hint-question.ts";
 import type { Sheets } from "@/shared/hooks/useSheet";
-import { ActionSheet } from "./ActionSheet.tsx";
+import { ActionSheet } from "@/shared/components/ActionSheet";
 import { MovementsToTick } from "./MovementsToTick.tsx";
 import { PendingMovements } from "./PendingMovements.tsx";
 import { RetryLine } from "./RetryLine.tsx";

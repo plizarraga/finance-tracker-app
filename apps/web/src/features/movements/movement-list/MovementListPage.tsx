@@ -6,6 +6,7 @@ import { ActionCircles } from "@/shared/components/ActionCircles";
 import { Card } from "@/shared/components/Card";
 import { EmptyState } from "@/shared/components/EmptyState";
 import { Loading } from "@/shared/components/Loading";
+import { LoadMore } from "@/shared/components/LoadMore";
 import { LoadError } from "@/shared/components/LoadError";
 import { Screen } from "@/shared/components/Screen";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
@@ -13,7 +14,6 @@ import { useToday } from "@/shared/hooks/useToday";
 import { combineQueries } from "@/shared/utils/combine-queries";
 import { movementPagesQuery } from "../api/movements.queries.ts";
 import { useNames } from "../api/useNames.ts";
-import { LoadMore } from "../components/LoadMore.tsx";
 import { MovementRow } from "../components/MovementRow.tsx";
 import { MOVEMENTS_PATH, SEARCH_PATH } from "../movement-paths.ts";
 

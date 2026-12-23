@@ -39,25 +39,13 @@ pnpm dev                 # app en http://localhost:5173, API en http://localhost
 
 ## Conectar un asistente
 
-Un asistente (Claude, n8n u otro cliente MCP) consulta las cuentas y, si se lo permites, registra. Se conecta a `/mcp` con su propio token. Mientras no haya pantalla, se crea desde la consola del navegador con la sesión abierta en la app:
-
-```js
-await (
-  await fetch("/api/v1/assistants", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name: "Claude", timeZone: "America/Mexico_City" }),
-  })
-).json(); // { assistant: { id, … }, token: "ftmcp_…" }
-```
-
-El token se ve solo esa vez. En el cliente van la dirección y la cabecera; por ejemplo, en Claude Code:
+Un asistente (Claude, n8n u otro cliente MCP) consulta las cuentas y, si se lo permites, registra. Se conecta en la app, en Cuentas → Preferencias → Asistentes → Conectar otro: ahí salen la dirección (`https://<dominio>/mcp`) y su token, que se ve solo esa vez. En el cliente van la dirección y la cabecera; por ejemplo, en Claude Code:
 
 ```bash
 claude mcp add --transport http finanzas https://<dominio>/mcp --header "Authorization: Bearer <token>"
 ```
 
-Empieza solo consultando. `PATCH /api/v1/assistants/<id>` con `{"canRecord":true}` le permite registrar, y `POST /api/v1/assistants/<id>/revoke` lo desconecta. Qué puede y qué no: [ADR 0012](docs/adr/0012-assistants-use-their-own-token.md).
+Empieza solo consultando. En la misma pantalla se le permite registrar, se ve y se deshace lo que hizo, y se desconecta. Qué puede y qué no: [ADR 0012](docs/adr/0012-assistants-use-their-own-token.md).
 
 ## Importar de Notion
 

@@ -5,6 +5,9 @@ export const ASSISTANT_ACTIONS = ["create", "edit"] as const;
 
 export const ASSISTANT_CHANGE_PAGE_SIZE = 50;
 
+/** Cada cuánto se guarda, a lo más, que un asistente se usó: `lastUsedAt` puede ir así de atrasado. */
+export const ASSISTANT_USE_INTERVAL_MS = 60 * 60 * 1000;
+
 /** `timeZone` es una zona que el entorno conoce, como «America/Hermosillo». */
 export function isTimeZone(timeZone: string): boolean {
   try {
