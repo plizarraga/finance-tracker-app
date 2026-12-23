@@ -49,7 +49,7 @@ App personal de finanzas, en uso desde el 1-ene-2027. Registrar en el teléfono 
 
 ### Issue tracker
 
-Los issues y specs viven en GitHub Issues, con `gh`. Ver `docs/agents/issue-tracker.md`.
+Los issues y specs viven en GitHub Issues, con `gh`; un issue se lee entero con `pnpm issue <número>`. Antes de crear, ordenar o cerrar issues y milestones, ver `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

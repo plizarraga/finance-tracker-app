@@ -5,7 +5,7 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 ## Conventions
 
 - **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies.
-- **Read an issue**: `gh issue view <number> --json number,title,body,labels,comments`.
+- **Read an issue**: `pnpm issue <number>` (`scripts/issue.mjs`) prints the title, state, labels, blockers, sub-issues, body and comments (up to 100) in one call. `--sin-comentarios` and `--seccion "<## title>"` (repeatable) trim the output, for reading only the relevant parts of a parent spec.
 - **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
 - **Make an issue a sub-issue of a parent**: `gh issue create --parent <parent> ...`, or `gh issue edit <parent> --add-sub-issue <child>` afterwards (`gh` 2.94+). Older `gh`: `gh api --method POST repos/<owner>/<repo>/issues/<parent>/sub_issues -F sub_issue_id=<child-db-id>` (database id, as in **Blocking** below). Without sub-issues, put `Part of #<parent>` at the top of the child body.
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
@@ -44,3 +44,20 @@ Used by `/wayfinder`. The **map** is a single issue with **child** issues as tic
 - **Frontier query**: list the map's open children (`gh issue list --state open`, scoped to the map's sub-issues / task list), drop any with an open blocker (`issue_dependencies_summary.blocked_by > 0`, or an open issue in the `Blocked by` line) or an assignee; first in map order wins.
 - **Claim**: `gh issue edit <n> --add-assignee @me`, the session's first write.
 - **Resolve**: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.
+
+## Backlog
+
+Work is tracked in GitHub Issues; there is no backlog file.
+
+- Leave ideas without a commitment as open issues with no milestone (`is:issue is:open no:milestone`).
+- The third fix on the same chain (the same function or rule) is not patched: open it as a spec and grill it first.
+- An issue links the ADRs it implements in a `## Contexto` section.
+- `Closes #N` in the PR body closes the issue on merge: `main` is the default branch.
+
+## Milestones
+
+- **Create** one when several issues contribute to one verifiable goal, and group them with their specs. Isolated bugs and small independent tasks stay without a milestone.
+- **Name** it after the result, not a version. Describe the scope and the exit criteria in the milestone.
+- **Prioritize** with native blockers (`blocked_by`). Among unblocked issues, follow the milestone's manual order; if you cannot see it, ask the user.
+- **Close** it when no open issues remain and each exit criterion links its evidence. A missing validation becomes an issue in the same milestone, which stays open.
+- **Reopen** it if part of the original scope was left out. An improvement beyond that scope is a new issue, and a new milestone when it groups several.
