@@ -1,7 +1,10 @@
 import { addDays, latestMovementDate } from "contract";
-import { ChevronRight } from "lucide-react";
 import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { Button } from "@/components/ui/button";
+import { DateRow } from "@/shared/components/DateRow";
 import { OptionSheet } from "@/shared/components/OptionSheet";
+import { fullDate } from "@/shared/utils/dates";
 
 type Props = {
   today: string;
@@ -16,8 +19,16 @@ type Props = {
 export function DateSheet({ today, value, min, onSelect, onClose }: Props) {
   const yesterday = addDays(today, -1);
   const [max] = useState(() => latestMovementDate(new Date()));
+  const form = useForm({ defaultValues: { date: value || today } });
   const options = [{ value: "", label: "Hoy" }];
   if (!min || yesterday >= min) options.push({ value: yesterday, label: "Ayer" });
+
+  // Ni el selector del teléfono ni teclearla avisan cuándo se terminó de elegir: lo dice «Listo».
+  const submit = form.handleSubmit(({ date }) => {
+    onSelect(date === today ? "" : date);
+    onClose();
+  });
+
   return (
     <OptionSheet
       title="¿Cuándo fue?"
@@ -26,31 +37,26 @@ export function DateSheet({ today, value, min, onSelect, onClose }: Props) {
       onSelect={onSelect}
       onClose={onClose}
     >
-      <div className="relative flex min-h-14 items-center justify-between font-medium has-active:opacity-55">
-        <span aria-hidden>Otra fecha</span>
-        <ChevronRight aria-hidden className="size-[18px] text-muted-foreground" strokeWidth={1.8} />
-        {/* El campo del sistema cubre la fila, transparente: tocarla abre su selector. */}
-        <input
-          type="date"
-          aria-label="Otra fecha"
+      <form noValidate onSubmit={submit}>
+        <DateRow
+          label="Otra fecha"
           min={min}
           max={max}
-          defaultValue={value || today}
-          onClick={(event) => {
-            // En la computadora solo el icono lo abriría. Hay navegadores que no lo tienen o no lo dejan.
-            try {
-              event.currentTarget.showPicker();
-            } catch {}
-          }}
-          onChange={({ target: { value: date } }) => {
-            // Al teclearla pasa por años a medias, como 0002.
-            if (!date || date > max || date < (min ?? "2000")) return;
-            onSelect(date);
-            onClose();
-          }}
-          className="absolute inset-0 size-full cursor-pointer appearance-none opacity-0"
+          error={form.formState.errors.date?.message}
+          field={form.register("date", {
+            validate: (date) => {
+              if (!date) return "Elige una fecha.";
+              if (date > max) return "Todavía no llega ese día.";
+              // Al teclearla, el año puede quedar a medias, como 0002.
+              const first = min ?? "2000-01-01";
+              return date >= first || `Elige del ${fullDate(first, today)} en adelante.`;
+            },
+          })}
         />
-      </div>
+        <Button type="submit" variant="primary" className="mt-6">
+          Listo
+        </Button>
+      </form>
     </OptionSheet>
   );
 }

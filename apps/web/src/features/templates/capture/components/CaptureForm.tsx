@@ -165,7 +165,8 @@ export function CaptureForm({ template, initial, accounts, categories, onSaved }
     if (event.metaKey || event.ctrlKey || event.altKey || document.querySelector("dialog[open]")) {
       return;
     }
-    if (/^[0-9.,]$/.test(event.key)) press((event.key === "," ? "." : event.key) as Key);
+    // La coma de los miles no se teclea aquí: se ignora, y «1,234» queda en $1,234.
+    if (/^[0-9.]$/.test(event.key)) press(event.key as Key);
     else if (event.key === "Backspace") press("<");
     // Sobre un botón, Enter es ese botón.
     else if (event.key === "Enter" && !event.repeat && !isOnControl(event.target)) submit();

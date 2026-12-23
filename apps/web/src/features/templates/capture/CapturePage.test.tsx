@@ -132,6 +132,13 @@ describe("con una plantilla", () => {
     expect(sent[0]).toMatchObject({ cents: 30_500 });
   });
 
+  test("en el teclado físico la coma de los miles se ignora", async () => {
+    capture();
+    await button("Guardar");
+    await userEvent.keyboard("1,234.5");
+    expect(figure()).toBe("$1,234.5");
+  });
+
   test("en cero no guarda", async () => {
     capture();
     const save = await button("Guardar");
@@ -167,15 +174,36 @@ describe("con una plantilla", () => {
     capture();
     await type("5");
     await tap("Hoy");
-    expect(await options("¿Cuándo fue?")).toEqual(["Hoy", "Ayer"]);
+    expect(await options("¿Cuándo fue?")).toEqual(["Hoy", "Ayer", "Listo"]);
     await tap("Ayer");
     await tap("Ayer");
     const other = addDays(TODAY, -40);
-    fireEvent.change(await screen.findByLabelText("Otra fecha"), { target: { value: other } });
+    const date = await screen.findByLabelText("Otra fecha");
+    fireEvent.change(date, { target: { value: addDays(TODAY, -4) } });
+    fireEvent.change(date, { target: { value: other } });
+    await tap("Listo");
+    expect(screen.queryByRole("dialog")).toBeNull();
     await button(new RegExp(shortDate(other)));
     await tap("Guardar");
     await button("Listo");
     expect(sent[0]).toMatchObject({ date: other });
+  });
+
+  test("una fecha a medias o que no se acepta no se aplica, y dice por qué", async () => {
+    capture();
+    await tap("Hoy");
+    const date = await screen.findByLabelText("Otra fecha");
+    for (const [value, error] of [
+      ["", "Elige una fecha."],
+      [addDays(TODAY, 40), "Todavía no llega ese día."],
+      ["2023-12-31", "Elige del 1 de enero de 2024 en adelante."],
+    ] as const) {
+      fireEvent.change(date, { target: { value } });
+      await tap("Listo");
+      await screen.findByText(error);
+    }
+    await tap("Cerrar");
+    await button("Hoy");
   });
 
   test("abierta desde ayer trae hoy, pero no cambia la fecha que se eligió", async () => {
