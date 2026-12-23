@@ -47,28 +47,35 @@ test.each([
     path: "/movimientos",
     label: "Descargar diciembre de 2026",
     request: "/movements/export?from=2026-12-01&to=2026-12-31",
-    file: "movimientos-2026-12.csv",
+    file: "movimientos-2026-12-diciembre.csv",
   },
   {
     what: "el año",
     path: "/movimientos?mes=2025-03&ver=anio",
     label: "Descargar 2025",
     request: "/movements/export?from=2025-01-01&to=2025-12-31",
-    file: "movimientos-2025.csv",
+    file: "movimientos-2025-completo.csv",
   },
   {
     what: "lo buscado",
     path: "/movimientos?q=Caf%C3%A9&mes=2026-12",
     label: "Descargar «Café» en diciembre de 2026",
     request: "/movements/export?q=Caf%C3%A9&from=2026-12-01&to=2026-12-31",
-    file: "movimientos-2026-12-cafe.csv",
+    file: "movimientos-2026-12-diciembre-cafe.csv",
+  },
+  {
+    what: "lo buscado en el año",
+    path: "/movimientos?q=Caf%C3%A9&mes=2026-12&ver=anio",
+    label: "Descargar «Café» en 2026",
+    request: "/movements/export?q=Caf%C3%A9&from=2026-01-01&to=2026-12-31",
+    file: "movimientos-2026-completo-cafe.csv",
   },
   {
     what: "todo",
     path: "/movimientos?q=uber&mes=2026-12",
     label: "Descargar todo el historial",
     request: "/movements/export",
-    file: "movimientos.csv",
+    file: "movimientos-historial-al-2026-12-22.csv",
   },
 ])("descarga $what: el botón lo dice y el archivo lleva su nombre", async (example) => {
   const requests = exportApi();
@@ -101,7 +108,7 @@ test("sin conexión lo dice, y el mismo botón reintenta", async () => {
 
   await tap("Descargar diciembre de 2026");
 
-  await waitFor(() => expect(saved).toEqual(["movimientos-2026-12.csv"]));
+  await waitFor(() => expect(saved).toEqual(["movimientos-2026-12-diciembre.csv"]));
   expect(alerts()).toEqual([]);
 });
 

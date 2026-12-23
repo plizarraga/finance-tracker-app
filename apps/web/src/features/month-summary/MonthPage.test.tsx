@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { buildAccount } from "@/features/accounts/test/account.factory";
 import { buildCategory } from "@/features/categories/test/category.factory";
 import { buildTotal } from "@/features/movements/test/total.factory";
-import { alerts, button, follow, tap, title } from "@/test/actions";
+import { alerts, button, follow, sheetButton, tap, tapInSheet, title } from "@/test/actions";
 import { openApp } from "@/test/open-app";
 import { signedInApi } from "@/test/signed-in-api";
 import { fail, type Handler, held, offline, stubApi } from "@/test/stub-api";
@@ -135,6 +135,60 @@ test("cambiar de mes lo deja en la dirección y conserva el foco en la flecha", 
   expect(await title("Diciembre de 2026")).toBeTruthy();
   expect(router.state.location.search).toBe("?mes=2026-12");
   expect(document.activeElement).toBe(await button("Mes anterior"));
+});
+
+/** El título del panel que abre el nombre del mes. */
+const PANEL = "Elige un mes";
+
+test("tocar el nombre del mes deja elegir uno de otro año, y volver sale de Mes", async () => {
+  monthApi();
+  const router = openApp("/cuentas");
+  await screen.findByRole("heading", { name: "Cuentas" });
+  await router.navigate("/mes");
+  await tap("Enero de 2027");
+  await tapInSheet(PANEL, "Año anterior");
+
+  await tapInSheet(PANEL, "Diciembre de 2026");
+
+  expect(await title("Diciembre de 2026")).toBeTruthy();
+  expect(router.state.location.search).toBe("?mes=2026-12");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await router.navigate(-1);
+  expect(await title("Cuentas")).toBeTruthy();
+});
+
+test("cerrar el panel sin elegir deja el mes que estaba", async () => {
+  monthApi();
+  const router = openApp("/mes?mes=2026-12");
+  await tap("Diciembre de 2026");
+  await tapInSheet(PANEL, "Año anterior");
+
+  await tap("Cerrar");
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(router.state.location.search).toBe("?mes=2026-12");
+});
+
+test("el panel no ofrece meses futuros ni un año completo", async () => {
+  monthApi();
+  openApp("/mes");
+
+  await tap("Enero de 2027");
+
+  expect(await sheetButton(PANEL, "Enero de 2027")).toHaveProperty("disabled", false);
+  expect(await sheetButton(PANEL, "Febrero de 2027")).toHaveProperty("disabled", true);
+  expect((await sheetButton(PANEL, "Año siguiente")).getAttribute("aria-disabled")).toBe("true");
+  expect(screen.queryByRole("button", { name: /^Todo/ })).toBeNull();
+});
+
+test("el panel llega hasta 2024", async () => {
+  monthApi();
+  openApp("/mes?mes=2024-05");
+
+  await tap("Mayo de 2024");
+
+  expect((await sheetButton(PANEL, "Año anterior")).getAttribute("aria-disabled")).toBe("true");
+  expect(await sheetButton(PANEL, "Enero de 2024")).toHaveProperty("disabled", false);
 });
 
 test("una categoría abre sus movimientos de ese mes, y volver regresa al mismo mes", async () => {

@@ -111,7 +111,7 @@ test("lo que se abre desde una categoría llega puesto en el campo", async () =>
   openApp(`/movimientos/buscar?categoria=${testId(201)}&mes=2026-11`);
 
   await waitFor(async () => expect((await searchField()).value).toBe("Café"));
-  expect(period()).toEqual(["Noviembre"]);
+  expect(period()).toBe("Noviembre de 2026");
 });
 
 test("las flechas cambian de mes, y no pasan del actual", async () => {

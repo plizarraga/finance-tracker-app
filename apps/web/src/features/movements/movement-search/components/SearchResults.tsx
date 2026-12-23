@@ -6,8 +6,8 @@ import { LoadError } from "@/shared/components/LoadError";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
 import { formatMoney } from "@/shared/utils/money";
 import { MovementRow } from "../../components/MovementRow.tsx";
-import { FIRST_YEAR } from "../../utils/history.ts";
-import { periodOf, type Search, searchPath, withYear, yearOf } from "../search-state.ts";
+import { FIRST_YEAR, yearOf } from "../../utils/history.ts";
+import { periodOf, type Search, searchPath, withYear } from "../search-state.ts";
 import { monthsOf, summarize } from "../summary.ts";
 import { type Asked, useResults, useSettledResults } from "../hooks/useResults.ts";
 import { LinkRow } from "./LinkRow.tsx";
@@ -29,7 +29,7 @@ export function SearchResults({ search, label, today, onChange }: Props) {
 
 function Results({ search, label, today, onChange }: Props) {
   const { totals, months, pages, names } = useResults(search);
-  const year = yearOf(search);
+  const year = yearOf(search.month);
   const isYear = search.view === "year";
   const period = periodOf(search);
   const summary = summarize(totals.data ?? [], period);

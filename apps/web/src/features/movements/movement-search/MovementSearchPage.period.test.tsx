@@ -1,9 +1,10 @@
-import { screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { button, follow, link, tap } from "@/test/actions";
+import { button, follow, link, sheetButton, tap, tapInSheet } from "@/test/actions";
 import { openApp } from "@/test/open-app";
 import { held } from "@/test/stub-api";
-import { period, rows, searchApi } from "../test/search-api.ts";
+import { period, rows, searchApi, searchField } from "../test/search-api.ts";
 
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
@@ -12,6 +13,8 @@ afterEach(() => void vi.useRealTimers());
 
 const IN_MONTH = "/movimientos/buscar?q=uber&mes=2026-12";
 const IN_YEAR = `${IN_MONTH}&ver=anio`;
+/** El título del panel que abre el nombre del periodo. */
+const PANEL = "Elige un mes o un año";
 
 test("el año lista los meses con movimientos, del más reciente al más viejo", async () => {
   searchApi();
@@ -29,8 +32,7 @@ test("en el año, tocar un mes lo abre", async () => {
   await follow(/^Octubre/);
 
   expect(await screen.findByText("2 gastos en octubre, $150.00 en promedio")).toBeTruthy();
-  expect(period()).toEqual(["Octubre"]);
-  expect(await button("2026")).toBeTruthy();
+  expect(period()).toBe("Octubre de 2026");
 });
 
 test("volver de un mes regresa al año", async () => {
@@ -94,10 +96,65 @@ test("mientras llega la respuesta deja la anterior", async () => {
   await screen.findByText("Mocasines");
   network.arrival = answer.respond;
 
-  await tap("2026");
+  await tap("Diciembre de 2026");
+  await tapInSheet(PANEL, "Todo 2026");
+  await waitFor(() => expect(period()).toBe("2026"));
   const meanwhile = [period(), screen.queryByText(/en promedio$/)?.textContent];
   await answer.release();
 
-  expect(meanwhile).toEqual([["2026"], "2 gastos en diciembre, $150.00 en promedio"]);
+  expect(meanwhile).toEqual(["2026", "2 gastos en diciembre, $150.00 en promedio"]);
   expect(await screen.findByText("2 gastos en 2026, $150.00 en promedio")).toBeTruthy();
+});
+
+test("las flechas pasan al mes de junto sin perder la búsqueda", async () => {
+  searchApi();
+  const router = openApp(IN_MONTH);
+
+  await tap("Mes anterior");
+
+  expect(period()).toBe("Noviembre de 2026");
+  expect(router.state.location.search).toBe("?q=uber&mes=2026-11");
+});
+
+test("del año completo se puede ir a cualquier mes de otro año", async () => {
+  searchApi();
+  const router = openApp(IN_YEAR);
+  await tap("2026");
+  await tapInSheet(PANEL, "Año anterior");
+
+  await tapInSheet(PANEL, "Marzo de 2025");
+
+  await waitFor(() => expect(period()).toBe("Marzo de 2025"));
+  expect(router.state.location.search).toBe("?q=uber&mes=2025-03");
+});
+
+test("el panel marca lo que se está viendo: el mes o el año completo", async () => {
+  searchApi();
+  openApp(IN_YEAR);
+
+  await tap("2026");
+
+  expect((await sheetButton(PANEL, "Todo 2026")).getAttribute("aria-pressed")).toBe("true");
+  expect((await sheetButton(PANEL, "Diciembre de 2026")).getAttribute("aria-pressed")).toBe(
+    "false",
+  );
+});
+
+test("abrir el panel sin terminar de escribir no lo cierra, y lo escrito se busca al elegir", async () => {
+  // El reloj corre solo, y además se adelanta más de lo que espera el buscador.
+  vi.useFakeTimers({
+    toFake: ["Date", "setTimeout", "clearTimeout"],
+    now: new Date("2026-12-22T12:00:00"),
+    shouldAdvanceTime: true,
+  });
+  searchApi();
+  const router = openApp(IN_MONTH);
+  await userEvent.type(await searchField(), "x");
+  await tap("Diciembre de 2026");
+  await act(() => vi.advanceTimersByTimeAsync(1_000));
+
+  await tapInSheet(PANEL, "Octubre de 2026");
+
+  await waitFor(() => expect(router.state.location.search).toBe("?q=uberx&mes=2026-10"));
+  expect(screen.queryByRole("dialog")).toBeNull();
 });

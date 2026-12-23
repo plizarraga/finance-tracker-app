@@ -3,12 +3,12 @@ import { Button } from "@/components/ui/button";
 import { UnsentNote } from "@/features/templates/outbox/components/UnsentNote";
 import { useGoBack } from "@/shared/hooks/useGoBack";
 import { MOVEMENTS_PATH, SEARCH_PATH } from "../movement-paths.ts";
+import { PeriodPicker } from "../components/PeriodPicker.tsx";
 import { CategoryList } from "./components/CategoryList.tsx";
-import { PeriodSwitch } from "./components/PeriodSwitch.tsx";
 import { SearchField } from "./components/SearchField.tsx";
 import { SearchResults } from "./components/SearchResults.tsx";
 import { useSearch } from "./hooks/useSearch.ts";
-import { hasQuery } from "./search-state.ts";
+import { hasQuery, withYear } from "./search-state.ts";
 
 const TITLE = "Buscar y sumar";
 
@@ -25,12 +25,22 @@ export function MovementSearchPage() {
         <Button variant="icon" className="-ml-3" aria-label="Volver" onClick={goBack}>
           <ChevronLeft aria-hidden strokeWidth={1.8} />
         </Button>
-        <SearchField value={text} focusOnOpen={!isSearching} onSearch={onSearch} />
+        <div className="min-w-0 flex-1">
+          <SearchField value={text} focusOnOpen={!isSearching} onSearch={onSearch} />
+        </div>
       </div>
       <UnsentNote />
       {isSearching ? (
         <>
-          <PeriodSwitch search={search} onChange={(view) => change({ view })} />
+          <div className="mt-4">
+            <PeriodPicker
+              today={today}
+              month={search.month}
+              isYear={search.view === "year"}
+              onMonth={(month) => change({ month, view: "month" })}
+              onYear={(year) => change(withYear(search, year, today))}
+            />
+          </div>
           <SearchResults search={search} label={label} today={today} onChange={change} />
         </>
       ) : (
