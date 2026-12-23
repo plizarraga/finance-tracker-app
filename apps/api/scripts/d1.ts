@@ -52,3 +52,19 @@ export function executeFile(target: string[], sql: string): void {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+/** El punto al que se puede regresar la base si algo sale mal. */
+export function readBookmark(name: string): string {
+  const { status, stdout, stderr } = spawnSync(
+    "wrangler",
+    ["d1", "time-travel", "info", "DB", "--env", name, "--json"],
+    { encoding: "utf8" },
+  );
+  const bookmark = status === 0 && (JSON.parse(stdout) as { bookmark?: string }).bookmark;
+  if (!bookmark) throw new Error(`No se pudo leer el marcador de Time Travel.\n${stderr}`);
+  return bookmark;
+}
+
+/** El comando que regresa la base a ese punto. */
+export const restoreCommand = (name: string, bookmark: string) =>
+  `pnpm --filter api exec wrangler d1 time-travel restore DB --env ${name} --bookmark=${bookmark}`;

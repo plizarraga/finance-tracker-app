@@ -1,11 +1,10 @@
-import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import type { D1Database } from "@cloudflare/workers-types";
 import { getPlatformProxy, unstable_readConfig } from "wrangler";
-import { TARGETS } from "../d1.ts";
+import { readBookmark, restoreCommand, TARGETS } from "../d1.ts";
 import { resolveFolder } from "./folder.ts";
 import { differences, measure } from "./measure.ts";
 import { simulate } from "./simulate.ts";
@@ -50,18 +49,6 @@ async function withTarget(name: string, use: (db: D1Database) => Promise<void>):
   }
 }
 
-/** El punto al que se puede regresar la base si algo sale mal. */
-function readBookmark(name: string): string {
-  const { status, stdout, stderr } = spawnSync(
-    "wrangler",
-    ["d1", "time-travel", "info", "DB", "--env", name, "--json"],
-    { encoding: "utf8" },
-  );
-  const bookmark = status === 0 && (JSON.parse(stdout) as { bookmark?: string }).bookmark;
-  if (!bookmark) throw new Error(`No se pudo leer el marcador de Time Travel.\n${stderr}`);
-  return bookmark;
-}
-
 async function confirm(name: string): Promise<boolean> {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
@@ -84,7 +71,7 @@ async function main() {
     const userId = await findOnlyUser(db);
     if (name !== "local") {
       console.log(
-        `Para regresar la base a como está ahora:\n  pnpm --filter api exec wrangler d1 time-travel restore DB --env ${name} --bookmark=${readBookmark(name)}`,
+        `Para regresar la base a como está ahora:\n  ${restoreCommand(name, readBookmark(name))}`,
       );
     }
     await importData(db, userId, plan.data);
