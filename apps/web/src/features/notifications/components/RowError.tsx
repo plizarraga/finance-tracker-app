@@ -1,8 +1,10 @@
-/** Lo que falló al cambiar una fila, debajo de ella. */
-export function RowError({ message }: { message: string | undefined }) {
+type Props = { id: string; message: string | undefined };
+
+/** Lo que falló al cambiar una fila, debajo de ella. Con su `id`, el control de la fila también lo describe. */
+export function RowError({ id, message }: Props) {
   if (!message) return null;
   return (
-    <p role="alert" className="pb-3 text-sm text-destructive">
+    <p id={id} role="alert" className="pb-3 text-sm text-destructive">
       {message}
     </p>
   );

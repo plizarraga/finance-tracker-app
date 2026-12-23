@@ -1,13 +1,15 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { signIn } from "@/features/auth/test/login-form";
 import { NOTIFICATIONS_PATH, SETTINGS_PATH } from "@/features/settings/settings-path";
 import { REGISTER_PATH } from "@/core/config/paths";
 import { follow, tap, title } from "@/test/actions";
 import { openApp } from "@/test/open-app";
 import { signedInApi, USER } from "@/test/signed-in-api";
-import { fail, type Handler, stubApi } from "@/test/stub-api";
+import { fail, type Handler, held, stubApi } from "@/test/stub-api";
+import { inTurn } from "./device.ts";
+import { saveChoice } from "./device-choice.ts";
 import { notificationsApi } from "./test/notifications-api.ts";
 import { OLD_PUBLIC_KEY, PUBLIC_KEY, pushBrowser, removePushBrowser } from "./test/push-browser.ts";
 
@@ -38,7 +40,12 @@ function signedIn(api: Api, change: Record<string, Handler> = {}) {
 const devicesSaved = (requests: string[]) =>
   requests.filter((request) => request === "PUT /notifications/device");
 const untilSaved = (api: Api, count = 1) =>
-  waitFor(() => expect(api.state.devices).toHaveLength(count));
+  waitFor(() => {
+    const saved = api.state.devices.length;
+    if (saved !== count) throw new Error(`El dispositivo se ha guardado ${saved} veces`);
+  });
+/** Lo que se hace con el dispositivo va en fila: al llegar su turno, lo anterior ya terminó. */
+const untilIdle = () => inTurn(async () => {});
 const here = async () => await screen.findByRole<HTMLInputElement>("switch", { name: HERE });
 const waitUntilOff = () => screen.findByText("Aquí no llega ningún aviso.");
 
@@ -50,6 +57,60 @@ async function signOut() {
 afterEach(removePushBrowser);
 
 describe("al abrir la app con la sesión iniciada", () => {
+  // La persona de la sesión los encendió antes en este dispositivo.
+  beforeEach(() => saveChoice(USER.email, true));
+
+  test("si nadie ha elegido nada aquí, no activa nada aunque el permiso esté dado", async () => {
+    localStorage.clear();
+    pushBrowser({ permission: "granted" });
+    const requests = signedIn(notificationsApi());
+
+    openApp(REGISTER_PATH);
+
+    await title("¿Qué registras?");
+    await untilIdle();
+    expect(devicesSaved(requests)).toEqual([]);
+  });
+
+  test("si la sesión pasa a otra persona mientras se suscribe, no lo guarda", async () => {
+    const browser = pushBrowser({ permission: "granted" });
+    const api = notificationsApi();
+    let email = USER.email;
+    const requests = signedIn(api, { "/session": () => ({ user: { ...USER, email } }) });
+    const subscribe = browser.subscribe.getMockImplementation()!;
+    browser.subscribe.mockImplementation((options) => {
+      email = "otra@example.com";
+      return subscribe(options);
+    });
+
+    openApp(REGISTER_PATH);
+
+    await waitFor(() => expect(browser.subscribe).toHaveBeenCalled());
+    await untilIdle();
+    expect(devicesSaved(requests)).toEqual([]);
+    expect(browser.subscription).toBeUndefined();
+  });
+
+  test("si pasa a otra persona mientras se guarda, lo quita", async () => {
+    const browser = pushBrowser({ permission: "granted" });
+    const api = notificationsApi();
+    let email = USER.email;
+    signedIn(api, {
+      "/session": () => ({ user: { ...USER, email } }),
+      "PUT /notifications/device": (...sent) => {
+        email = "otra@example.com";
+        return api.handlers["PUT /notifications/device"]!(...sent);
+      },
+    });
+
+    openApp(REGISTER_PATH);
+
+    await untilSaved(api);
+    await untilIdle();
+    expect(api.state.settings.deviceActive).toBe(false);
+    expect(browser.subscription).toBeUndefined();
+  });
+
   test("con el permiso dado se activa sin preguntar", async () => {
     const browser = pushBrowser({ permission: "granted" });
     const api = notificationsApi();
@@ -173,6 +234,30 @@ describe("al terminar la sesión", () => {
 
     await waitFor(() => expect(browser.subscription).toBeUndefined());
     await waitFor(() => expect(browser.shown).toEqual([]));
+  });
+
+  test("si se cierra mientras se confirma de quién es, sigue cerrada", async () => {
+    pushBrowser();
+    const api = notificationsApi();
+    const confirming = held({ user: USER });
+    let isConfirming = false;
+    const requests = signedIn(api, {
+      "/session": () => (isConfirming ? confirming.respond() : { user: USER }),
+    });
+    const router = openApp(NOTIFICATIONS_PATH);
+    await here();
+    isConfirming = true;
+    const sessionReads = () => requests.filter((request) => request === "/session").length;
+    const before = sessionReads();
+    await userEvent.click(await here());
+    await waitFor(() => expect(sessionReads()).toBeGreaterThan(before));
+    await act(() => router.navigate(SETTINGS_PATH));
+    await signOut();
+
+    await confirming.release();
+    await untilIdle();
+
+    expect(await title("Inicia sesión")).toBeTruthy();
   });
 
   test("abrir la app con la sesión vencida también", async () => {

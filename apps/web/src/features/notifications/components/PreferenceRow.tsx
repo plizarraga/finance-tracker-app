@@ -1,4 +1,5 @@
 import type { NotificationKind } from "contract";
+import { useId } from "react";
 import { errorMessage } from "@/core/http/client";
 import { SwitchRow } from "@/shared/components/SwitchRow";
 import { useSavePreference } from "../api/notifications.queries.ts";
@@ -13,6 +14,7 @@ const TEXTS: Record<NotificationKind, { label: string; detail: string }> = {
 
 /** Un tipo de aviso. Cada uno se guarda aparte: que uno falle no detiene a los demás. */
 export function PreferenceRow({ kind, isOn }: { kind: NotificationKind; isOn: boolean }) {
+  const errorId = useId();
   const { mutate, isPending, variables, error } = useSavePreference(kind);
   return (
     <div>
@@ -20,9 +22,10 @@ export function PreferenceRow({ kind, isOn }: { kind: NotificationKind; isOn: bo
         {...TEXTS[kind]}
         checked={isPending ? variables : isOn}
         isBusy={isPending}
+        errorId={error ? errorId : undefined}
         onChange={(next) => mutate(next)}
       />
-      <RowError message={error ? errorMessage(error) : undefined} />
+      <RowError id={errorId} message={error ? errorMessage(error) : undefined} />
     </div>
   );
 }

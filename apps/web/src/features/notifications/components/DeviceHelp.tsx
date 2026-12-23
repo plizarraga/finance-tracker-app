@@ -10,7 +10,7 @@ export function DeviceHelp({ reason }: { reason: Exclude<DeviceSupport, "ready">
         <p>
           {isAppleMobile()
             ? "Permítelos en Ajustes → Notificaciones → Finanzas y vuelve aquí."
-            : "Permítelos en los ajustes de este sitio en tu navegador (el icono junto a la dirección) y vuelve aquí."}
+            : "Permite los de Finanzas en los ajustes de tu navegador o de tu dispositivo y vuelve aquí."}
         </p>
       </Help>
     );

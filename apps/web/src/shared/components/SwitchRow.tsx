@@ -7,11 +7,13 @@ type Props = {
   checked: boolean;
   /** Se está guardando: sigue enfocado, pero no cambia otra vez. */
   isBusy?: boolean;
+  /** El `id` del error que se enseña fuera de la fila, para que también la describa. */
+  errorId?: string | undefined;
   onChange: (checked: boolean) => void;
 };
 
 /** Un sí o no en una fila: toda la fila lo cambia. */
-export function SwitchRow({ label, detail, checked, isBusy = false, onChange }: Props) {
+export function SwitchRow({ label, detail, checked, isBusy = false, errorId, onChange }: Props) {
   const id = useId();
   return (
     <label
@@ -29,7 +31,7 @@ export function SwitchRow({ label, detail, checked, isBusy = false, onChange }: 
       <Switch
         id={`${id}-switch`}
         aria-labelledby={`${id}-label`}
-        aria-describedby={`${id}-detail`}
+        aria-describedby={errorId ? `${id}-detail ${errorId}` : `${id}-detail`}
         checked={checked}
         aria-busy={isBusy}
         aria-disabled={isBusy}

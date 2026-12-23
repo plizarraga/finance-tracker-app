@@ -1,20 +1,34 @@
-import type { NotificationSettings } from "contract";
-import { useSyncExternalStore } from "react";
+import { useId, useSyncExternalStore } from "react";
 import { errorMessage } from "@/core/http/client";
 import { Card } from "@/shared/components/Card";
 import { SwitchRow } from "@/shared/components/SwitchRow";
 import { useSendTest, useSwitchDevice } from "../api/notifications.queries.ts";
-import { askPermission, DeviceError, deviceSupport, onDeviceSupportChange } from "../device.ts";
+import {
+  askPermission,
+  DeviceError,
+  deviceSupport,
+  hasPermission,
+  onDeviceSupportChange,
+} from "../device.ts";
 import { DeviceHelp } from "./DeviceHelp.tsx";
 import { RowError } from "./RowError.tsx";
 
 const messageOf = (error: unknown) =>
   error instanceof DeviceError ? error.message : errorMessage(error);
 
+type Props = {
+  publicKey: string;
+  deviceActive: boolean;
+  /** Este navegador tiene una suscripción con la llave actual del servidor. */
+  isSubscribed: boolean;
+};
+
 /** El interruptor de este dispositivo, con su aviso de prueba, o qué falta para poder usarlo. */
-export function DeviceCard({ settings }: { settings: NotificationSettings }) {
+export function DeviceCard({ publicKey, deviceActive, isSubscribed }: Props) {
+  const errorId = useId();
   const support = useSyncExternalStore(onDeviceSupportChange, deviceSupport);
-  const switchDevice = useSwitchDevice(settings);
+  const isPermitted = useSyncExternalStore(onDeviceSupportChange, hasPermission);
+  const switchDevice = useSwitchDevice({ publicKey, deviceActive });
   const sendTest = useSendTest();
 
   // Se anuncia si toma el lugar del interruptor que se acaba de tocar.
@@ -26,7 +40,9 @@ export function DeviceCard({ settings }: { settings: NotificationSettings }) {
     );
 
   const { isPending, variables } = switchDevice;
-  const isOn = isPending ? variables.isOn : settings.deviceActive;
+  // El servidor solo sabe lo que se le dijo: sin permiso o sin suscripción aquí no llega nada.
+  const isActive = deviceActive && isPermitted && isSubscribed;
+  const isOn = isPending ? variables.isOn : isActive;
   const error = switchDevice.error ?? sendTest.error;
 
   function toggle(next: boolean) {
@@ -48,11 +64,12 @@ export function DeviceCard({ settings }: { settings: NotificationSettings }) {
           detail={isPending ? saving : saved}
           checked={isOn}
           isBusy={isPending}
+          errorId={error ? errorId : undefined}
           onChange={toggle}
         />
-        <RowError message={error ? messageOf(error) : undefined} />
+        <RowError id={errorId} message={error ? messageOf(error) : undefined} />
       </div>
-      {settings.deviceActive && !isPending && (
+      {isActive && !isPending && (
         <div>
           <button
             type="button"

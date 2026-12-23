@@ -1,5 +1,6 @@
 import type { NotificationSettings, PushDevice } from "contract";
-import { api, isUnresolved, send } from "@/core/http/client";
+import { isUnresolved } from "@/core/http/client";
+import { removeDevice, saveDevice } from "./api/device-writes.ts";
 
 /** Lo que falló en el navegador, con su mensaje para la persona. */
 export class DeviceError extends Error {}
@@ -19,6 +20,10 @@ export function deviceSupport(): DeviceSupport {
   const isInstalled = (navigator as { standalone?: boolean }).standalone === true;
   return isAppleMobile() && !isInstalled ? "needs-install" : "unsupported";
 }
+
+/** El permiso está dado. Puede volver a «preguntar» sin que nadie lo apague: el navegador lo quita por falta de uso. */
+export const hasPermission = () =>
+  "Notification" in window && Notification.permission === "granted";
 
 /** El permiso no avisa cuando cambia en los ajustes: se vuelve a mirar al regresar a la app. */
 export function onDeviceSupportChange(callback: () => void): () => void {
@@ -72,50 +77,93 @@ function publicKeyOf({ options }: PushSubscription): string {
     .replace(/=+$/, "");
 }
 
-async function subscribe({ publicKey, deviceActive }: NotificationSettings) {
-  if (!publicKey)
-    throw new DeviceError(
-      "Los avisos no están disponibles por ahora. Vuelve a intentar más tarde.",
-    );
-  const { pushManager } = await readyRegistration();
+/** La llave de la suscripción que tiene este navegador, o `null` si no tiene. */
+export async function subscribedKey(): Promise<string | null> {
   try {
-    const current = await pushManager.getSubscription();
-    // Si el servidor ya no la tiene, pudo quitarla porque venció: mandarle la misma no serviría.
-    if (current && deviceActive && publicKeyOf(current) === publicKey) return current;
-    await current?.unsubscribe();
-    return await pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: publicKey,
-    });
+    const registration = await navigator.serviceWorker.getRegistration();
+    const subscription = await registration?.pushManager.getSubscription();
+    return subscription ? publicKeyOf(subscription) : null;
+  } catch {
+    return null;
+  }
+}
+
+type Activation = {
+  publicKey: string;
+  /** Si el servidor tiene activo este dispositivo. */
+  deviceActive: boolean;
+  /** Falla si la sesión ya no es de quien los enciende. */
+  confirmSession: () => Promise<void>;
+};
+
+const inBrowser = async <T>(action: () => Promise<T>): Promise<T> => {
+  try {
+    return await action();
   } catch {
     throw new DeviceError(
       "Este navegador no pudo activar los avisos. Revisa tu internet y vuelve a intentar.",
     );
   }
+};
+
+async function subscribe({ publicKey, deviceActive, confirmSession }: Activation) {
+  const { pushManager } = await readyRegistration();
+  const current = await inBrowser(() => pushManager.getSubscription());
+  // Si el servidor ya no la tiene, pudo quitarla porque venció: mandarle la misma no serviría.
+  if (current && deviceActive && publicKeyOf(current) === publicKey) {
+    await confirmSession();
+    return current;
+  }
+  if (current) {
+    // Podría ser de quien entró después en otra pestaña.
+    await confirmSession();
+    await inBrowser(() => current.unsubscribe());
+  }
+  const created = await inBrowser(() =>
+    pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey }),
+  );
+  try {
+    await confirmSession();
+  } catch (error) {
+    await unsubscribe();
+    throw error;
+  }
+  return created;
 }
 
-/** Suscribe este navegador y lo guarda en la sesión. Repetirlo renueva la dirección y la zona. */
-export async function activateDevice(
-  settings: NotificationSettings,
-): Promise<NotificationSettings> {
-  const subscription = await subscribe(settings);
+/**
+ * Suscribe este navegador y lo guarda en la sesión. Repetirlo renueva la dirección y la zona. La sesión se confirma
+ * justo antes de guardarlo y otra vez después: si cambió en medio, quedaría activo para otra persona y se quita.
+ */
+export async function activateDevice(activation: Activation): Promise<NotificationSettings> {
+  const subscription = await subscribe(activation);
   const { endpoint, keys } = subscription.toJSON() as Pick<PushDevice, "endpoint" | "keys">;
-  const device: PushDevice = {
+  const saving = saveDevice({
     endpoint,
     keys: { p256dh: keys.p256dh, auth: keys.auth },
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-  };
+  });
   try {
-    return await (await send(api.notifications.device.$put({ json: device }))).json();
+    await saving;
   } catch (error) {
-    // Rechazada: nadie la usará.
-    if (!isUnresolved(error)) await unsubscribe();
+    if (!isUnresolved(error)) {
+      // Rechazada: nadie la usará.
+      await unsubscribe();
+      throw error;
+    }
+    // Sin respuesta pudo guardarse, así que también se confirma de quién es la sesión.
+  }
+  try {
+    await activation.confirmSession();
+  } catch (error) {
+    await deactivateDevice().catch(unsubscribe);
     throw error;
   }
+  return saving;
 }
 
 export async function deactivateDevice(): Promise<NotificationSettings> {
-  const settings = await (await send(api.notifications.device.$delete())).json();
+  const settings = await removeDevice();
   await unsubscribe();
   return settings;
 }

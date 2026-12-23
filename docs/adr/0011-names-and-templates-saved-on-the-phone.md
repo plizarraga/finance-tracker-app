@@ -7,5 +7,5 @@ La excepción es un alta de la que no llegó respuesta. Se guarda completa hasta
 ## Consecuencias
 
 - Lo guardado cuenta como viejo: se enseña y se vuelve a pedir. Si cambia su forma, se sube `VERSION` en `saved-data.ts` y lo anterior se ignora.
-- Al cerrar la sesión o al vencer se borra todo, también lo que estaba en memoria: puede entrar otra persona. Solo queda lo que cada quien eligió sobre los avisos en ese dispositivo, sin su correo (ADR 0013).
+- Al cerrar la sesión o al vencer se borra todo, también lo que estaba en memoria: puede entrar otra persona. Solo queda lo que eligió sobre los avisos la última persona que los encendió o apagó en ese dispositivo, con una huella de su correo: un seudónimo, no un dato anónimo (ADR 0013).
 - Dos altas idénticas el mismo día, la primera sin respuesta, se toman como la misma. Es preferible a registrar dos veces lo mismo.

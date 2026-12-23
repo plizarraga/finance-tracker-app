@@ -1,13 +1,20 @@
-import { screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { NOTIFICATIONS_PATH, SETTINGS_PATH } from "@/features/settings/settings-path";
 import { alerts, button, follow, tap, title } from "@/test/actions";
 import { openApp } from "@/test/open-app";
-import { signedInApi } from "@/test/signed-in-api";
+import { signedInApi, USER } from "@/test/signed-in-api";
 import { fail, type Handler, held, offline, stubApi } from "@/test/stub-api";
+import { inTurn } from "./device.ts";
 import { notificationsApi } from "./test/notifications-api.ts";
-import { appleBrowser, pushBrowser, removePushBrowser } from "./test/push-browser.ts";
+import {
+  appleBrowser,
+  OLD_PUBLIC_KEY,
+  PUBLIC_KEY,
+  pushBrowser,
+  removePushBrowser,
+} from "./test/push-browser.ts";
 
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
@@ -38,7 +45,7 @@ function openPage(api: Api = notificationsApi(), change: Record<string, Handler>
 }
 /** La pantalla con este dispositivo ya activo. */
 function openActive(change?: Record<string, Handler>) {
-  const browser = pushBrowser({ permission: "granted" });
+  const browser = pushBrowser({ permission: "granted", subscribedWith: PUBLIC_KEY });
   openPage(notificationsApi({ deviceActive: true }), change);
   return browser;
 }
@@ -86,7 +93,6 @@ describe("este dispositivo", () => {
 
   test("apagarlo quita la suscripción del navegador y deja dicho que aquí no llega nada", async () => {
     const browser = openActive();
-    await waitFor(() => expect(browser.subscription).toBeDefined());
 
     await tapSwitch(HERE);
 
@@ -141,6 +147,85 @@ describe("este dispositivo", () => {
 
     expect(await settled(HERE)).toBe(true);
     expect(alerts()).toEqual(["No hay conexión. Revisa tu internet y vuelve a intentar."]);
+  });
+
+  test("si se perdió la respuesta al apagarlo, no se vuelve a activar solo", async () => {
+    pushBrowser();
+    const requests = openPage(undefined, { "DELETE /notifications/device": offline });
+    await tapSwitch(HERE);
+    await settled(HERE);
+    await tapSwitch(HERE);
+    await settled(HERE);
+    cleanup();
+
+    openApp(NOTIFICATIONS_PATH);
+
+    expect(await settled(HERE)).toBe(true);
+    await inTurn(async () => {});
+    expect(requests.filter((request) => request === "PUT /notifications/device")).toHaveLength(1);
+  });
+
+  test.each([
+    ["el permiso volvió a «preguntar»", { subscribedWith: PUBLIC_KEY }],
+    ["el navegador perdió la suscripción", { permission: "granted" }],
+    [
+      "la suscripción es de otra llave del servidor",
+      { permission: "granted", subscribedWith: OLD_PUBLIC_KEY },
+    ],
+  ] as const)(
+    "si %s, dice que aquí no llega nada aunque el servidor lo tenga",
+    async (_case, options) => {
+      pushBrowser(options);
+      openPage(notificationsApi({ deviceActive: true }));
+
+      expect((await toggle(HERE)).checked).toBe(false);
+      expect(screen.getByText("Aquí no llega ningún aviso.")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Enviar uno de prueba" })).toBeNull();
+    },
+  );
+
+  test("si la llave del servidor cambió y la suscripción nueva falla, queda apagado", async () => {
+    const browser = pushBrowser({ permission: "granted", subscribedWith: OLD_PUBLIC_KEY });
+    browser.subscribe.mockRejectedValue(new DOMException("push service error", "AbortError"));
+    openPage(notificationsApi({ deviceActive: true }));
+
+    await tapSwitch(HERE);
+
+    expect(await settled(HERE)).toBe(false);
+    expect(alerts()).toHaveLength(1);
+  });
+
+  test("si la sesión ya es de otra persona al guardarlo, no se queda activo para ella", async () => {
+    const browser = pushBrowser();
+    const api = notificationsApi();
+    let email = USER.email;
+    openPage(api, {
+      "/session": () => ({ user: { ...USER, email } }),
+      "PUT /notifications/device": (...sent) => {
+        email = "otra@example.com";
+        return api.handlers["PUT /notifications/device"]!(...sent);
+      },
+    });
+
+    await tapSwitch(HERE);
+
+    expect(await settled(HERE)).toBe(false);
+    expect(api.state.settings.deviceActive).toBe(false);
+    expect(browser.subscription).toBeUndefined();
+  });
+
+  test("si otra persona entró en otra pestaña, no le quita su suscripción", async () => {
+    const browser = pushBrowser({ permission: "granted", subscribedWith: PUBLIC_KEY });
+    let email = USER.email;
+    const requests = openPage(undefined, { "/session": () => ({ user: { ...USER, email } }) });
+    await toggle(HERE);
+    email = "otra@example.com";
+
+    await tapSwitch(HERE);
+
+    expect(await settled(HERE)).toBe(false);
+    expect(requests).not.toContain("PUT /notifications/device");
+    expect(browser.subscription).toBeDefined();
   });
 
   test("si el navegador no logra suscribirse, regresa y lo dice", async () => {
@@ -250,8 +335,12 @@ describe("los avisos que se quieren", () => {
 
     await tapSwitch(TEMPLATES);
 
+    const message = "No hay conexión. Revisa tu internet y vuelve a intentar.";
     expect(await settled(TEMPLATES)).toBe(true);
-    expect(alerts()).toEqual(["No hay conexión. Revisa tu internet y vuelve a intentar."]);
+    expect(alerts()).toEqual([message]);
+    expect(screen.getByRole("switch", { description: new RegExp(message) })).toBe(
+      await toggle(TEMPLATES),
+    );
   });
 
   test("dos cambios seguidos se quedan, aunque la primera respuesta llegue al final", async () => {
@@ -307,14 +396,13 @@ describe("el aviso de prueba", () => {
   test("si el dispositivo venció, queda apagado y al activarlo se suscribe de nuevo", async () => {
     const message = "Este dispositivo dejó de recibir avisos. Vuelve a activarlos.";
     const api = notificationsApi({ deviceActive: true });
-    const browser = pushBrowser({ permission: "granted" });
+    const browser = pushBrowser({ permission: "granted", subscribedWith: PUBLIC_KEY });
     openPage(api, {
       "POST /notifications/test": () => {
         api.state.settings.deviceActive = false;
         return fail(409, message, "device_expired");
       },
     });
-    await waitFor(() => expect(api.state.devices).toHaveLength(1));
     const expired = browser.subscription?.endpoint;
     await tap(SEND);
     await waitFor(() => expect(alerts()).toEqual([message]));
