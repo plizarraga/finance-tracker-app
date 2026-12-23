@@ -28,6 +28,13 @@ export async function findTargetProblems(page: Page): Promise<string[]> {
     const isFixed = (el: Element | null): boolean =>
       el !== null && (getComputedStyle(el).position === "fixed" || isFixed(el.parentElement));
     const problems: string[] = [];
+    /** La parte que se ve de algo en una lista que se desplaza: lo que queda fuera no se encima con nada. */
+    const visibleY = (el: Element, top: number, bottom: number) => {
+      const list = el.closest(".overflow-y-auto")?.getBoundingClientRect();
+      return list
+        ? { top: Math.max(top, list.top), bottom: Math.min(bottom, list.bottom) }
+        : { top, bottom };
+    };
 
     const boxes = targets.map((el) => {
       const { left, top, right, bottom } = el.getBoundingClientRect();
@@ -47,7 +54,8 @@ export async function findTargetProblems(page: Page): Promise<string[]> {
         // Lo fijo sí pasa por encima de lo que se desplaza; que no lo tape se ve abajo.
         if (a.layer !== b.layer) continue;
         const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
-        const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        const [ya, yb] = [visibleY(a.el, a.top, a.bottom), visibleY(b.el, b.top, b.bottom)];
+        const y = Math.min(ya.bottom, yb.bottom) - Math.max(ya.top, yb.top);
         if (x > 1 && y > 1) problems.push(`«${nameOf(a.el)}» se encima con «${nameOf(b.el)}»`);
       }
     });

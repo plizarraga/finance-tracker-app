@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { archiveCategory, createCategory } from "../support/api.ts";
 
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole("button", { name, exact: typeof name === "string" });
@@ -57,6 +58,29 @@ test("registra otro con el teclado físico, lo cambia y lo borra", async ({ page
   await expect(changed).toHaveCount(0);
   await button(page, "Deshacer").click();
   await expect(changed).toHaveCount(1);
+});
+
+test("deshacer un borrado lo regresa aunque su categoría se haya archivado", async ({ page }) => {
+  await page.goto("/registrar");
+  const category = await createCategory(page, "Curso de verano");
+  await page.goto("/registrar/otro");
+  await expect(button(page, "Punto decimal")).toBeVisible();
+  await page.keyboard.type("1,234");
+  await button(page, "Elige la categoría").click();
+  await button(page, "Curso de verano").click();
+  await button(page, "Guardar").click();
+  await expect(page.getByRole("heading", { name: "Guardado: $1,234" })).toBeVisible();
+
+  await page.goto("/movimientos");
+  const row = page.getByRole("listitem").filter({ hasText: "Curso de verano" });
+  await row.click();
+  await button(page, "Borrar").click();
+  await expect(page.getByText(/^Se borró/)).toBeVisible();
+  await archiveCategory(page, category);
+  await button(page, "Deshacer").click();
+  await expect(row).toContainText("$1,234");
+  await page.reload();
+  await expect(row).toHaveCount(1);
 });
 
 test("al volver de un movimiento la lista sigue donde estaba", async ({ page }) => {

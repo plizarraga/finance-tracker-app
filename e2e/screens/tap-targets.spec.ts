@@ -133,6 +133,15 @@ const SCREENS: Screen[] = [
     },
   },
   {
+    name: "Categorías en Movimiento",
+    path: "/movimientos",
+    ready: (page) => page.getByRole("listitem").first(),
+    open: async (page) => {
+      await page.getByRole("listitem").filter({ hasText: "Restaurantes" }).first().click();
+      await openSheet(/^Categoría:/)(page);
+    },
+  },
+  {
     name: "Movimientos",
     path: "/movimientos",
     ready: (page) => page.getByRole("listitem").first(),
