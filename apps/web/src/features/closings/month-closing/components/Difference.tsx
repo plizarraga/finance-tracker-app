@@ -158,7 +158,7 @@ export function Difference({ view, row, sheets }: Props) {
             )}
             <div className="mt-5 flex flex-wrap gap-3">
               <Button
-                variant="primary"
+                variant={offered.hint.kind === "duplicate" ? "destructive" : "primary"}
                 className="h-auto min-h-14 w-auto max-w-full px-7 py-2 whitespace-normal"
                 onClick={() => apply(offered.hint)}
               >
