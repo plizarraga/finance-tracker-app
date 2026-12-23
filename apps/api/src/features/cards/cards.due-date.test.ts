@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
 import { createLedger, type Ledger, type Openings } from "../movements/test/ledger.ts";
-import { createMarchCard, DUE_DATE, type MarchCard, TODAY } from "./test/march-card.ts";
+import { createMarchCard, CUT, DUE_DATE, type MarchCard, TODAY } from "./test/march-card.ts";
 
 const OPENINGS: Openings = { Débito: 100_000, Efectivo: 20_000, Tarjeta: -30_000 };
 let my: Ledger;
@@ -96,6 +96,28 @@ test.each([
     expect({ remainingCents, dueDates }).toEqual(expected);
   },
 );
+
+test("un pago del mismo día del corte ya venía restado: no cuenta para lo que pide el banco", async () => {
+  await card.pay(CUT, 15_000);
+  await card.prepareCaptured(30_000 - 15_000);
+
+  const { remainingCents } = await card.statement();
+  const dueDates = await card.dueDates();
+
+  expect({ remainingCents, dueDates }).toEqual({ remainingCents: 15_000, dueDates: [DUE_DATE] });
+});
+
+test("una devolución y un ajuste del mismo día del corte tampoco cuentan", async () => {
+  const sameDay = { accountId: my.card, date: CUT };
+  await my.create(my.income({ ...sameDay, cents: 10_000 }));
+  await my.create(my.adjustment({ ...sameDay, cents: 5_000 }));
+  await card.prepareCaptured(30_000 - 15_000);
+
+  const { remainingCents } = await card.statement();
+  const dueDates = await card.dueDates();
+
+  expect({ remainingCents, dueDates }).toEqual({ remainingCents: 15_000, dueDates: [DUE_DATE] });
+});
 
 test("con lo que pide el banco pagado no hay fecha, aunque la app tenga una compra de más", async () => {
   const id = await card.buy("2026-03-14", 400);
