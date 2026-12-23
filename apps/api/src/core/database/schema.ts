@@ -1,4 +1,15 @@
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { ACCOUNT_KINDS, CATEGORY_KINDS, MOVEMENT_TYPES } from "contract";
+import { sql } from "drizzle-orm";
+import {
+  check,
+  foreignKey,
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 // Tablas y campos que exige Better Auth 1.7. Los nombres de las propiedades son los suyos.
 const timestamps = {
@@ -75,4 +86,130 @@ export const rateLimit = sqliteTable(
     lastRequest: integer("last_request").notNull(),
   },
   (t) => [index("rate_limit_last_request_idx").on(t.lastRequest)],
+);
+
+/*
+ * Tablas de la app. La llave es `(user_id, id)`: así las llaves foráneas impiden apuntar a algo de otra
+ * persona, y el `id` que manda un cliente no choca con el de otro ni revela que existe.
+ *
+ * Los `CHECK` nombran las columnas sin su tabla: con ella dejarían de valer cuando Drizzle rehaga la tabla.
+ */
+const oneOf = (column: string, values: readonly string[]) =>
+  sql.raw(`${column} IN (${values.map((value) => `'${value}'`).join(", ")})`);
+
+/** Se compara consigo misma porque `date()` corrige los días que no existen en vez de rechazarlos. */
+const isLocalDate = (column: string) => sql.raw(`date(${column}) IS ${column}`);
+
+export const accounts = sqliteTable(
+  "accounts",
+  {
+    id: text("id").notNull(),
+    userId: userId(),
+    name: text("name").notNull(),
+    /** `name` normalizado, para armar `movements.search` dentro de SQL. */
+    nameSearch: text("name_search").notNull(),
+    kind: text("kind", { enum: ACCOUNT_KINDS }).notNull(),
+    openingCents: integer("opening_cents").notNull(),
+    openingDate: text("opening_date").notNull(),
+    earnsYield: integer("earns_yield", { mode: "boolean" }).notNull(),
+    sortOrder: integer("sort_order").notNull(),
+    archivedAt: integer("archived_at", { mode: "timestamp_ms" }),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    uniqueIndex("accounts_user_name_unique").on(t.userId, t.name),
+    check("accounts_kind", oneOf("kind", ACCOUNT_KINDS)),
+    check("accounts_opening_date", isLocalDate("opening_date")),
+    check("accounts_opening_cents", sql`typeof(opening_cents) = 'integer'`),
+  ],
+);
+
+export const categories = sqliteTable(
+  "categories",
+  {
+    id: text("id").notNull(),
+    userId: userId(),
+    name: text("name").notNull(),
+    nameSearch: text("name_search").notNull(),
+    kind: text("kind", { enum: CATEGORY_KINDS }).notNull(),
+    essential: integer("essential", { mode: "boolean" }).notNull(),
+    archivedAt: integer("archived_at", { mode: "timestamp_ms" }),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    uniqueIndex("categories_user_kind_name_unique").on(t.userId, t.kind, t.name),
+    // La pide la llave foránea de `movements` que exige que la categoría sea de su mismo tipo.
+    uniqueIndex("categories_user_id_kind_unique").on(t.userId, t.id, t.kind),
+    check("categories_kind", oneOf("kind", CATEGORY_KINDS)),
+  ],
+);
+
+export const movements = sqliteTable(
+  "movements",
+  {
+    id: text("id").notNull(),
+    userId: userId(),
+    type: text("type", { enum: MOVEMENT_TYPES }).notNull(),
+    date: text("date").notNull(),
+    cents: integer("cents").notNull(),
+    accountId: text("account_id").notNull(),
+    toAccountId: text("to_account_id"),
+    categoryId: text("category_id"),
+    name: text("name").notNull(),
+    note: text("note").notNull(),
+    /** Lo arma `movement-search.ts`: lo propio del movimiento, un salto de línea y sus etiquetas. */
+    search: text("search").notNull(),
+    /** `app` o `import`. Sin `CHECK`, para sumar otros orígenes sin rehacer la tabla. */
+    source: text("source").notNull(),
+    importRef: text("import_ref"),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    foreignKey({
+      name: "movements_account_fk",
+      columns: [t.userId, t.accountId],
+      foreignColumns: [accounts.userId, accounts.id],
+    }),
+    foreignKey({
+      name: "movements_to_account_fk",
+      columns: [t.userId, t.toAccountId],
+      foreignColumns: [accounts.userId, accounts.id],
+    }),
+    foreignKey({
+      name: "movements_category_fk",
+      columns: [t.userId, t.categoryId, t.type],
+      foreignColumns: [categories.userId, categories.id, categories.kind],
+    }),
+    check("movements_type", oneOf("type", MOVEMENT_TYPES)),
+    check("movements_date", isLocalDate("date")),
+    check(
+      "movements_cents",
+      sql`typeof(cents) = 'integer' AND CASE type WHEN 'adjustment' THEN cents <> 0 ELSE cents >= 0 END`,
+    ),
+    check(
+      "movements_to_account",
+      sql`(type = 'transfer') = (to_account_id IS NOT NULL) AND to_account_id IS NOT account_id`,
+    ),
+    check("movements_category", sql`(type IN ('expense', 'income')) = (category_id IS NOT NULL)`),
+    index("movements_user_date_idx").on(t.userId, t.date, t.id),
+    index("movements_user_type_date_idx").on(
+      t.userId,
+      t.type,
+      t.date,
+      t.categoryId,
+      t.cents,
+      t.search,
+    ),
+    index("movements_user_category_idx").on(t.userId, t.categoryId, t.date, t.type, t.cents),
+    index("movements_user_account_idx").on(t.userId, t.accountId, t.date, t.type, t.cents),
+    index("movements_user_to_account_idx")
+      .on(t.userId, t.toAccountId, t.date, t.cents)
+      .where(sql`to_account_id IS NOT NULL`),
+    uniqueIndex("movements_user_import_ref_unique")
+      .on(t.userId, t.importRef)
+      .where(sql`import_ref IS NOT NULL`),
+  ],
 );
