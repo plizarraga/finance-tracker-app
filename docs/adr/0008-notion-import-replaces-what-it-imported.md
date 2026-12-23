@@ -5,5 +5,6 @@ Cada importación deja lo que tiene `source = 'import'` exactamente como la expo
 ## Consecuencias
 
 - Lo registrado en la app no se toca. Si algo importado se editó en la app, la importación se detiene sin escribir.
+- El día de corte y los límites solo llenan lo que falta: gana lo capturado en la app, y la importación avisa la diferencia.
 - No puede notar un movimiento importado que se borró en la app: al repetirla, vuelve.
 - Las cuentas, categorías y plantillas importadas llevan un UUID v8, que la app nunca genera: así se distinguen sin una columna más. Generar v8 en la app rompería esa distinción.
