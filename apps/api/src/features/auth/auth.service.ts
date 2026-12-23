@@ -1,13 +1,12 @@
 import { errorBody } from "../../core/errors/api-error.ts";
 import type { Env } from "../../core/config/env.ts";
-import { ATTEMPT_LIMIT, resetAttempts, tryConsumeAttempt } from "./attempt-limit.ts";
+import { resetAttempts } from "./attempt-limit.ts";
 import { AUTH_PATH, createAuth } from "./auth.ts";
 
 type Credentials = { email: string; password: string };
 type PasswordChange = { currentPassword: string; newPassword: string };
 
 export async function signIn(env: Env, request: Request, credentials: Credentials) {
-  if (!(await tryConsumeAttempt(env.DB, credentials.email))) return tooManyAttempts();
   const res = await callBetterAuth(env, request, "/sign-in/email", credentials);
   if (res.ok) await resetAttempts(env.DB, credentials.email);
   return res.status === 401 ? toError(res, "invalid_credentials") : res;
@@ -50,11 +49,6 @@ function toError(res: Response, code?: string): Response {
   const retryAfter = res.headers.get("x-retry-after") ?? res.headers.get("retry-after");
   if (retryAfter) headers.set("retry-after", retryAfter);
   return Response.json(errorBody(res.status, code), { status: res.status, headers });
-}
-
-function tooManyAttempts(): Response {
-  const headers = { "retry-after": String(ATTEMPT_LIMIT.window) };
-  return Response.json(errorBody(429), { status: 429, headers });
 }
 
 function cookiesOf(res: Response): Headers {

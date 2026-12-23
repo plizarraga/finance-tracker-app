@@ -1,7 +1,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 
-/** Ventana y tope de los intentos, por IP y por cuenta. */
-export const ATTEMPT_LIMIT = { window: 60, max: 5 };
+/** Más alto que el de una IP: así una sola no alcanza a dejar fuera a la dueña de la cuenta. */
+export const ACCOUNT_LIMIT = { window: 60, max: 30 };
 
 const accountKey = (email: string) => `account:${email.toLowerCase()}`;
 
@@ -11,11 +11,7 @@ const accountKey = (email: string) => `account:${email.toLowerCase()}`;
  *
  * Comparte tabla con el límite por IP de Better Auth, que borra las filas con más de una ventana.
  */
-export async function tryConsumeAttempt(
-  db: D1Database,
-  email: string,
-  now = Date.now(),
-): Promise<boolean> {
+export async function tryConsumeAttempt(db: D1Database, email: string): Promise<boolean> {
   const count = await db
     .prepare(
       `INSERT INTO rate_limit (id, key, count, last_request) VALUES (?1, ?2, 1, ?3)
@@ -24,9 +20,9 @@ export async function tryConsumeAttempt(
          last_request = CASE WHEN ?3 - last_request >= ?4 THEN ?3 ELSE last_request END
        RETURNING count`,
     )
-    .bind(crypto.randomUUID(), accountKey(email), now, ATTEMPT_LIMIT.window * 1000)
+    .bind(crypto.randomUUID(), accountKey(email), Date.now(), ACCOUNT_LIMIT.window * 1000)
     .first<number>("count");
-  return count !== null && count <= ATTEMPT_LIMIT.max;
+  return count !== null && count <= ACCOUNT_LIMIT.max;
 }
 
 export async function resetAttempts(db: D1Database, email: string): Promise<void> {

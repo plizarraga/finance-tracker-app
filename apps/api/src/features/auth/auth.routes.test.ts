@@ -110,15 +110,54 @@ describe("inicio de sesión", () => {
 });
 
 describe("límite de intentos", () => {
-  test("bloquea la cuenta al sexto intento aunque cada uno venga de otra IP", async () => {
-    for (let i = 1; i <= 5; i++) {
-      const res = await signIn({ password: "otra-clave-cualquiera" }, { ip: `198.51.100.${i}` });
-      expect(res.status).toBe(401);
+  const WRONG = { password: "otra-clave-cualquiera" };
+
+  /** Hace como si hubiera pasado más de un minuto desde los intentos ya contados. */
+  const passWindow = () =>
+    env.DB.prepare("UPDATE rate_limit SET last_request = last_request - 61000").run();
+
+  const failFromManyIps = async (attempts: number) => {
+    for (let i = 1; i <= attempts; i++) {
+      expect((await signIn(WRONG, { ip: `198.51.100.${i}` })).status).toBe(401);
     }
-    const res = await signIn({ email: "PRUEBA@example.com" }, { ip: "198.51.100.6" });
+  };
+
+  test("una IP que insiste contra la cuenta no deja fuera a la dueña", async () => {
+    for (let window = 1; window <= 3; window++) {
+      for (let i = 1; i <= 40; i++) {
+        const res = await signIn(WRONG, { ip: "198.51.100.1" });
+        expect(res.status).toBe(i <= 5 ? 401 : 429);
+      }
+      expect((await signIn({}, { ip: "203.0.113.9" })).status).toBe(204);
+      await passWindow();
+    }
+  });
+
+  test("una IP bloqueada no escribe filas aunque invente correos", async () => {
+    const attempt = (i: number) => signIn({ email: `nadie${i}@example.com` });
+    const rows = () => env.DB.prepare("SELECT COUNT(*) AS n FROM rate_limit").first<number>("n");
+    for (let i = 1; i <= 5; i++) expect((await attempt(i)).status).toBe(401);
+    const before = await rows();
+    for (let i = 6; i <= 25; i++) expect((await attempt(i)).status).toBe(429);
+    expect(await rows()).toBe(before);
+  });
+
+  test("varias IP contra una cuenta la bloquean a los 30 intentos, aun con la contraseña correcta", async () => {
+    await failFromManyIps(30);
+    const signInAsOwner = () => signIn({ email: "PRUEBA@example.com" }, { ip: "203.0.113.9" });
+    const res = await signInAsOwner();
     expect(res.status).toBe(429);
-    expect(await errorCode(res)).toBe("too_many_attempts");
+    expect(await res.json()).toEqual({
+      error: {
+        code: "too_many_attempts",
+        message: "Demasiados intentos. Espera un minuto y vuelve a probar.",
+      },
+    });
     expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(res.headers.getSetCookie()).toEqual([]);
+
+    await passWindow();
+    expect((await signInAsOwner()).status).toBe(204);
   });
 
   test("bloquea la IP al sexto intento aunque cada uno pruebe otro correo", async () => {
@@ -128,12 +167,13 @@ describe("límite de intentos", () => {
     const res = await signIn();
     expect(res.status).toBe(429);
     expect(await errorCode(res)).toBe("too_many_attempts");
+    expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
   });
 
   test("entrar bien pone la cuenta en cero", async () => {
-    for (let i = 1; i <= 12; i++) {
-      expect((await signIn({}, { ip: `198.51.100.${i}` })).status).toBe(204);
-    }
+    await failFromManyIps(29);
+    expect((await signIn({}, { ip: "203.0.113.9" })).status).toBe(204);
+    await failFromManyIps(2);
   });
 });
 
