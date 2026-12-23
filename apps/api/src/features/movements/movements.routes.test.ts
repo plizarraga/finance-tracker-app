@@ -93,6 +93,13 @@ describe("historia anterior a la apertura", () => {
     expect(names((await my.page({ q: "viejo" })).movements)).toEqual(["Viejo"]);
   });
 
+  test("dice en español desde cuándo cuenta y qué ya no se puede", async () => {
+    const res = await my.remove(OLD);
+    expect(res.body.error?.message).toBe(
+      "Este movimiento es anterior al 1 de enero de 2026, cuando empieza la cuenta «Débito»: ya no se puede cambiar ni borrar.",
+    );
+  });
+
   test("un movimiento vigente no se puede mandar a esa historia, por fecha ni por cuenta", async () => {
     const newer = await my.account("Nueva", { openingDate: "2026-06-01" });
     const { body } = await my.create(my.expense());
@@ -192,7 +199,7 @@ describe("altas", () => {
   test("los errores dicen en español qué cuenta y qué hacer", async () => {
     const res = await my.client.call("POST", "/movements", my.expense({ date: BEFORE }));
     expect(res.body.error.message).toBe(
-      "La cuenta «Débito» empieza el 2026-01-01. Elige esa fecha o una posterior.",
+      "La cuenta «Débito» empieza el 1 de enero de 2026. Elige esa fecha o una posterior.",
     );
   });
 });
@@ -360,7 +367,7 @@ describe("cambiar la fecha de apertura", () => {
     });
     expect(res).toMatchObject(rejected);
     expect(res.body.error?.message).toBe(
-      "La cuenta «Débito» tiene movimientos desde el 2026-03-01 y antes del 2026-04-01: cambiar su apertura alteraría el saldo. Elige una fecha que no deje movimientos en medio.",
+      "La cuenta «Débito» tiene movimientos desde el 1 de marzo de 2026 y antes del 1 de abril de 2026: cambiar su apertura alteraría el saldo. Elige una fecha que no deje movimientos en medio.",
     );
     expect(await my.balances()).toEqual(before);
     expect((await my.page({ q: "nomina" })).movements).toEqual([]);

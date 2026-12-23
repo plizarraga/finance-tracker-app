@@ -1,4 +1,4 @@
-import type { Account, Category } from "contract";
+import { type Account, type Category, longDate } from "contract";
 import { ApiError } from "../../core/errors/api-error.ts";
 
 export const movementNotFound = () =>
@@ -14,14 +14,14 @@ export const dateBeforeOpening = ({ name, openingDate }: Account) =>
   new ApiError(
     422,
     "date_before_opening",
-    `La cuenta «${name}» empieza el ${openingDate}. Elige esa fecha o una posterior.`,
+    `La cuenta «${name}» empieza el ${longDate(openingDate)}. Elige esa fecha o una posterior.`,
   );
 
 export const movementReadOnly = ({ name, openingDate }: Account) =>
   new ApiError(
     422,
     "movement_read_only",
-    `Este movimiento es anterior al ${openingDate}, cuando empieza la cuenta «${name}»: ya no se puede cambiar ni borrar.`,
+    `Este movimiento es anterior al ${longDate(openingDate)}, cuando empieza la cuenta «${name}»: ya no se puede cambiar ni borrar.`,
   );
 
 export const accountArchived = ({ name }: Account) =>
