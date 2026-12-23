@@ -39,18 +39,18 @@ export function useClosing(month: string) {
 
   let view: ClosingView | undefined;
   if (accounts.data && closing.data) {
+    const { money, cards } = visibleAccounts(accounts.data);
     const checked = new Map(closing.data.accounts.map((one) => [one.accountId, one]));
     view = {
       month,
       closing: closing.data,
       // Lo que se cuadró al cerrar cuenta aunque después se haya archivado.
-      rows: (closing.data.closedAt === null
-        ? visibleAccounts(accounts.data).accounts
-        : accounts.data
-      ).flatMap((account) => {
-        const row = checked.get(account.id);
-        return row ? [{ ...row, account }] : [];
-      }),
+      rows: (closing.data.closedAt === null ? [...money, ...cards] : accounts.data).flatMap(
+        (account) => {
+          const row = checked.get(account.id);
+          return row ? [{ ...row, account }] : [];
+        },
+      ),
       today,
       isConfirmed: !isChanging && !queryClient.getQueryState(query.queryKey)?.isInvalidated,
       refresh: {

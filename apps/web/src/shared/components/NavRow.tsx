@@ -7,7 +7,7 @@ type Props = { to: string; title: string; detail?: string | undefined; value?: s
 /** Una fila que abre otra pantalla. `value` es lo que está puesto ahora. */
 export function NavRow({ to, title, detail, value }: Props) {
   return (
-    <li className="border-b">
+    <li>
       <Link
         to={to}
         className="flex min-h-[63px] items-center justify-between gap-4 transition-opacity active:opacity-55"

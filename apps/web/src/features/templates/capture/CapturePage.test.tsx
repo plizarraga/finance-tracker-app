@@ -11,7 +11,7 @@ import { shortDate } from "@/shared/utils/dates";
 import { openApp } from "@/test/open-app";
 import { fail, stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
-import type { OtherState } from "../template-paths.ts";
+import type { BlankCaptureState } from "../template-paths.ts";
 import { makeTemplate } from "../test/template.factory.ts";
 
 vi.mock("virtual:pwa-register/react", () => ({
@@ -87,7 +87,7 @@ describe("con una plantilla", () => {
     await type("845.5");
     expect(figure()).toBe("$845.5");
     await tap("Guardar");
-    expect(await screen.findByText("$845.50")).toBeTruthy();
+    expect(await screen.findByText("−$845.50")).toBeTruthy();
     expect(screen.getByText("Despensa, Nómina")).toBeTruthy();
     expect(sent).toEqual([
       expect.objectContaining({
@@ -443,7 +443,7 @@ describe("sin plantilla", () => {
   });
 });
 
-describe("Otro desde una pantalla que sabe qué falta", () => {
+describe("sin plantilla, desde una pantalla que sabe qué falta", () => {
   const CUTOFF = addDays(TODAY, -3);
   const openFrom = async () => {
     const router = openApp("/cuentas");
@@ -454,7 +454,7 @@ describe("Otro desde una pantalla que sabe qué falta", () => {
       accountId: CASH,
       returnTo: "/cuentas",
       cutoff: { date: CUTOFF, note: "Entraría en el siguiente corte." },
-    } satisfies OtherState["start"];
+    } satisfies BlankCaptureState["start"];
     await act(() => router.navigate("/registrar/otro", { state: { start } }));
     await button("Volver");
     return router;
@@ -477,6 +477,24 @@ describe("Otro desde una pantalla que sabe qué falta", () => {
       expect(requests).toContainEqual(expect.stringMatching(/^DELETE \/movements/)),
     );
   });
+
+  test.each(["income", "transfer"] as const)(
+    "con solo el tipo («%s») abre sin monto, y al guardar regresa",
+    async (kind) => {
+      const router = openApp("/movimientos");
+      await screen.findByText("Aún no hay movimientos");
+      const start = { type: kind, returnTo: "/movimientos" };
+      await act(() => router.navigate("/registrar/otro", { state: { start } }));
+      await button("Guardar");
+      expect(figure()).toBe("$0");
+      await type("20");
+      await tap(kind === "income" ? "Elige la categoría" : "Elige a dónde va");
+      await tap(kind === "income" ? "Sueldo" : "Efectivo");
+      await tap("Guardar");
+      await waitFor(() => expect(router.state.location.pathname).toBe("/movimientos"));
+      expect(sent).toEqual([expect.objectContaining({ type: kind, cents: 2_000, date: TODAY })]);
+    },
+  );
 
   test("avisa mientras la fecha cae después del límite", async () => {
     await openFrom();

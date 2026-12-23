@@ -12,7 +12,7 @@ type Props = {
 export function SwitchRow({ label, detail, checked, onChange }: Props) {
   const id = useId();
   return (
-    <label className="flex min-h-[67px] cursor-pointer items-center justify-between gap-4 border-b transition-opacity active:opacity-55">
+    <label className="flex min-h-[67px] cursor-pointer items-center justify-between gap-4 transition-opacity active:opacity-55">
       <span className="min-w-0 py-2">
         <span id={`${id}-label`} className="block text-secondary-foreground">
           {label}

@@ -11,24 +11,34 @@ export function useSheet() {
   const { pathname, search, state, key } = useLocation();
   const navigate = useNavigate();
   const isClosing = useRef(false);
+  const afterClose = useRef<(() => void) | undefined>(undefined);
   const { sheet, ...rest } = (state as SheetState) ?? {};
 
   useEffect(() => {
     isClosing.current = false;
+    const then = afterClose.current;
+    afterClose.current = undefined;
+    then?.();
   }, [key]);
+
+  function closeThen(then?: () => void) {
+    // Dos avisos de cierre en la misma entrada volverían dos pantallas.
+    if (!sheet || isClosing.current) return;
+    isClosing.current = true;
+    afterClose.current = then;
+    void navigate(-1);
+  }
 
   return {
     sheet,
-    open: (name: string) =>
+    /** Con `replace`, toma el lugar de la hoja que ya está abierta. */
+    open: (name: string, { replace = false } = {}) =>
       void navigate(
         { pathname, search },
-        { state: { ...rest, sheet: name }, preventScrollReset: true },
+        { state: { ...rest, sheet: name }, preventScrollReset: true, replace },
       ),
-    close: () => {
-      // Dos avisos de cierre en la misma entrada volverían dos pantallas.
-      if (!sheet || isClosing.current) return;
-      isClosing.current = true;
-      void navigate(-1);
-    },
+    close: () => closeThen(),
+    /** Hace algo ya cerrada, una sola vez: si también navega, sale de la pantalla y no de la hoja. */
+    closeThen,
   };
 }

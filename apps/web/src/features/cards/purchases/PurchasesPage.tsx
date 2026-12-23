@@ -5,6 +5,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { Navigate } from "react-router";
 import type { CardStatement } from "contract";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/shared/components/Card";
 import { FormError } from "@/shared/components/FormError";
 import { RowText } from "@/shared/components/RowText";
 import { useFormAction } from "@/shared/hooks/useFormAction";
@@ -12,6 +13,7 @@ import { useFrozen } from "@/shared/hooks/useFrozen";
 import { useGoBack } from "@/shared/hooks/useGoBack";
 import { cn } from "@/shared/utils/cn";
 import { fullDate, monthName } from "@/shared/utils/dates";
+import { signedMoney } from "@/features/movements/utils/signed-money";
 import { formatMoney } from "@/shared/utils/money";
 import { movePurchases } from "../api/card-writes.ts";
 import type { CardView } from "../api/useCard.ts";
@@ -90,36 +92,40 @@ function ChoosePurchases({ view, statement, excessCents, onSaving }: Props) {
           nextDueDate ? `en ${monthName(nextDueDate).toLowerCase()}` : "en el siguiente corte"
         }.`}
       </TaskTitle>
-      <div className="mt-6 flex-1">
-        {candidates.map(({ id, name, date, cents }) => {
-          const isChosen = ids.includes(id);
-          return (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={isChosen}
-              disabled={isPending}
-              onClick={() => toggle(id)}
-              className="flex min-h-18 w-full items-center gap-4 border-b text-left transition-opacity active:opacity-55"
-            >
-              <span
-                aria-hidden
-                className={cn(
-                  "flex size-6 shrink-0 items-center justify-center rounded-[7px] border-[1.5px] border-muted-foreground text-background",
-                  isChosen && "border-primary bg-primary",
-                )}
+      <div className="mt-5 flex-1">
+        <Card>
+          {candidates.map(({ id, name, date, cents }) => {
+            const isChosen = ids.includes(id);
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={isChosen}
+                disabled={isPending}
+                onClick={() => toggle(id)}
+                className="flex min-h-18 w-full items-center gap-4 text-left transition-opacity active:opacity-55"
               >
-                {isChosen && <Check className="size-4" strokeWidth={3} />}
-              </span>
-              <span className="min-w-0 flex-1">
-                <RowText title={name} detail={fullDate(date, today)} />
-              </span>
-              <span className="shrink-0 font-medium">{formatMoney(cents)}</span>
-            </button>
-          );
-        })}
+                <span
+                  aria-hidden
+                  className={cn(
+                    "flex size-6 shrink-0 items-center justify-center rounded-[7px] border-[1.5px] border-muted-foreground text-card",
+                    isChosen && "border-primary bg-primary",
+                  )}
+                >
+                  {isChosen && <Check className="size-4" strokeWidth={3} />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <RowText title={name} detail={fullDate(date, today)} />
+                </span>
+                <span className="shrink-0 font-medium">
+                  {signedMoney({ type: "expense", cents })}
+                </span>
+              </button>
+            );
+          })}
+        </Card>
       </div>
-      <div className="sticky bottom-0 -mx-6 mt-4 bg-background px-6 pt-3">
+      <div className="sticky bottom-0 -mx-4 mt-4 bg-background px-4 pt-3">
         <FormError message={form.formState.errors.root?.server?.message} />
         <p aria-live="polite" className="mb-4 text-center text-secondary-foreground">
           {selectionText(selection)}

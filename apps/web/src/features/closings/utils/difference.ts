@@ -1,5 +1,5 @@
 import type { Account } from "contract";
-import type { OtherState } from "@/features/templates/template-paths";
+import type { BlankCaptureState } from "@/features/templates/template-paths";
 import { formatMoney } from "@/shared/utils/money";
 
 /** Lo que puede faltar o sobrar, por tipo de cuenta y por si el banco tiene menos o más. */
@@ -24,7 +24,7 @@ export function differenceText(kind: Account["kind"], cents: number) {
 }
 
 type Missing = Pick<
-  NonNullable<OtherState["start"]>,
+  NonNullable<BlankCaptureState["start"]>,
   "type" | "cents" | "accountId" | "toAccountId"
 >;
 

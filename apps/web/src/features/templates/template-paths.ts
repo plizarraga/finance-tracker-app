@@ -8,7 +8,7 @@ export const templatePath = (id: string) => `${TEMPLATES_PATH}/${id}`;
 
 export const CAPTURE_ROUTE = `${REGISTER_PATH}/capturar/:id`;
 export const capturePath = (id: string) => `${REGISTER_PATH}/capturar/${id}`;
-export const OTHER_PATH = `${REGISTER_PATH}/otro`;
+export const BLANK_CAPTURE_PATH = `${REGISTER_PATH}/otro`;
 
 /** «Guardar como plantilla» lleva en el enlace con qué empezar la nueva. */
 export type NewTemplateState = {
@@ -18,16 +18,17 @@ export type NewTemplateState = {
   >;
 };
 
-/** Una pantalla que ya sabe qué falta registrar abre Otro con esto puesto, y al guardar se regresa a ella. */
-export type OtherState = {
+/** Con qué abre la captura sin plantilla: el tipo que se tocó y lo demás que ya sepa la pantalla de la que se viene. */
+export type BlankCaptureState = {
   start?: {
     type: TemplateType;
-    cents: number;
+    cents?: number;
     /** Vacía, la que se propone. */
-    accountId: string;
+    accountId?: string;
     /** En una transferencia, a dónde llega. */
     toAccountId?: string;
-    returnTo: string;
+    /** Al guardar se regresa a esta pantalla, con su aviso. Sin ella se confirma ahí mismo. */
+    returnTo?: string;
     /** `note` se ve mientras la fecha elegida sea posterior a `date`. */
     cutoff?: { date: string; note: string };
   };

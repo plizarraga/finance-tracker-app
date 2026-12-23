@@ -11,8 +11,8 @@ export function Screen({ title, action, back, children }: Props) {
   return (
     <>
       <title>{`${title} · Finanzas`}</title>
-      <header className="-mr-3 flex min-h-12 items-center justify-between">
-        <div className={cn("flex min-w-0 items-center gap-1", back && "-ml-4")}>
+      <header className="-mr-1 flex min-h-12 items-center justify-between">
+        <div className={cn("flex min-w-0 items-center gap-1 pl-2", back && "-ml-3 pl-0")}>
           {back}
           <h1 className="min-w-0 text-[28px] leading-tight font-semibold tracking-[-0.5px] wrap-anywhere text-heading">
             {title}

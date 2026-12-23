@@ -48,8 +48,8 @@ export function MovementsToTick(props: Props) {
       )}
       <ul>
         {shown.map((movement) => {
-          const { id, date, categoryId } = movement;
-          const { title, place } = describeMovement(movement, names);
+          const { id, date } = movement;
+          const { title, detail } = describeMovement(movement, names);
           const isSeen = seen.includes(id);
           return (
             <li key={id} className="border-b">
@@ -73,9 +73,7 @@ export function MovementsToTick(props: Props) {
                 </span>
                 <span className="text-secondary-foreground">{shortDate(date)}</span>
                 <span className="leading-[1.3] wrap-anywhere">{title}</span>
-                <span className="hidden truncate text-secondary-foreground sm:block">
-                  {categoryId ? names.get(categoryId) : place}
-                </span>
+                <span className="hidden truncate text-secondary-foreground sm:block">{detail}</span>
                 <span className="justify-self-end">
                   <Amount type={movement.type} cents={movement.cents} />
                 </span>

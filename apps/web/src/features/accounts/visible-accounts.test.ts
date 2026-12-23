@@ -18,15 +18,17 @@ const account = (name: string, balanceCents: number, change: Partial<Account> = 
   ...change,
 });
 
-const names = (accounts: Account[]) => visibleAccounts(accounts).accounts.map((a) => a.name);
+const names = (accounts: Account[]) => accounts.map(({ name }) => name);
 
-test("respeta el orden de la API y deja las de crédito al final", () => {
+test("respeta el orden de la API y deja las de crédito aparte", () => {
   const list = [
     account("Tarjeta", -100, { kind: "credit" }),
     account("Nómina", 100),
     account("Efectivo", 0),
   ];
-  expect(names(list)).toEqual(["Nómina", "Efectivo", "Tarjeta"]);
+  const { money, cards } = visibleAccounts(list);
+  expect(names(money)).toEqual(["Nómina", "Efectivo"]);
+  expect(names(cards)).toEqual(["Tarjeta"]);
 });
 
 test("una archivada solo se ve si su saldo no es cero", () => {
@@ -35,7 +37,7 @@ test("una archivada solo se ve si su saldo no es cero", () => {
     account("Cerrada", 0, { archived: true }),
     account("Olvidada", -5, { archived: true }),
   ];
-  expect(names(list)).toEqual(["Nómina", "Olvidada"]);
+  expect(names(visibleAccounts(list).money)).toEqual(["Nómina", "Olvidada"]);
 });
 
 test("el total es la suma de lo que se ve, con lo que se debe restado", () => {

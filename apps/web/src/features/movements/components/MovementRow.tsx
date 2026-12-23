@@ -1,25 +1,30 @@
 import type { Movement } from "contract";
 import { Link } from "react-router";
 import { RowText } from "@/shared/components/RowText";
-import { shortDate } from "@/shared/utils/dates";
+import { briefDate } from "@/shared/utils/dates";
 import { movementPath, type MovementLinkState } from "../movement-paths.ts";
 import { describeMovement, type Names } from "../utils/describe-movement.ts";
 import { Amount } from "./Amount.tsx";
+import { MovementIcon } from "./MovementIcon.tsx";
 
-/** `withDate` es para las listas que no van agrupadas por día: «22 dic, Efectivo». */
-export function MovementRow(props: { movement: Movement; names: Names; withDate?: boolean }) {
-  const { movement, names, withDate = false } = props;
-  const { title, place } = describeMovement(movement, names);
-  const detail = withDate ? `${shortDate(movement.date)}, ${place}` : place;
+type Props = { movement: Movement; names: Names; today: string };
+
+export function MovementRow({ movement, names, today }: Props) {
+  const { id, type, cents, date } = movement;
+  const { title, detail } = describeMovement(movement, names);
   return (
-    <li className="border-b">
+    <li>
       <Link
-        to={movementPath(movement.id)}
+        to={movementPath(id)}
         state={{ movement } satisfies MovementLinkState}
-        className="flex min-h-[63px] items-center justify-between gap-4 transition-opacity active:opacity-55"
+        className="flex min-h-18 items-center gap-3.5 transition-opacity active:opacity-55"
       >
+        <MovementIcon type={type} />
         <RowText title={title} detail={detail} />
-        <Amount type={movement.type} cents={movement.cents} />
+        <span className="flex shrink-0 flex-col items-end">
+          <Amount type={type} cents={cents} />
+          <span className="text-sm text-muted-foreground">{briefDate(date, today)}</span>
+        </span>
       </Link>
     </li>
   );

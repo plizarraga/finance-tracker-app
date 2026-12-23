@@ -18,7 +18,7 @@ import { CATALOG_PATH, SETTINGS_PATH, THEME_PATH } from "@/features/settings/set
 import {
   CAPTURE_ROUTE,
   NEW_TEMPLATE_PATH,
-  OTHER_PATH,
+  BLANK_CAPTURE_PATH,
   TEMPLATE_ROUTE,
   TEMPLATES_PATH,
 } from "@/features/templates/template-paths";
@@ -140,9 +140,10 @@ export const routes: RouteObject[] = [
                     }),
                   },
                   {
-                    path: OTHER_PATH,
+                    path: BLANK_CAPTURE_PATH,
                     lazy: async () => ({
-                      Component: (await import("@/features/templates/capture/OtherPage")).OtherPage,
+                      Component: (await import("@/features/templates/capture/BlankCapturePage"))
+                        .BlankCapturePage,
                     }),
                   },
                   ...[NEW_TEMPLATE_PATH, TEMPLATE_ROUTE].map((path) => ({

@@ -6,7 +6,7 @@ export function PageContainer(props: { className?: string; children: ReactNode }
   return (
     <main
       className={cn(
-        "mx-auto min-h-dvh max-w-[480px] px-6 pt-[max(24px,env(safe-area-inset-top))]",
+        "mx-auto min-h-dvh max-w-[480px] px-4 pt-[max(24px,env(safe-area-inset-top))]",
         props.className,
       )}
     >

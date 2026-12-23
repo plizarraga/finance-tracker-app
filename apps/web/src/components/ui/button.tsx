@@ -10,7 +10,10 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary: "h-14 w-full border border-primary bg-primary-soft font-semibold text-primary",
-        outline: "h-12 border bg-card px-4 text-[15px] font-medium text-foreground",
+        destructive:
+          "h-14 w-full border border-destructive bg-destructive-soft font-semibold text-destructive",
+        outline:
+          "h-12 border border-transparent bg-card px-4 text-[15px] font-medium text-foreground",
         text: "h-12 px-4 text-[15px] font-medium text-secondary-foreground",
         icon: "size-12 text-secondary-foreground",
       },

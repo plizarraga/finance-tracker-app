@@ -7,7 +7,7 @@ export function Notice(props: { title: string; message: string; children: ReactN
   return (
     <PageContainer>
       <Screen title={props.title}>
-        <p className="mt-3 mb-8 text-secondary-foreground">{props.message}</p>
+        <p className="mt-3 mb-8 px-2 text-secondary-foreground">{props.message}</p>
         {props.children}
       </Screen>
     </PageContainer>

@@ -1,34 +1,64 @@
-import { Search } from "lucide-react";
+import type { Template } from "contract";
+import { BookmarkPlus } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
-import { useNoticeState } from "@/core/notice/ActionNoticeProvider";
+import { ActionCircle, ActionCircles } from "@/shared/components/ActionCircles";
+import { Card } from "@/shared/components/Card";
 import { Loading } from "@/shared/components/Loading";
 import { LoadError } from "@/shared/components/LoadError";
 import { Screen } from "@/shared/components/Screen";
+import { SearchField } from "@/shared/components/SearchField";
+import { Section } from "@/shared/components/Section";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
 import { useSheet } from "@/shared/hooks/useSheet";
 import { useToday } from "@/shared/hooks/useToday";
 import { useTemplateActions } from "../api/useTemplateActions.ts";
 import { useTemplates } from "../api/useTemplates.ts";
+import { CaptureCircle } from "../components/CaptureCircle.tsx";
+import { FoundTemplates } from "../components/FoundTemplates.tsx";
+import { NoTemplates } from "../components/NoTemplates.tsx";
 import { TemplateRow } from "../components/TemplateRow.tsx";
 import { TemplateSheet } from "../components/TemplateSheet.tsx";
-import { OTHER_PATH, TEMPLATES_PATH } from "../template-paths.ts";
-import { dueLabel } from "../utils/template-phrases.ts";
+import { NEW_TEMPLATE_PATH, TEMPLATES_PATH } from "../template-paths.ts";
+import { dueDateOf } from "../utils/template-phrases.ts";
 
 /** Las que se enseñan debajo de las que tocan. Las demás están en Plantillas. */
 const MORE = 6;
 
 export function RegisterPage() {
+  const [text, setText] = useState("");
+  const today = useToday();
+  const list = useTemplates(today);
+  const isEmpty = list.templates?.length === 0;
+  const isSearching = !isEmpty && text.trim() !== "";
   return (
     <Screen title="¿Qué registras?">
-      <Templates />
-      <SearchPill />
+      {!isEmpty && (
+        <div className="mt-4">
+          <SearchField label="Buscar plantilla" value={text} onChange={setText} />
+        </div>
+      )}
+      {!isSearching && (
+        <ActionCircles>
+          <CaptureCircle type="expense" isPrimary />
+          <CaptureCircle type="income" />
+          <CaptureCircle type="transfer" />
+          <ActionCircle to={NEW_TEMPLATE_PATH} icon={BookmarkPlus} label="Plantilla" />
+        </ActionCircles>
+      )}
+      <Templates list={list} today={today} search={isSearching ? text : undefined} />
     </Screen>
   );
 }
 
-function Templates() {
-  const today = useToday();
-  const { templates, placeOf, error, ...retry } = useTemplates(today);
+type TemplatesProps = {
+  list: ReturnType<typeof useTemplates>;
+  today: string;
+  search: string | undefined;
+};
+
+function Templates({ list, today, search }: TemplatesProps) {
+  const { templates, placeOf, error, ...retry } = list;
   const actions = useTemplateActions(today);
   const { sheet, open, close } = useSheet();
 
@@ -36,58 +66,71 @@ function Templates() {
   if (!templates) {
     return (
       <Loading label="Cargando plantillas">
-        <SkeletonRows count={7} detail className="mt-3 first:mt-3 not-first:mt-0" />
+        <SkeletonRows count={7} detail icon className="mt-6" />
       </Loading>
     );
   }
-  // Las que tocan van primero en `sortTemplates`.
-  const dueCount = templates.filter((template) => dueLabel(template, today)).length;
-  const shown = templates.slice(0, dueCount + MORE);
+  if (templates.length === 0) return <NoTemplates />;
+  const rows = (shown: Template[]) => (
+    <Card as="ul">
+      {shown.map((template) => (
+        <TemplateRow
+          key={template.id}
+          template={template}
+          details={[placeOf(template)]}
+          today={today}
+          onUse={() => actions.register(template)}
+          {...(dueDateOf(template, today) && { onOptions: () => open(template.id) })}
+        />
+      ))}
+    </Card>
+  );
   const chosen = templates.find(({ id }) => id === sheet);
   return (
     <>
-      <ul className="mt-3">
-        {shown.map((template) => {
-          const due = dueLabel(template, today);
-          return (
-            <TemplateRow
-              key={template.id}
-              template={template}
-              details={[due, placeOf(template)]}
-              isDue={due !== undefined}
-              onUse={() => actions.register(template)}
-              {...(due && { onOptions: () => open(template.id) })}
-            />
-          );
-        })}
-      </ul>
-      <Link
-        to={OTHER_PATH}
-        className="flex h-[62px] items-center font-medium text-primary transition-opacity active:opacity-55"
-      >
-        Otro
-      </Link>
+      {search === undefined ? (
+        <Suggested templates={templates} today={today} rows={rows} />
+      ) : (
+        <FoundTemplates templates={templates} search={search}>
+          {(found) => <div className="mt-5">{rows(found)}</div>}
+        </FoundTemplates>
+      )}
       {chosen && <TemplateSheet template={chosen} actions={actions} onClose={close} />}
     </>
   );
 }
 
-/** Comparte lugar con el aviso: mientras hay uno, no está. */
-function SearchPill() {
-  const { current } = useNoticeState();
-  if (current) return null;
-  return (
-    <div
-      data-bottom-bar
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tab-bar)+20px)] px-6"
+type SuggestedProps = {
+  templates: Template[];
+  today: string;
+  rows: (shown: Template[]) => ReactNode;
+};
+
+/** Todas las que tocan y unas cuantas más. */
+function Suggested({ templates, today, rows }: SuggestedProps) {
+  // Las que tocan van primero en `sortTemplates`.
+  const dueCount = templates.filter((template) => dueDateOf(template, today)).length;
+  const more = templates.slice(dueCount, dueCount + MORE);
+  const seeAll = (
+    <Link
+      to={TEMPLATES_PATH}
+      className="-mt-4 -mb-2 flex h-12 items-center rounded-full px-2 pt-2 text-[15px] font-medium text-primary transition-opacity active:opacity-55"
     >
-      <Link
-        to={TEMPLATES_PATH}
-        className="pointer-events-auto mx-auto flex h-13 max-w-[432px] items-center gap-2.5 rounded-full border bg-card px-[18px] text-muted-foreground transition-opacity active:opacity-55"
-      >
-        <Search aria-hidden className="size-5" strokeWidth={1.8} />
-        Buscar plantilla
-      </Link>
-    </div>
+      Ver todas
+    </Link>
+  );
+  return (
+    <>
+      {dueCount > 0 && (
+        <Section title="Te toca" action={more.length === 0 && seeAll}>
+          {rows(templates.slice(0, dueCount))}
+        </Section>
+      )}
+      {more.length > 0 && (
+        <Section title="Plantillas" action={seeAll}>
+          {rows(more)}
+        </Section>
+      )}
+    </>
   );
 }

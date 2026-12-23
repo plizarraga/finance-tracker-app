@@ -560,7 +560,7 @@ test("un mes cerrado que no es el último no ofrece reabrirse", async () => {
     ],
   });
   const router = openApp("/cuentas");
-  await screen.findByRole("link", { name: "Enero de 2027 está cerrado" });
+  await screen.findByText("Enero de 2027 está cerrado");
   await act(() => router.navigate(PAGE));
   await button("Listo");
   expect(screen.queryByRole("button", { name: "Reabrir diciembre" })).toBeNull();

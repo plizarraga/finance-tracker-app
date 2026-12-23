@@ -2,11 +2,13 @@ import type { Category } from "contract";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { CATALOG_PATH } from "@/features/settings/settings-path";
+import { Card } from "@/shared/components/Card";
 import { FieldRow } from "@/shared/components/FieldRow";
 import { FormActions } from "@/shared/components/FormActions";
 import { SwitchRow } from "@/shared/components/SwitchRow";
 import { useFormAction } from "@/shared/hooks/useFormAction";
 import { useGoBack } from "@/shared/hooks/useGoBack";
+import { archiveQuestion } from "@/shared/utils/archive-question";
 import { useCategoryActions } from "../../api/useCategoryActions.ts";
 
 type Props = { kind: Category["kind"]; category?: Category };
@@ -33,38 +35,51 @@ export function CategoryForm({ kind, category }: Props) {
   });
 
   return (
-    <form noValidate onSubmit={submit} className="mt-5 flex flex-1 flex-col">
-      <FieldRow
-        label="Nombre"
-        error={errors.name?.message}
-        field={form.register("name", {
-          validate: (name) => name.trim() !== "" || "Escribe un nombre.",
-        })}
-      >
-        {(input) => <input {...input} autoComplete="off" maxLength={60} />}
-      </FieldRow>
-      {kind === "expense" && (
-        <Controller
-          control={form.control}
-          name="essential"
-          render={({ field }) => (
-            <SwitchRow
-              label="Es esencial"
-              detail="No puedes dejar de pagarla"
-              checked={field.value}
-              onChange={field.onChange}
-            />
-          )}
-        />
-      )}
+    <form noValidate onSubmit={submit} className="mt-3 flex flex-1 flex-col">
+      <Card>
+        <FieldRow
+          label="Nombre"
+          error={errors.name?.message}
+          field={form.register("name", {
+            validate: (name) => name.trim() !== "" || "Escribe un nombre.",
+          })}
+        >
+          {(input) => <input {...input} autoComplete="off" maxLength={60} />}
+        </FieldRow>
+        {kind === "expense" && (
+          <Controller
+            control={form.control}
+            name="essential"
+            render={({ field }) => (
+              <SwitchRow
+                label="Es esencial"
+                detail="No puedes dejar de pagarla"
+                checked={field.value}
+                onChange={field.onChange}
+              />
+            )}
+          />
+        )}
+      </Card>
       <FormActions
         error={errors.root?.server?.message}
         isPending={isPending}
         secondary={
-          category && {
-            label: category.archived ? "Restaurar categoría" : "Archivar categoría",
-            onClick: () => run(() => actions.setArchived(category.id, !category.archived)),
-          }
+          category?.archived
+            ? {
+                label: "Restaurar categoría",
+                onClick: () => run(() => actions.setArchived(category.id, false)),
+              }
+            : undefined
+        }
+        destructive={
+          category && !category.archived
+            ? {
+                ...archiveQuestion(category.name),
+                action: "Archivar categoría",
+                onConfirm: () => run(() => actions.setArchived(category.id, true)),
+              }
+            : undefined
         }
       />
     </form>

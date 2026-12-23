@@ -9,7 +9,7 @@ import { accountMovementsQuery } from "@/features/movements/api/movements.querie
 import { useNames } from "@/features/movements/api/useNames";
 import { CategorySheet } from "@/features/movements/components/CategorySheet";
 import { describeMovement } from "@/features/movements/utils/describe-movement";
-import { OTHER_PATH, type OtherState } from "@/features/templates/template-paths";
+import { BLANK_CAPTURE_PATH, type BlankCaptureState } from "@/features/templates/template-paths";
 import { LoadError } from "@/shared/components/LoadError";
 import { Loading } from "@/shared/components/Loading";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
@@ -86,7 +86,7 @@ export function Difference({ view, row, sheet, onOpenSheet, onCloseSheet }: Prop
   }
 
   function addMissing() {
-    const state: OtherState = {
+    const state: BlankCaptureState = {
       start: {
         ...missingMovement(account, differenceCents),
         returnTo: closingPath(month, account.id),
@@ -96,7 +96,7 @@ export function Difference({ view, row, sheet, onOpenSheet, onCloseSheet }: Prop
         },
       },
     };
-    void navigate(OTHER_PATH, { state });
+    void navigate(BLANK_CAPTURE_PATH, { state });
   }
 
   function list() {
