@@ -25,7 +25,7 @@ export function FieldRow<Field extends object>(props: Props<Field>) {
   const help = error ?? note;
   return (
     <div>
-      <div className="flex min-h-[63px] items-center gap-4">
+      <div className="flex min-h-[63px] items-center gap-4 max-[359px]:gap-2">
         <Label
           htmlFor={id}
           className="flex min-h-12 min-w-12 shrink-0 items-center text-[17px] text-secondary-foreground"
