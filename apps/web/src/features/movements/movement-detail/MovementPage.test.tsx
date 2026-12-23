@@ -1,0 +1,180 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { localDate, type Movement } from "contract";
+import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { openApp } from "@/test/open-app";
+import { fail, stubApi } from "@/test/stub-api";
+import { makeAccount, makeCategory, makeMovement, testId } from "../test/movement.factory.ts";
+
+vi.mock("virtual:pwa-register/react", () => ({
+  useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),
+}));
+
+const GROCERIES = makeMovement({
+  date: "2026-11-03",
+  categoryId: testId(201),
+  templateId: testId(301),
+  templateDueDate: "2026-11-01",
+});
+
+let movements: Movement[];
+let sent: { method: string; id: string; body: unknown }[];
+let requests: string[];
+let answer: () => unknown;
+let pending: Promise<never> | undefined;
+
+beforeEach(() => {
+  movements = [GROCERIES];
+  sent = [];
+  pending = undefined;
+  answer = () => undefined;
+  const record =
+    (method: string, respond: (body: object, id: string) => unknown) =>
+    (_query: unknown, body: unknown, id: string) => {
+      sent.push({ method, id, body });
+      return answer() ?? respond(body as object, id);
+    };
+  requests = stubApi({
+    "/session": () => ({ user: { name: "Prueba", email: "prueba@example.com" } }),
+    "/accounts": () => ({
+      accounts: [
+        makeAccount(testId(101), "Nómina", { openingDate: "2026-06-01" }),
+        makeAccount(testId(102), "Efectivo"),
+      ],
+    }),
+    "/categories": () => ({
+      categories: [makeCategory(testId(201), "Hogar"), makeCategory(testId(202), "Comida")],
+    }),
+    "/templates": () => ({ templates: [] }),
+    "/movements": () => pending ?? { movements, nextCursor: null },
+    "/movements/totals": () => ({ totals: [] }),
+    "POST /movements": record("POST", (body) => body),
+    "PUT /movements/:id": record("PUT", (body, id) => ({ ...GROCERIES, ...body, id })),
+    "DELETE /movements/:id": record("DELETE", () => undefined),
+  });
+});
+
+const field = (label: string) => screen.findByLabelText<HTMLInputElement>(label);
+const tap = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
+async function openFirst(path = "/movimientos") {
+  const router = openApp(path);
+  await userEvent.click(await screen.findByRole("link", { name: /Despensa|Ajuste/ }));
+  await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/movimientos\/0/));
+  return router;
+}
+const isBack = (router: ReturnType<typeof openApp>) =>
+  waitFor(() => expect(router.state.location.pathname).toBe("/movimientos"));
+
+test("tocar una fila lo abre; guardar conserva su fecha original y vuelve", async () => {
+  const router = await openFirst();
+  expect((await field("Fecha")).value).toBe("2026-11-03");
+  expect((await field("Monto")).value).toBe("845.00");
+  const name = await field("Nombre");
+  await userEvent.clear(name);
+  await userEvent.type(name, "Súper");
+  await tap("Guardar");
+  await isBack(router);
+  expect(sent).toEqual([
+    {
+      method: "PUT",
+      id: GROCERIES.id,
+      body: {
+        type: "expense",
+        name: "Súper",
+        note: "",
+        cents: 84_500,
+        date: "2026-11-03",
+        accountId: testId(101),
+        categoryId: testId(201),
+      },
+    },
+  ]);
+});
+
+test("volver a abrirlo enseguida trae lo que se acaba de guardar", async () => {
+  await openFirst();
+  // La lista todavía no se actualiza.
+  answer = () => {
+    answer = () => undefined;
+    pending = new Promise(() => {});
+    return undefined;
+  };
+  const amount = await field("Monto");
+  await userEvent.clear(amount);
+  await userEvent.type(amount, "12.5");
+  await tap("Guardar");
+  await userEvent.click(await screen.findByRole("link", { name: /\$12\.50/ }));
+  expect((await field("Monto")).value).toBe("12.50");
+});
+
+test("la fecha se puede cambiar, sin pasar de lo que acepta la API", async () => {
+  const router = await openFirst();
+  const date = await field("Fecha");
+  expect(date.min).toBe("2026-06-01");
+  fireEvent.change(date, { target: { value: "2026-05-31" } });
+  await tap("Guardar");
+  await screen.findByText(/cuando empieza la cuenta «Nómina»/);
+  expect(sent).toEqual([]);
+  fireEvent.change(date, { target: { value: "2026-11-05" } });
+  await tap("Guardar");
+  await isBack(router);
+  expect(sent[0]?.body).toMatchObject({ date: "2026-11-05" });
+});
+
+test("se borra, y «Deshacer» en la lista lo deja igual, con su plantilla", async () => {
+  const router = await openFirst();
+  await tap("Borrar");
+  await isBack(router);
+  await screen.findByText("Se borró Despensa");
+  await tap("Deshacer");
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent[0]).toMatchObject({ method: "DELETE", id: GROCERIES.id });
+  expect(sent[1]?.body).toMatchObject({
+    id: GROCERIES.id,
+    date: "2026-11-03",
+    templateId: testId(301),
+    templateDueDate: "2026-11-01",
+  });
+});
+
+test("de ahí sale una plantilla nueva, sin fecha", async () => {
+  const router = await openFirst();
+  await tap("Guardar como plantilla");
+  await waitFor(() => expect(router.state.location.pathname).toBe("/registrar/plantillas/nueva"));
+  expect((await field("Nombre")).value).toBe("Despensa");
+  expect((await field("Categoría")).value).toBe(testId(201));
+  expect(screen.queryByLabelText("Próxima fecha")).toBeNull();
+  await userEvent.selectOptions(await field("Se repite"), "Cada mes");
+  expect((await field("Próxima fecha")).value).toBe(localDate(new Date()));
+});
+
+test("uno de antes de que empezara su cuenta se ve sin botones y dice por qué", async () => {
+  movements = [{ ...GROCERIES, date: "2026-05-20" }];
+  await openFirst();
+  await screen.findByText(/cuando empieza la cuenta «Nómina»/);
+  screen.getByText("$845.00");
+  for (const name of ["Guardar", "Borrar", "Guardar como plantilla"]) {
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  }
+});
+
+test("un ajuste se ve sin botones y dice por qué", async () => {
+  movements = [makeMovement({ type: "adjustment", name: "", cents: -500 })];
+  await openFirst();
+  await screen.findByText(/ajuste/);
+  expect(screen.queryByRole("button", { name: "Guardar" })).toBeNull();
+});
+
+test("un rechazo de la API se ve, y no se sale", async () => {
+  answer = () => fail(422, "Esa categoría está archivada.", "category_archived");
+  await openFirst();
+  await tap("Guardar");
+  await screen.findByText("Esa categoría está archivada.");
+  expect((await field("Categoría")).getAttribute("aria-invalid")).toBe("true");
+});
+
+test("por un enlace sin nada cargado dice que no lo encontró", async () => {
+  openApp(`/movimientos/${GROCERIES.id}`);
+  await screen.findByText("No se encontró este movimiento");
+  expect(requests).not.toContain(`/movements/${GROCERIES.id}`);
+});

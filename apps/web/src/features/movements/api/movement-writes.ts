@@ -1,5 +1,5 @@
-import type { QueryClient } from "@tanstack/react-query";
-import type { Movement, MovementInput, NewMovement } from "contract";
+import type { InfiniteData, QueryClient } from "@tanstack/react-query";
+import type { Movement, MovementInput, MovementPage, NewMovement } from "contract";
 import { api, send } from "@/core/http/client";
 import { createOnce } from "@/core/http/create-once";
 
@@ -34,6 +34,26 @@ export const createMovement = (queryClient: QueryClient, id: string, content: Mo
       // Editar no cambia de qué plantilla vino.
       replace: (_id, { templateId: _t, templateDueDate: _d, ...input }) => putMovement(id, input),
     }),
+  );
+
+/** Queda en lo ya cargado: abrirlo antes de que se actualice la lista no debe traer lo de antes. */
+export const editMovement = (queryClient: QueryClient, id: string, input: MovementInput) =>
+  thenRefresh(
+    queryClient,
+    (async () => {
+      const saved = await (await putMovement(id, input)).json();
+      queryClient.setQueriesData<InfiniteData<MovementPage>>(
+        { queryKey: ["movements", "pages"] },
+        (data) =>
+          data && {
+            ...data,
+            pages: data.pages.map((page) => ({
+              ...page,
+              movements: page.movements.map((one) => (one.id === id ? saved : one)),
+            })),
+          },
+      );
+    })(),
   );
 
 export const deleteMovement = (queryClient: QueryClient, id: string) =>

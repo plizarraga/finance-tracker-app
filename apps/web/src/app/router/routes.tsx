@@ -5,7 +5,7 @@ import { accountPath, NEW_ACCOUNT_PATH } from "@/features/accounts/account-paths
 import { SessionLayout } from "@/core/layout/SessionLayout";
 import { PublicOnly, RequireSession } from "@/features/auth/components/SessionGate";
 import { categoryPath, NEW_CATEGORY_PATH } from "@/features/categories/category-paths";
-import { MOVEMENTS_PATH, SEARCH_PATH } from "@/features/movements/movement-paths";
+import { MOVEMENT_ROUTE, MOVEMENTS_PATH, SEARCH_PATH } from "@/features/movements/movement-paths";
 import { CATALOG_PATH, SETTINGS_PATH, THEME_PATH } from "@/features/settings/settings-path";
 import {
   CAPTURE_ROUTE,
@@ -127,6 +127,13 @@ export const routes: RouteObject[] = [
                       ).TemplateFormPage,
                     }),
                   })),
+                  {
+                    path: MOVEMENT_ROUTE,
+                    lazy: async () => ({
+                      Component: (await import("@/features/movements/movement-detail/MovementPage"))
+                        .MovementPage,
+                    }),
+                  },
                   ...[NEW_ACCOUNT_PATH, accountPath(":id")].map((path) => ({
                     path,
                     lazy: async () => ({
