@@ -168,3 +168,15 @@ test("en el teléfono Movimientos sigue siendo la lista", async () => {
   expect(await link("Buscar y sumar")).toBeTruthy();
   expect(screen.queryByRole("table")).toBeNull();
 });
+
+test("el total va primero, y el buscador justo antes de la tabla", async () => {
+  searchApi();
+  openApp("/movimientos");
+
+  const total = await screen.findByText("2 gastos en diciembre, $150.00 en promedio");
+  const table = await screen.findByRole("table", { name: "Movimientos en diciembre" });
+  const field = await searchField();
+
+  expect(total.compareDocumentPosition(field)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(field.compareDocumentPosition(table)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+});

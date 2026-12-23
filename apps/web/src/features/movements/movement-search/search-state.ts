@@ -1,5 +1,6 @@
 import { monthLabel, type MovementFilters, searchWords } from "contract";
 import { SEARCH_PATH } from "../movement-paths.ts";
+import { monthName } from "@/shared/utils/dates";
 import { daysOf, FIRST_YEAR, readMonth } from "../utils/history.ts";
 
 /** Lo más largo que acepta la API en `q`. */
@@ -53,6 +54,10 @@ export const hasQuery = ({ text, categoryId, accountId }: Search): boolean =>
   Boolean(categoryId ?? accountId) || searchWords(text).length > 0;
 
 export const yearOf = (search: Search): number => Number(search.month.slice(0, 4));
+
+/** Lo que sigue a «en»: «diciembre» o «2026». */
+export const periodOf = (search: Search): string =>
+  search.view === "year" ? String(yearOf(search)) : monthName(search.month).toLowerCase();
 
 /** El mismo mes de otro año, o el actual si ese todavía no llega. */
 export function withYear(search: Search, year: number, today: string): Search {

@@ -3,7 +3,7 @@ import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/core/http/client";
 import { useExport } from "../hooks/useExport.ts";
-import type { Asked } from "../hooks/useResults.ts";
+import { type Asked, useResults } from "../hooks/useResults.ts";
 import { exportOf, type ExportFile, filtersOf } from "../search-state.ts";
 
 const EVERYTHING: ExportFile = {
@@ -11,18 +11,17 @@ const EVERYTHING: ExportFile = {
   fileName: "movimientos.csv",
 };
 
-type Props = Asked & {
-  /** De lo que no tiene movimientos no se ofrece un archivo vacío. */
-  isEmpty: boolean;
-};
-
 /** Se lleva en CSV lo que está a la vista, o todo. Cada botón dice qué va a bajar. */
-export function ExportButtons({ search, label, isEmpty }: Props) {
+export function ExportButtons({ search, label }: Asked) {
+  const { totals } = useResults(search);
+  /** De lo que no tiene movimientos no se ofrece un archivo vacío. */
+  const isEmpty = !totals.data?.length;
   const { mutate, isPending, error, variables } = useExport();
+  // El renglón es del buscador: la etiqueta se recorta antes que empujarlo.
   const button = (file: ExportFile, filters: MovementFilters, variant: "outline" | "text") => (
     <Button
       variant={variant}
-      className="max-w-full"
+      className={variant === "outline" ? "min-w-0 shrink" : "shrink-0"}
       disabled={isPending}
       onClick={() => mutate({ filters, fileName: file.fileName })}
     >
@@ -33,14 +32,16 @@ export function ExportButtons({ search, label, isEmpty }: Props) {
     </Button>
   );
   return (
-    <div className="flex max-w-[440px] flex-col items-end">
+    <div className="min-w-0 flex-1">
+      <div className="flex items-center justify-end">
+        {!isEmpty && button(exportOf(search, label), filtersOf(search), "outline")}
+        {button(EVERYTHING, {}, "text")}
+      </div>
       {error && (
-        <p role="alert" className="px-4 py-2 text-sm text-destructive">
+        <p role="alert" className="px-4 pt-2 text-right text-sm text-destructive">
           {errorMessage(error)}
         </p>
       )}
-      {!isEmpty && button(exportOf(search, label), filtersOf(search), "outline")}
-      {button(EVERYTHING, {}, "text")}
     </div>
   );
 }

@@ -83,13 +83,13 @@ test("un mes terminado dice cuánto se gastó y lo compara con el promedio", asy
   expect(await title("Diciembre de 2026")).toBeTruthy();
 });
 
-test("lo que entró y lo que quedó no incluyen transferencias ni ajustes, que se dicen aparte", async () => {
+test("los ingresos y el balance no incluyen transferencias ni ajustes, que se dicen aparte", async () => {
   monthApi();
 
   openApp("/mes?mes=2026-12");
   const adjustments = await screen.findByText(/^Aparte hubo 1 ajuste por/);
 
-  expect(figures()).toEqual({ Entró: "+$10,000.00", Quedó: "$2,000.00" });
+  expect(figures()).toEqual({ Ingresos: "+$10,000.00", Balance: "$2,000.00" });
   expect(adjustments.textContent).toBe(
     "Aparte hubo 1 ajuste por −$3.00. No cuentan como gasto ni como ingreso.",
   );

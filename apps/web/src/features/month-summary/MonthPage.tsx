@@ -73,16 +73,15 @@ function MonthSummary({ month, today }: { month: string; today: string }) {
         <p className="mt-1.5 text-lg leading-[1.35] text-foreground">{phrase}</p>
         <p className="mt-1 text-[15px] text-muted-foreground">{detail}</p>
       </div>
-      {closing}
       <Card as="dl" className="mt-6">
-        <Figure label="Entró">
+        <Figure label="Ingresos">
           {incomeCents > 0 ? (
             <span className="text-income">+{formatMoney(incomeCents)}</span>
           ) : (
             formatMoney(0)
           )}
         </Figure>
-        <Figure label={month === today.slice(0, 7) ? "Queda hasta hoy" : "Quedó"}>
+        <Figure label={month === today.slice(0, 7) ? "Balance hasta hoy" : "Balance"}>
           {formatMoney(incomeCents - spentCents)}
         </Figure>
       </Card>
@@ -92,6 +91,7 @@ function MonthSummary({ month, today }: { month: string; today: string }) {
           {formatMoney(adjustments.cents)}. No cuentan como gasto ni como ingreso.
         </p>
       )}
+      {closing}
       {categories.length > 0 && <CategorySpendingList month={month} categories={categories} />}
     </>
   );

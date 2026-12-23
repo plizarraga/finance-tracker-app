@@ -34,7 +34,7 @@ function CategoryRow({ month, category }: { month: string; category: CategorySpe
     <li>
       <Link
         to={categoryMovementsPath(id, month)}
-        className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3 transition-opacity active:opacity-55 max-[359px]:grid-cols-2 max-[359px]:gap-x-3 lg:grid-cols-[168px_minmax(0,1fr)_200px]"
+        className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3 transition-opacity hover:opacity-80 active:opacity-55 max-[359px]:grid-cols-2 max-[359px]:gap-x-3 lg:grid-cols-[168px_minmax(0,1fr)_200px]"
       >
         <span className="leading-[1.35] font-medium wrap-anywhere">{name}</span>{" "}
         <ShareBar

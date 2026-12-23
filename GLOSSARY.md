@@ -63,6 +63,10 @@ _Avoid_: traspaso, pago
 La diferencia, a favor o en contra, que hay que sumar al saldo para que coincida con el real. Cambia el saldo y no aparece en los reportes.
 _Avoid_: corrección, ajuste de gasto
 
+**Balance** (de un mes):
+Sus ingresos menos sus gastos. No cuenta transferencias ni ajustes, así que no dice cuánto hay en las cuentas.
+_Avoid_: saldo, que es de una cuenta; «quedó», «sobró»
+
 **Registrar**:
 Guardar un movimiento que la persona confirma. Nada se registra solo.
 _Avoid_: capturar para el acto completo (capturar es escribir el monto)
