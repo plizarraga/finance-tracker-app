@@ -111,10 +111,11 @@ async function undoRejection(db: D1Database, userId: string, change: StoredChang
   const current = await findMovement(db, userId, change.movementId);
   if (!current) return changedMovementGone();
   if (!isAsLeft(current, change.after)) return movementChangedLater();
-  return change.before
-    ? rejectionOf(db, userId, change.before, { current, restore: true })
-    : // Si nada lo frena, es que la persona lo borró y lo restauró: ya es de ella.
-      ((await readOnlyReason(db, userId, current)) ?? movementChangedLater());
+  if (change.before && current.createdAt <= change.createdAt) {
+    return rejectionOf(db, userId, change.before, { current, restore: true });
+  }
+  // Si nada lo frena, es que la persona lo borró y lo restauró: ya es de ella.
+  return (await readOnlyReason(db, userId, current)) ?? movementChangedLater();
 }
 
 const isAsLeft = (movement: Movement, left: MovementSnapshot) =>

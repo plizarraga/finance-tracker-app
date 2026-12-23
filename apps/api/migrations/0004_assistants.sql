@@ -20,6 +20,7 @@ CREATE TABLE `assistant_changes` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `assistant_changes_request_unique` ON `assistant_changes` (`user_id`,`assistant_id`,`request_key`);--> statement-breakpoint
 CREATE INDEX `assistant_changes_user_created_idx` ON `assistant_changes` (`user_id`,`created_at`,`id`);--> statement-breakpoint
+CREATE INDEX `assistant_changes_user_movement_idx` ON `assistant_changes` (`user_id`,`movement_id`,`undone_at`);--> statement-breakpoint
 CREATE TABLE `assistants` (
 	`id` text NOT NULL,
 	`user_id` text NOT NULL,

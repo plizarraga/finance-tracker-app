@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "41c2de20-9542-467b-a87f-9d57f837f807",
+  "id": "75feea55-ecf8-4c60-bd7f-bd3f886b34ca",
   "prevId": "0119869d-9e93-47d9-b6f0-d4d83f90c0ca",
   "tables": {
     "account": {
@@ -369,6 +369,15 @@
             "user_id",
             "created_at",
             "id"
+          ],
+          "isUnique": false
+        },
+        "assistant_changes_user_movement_idx": {
+          "name": "assistant_changes_user_movement_idx",
+          "columns": [
+            "user_id",
+            "movement_id",
+            "undone_at"
           ],
           "isUnique": false
         }

@@ -56,7 +56,10 @@ export async function undoCreation(
   return Boolean(marked?.results.length);
 }
 
-/** Regresa el movimiento a `before`. Vale aunque su cuenta o su categoría ya estén archivadas. */
+/**
+ * Regresa el movimiento a `before`. Vale aunque su cuenta o su categoría ya estén archivadas. Uno creado después
+ * del cambio es el que la persona borró y restauró: es de ella.
+ */
 export async function undoEdit(
   db: D1Database,
   userId: string,
@@ -75,7 +78,7 @@ export async function undoEdit(
         markUndone(
           { now: "?12", change: "?15", assistant: "?16" },
           `(SELECT ${NEW_FIELDS}) AS n, movements m`,
-          `${monthIsOpen("n.date")} AND ${referencesAllowed({ dated: true, restore: true })}`,
+          `m.created_at <= h.created_at AND ${monthIsOpen("n.date")} AND ${referencesAllowed({ dated: true, restore: true })}`,
         ),
       )
       .bind(...values, assistantId),

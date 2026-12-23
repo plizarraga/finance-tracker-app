@@ -478,6 +478,19 @@ test("lo que la persona borró no se deshace, y si lo restauró ya es suyo", asy
   expect(await my.names()).toEqual(["Tacos"]);
 });
 
+test("una corrección no se deshace si la persona borró y restauró el movimiento: ya es suyo", async () => {
+  const { body: movement } = await my.create(my.expense({ name: "Tacos" }));
+  const { body: corrected } = await mcp.correct(movement.id, { name: "Cena" });
+  await my.remove(movement.id);
+  vi.setSystemTime(new Date("2026-04-02T20:00:00Z"));
+  await my.create({ ...my.expense({ name: "Cena" }), id: movement.id, restore: true });
+
+  const reply = await mcp.undo(corrected.change_id);
+
+  expect(reply).toMatchObject({ isError: true, body: { error: "movement_changed_later" } });
+  expect(await my.names()).toEqual(["Cena"]);
+});
+
 test("repetir la clave de algo que la persona borró lo dice y no lo vuelve a guardar", async () => {
   const request = mcp.expense();
   const { movement } = await mcp.recorded(request);

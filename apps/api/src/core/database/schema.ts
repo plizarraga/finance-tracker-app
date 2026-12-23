@@ -447,6 +447,7 @@ export const assistantChanges = sqliteTable(
     }),
     uniqueIndex("assistant_changes_request_unique").on(t.userId, t.assistantId, t.requestKey),
     index("assistant_changes_user_created_idx").on(t.userId, t.createdAt, t.id),
+    index("assistant_changes_user_movement_idx").on(t.userId, t.movementId, t.undoneAt),
     check("assistant_changes_action", oneOf("action", ASSISTANT_ACTIONS)),
     check(
       "assistant_changes_before",

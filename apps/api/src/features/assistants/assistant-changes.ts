@@ -23,6 +23,14 @@ export const changeIsSaved = (changeId: string) =>
 export const assistantOfChange = (changeId: string) =>
   `(SELECT h.assistant_id FROM assistant_changes h WHERE h.user_id = ?1 AND h.id = ${changeId})`;
 
+/**
+ * Condición: algún cambio del movimiento se deshizo después de `instant`. Deshacer regresa su `updated_at`, así que
+ * por él no se nota.
+ */
+export const undoneAfter = (movement: string, instant: string) =>
+  `EXISTS (SELECT 1 FROM assistant_changes h
+    WHERE h.user_id = ?1 AND h.movement_id = ${movement} AND h.undone_at > ${instant})`;
+
 type SnapshotSources = { template?: string; statementDate?: string };
 
 /**

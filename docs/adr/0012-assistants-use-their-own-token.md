@@ -15,3 +15,5 @@ Crear o corregir ajustes, cerrar o reabrir un mes, tocar cuentas, categorías, p
 - La clave de idempotencia es del asistente, no el `id` del movimiento (ADR 0002): cubre también las correcciones, y una fecha omitida sigue siendo la misma petición pasada la medianoche.
 - Deshacer compara el movimiento con la foto que dejó el cambio. Las fotos se comparan como texto, así que un campo nuevo de `movements` que se deba respetar va en `snapshotFields`, y las fotos ya guardadas necesitan una migración que lo agregue.
 - Un asistente revocado se conserva, porque sus movimientos lo nombran.
+- El índice único de `token_hash` no empieza por `user_id`, como los demás (ADR 0002): el token se busca antes de saber de quién es.
+- Deshacer una corrección regresa también `updated_at`, porque la importación reconoce por él lo que la persona editó. Quien busque qué cambió desde cierta hora mira además `undone_at` (`undoneAfter`), como las pistas del cierre.
