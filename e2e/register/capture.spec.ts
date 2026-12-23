@@ -24,19 +24,19 @@ test("registra otro con el teclado físico, lo cambia y lo borra", async ({ page
   await page.getByRole("link", { name: "Otro" }).click();
   await expect(button(page, "Punto decimal")).toBeVisible();
   await page.keyboard.type("123.40");
+  // Con la cuenta ya propuesta; antes, Enter preguntaría primero por ella.
+  await expect(button(page, "Elige la categoría")).toBeVisible();
   await page.keyboard.press("Enter");
 
   // Falta la categoría: guardar la pide. La hoja atrapa el foco y al cerrarse lo devuelve.
   const sheet = page.getByRole("dialog");
   await expect(sheet).toBeVisible();
-  // Al dar la vuelta el foco pasa por el navegador, y ahí es `body`: lo que no toca es la pantalla de atrás.
+  await expect(sheet.locator(":focus")).toHaveCount(1);
+  // Al dar la vuelta, el foco pasa por el navegador y por la hoja misma, pero nunca por lo de atrás.
+  const focusedBehind = page.locator("body :focus:not(dialog, dialog *)");
   for (let i = 0; i < 30; i++) {
     await page.keyboard.press("Tab");
-    const isBehind = await page.evaluate(() => {
-      const focused = document.activeElement;
-      return focused !== null && focused !== document.body && !focused.closest("dialog");
-    });
-    expect(isBehind).toBe(false);
+    expect(await focusedBehind.count()).toBe(0);
   }
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
