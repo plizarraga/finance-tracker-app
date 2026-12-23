@@ -22,7 +22,7 @@ export type CaptureValues = {
 type Lists = { accounts: AccountName[]; categories: Category[] };
 
 /** Lo que ya se sabe del movimiento: lo de su plantilla, o lo que pide la pantalla de la que se viene. */
-type Known = Pick<Template, "type" | "cents" | "accountId"> & Partial<Template>;
+type Known = Pick<Template, "type"> & Partial<Template>;
 
 /** Con qué abre. Lo archivado queda vacío: hay que elegir otro. */
 export function initialValues(known: Known | undefined, lists: Lists): CaptureValues {

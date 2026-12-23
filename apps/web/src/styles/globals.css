@@ -11,20 +11,24 @@
 /* Cada color va una sola vez, con su valor claro y su valor oscuro: `color-scheme` decide cuál se usa. */
 :root {
   color-scheme: light dark;
-  --background: light-dark(#fcfcfc, #0b0d17);
+  --background: light-dark(#f0f1f6, #0b0d17);
   --card: light-dark(#ffffff, #161926);
   --heading: light-dark(#020520, #f5f7ff);
   --foreground: light-dark(#14141e, #e6e8f0);
   --secondary-foreground: light-dark(#374151, #b6bccb);
-  --muted-foreground: light-dark(#6b7280, #8e96a8);
-  --border: light-dark(#e2e8f0, #262b3b);
+  --muted-foreground: light-dark(#626977, #8e96a8);
+  --border: light-dark(#e8ebf0, #262b3b);
   --primary: light-dark(#145aff, #7da2ff);
-  --primary-soft: light-dark(#f0f4fe, #161e3a);
+  --primary-soft: light-dark(#e6eeff, #1b2750);
   --selection: light-dark(#d5dffb, #2a3a6b);
   --destructive: light-dark(#c8322b, #ff7b72);
+  --destructive-soft: light-dark(#fbe9e8, #3a1d22);
   --income: light-dark(#0b7a4b, #4cc38a);
-  --skeleton: light-dark(#e9eef5, #1e2333);
-  --segment: light-dark(#f1f5f9, #1e2333);
+  --income-soft: light-dark(#e1f4ea, #12322a);
+  /* El círculo de un icono neutro, dentro de una card. */
+  --icon: light-dark(#f0f1f6, #242a3d);
+  --skeleton: light-dark(#e2e5ed, #242a3d);
+  --segment: light-dark(#e5e8f0, #242a3d);
   --switch-off: light-dark(#8a94a6, #5a6377);
   --notice: light-dark(#020520, #f5f7ff);
   --notice-foreground: light-dark(#fcfcfc, #0b0d17);
@@ -32,7 +36,7 @@
   /* Barra de pestañas: 60 px que se tocan y el área segura del teléfono, con 24 px como mínimo. */
   --tab-bar-inset: max(24px, env(safe-area-inset-bottom));
   --tab-bar: calc(60px + var(--tab-bar-inset));
-  /* Lo que ocupa la píldora o el aviso que va encima de la barra, cuando hay. */
+  /* Lo que ocupa el aviso que va encima de la barra, cuando hay. */
   --bottom-bar: 0px;
 }
 
@@ -61,19 +65,23 @@
   --color-primary: var(--primary);
   --color-primary-soft: var(--primary-soft);
   --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
   --color-income: var(--income);
+  --color-income-soft: var(--income-soft);
+  --color-icon: var(--icon);
   --color-skeleton: var(--skeleton);
   --color-segment: var(--segment);
   --color-switch-off: var(--switch-off);
   --color-notice: var(--notice);
   --color-notice-foreground: var(--notice-foreground);
   --color-notice-action: var(--notice-action);
-  --animate-sheet: sheet 0.18s ease-out;
+  --radius-card: 22px;
+  --animate-sheet: sheet 0.22s ease-out;
   --animate-skeleton: skeleton 1.4s ease-in-out infinite alternate;
 
   @keyframes sheet {
     from {
-      transform: translateY(24px);
+      transform: translateY(48px);
       opacity: 0;
     }
   }

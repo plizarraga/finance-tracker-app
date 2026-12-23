@@ -174,7 +174,16 @@ const SCREENS: Screen[] = [
     ready: (page) => page.getByRole("listitem").first(),
     open: async (page) => {
       await page.getByRole("listitem").filter({ hasText: "Restaurantes" }).first().click();
-      await expect(page.getByRole("button", { name: "Borrar" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Borrar gasto" })).toBeVisible();
+    },
+  },
+  {
+    name: "Pregunta antes de borrar",
+    path: "/movimientos",
+    ready: (page) => page.getByRole("listitem").first(),
+    open: async (page) => {
+      await page.getByRole("listitem").filter({ hasText: "Restaurantes" }).first().click();
+      await openSheet("Borrar gasto")(page);
     },
   },
   {
@@ -209,6 +218,22 @@ const SCREENS: Screen[] = [
     name: "Cuentas",
     path: "/cuentas",
     ready: (page) => page.getByRole("listitem").first(),
+  },
+  {
+    name: "Hoja de una cuenta",
+    path: "/cuentas",
+    ready: button(/^Nómina/),
+    open: openSheet(/^Nómina/),
+  },
+  {
+    name: "Pregunta antes de archivar una cuenta",
+    path: "/cuentas",
+    ready: button(/^Nómina/),
+    open: async (page) => {
+      await openSheet(/^Nómina/)(page);
+      await openSheet(/^Archivar cuenta/)(page);
+      await expect(page.getByRole("button", { name: "Cancelar" })).toBeFocused();
+    },
   },
   { name: "Tarjeta", ...CARD, open: (page) => openCard(page) },
   { name: "Comparar el corte", ...CARD, open: (page) => openCard(page, COMPARE) },

@@ -69,11 +69,22 @@ test("vacía, enfoca el campo y lista las categorías con la más usada primero"
   );
 });
 
+test("abierta desde una cuenta busca lo suyo con su nombre; al escribir, busca en todo", async () => {
+  openApp(`/movimientos/buscar?cuenta=${testId(101)}`);
+  await screen.findByText("Mocasines");
+  await waitFor(async () => expect((await field()).value).toBe("Nómina"));
+  expect(requests.some((url) => url.includes(`accountId=${testId(101)}`))).toBe(true);
+  await userEvent.clear(await field());
+  await userEvent.type(await field(), "uber");
+  await waitFor(() => expect(requests.at(-1)).toContain("q=uber"));
+  expect(requests.at(-1)).not.toContain("accountId");
+});
+
 test("escribir busca una sola vez y reemplaza la entrada del historial", async () => {
   const router = openApp("/movimientos", "/movimientos/buscar");
   await userEvent.type(await field(), "uber");
   await screen.findByText("2 gastos en diciembre, $150.00 en promedio");
-  expect(screen.getByRole("listitem").textContent).toContain("22 dic, Nómina");
+  expect(screen.getByRole("listitem").textContent).toBe("MocasinesNóminaGasto, −$845.00Hoy");
   expect(router.state.location.search).toBe("?q=uber&mes=2026-12");
   expect(requests.filter((request) => request.includes("q=")).map(queryOf)).toEqual([
     "uber",

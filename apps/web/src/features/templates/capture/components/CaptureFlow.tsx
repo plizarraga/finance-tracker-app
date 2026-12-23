@@ -6,23 +6,28 @@ import { REGISTER_PATH } from "@/core/config/paths";
 import type { AccountName } from "@/features/accounts/api/account-names";
 import { deleteMovement } from "@/features/movements/api/movement-writes";
 import { namesOf } from "@/features/movements/utils/describe-movement";
+import { signedMoney } from "@/features/movements/utils/signed-money";
 import { useGoBack } from "@/shared/hooks/useGoBack";
 import { templatesQuery } from "../../api/templates.queries.ts";
-import { NEW_TEMPLATE_PATH, type NewTemplateState, type OtherState } from "../../template-paths.ts";
+import {
+  NEW_TEMPLATE_PATH,
+  type NewTemplateState,
+  type BlankCaptureState,
+} from "../../template-paths.ts";
 import { type CaptureValues, initialValues } from "../capture-values.ts";
 import { CaptureForm, type Saved } from "./CaptureForm.tsx";
 import { Confirmation } from "./Confirmation.tsx";
 
 type Props = {
   template?: Template;
-  start?: OtherState["start"] | undefined;
+  start?: BlankCaptureState["start"] | undefined;
   accounts: AccountName[];
   categories: Category[];
 };
 
 /**
- * Se captura, se confirma y, al deshacer, se vuelve a lo tecleado. Con `start` se regresa a donde se estaba y
- * la confirmación es el aviso de esa pantalla.
+ * Se captura, se confirma y, al deshacer, se vuelve a lo tecleado. Con `returnTo` se
+ * regresa a esa pantalla y la confirmación es su aviso.
  */
 export function CaptureFlow({ template, start, accounts, categories }: Props) {
   const queryClient = useQueryClient();
@@ -39,7 +44,7 @@ export function CaptureFlow({ template, start, accounts, categories }: Props) {
         initial={undone ?? initialValues(template ?? start, { accounts, categories })}
         accounts={accounts}
         categories={categories}
-        onSaved={start ? goBack : setSaved}
+        onSaved={start?.returnTo ? goBack : setSaved}
       />
     );
   }
@@ -78,7 +83,7 @@ export function CaptureFlow({ template, start, accounts, categories }: Props) {
 
   return (
     <Confirmation
-      cents={content.cents}
+      amount={signedMoney({ type: values.kind, cents: content.cents })}
       summary={
         values.kind === "transfer"
           ? `De ${account} a ${names.get(values.toAccountId) ?? ""}`

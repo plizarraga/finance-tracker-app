@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type Category, createCategorySchema, updateCategorySchema } from "contract";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
@@ -61,9 +61,9 @@ test("la lista separa gastos, ingresos y, al final, las archivadas", async () =>
   ).toEqual([[], ["ComidaEsencial"], ["Sueldo"], ["ViejaCategoría de gasto"]]);
 });
 
-test("crea una de ingreso desde su sección, sin preguntar si es esencial", async () => {
+test("crea una de ingreso desde Cuentas y categorías, sin preguntar si es esencial", async () => {
   openApp("/cuentas/ajustes/cuentas-y-categorias");
-  await userEvent.click(await screen.findByRole("link", { name: "Nueva categoría de ingreso" }));
+  await userEvent.click(await screen.findByRole("link", { name: "Categoría de ingreso" }));
   await userEvent.type(await screen.findByLabelText("Nombre"), "Clases");
   expect(screen.queryByRole("switch")).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
@@ -126,12 +126,28 @@ test("al archivar se quita el error de antes, aunque no pase por Guardar", async
   let answer: (body: unknown) => void = () => {};
   archived = () => new Promise((resolve) => (answer = resolve));
   await userEvent.click(screen.getByRole("button", { name: "Archivar categoría" }));
+  const sheet = within(await screen.findByRole("dialog"));
+  await userEvent.click(sheet.getByRole("button", { name: "Archivar categoría" }));
   await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   answer({});
   await inCatalog();
 });
 
-test("una archivada se restaura", async () => {
+test("archivar pregunta, y «Cancelar» no la archiva", async () => {
+  openApp(`/cuentas/ajustes/categorias/${FOOD.id}`);
+  await userEvent.click(await screen.findByRole("button", { name: "Archivar categoría" }));
+  const sheet = within(
+    await screen.findByRole("dialog", {
+      name: "¿Archivar «Comida»?",
+      description: "Ya no la puedes elegir al registrar. Sus movimientos se conservan.",
+    }),
+  );
+  await userEvent.click(sheet.getByRole("button", { name: "Cancelar" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(requests).not.toContain(`POST /categories/${FOOD.id}/archive`);
+});
+
+test("una archivada se restaura sin preguntar", async () => {
   openApp(`/cuentas/ajustes/categorias/${OLD.id}`);
   await userEvent.click(await screen.findByRole("button", { name: "Restaurar categoría" }));
   await inCatalog();

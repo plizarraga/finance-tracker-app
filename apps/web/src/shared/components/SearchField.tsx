@@ -10,7 +10,7 @@ export function SearchField({ label, value, onChange }: Props) {
   return (
     <div
       role="search"
-      className="flex h-13 shrink-0 items-center gap-2.5 rounded-full border bg-card pr-0.5 pl-[18px] text-muted-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary"
+      className="flex h-13 shrink-0 items-center gap-2.5 rounded-full bg-card pr-0.5 pl-[18px] text-muted-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary"
     >
       <Search aria-hidden className="size-5 shrink-0" strokeWidth={1.8} />
       <input

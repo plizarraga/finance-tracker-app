@@ -10,7 +10,7 @@ test("captura con el teclado de la pantalla y lo deshace", async ({ page }) => {
   for (const key of ["8", "4", "5", "Punto decimal", "5"]) await button(page, key).click();
   await expect(page.getByLabel("Monto")).toHaveText("$845.5");
   await button(page, "Guardar").click();
-  await expect(page.getByRole("heading", { name: "Guardado: $845.50" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Guardado: −$845.50" })).toBeVisible();
 
   await button(page, "Deshacer").click();
   await expect(page.getByLabel("Monto")).toHaveText("$845.5");
@@ -19,9 +19,9 @@ test("captura con el teclado de la pantalla y lo deshace", async ({ page }) => {
   await expect(page.getByRole("listitem").filter({ hasText: "$845.50" })).toHaveCount(0);
 });
 
-test("registra otro con el teclado físico, lo cambia y lo borra", async ({ page }) => {
+test("registra un gasto con el teclado físico, lo cambia y lo borra", async ({ page }) => {
   await page.goto("/registrar");
-  await page.getByRole("link", { name: "Otro" }).click();
+  await page.getByRole("link", { name: "Gasto" }).click();
   await expect(button(page, "Punto decimal")).toBeVisible();
   await page.keyboard.type("123.40");
   // Con la cuenta ya propuesta; antes, Enter preguntaría primero por ella.
@@ -60,7 +60,14 @@ test("registra otro con el teclado físico, lo cambia y lo borra", async ({ page
   await expect(row).toHaveCount(0);
 
   await changed.click();
-  await button(page, "Borrar").click();
+  await button(page, "Borrar gasto").click();
+  const question = page.getByRole("dialog", { name: "¿Borrar «Cena de prueba»?" });
+  await expect(question.getByRole("button", { name: "Cancelar" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(question).toHaveCount(0);
+  await expect(button(page, "Borrar gasto")).toBeFocused();
+  await button(page, "Borrar gasto").click();
+  await question.getByRole("button", { name: "Borrar gasto" }).dblclick();
   await expect(page.getByText(/^Se borró/)).toBeVisible();
   await expect(changed).toHaveCount(0);
   await button(page, "Deshacer").click();
@@ -76,12 +83,13 @@ test("deshacer un borrado lo regresa aunque su categoría se haya archivado", as
   await button(page, "Elige la categoría").click();
   await button(page, "Curso de verano").click();
   await button(page, "Guardar").click();
-  await expect(page.getByRole("heading", { name: "Guardado: $1,234" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Guardado: −$1,234" })).toBeVisible();
 
   await page.goto("/movimientos");
   const row = page.getByRole("listitem").filter({ hasText: "Curso de verano" });
   await row.click();
-  await button(page, "Borrar").click();
+  await button(page, "Borrar gasto").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Borrar gasto" }).click();
   await expect(page.getByText(/^Se borró/)).toBeVisible();
   await archiveCategory(page, category);
   await button(page, "Deshacer").click();
@@ -99,7 +107,8 @@ test("al volver de un movimiento la lista sigue donde estaba", async ({ page }) 
   await expect.poll(() => rows.count()).toBeGreaterThan(firstPage);
   const loaded = await rows.count();
   const row = rows.nth(firstPage + 2);
-  await row.scrollIntoViewIfNeeded();
+  // Al centro: bajo la barra, el clic desplazaría la lista después de medirla.
+  await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
   const before = await page.evaluate(() => scrollY);
   await row.click();
   await expect(page.getByRole("button", { name: "Volver" })).toBeVisible();

@@ -3,6 +3,7 @@ import { ChevronLeft } from "lucide-react";
 import { useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
+import { useAccountNames } from "@/features/accounts/api/account-names";
 import { categoriesQuery } from "@/features/categories/api/categories.queries";
 import { useGoBack } from "@/shared/hooks/useGoBack";
 import { useToday } from "@/shared/hooks/useToday";
@@ -22,7 +23,12 @@ export function MovementSearchPage() {
   const goBack = useGoBack(MOVEMENTS_PATH);
   const search = useMemo(() => readSearch(params, today), [params, today]);
   const categories = useQuery(categoriesQuery);
-  const category = categories.data?.find(({ id }) => id === search.categoryId)?.name;
+  const accounts = useAccountNames();
+  const isPicked = Boolean(search.categoryId ?? search.accountId);
+  /** El nombre de la categoría o la cuenta que se abrió. */
+  const picked = [...(categories.data ?? []), ...(accounts.data ?? [])].find(
+    ({ id }) => id === (search.categoryId ?? search.accountId),
+  )?.name;
   const isSearching = hasQuery(search);
 
   /** Ajustar la búsqueda reemplaza la entrada del historial; abrir una categoría o un mes la agrega. */
@@ -34,13 +40,13 @@ export function MovementSearchPage() {
       <title>{`${TITLE} · Finanzas`}</title>
       <h1 className="sr-only">{TITLE}</h1>
       <div className="flex items-center gap-1">
-        <Button variant="icon" className="-ml-4" aria-label="Volver" onClick={goBack}>
+        <Button variant="icon" className="-ml-3" aria-label="Volver" onClick={goBack}>
           <ChevronLeft aria-hidden strokeWidth={1.8} />
         </Button>
         <SearchField
-          value={search.categoryId ? (category ?? "") : search.text}
+          value={isPicked ? (picked ?? "") : search.text}
           focusOnOpen={!isSearching}
-          onSearch={(text) => change({ text, categoryId: undefined })}
+          onSearch={(text) => change({ text, categoryId: undefined, accountId: undefined })}
         />
       </div>
       {isSearching ? (
@@ -48,7 +54,7 @@ export function MovementSearchPage() {
           <PeriodSwitch search={search} onChange={(view) => change({ view })} />
           <SearchResults
             search={search}
-            label={search.categoryId ? category : search.text.trim()}
+            label={isPicked ? picked : search.text.trim()}
             today={today}
             onChange={change}
           />

@@ -24,7 +24,7 @@ export function CardTask({ children }: { children: (view: CardView) => ReactNode
   return (
     <>
       <title>Tarjeta · Finanzas</title>
-      <header className="-mx-3 flex min-h-12 items-center">
+      <header className="-mx-1 flex min-h-12 items-center">
         <BackButton isClose fallback={cardPath(id)} />
       </header>
       {content()}

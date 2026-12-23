@@ -9,7 +9,7 @@ vi.mock("virtual:pwa-register/react", () => ({
   useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),
 }));
 
-const LIGHT_BAR = "#fcfcfc";
+const LIGHT_BAR = "#f0f1f6";
 const DARK_BAR = "#0b0d17";
 
 /** Lo que el navegador lee para pintar: el tema de la página, `color-scheme` y el color de la barra. */

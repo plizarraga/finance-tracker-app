@@ -15,6 +15,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { reserveAttempt } from "@/core/http/create-once";
 import type { AccountName } from "@/features/accounts/api/account-names";
 import { CategoryField } from "@/features/movements/components/CategoryField";
+import { Card } from "@/shared/components/Card";
 import { DateRow } from "@/shared/components/DateRow";
 import { FieldRow } from "@/shared/components/FieldRow";
 import { FormActions } from "@/shared/components/FormActions";
@@ -113,132 +114,139 @@ export function TemplateForm({ template, draft, accounts, categories }: Props) {
   );
 
   return (
-    <form noValidate onSubmit={submit} className="mt-5 flex flex-1 flex-col">
-      {!template && (
-        <SelectRow
-          label="Tipo"
-          options={TYPE_OPTIONS}
-          // Cada tipo tiene sus categorías.
-          field={register("kind", { onChange: () => setValue("categoryId", "") })}
-        />
-      )}
-      <FieldRow
-        label="Nombre"
-        error={errors.name?.message}
-        field={register("name", {
-          validate: (name) => name.trim() !== "" || "Escribe un nombre.",
-        })}
-      >
-        {(input) => <input {...input} autoComplete="off" maxLength={MAX_NAME_LENGTH} />}
-      </FieldRow>
-      <FieldRow
-        label="Monto"
-        error={errors.amount?.message}
-        field={register("amount", { validate: (text) => !text.trim() || isAmount(text) })}
-      >
-        {(input) => (
-          <input
-            {...input}
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="Preguntar cada vez"
+    <form noValidate onSubmit={submit} className="mt-3 flex flex-1 flex-col">
+      <Card>
+        {!template && (
+          <SelectRow
+            label="Tipo"
+            options={TYPE_OPTIONS}
+            // Cada tipo tiene sus categorías.
+            field={register("kind", { onChange: () => setValue("categoryId", "") })}
           />
         )}
-      </FieldRow>
-      {!isTransfer && (
-        <Controller
-          control={control}
-          name="categoryId"
-          rules={{
-            validate: (id, values) =>
-              values.kind === "transfer" || id !== "" || "Elige una categoría.",
-          }}
-          render={({ field }) => (
-            <CategoryField
-              kind={kind}
-              categories={categories}
-              current={template?.categoryId}
-              error={errors.categoryId?.message}
-              field={field}
-            />
-          )}
-        />
-      )}
-      <SelectRow
-        label={isTransfer ? "Sale de" : "Cuenta"}
-        isEmpty={!accountId}
-        options={activeOptions(accounts, template?.accountId)}
-        error={errors.accountId?.message}
-        field={register("accountId", { validate: (id) => id !== "" || "Elige una cuenta." })}
-      />
-      {isTransfer && (
-        <SelectRow
-          label="A dónde va"
-          isEmpty={!toAccountId}
-          options={activeOptions(accounts, template?.toAccountId)}
-          error={errors.toAccountId?.message}
-          field={register("toAccountId", {
-            validate: (id, values) =>
-              values.kind !== "transfer" ||
-              (id === "" ? "Elige una cuenta." : id !== values.accountId || "Elige otra cuenta."),
-          })}
-        />
-      )}
-      <SelectRow
-        label="Se repite"
-        options={REPEAT_OPTIONS}
-        field={register("repeat", {
-          onChange: () => {
-            // La fecha se enseña al activarlo, con hoy.
-            if (form.getValues("repeat") === "0" || form.getValues("nextDate")) return;
-            noteDateBefore();
-            setValue("nextDate", today, { shouldDirty: true });
-          },
-        })}
-      />
-      {repeat === "other" && (
         <FieldRow
-          label="Cada cuántos meses"
-          error={errors.months?.message}
-          field={register("months", {
-            validate: (text, values) =>
-              values.repeat !== "other" ||
-              (/^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= MAX_REPEAT_MONTHS) ||
-              `Escribe un número de 1 a ${MAX_REPEAT_MONTHS}.`,
+          label="Nombre"
+          error={errors.name?.message}
+          field={register("name", {
+            validate: (name) => name.trim() !== "" || "Escribe un nombre.",
           })}
+        >
+          {(input) => <input {...input} autoComplete="off" maxLength={MAX_NAME_LENGTH} />}
+        </FieldRow>
+        <FieldRow
+          label="Monto"
+          error={errors.amount?.message}
+          field={register("amount", { validate: (text) => !text.trim() || isAmount(text) })}
         >
           {(input) => (
             <input
               {...input}
-              inputMode="numeric"
+              inputMode="decimal"
               autoComplete="off"
-              maxLength={3}
-              placeholder="3"
+              placeholder="Preguntar cada vez"
             />
           )}
         </FieldRow>
-      )}
-      {repeat !== "0" && (
-        <DateRow
-          label="Próxima fecha"
-          min={MIN_NEXT_DATE}
-          max={MAX_NEXT_DATE}
-          error={errors.nextDate?.message}
-          field={register("nextDate", {
-            onChange: noteDateBefore,
-            validate: (date, values) =>
-              values.repeat === "0" ||
-              (date >= MIN_NEXT_DATE && date <= MAX_NEXT_DATE) ||
-              "Elige una fecha.",
+        {!isTransfer && (
+          <Controller
+            control={control}
+            name="categoryId"
+            rules={{
+              validate: (id, values) =>
+                values.kind === "transfer" || id !== "" || "Elige una categoría.",
+            }}
+            render={({ field }) => (
+              <CategoryField
+                kind={kind}
+                categories={categories}
+                current={template?.categoryId}
+                error={errors.categoryId?.message}
+                field={field}
+              />
+            )}
+          />
+        )}
+        <SelectRow
+          label={isTransfer ? "Sale de" : "Cuenta"}
+          isEmpty={!accountId}
+          options={activeOptions(accounts, template?.accountId)}
+          error={errors.accountId?.message}
+          field={register("accountId", { validate: (id) => id !== "" || "Elige una cuenta." })}
+        />
+        {isTransfer && (
+          <SelectRow
+            label="A dónde va"
+            isEmpty={!toAccountId}
+            options={activeOptions(accounts, template?.toAccountId)}
+            error={errors.toAccountId?.message}
+            field={register("toAccountId", {
+              validate: (id, values) =>
+                values.kind !== "transfer" ||
+                (id === "" ? "Elige una cuenta." : id !== values.accountId || "Elige otra cuenta."),
+            })}
+          />
+        )}
+        <SelectRow
+          label="Se repite"
+          options={REPEAT_OPTIONS}
+          field={register("repeat", {
+            onChange: () => {
+              // La fecha se enseña al activarlo, con hoy.
+              if (form.getValues("repeat") === "0" || form.getValues("nextDate")) return;
+              noteDateBefore();
+              setValue("nextDate", today, { shouldDirty: true });
+            },
           })}
         />
-      )}
-      <FieldRow label="Nota" error={errors.note?.message} field={register("note")}>
-        {(input) => (
-          <input {...input} autoComplete="off" maxLength={MAX_NOTE_LENGTH} placeholder="Opcional" />
+        {repeat === "other" && (
+          <FieldRow
+            label="Cada cuántos meses"
+            error={errors.months?.message}
+            field={register("months", {
+              validate: (text, values) =>
+                values.repeat !== "other" ||
+                (/^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= MAX_REPEAT_MONTHS) ||
+                `Escribe un número de 1 a ${MAX_REPEAT_MONTHS}.`,
+            })}
+          >
+            {(input) => (
+              <input
+                {...input}
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={3}
+                placeholder="3"
+              />
+            )}
+          </FieldRow>
         )}
-      </FieldRow>
-      <p className="mt-4 text-[15px] text-muted-foreground">
+        {repeat !== "0" && (
+          <DateRow
+            label="Próxima fecha"
+            min={MIN_NEXT_DATE}
+            max={MAX_NEXT_DATE}
+            error={errors.nextDate?.message}
+            field={register("nextDate", {
+              onChange: noteDateBefore,
+              validate: (date, values) =>
+                values.repeat === "0" ||
+                (date >= MIN_NEXT_DATE && date <= MAX_NEXT_DATE) ||
+                "Elige una fecha.",
+            })}
+          />
+        )}
+        <FieldRow label="Nota" error={errors.note?.message} field={register("note")}>
+          {(input) => (
+            <input
+              {...input}
+              autoComplete="off"
+              maxLength={MAX_NOTE_LENGTH}
+              placeholder="Opcional"
+            />
+          )}
+        </FieldRow>
+      </Card>
+      <p className="mt-4 px-2 text-[15px] text-muted-foreground">
         {repeat === "0"
           ? "La encuentras en Registrar cuando la necesites."
           : "El día que toca aparece primero en Registrar. Tú la confirmas."}
@@ -246,11 +254,13 @@ export function TemplateForm({ template, draft, accounts, categories }: Props) {
       <FormActions
         error={errors.root?.server?.message}
         isPending={isPending}
-        secondary={
+        destructive={
           template && {
-            label: "Borrar plantilla",
+            title: `¿Borrar «${template.name}»?`,
+            consequence: "Ya no aparece en Registrar. Lo que guardaste con ella se conserva.",
+            action: "Borrar plantilla",
             // El resultado se cuenta en la lista, donde se puede deshacer.
-            onClick: () => {
+            onConfirm: () => {
               if (actions.remove(template)) goBack();
             },
           }

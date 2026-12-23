@@ -1,8 +1,9 @@
+import { BookmarkPlus } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
 import { REGISTER_PATH } from "@/core/config/paths";
+import { ActionCircle, ActionCircles } from "@/shared/components/ActionCircles";
 import { BackButton } from "@/shared/components/BackButton";
-import { EmptyState } from "@/shared/components/EmptyState";
+import { Card } from "@/shared/components/Card";
 import { Loading } from "@/shared/components/Loading";
 import { LoadError } from "@/shared/components/LoadError";
 import { Screen } from "@/shared/components/Screen";
@@ -10,9 +11,10 @@ import { SearchField } from "@/shared/components/SearchField";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
 import { useSheet } from "@/shared/hooks/useSheet";
 import { useToday } from "@/shared/hooks/useToday";
-import { matchesSearch } from "@/shared/utils/matches-search";
 import { useTemplateActions } from "../api/useTemplateActions.ts";
 import { useTemplates } from "../api/useTemplates.ts";
+import { FoundTemplates } from "../components/FoundTemplates.tsx";
+import { NoTemplates } from "../components/NoTemplates.tsx";
 import { TemplateRow } from "../components/TemplateRow.tsx";
 import { TemplateSheet } from "../components/TemplateSheet.tsx";
 import { NEW_TEMPLATE_PATH } from "../template-paths.ts";
@@ -20,19 +22,16 @@ import { repeatLabel } from "../utils/template-phrases.ts";
 
 export function TemplateListPage() {
   const [text, setText] = useState("");
-  const create = (
-    <Link
-      to={NEW_TEMPLATE_PATH}
-      className="flex h-12 items-center px-3 font-medium text-primary transition-opacity active:opacity-55"
-    >
-      Nueva
-    </Link>
-  );
   return (
-    <Screen title="Plantillas" back={<BackButton fallback={REGISTER_PATH} />} action={create}>
+    <Screen title="Plantillas" back={<BackButton fallback={REGISTER_PATH} />}>
       <div className="mt-4">
         <SearchField label="Buscar plantilla" value={text} onChange={setText} />
       </div>
+      {text.trim() === "" && (
+        <ActionCircles>
+          <ActionCircle to={NEW_TEMPLATE_PATH} icon={BookmarkPlus} label="Plantilla" isPrimary />
+        </ActionCircles>
+      )}
       <Templates text={text} />
     </Screen>
   );
@@ -48,37 +47,30 @@ function Templates({ text }: { text: string }) {
   if (!templates) {
     return (
       <Loading label="Cargando plantillas">
-        <SkeletonRows count={8} detail className="first:mt-2" />
+        <SkeletonRows count={8} detail icon className="mt-6" />
       </Loading>
     );
   }
-  if (templates.length === 0) {
-    return (
-      <EmptyState title="Aún no hay plantillas">
-        Crea una con «Nueva» y regístrala con un toque.
-      </EmptyState>
-    );
-  }
-  const found = templates.filter((template) => matchesSearch(template.name, text));
+  if (templates.length === 0) return <NoTemplates />;
   const chosen = templates.find(({ id }) => id === sheet);
   return (
     <>
-      {found.length === 0 && (
-        <p role="status" className="mt-6 text-secondary-foreground">
-          No tienes una plantilla con ese nombre. Créala con «Nueva».
-        </p>
-      )}
-      <ul className="mt-2">
-        {found.map((template) => (
-          <TemplateRow
-            key={template.id}
-            template={template}
-            details={[repeatLabel(template), placeOf(template)]}
-            onUse={() => actions.register(template)}
-            onOptions={() => open(template.id)}
-          />
-        ))}
-      </ul>
+      <FoundTemplates templates={templates} search={text}>
+        {(found) => (
+          <Card as="ul" className="mt-6">
+            {found.map((template) => (
+              <TemplateRow
+                key={template.id}
+                template={template}
+                details={[repeatLabel(template), placeOf(template)]}
+                today={today}
+                onUse={() => actions.register(template)}
+                onOptions={() => open(template.id)}
+              />
+            ))}
+          </Card>
+        )}
+      </FoundTemplates>
       {chosen && <TemplateSheet template={chosen} actions={actions} onClose={close} canPin />}
     </>
   );

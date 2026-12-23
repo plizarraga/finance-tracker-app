@@ -7,7 +7,7 @@ type Props = { error: unknown; isRetrying: boolean; onRetry: () => void };
 export function LoadError({ error, isRetrying, onRetry }: Props) {
   return (
     <div className="mt-8">
-      <p role="alert" className="mb-5 text-secondary-foreground">
+      <p role="alert" className="mb-5 px-2 text-secondary-foreground">
         {errorMessage(error)}
       </p>
       <Button variant="primary" disabled={isRetrying} onClick={onRetry}>

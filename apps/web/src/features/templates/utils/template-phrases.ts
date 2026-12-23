@@ -21,10 +21,3 @@ export function everyMonths(months: number): string {
 /** La fecha que toca registrar, si ya llegó. */
 export const dueDateOf = ({ nextDate }: Pick<Template, "nextDate">, today: string) =>
   nextDate !== null && nextDate <= today ? nextDate : undefined;
-
-/** «Toca hoy» o «Tocaba el 20 de diciembre». Nada si todavía no toca. */
-export function dueLabel(template: Pick<Template, "nextDate">, today: string): string | undefined {
-  const dueDate = dueDateOf(template, today);
-  if (!dueDate) return undefined;
-  return dueDate === today ? "Toca hoy" : `Tocaba el ${fullDate(dueDate, today)}`;
-}

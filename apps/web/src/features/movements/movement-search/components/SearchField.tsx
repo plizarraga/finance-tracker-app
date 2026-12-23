@@ -7,7 +7,7 @@ const WAIT_MS = 250;
 const LABEL = "Buscar por nombre, categoría o cuenta";
 
 type Props = {
-  /** Lo que dice la dirección: el texto buscado o el nombre de la categoría. */
+  /** Lo que dice la dirección: el texto buscado o el nombre de la categoría o la cuenta. */
   value: string;
   focusOnOpen: boolean;
   onSearch: (text: string) => void;
@@ -52,7 +52,7 @@ export function SearchField({ value, focusOnOpen, onSearch }: Props) {
   return (
     <div
       role="search"
-      className="flex h-13 min-w-0 flex-1 items-center rounded-full border bg-card pr-0.5 pl-[18px] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary"
+      className="flex h-13 min-w-0 flex-1 items-center rounded-full bg-card pr-0.5 pl-[18px] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary"
     >
       <input
         ref={input}

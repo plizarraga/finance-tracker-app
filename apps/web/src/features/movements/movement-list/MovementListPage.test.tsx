@@ -1,4 +1,4 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { MovementPage } from "contract";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
@@ -12,7 +12,12 @@ vi.mock("virtual:pwa-register/react", () => ({
   useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),
 }));
 
-const NEW = makeMovement({ id: testId(1), name: "Despensa", date: "2024-03-05" });
+const NEW = makeMovement({
+  id: testId(1),
+  name: "Despensa",
+  date: "2024-03-05",
+  categoryId: testId(201),
+});
 const OLD = makeMovement({ id: testId(2), name: "Zapatos", date: "2024-03-02" });
 
 let page: (cursor: string | undefined) => MovementPage | Response;
@@ -29,10 +34,22 @@ beforeEach(() => {
   });
 });
 
-test("agrupa por día, con el nombre de una cuenta archivada", async () => {
+test("cada fila dice qué fue, su categoría, su cuenta aunque esté archivada, el monto y la fecha", async () => {
   openApp("/movimientos");
-  const day = await screen.findByRole("region", { name: "Martes 5 de marzo de 2024" });
-  expect(within(day).getByRole("listitem").textContent).toBe("DespensaNóminaGasto, $845.00");
+  const row = await screen.findByRole("listitem");
+  expect(row.textContent).toBe("DespensaHogar\u00a0· NóminaGasto, −$845.005 mar 2024");
+});
+
+test.each([
+  ["Gasto", "Gasto"],
+  ["Ingreso", "Ingreso"],
+  ["Transferir", "Transferencia"],
+])("«%s» abre la captura de ese tipo y al regresar vuelve a Movimientos", async (circle, type) => {
+  const router = openApp("/movimientos");
+  await userEvent.click(await screen.findByRole("link", { name: circle }));
+  await screen.findByRole("heading", { level: 1, name: type });
+  await userEvent.click(screen.getByRole("button", { name: "Volver" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/movimientos"));
 });
 
 test("al acercarse al final carga la página siguiente, y al terminar no ofrece más", async () => {

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Account, Category } from "contract";
-import { type ReactNode, useId } from "react";
-import { Link } from "react-router";
+import { ArrowDownToLine, Plus, ShoppingBag } from "lucide-react";
+import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { KIND_LABELS as ACCOUNT_KIND_LABELS } from "@/features/accounts/account-kinds";
 import { accountPath, NEW_ACCOUNT_PATH } from "@/features/accounts/account-paths";
@@ -9,11 +9,14 @@ import { accountsQuery } from "@/features/accounts/api/accounts.queries";
 import { categoriesQuery } from "@/features/categories/api/categories.queries";
 import { KIND_LABELS as CATEGORY_KIND_LABELS } from "@/features/categories/category-kinds";
 import { categoryPath, newCategoryPath } from "@/features/categories/category-paths";
+import { ActionCircle, ActionCircles } from "@/shared/components/ActionCircles";
 import { BackButton } from "@/shared/components/BackButton";
+import { Card } from "@/shared/components/Card";
 import { Loading } from "@/shared/components/Loading";
 import { LoadError } from "@/shared/components/LoadError";
 import { NavRow } from "@/shared/components/NavRow";
 import { Screen } from "@/shared/components/Screen";
+import { Section } from "@/shared/components/Section";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
 import { combineQueries } from "@/shared/utils/combine-queries";
 import { SETTINGS_PATH } from "../settings-path.ts";
@@ -58,52 +61,40 @@ function Catalog() {
   ];
   return (
     <>
-      <Section title="Cuentas" add={{ to: NEW_ACCOUNT_PATH, label: "Nueva cuenta" }}>
+      <ActionCircles>
+        <ActionCircle to={NEW_ACCOUNT_PATH} icon={Plus} label="Nueva cuenta" isPrimary />
+        <ActionCircle
+          to={newCategoryPath("expense")}
+          icon={ShoppingBag}
+          label="Categoría de gasto"
+        />
+        <ActionCircle
+          to={newCategoryPath("income")}
+          icon={ArrowDownToLine}
+          label="Categoría de ingreso"
+        />
+      </ActionCircles>
+      <Group title="Cuentas">
         {accounts.data.filter((account) => !account.archived).map(accountRow)}
-      </Section>
-      <Section
-        title="Categorías de gasto"
-        add={{ to: newCategoryPath("expense"), label: "Nueva categoría de gasto" }}
-      >
-        {categoryRows("expense")}
-      </Section>
-      <Section
-        title="Categorías de ingreso"
-        add={{ to: newCategoryPath("income"), label: "Nueva categoría de ingreso" }}
-      >
-        {categoryRows("income")}
-      </Section>
-      {archived.length > 0 && <Section title="Archivadas">{archived}</Section>}
+      </Group>
+      <Group title="Categorías de gasto">{categoryRows("expense")}</Group>
+      <Group title="Categorías de ingreso">{categoryRows("income")}</Group>
+      {archived.length > 0 && <Group title="Archivadas">{archived}</Group>}
     </>
   );
 }
 
-type SectionProps = { title: string; add?: { to: string; label: string }; children: ReactNode[] };
-
-function Section({ title, add, children }: SectionProps) {
-  const id = useId();
+function Group({ title, children }: { title: string; children: ReactNode[] }) {
   return (
-    <section aria-labelledby={id} className="mt-5">
-      <div className="flex min-h-12 items-center justify-between">
-        <h2 id={id} className="text-sm font-medium text-muted-foreground">
-          {title}
-        </h2>
-        {add && (
-          <Link
-            to={add.to}
-            aria-label={add.label}
-            className="-mr-3 flex h-12 items-center px-3 font-medium text-primary transition-opacity active:opacity-55"
-          >
-            Nueva
-          </Link>
-        )}
-      </div>
+    <Section title={title}>
       {children.length > 0 ? (
-        <ul>{children}</ul>
+        <Card as="ul">{children}</Card>
       ) : (
-        <p className="border-b pb-4 text-secondary-foreground">Aún no hay ninguna.</p>
+        <Card>
+          <p className="py-4 text-secondary-foreground">Aún no hay ninguna.</p>
+        </Card>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -111,10 +102,8 @@ function CatalogSkeleton() {
   return (
     <Loading label="Cargando cuentas y categorías">
       {[4, 5].map((count) => (
-        <div key={count} className="mt-5">
-          <div className="flex h-12 items-center">
-            <Skeleton className="h-2.5 w-25" />
-          </div>
+        <div key={count} className="mt-6">
+          <Skeleton className="mx-2 mt-1 mb-3 h-4 w-32" />
           <SkeletonRows count={count} detail amount={false} />
         </div>
       ))}

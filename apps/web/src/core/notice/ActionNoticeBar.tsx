@@ -10,12 +10,12 @@ export function ActionNoticeBar() {
   return (
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tab-bar)+20px)] z-10 px-6"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tab-bar)+20px)] z-10 px-4"
     >
       {current && (
         <div
           data-bottom-bar
-          className="pointer-events-auto mx-auto flex min-h-14 max-w-[432px] items-center justify-between rounded-[28px] bg-notice pr-1.5 pl-5 text-notice-foreground"
+          className="pointer-events-auto mx-auto flex min-h-14 max-w-[448px] items-center justify-between rounded-[28px] bg-notice pr-1.5 pl-5 text-notice-foreground"
         >
           <span className="line-clamp-3 min-w-0 py-2 leading-[1.35] font-medium wrap-anywhere">
             {current.message}

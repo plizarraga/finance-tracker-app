@@ -1,47 +1,60 @@
-import type { Template } from "contract";
+import { MOVEMENT_TYPE_LABELS, type Template } from "contract";
 import { Ellipsis } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Amount } from "@/features/movements/components/Amount";
+import { MovementIcon } from "@/features/movements/components/MovementIcon";
 import { RowText } from "@/shared/components/RowText";
 import { cn } from "@/shared/utils/cn";
+import { briefDate } from "@/shared/utils/dates";
 
 type Props = {
   template: Template;
-  /** Los renglones de abajo: cuándo toca y su cuenta. */
+  /** El renglón de abajo: su cuenta y, en Plantillas, cada cuándo. */
   details: (string | undefined)[];
-  /** Toca hoy o está atrasada: va resaltada. */
-  isDue?: boolean;
+  today: string;
   onUse: () => void;
   onOptions?: () => void;
 };
 
 /** Una plantilla: tocarla la registra. */
-export function TemplateRow({ template, details, isDue = false, onUse, onOptions }: Props) {
-  const { name, type, cents } = template;
+export function TemplateRow({ template, details, today, onUse, onOptions }: Props) {
+  const { name, type, cents, nextDate } = template;
   return (
-    <li
-      className={cn(
-        "flex items-stretch",
-        isDue ? "-mx-3 mb-1 rounded-2xl bg-primary-soft pl-3" : "border-b",
-        isDue && !onOptions && "pr-3",
-      )}
-    >
+    <li className="flex items-center gap-1">
       <button
         type="button"
         onClick={onUse}
-        className={cn(
-          "flex min-w-0 flex-1 items-center justify-between gap-4 text-left transition-opacity active:opacity-55",
-          isDue ? "min-h-17" : "min-h-[61px]",
-        )}
+        className="flex min-h-18 min-w-0 flex-1 items-center gap-3.5 text-left transition-opacity max-[359px]:gap-2 active:opacity-55"
       >
+        {/* A 320 px, con monto y botón de opciones, el nombre necesita ese lugar y el signo ya dice el tipo. */}
+        <span className={cn(onOptions && cents !== null && "max-[359px]:hidden")}>
+          <MovementIcon type={type} />
+        </span>
         {/* El punto no puede quedar solo al empezar un renglón. */}
         <RowText title={name} detail={details.filter(Boolean).join("\u00a0· ")} />
-        {cents !== null && <Amount type={type} cents={cents} isPlanned />}
+        <span className="flex shrink-0 flex-col items-end">
+          {cents === null ? (
+            <span className="sr-only">{MOVEMENT_TYPE_LABELS[type]}</span>
+          ) : (
+            <Amount type={type} cents={cents} isPlanned />
+          )}
+          {nextDate && (
+            <span
+              className={cn(
+                "text-right text-sm text-muted-foreground",
+                // Con el icono a la vista, la fecha con año usa dos renglones.
+                cents === null && "max-[359px]:max-w-13",
+              )}
+            >
+              {briefDate(nextDate, today)}
+            </span>
+          )}
+        </span>
       </button>
       {onOptions && (
         <Button
           variant="icon"
-          className={cn("self-center", !isDue && "-mr-3")}
+          className="-mr-3"
           aria-label={`Opciones de ${name}`}
           onClick={onOptions}
         >

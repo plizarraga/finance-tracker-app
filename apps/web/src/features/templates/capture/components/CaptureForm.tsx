@@ -21,14 +21,14 @@ import { useToday } from "@/shared/hooks/useToday";
 import { briefDate } from "@/shared/utils/dates";
 import { keypadCents } from "@/shared/utils/keypad";
 import { type CaptureValues, captureContent, missingChoice } from "../capture-values.ts";
-import type { OtherState } from "../../template-paths.ts";
+import type { BlankCaptureState } from "../../template-paths.ts";
 import { NameSheet } from "./NameSheet.tsx";
 
 export type Saved = SavedMovement & { values: CaptureValues };
 
 type Props = {
   template?: Template | undefined;
-  start?: OtherState["start"] | undefined;
+  start?: BlankCaptureState["start"] | undefined;
   initial: CaptureValues;
   accounts: AccountName[];
   categories: Category[];
@@ -46,7 +46,7 @@ const ACCOUNT_QUESTIONS = {
   transfer: "¿De dónde sale?",
 };
 
-/** El teclado, las píldoras con lo demás y Guardar. Con plantilla es Capturar; sin ella, Otro. */
+/** El teclado, las píldoras con lo demás y Guardar. Con plantilla es Capturar; sin ella, un movimiento suelto. */
 export function CaptureForm(props: Props) {
   const { template, start, initial, accounts, categories, onSaved } = props;
   const today = useToday();
@@ -88,7 +88,7 @@ export function CaptureForm(props: Props) {
     onDone: () => {
       const saved = movement.latest();
       if (!saved) return;
-      if (start) movement.announce(saved);
+      if (start?.returnTo) movement.announce(saved);
       onSaved({ ...saved, values: { ...values, date: typed.date } });
     },
   });
@@ -132,7 +132,7 @@ export function CaptureForm(props: Props) {
   return (
     <>
       <title>{`${template ? values.name : MOVEMENT_TYPE_LABELS[kind]} · Finanzas`}</title>
-      <header className="-mx-3 flex min-h-12 items-center">
+      <header className="-mx-1 flex min-h-12 items-center">
         <BackButton fallback={start?.returnTo ?? REGISTER_PATH} />
         <h1 className="flex min-w-0 flex-1 justify-center font-semibold">
           <button

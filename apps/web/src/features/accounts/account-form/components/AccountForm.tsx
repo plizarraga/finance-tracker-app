@@ -3,6 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { CATALOG_PATH } from "@/features/settings/settings-path";
+import { Card } from "@/shared/components/Card";
 import { FieldRow } from "@/shared/components/FieldRow";
 import { FormActions } from "@/shared/components/FormActions";
 import { SelectRow } from "@/shared/components/SelectRow";
@@ -10,6 +11,7 @@ import { SwitchRow } from "@/shared/components/SwitchRow";
 import { useFormAction } from "@/shared/hooks/useFormAction";
 import { useGoBack } from "@/shared/hooks/useGoBack";
 import { useToday } from "@/shared/hooks/useToday";
+import { archiveQuestion } from "@/shared/utils/archive-question";
 import { cn } from "@/shared/utils/cn";
 import { KIND_LABELS } from "../../account-kinds.ts";
 import { useAccountActions } from "../../api/useAccountActions.ts";
@@ -82,99 +84,114 @@ export function AccountForm({ account }: { account?: Account }) {
   });
 
   return (
-    <form noValidate onSubmit={submit} className="mt-5 flex flex-1 flex-col">
-      <FieldRow
-        label="Nombre"
-        error={errors.name?.message}
-        field={register("name", {
-          validate: (name) => name.trim() !== "" || "Escribe un nombre.",
-        })}
-      >
-        {(input) => <input {...input} autoComplete="off" maxLength={60} />}
-      </FieldRow>
-      <FieldRow label="Tipo" field={register("kind")}>
-        {({ className, ...input }) => (
-          <span className="relative flex min-w-0 flex-1 items-center">
-            <select
+    <form noValidate onSubmit={submit} className="mt-3 flex flex-1 flex-col">
+      <Card>
+        <FieldRow
+          label="Nombre"
+          error={errors.name?.message}
+          field={register("name", {
+            validate: (name) => name.trim() !== "" || "Escribe un nombre.",
+          })}
+        >
+          {(input) => <input {...input} autoComplete="off" maxLength={60} />}
+        </FieldRow>
+        <FieldRow label="Tipo" field={register("kind")}>
+          {({ className, ...input }) => (
+            <span className="relative flex min-w-0 flex-1 items-center">
+              <select
+                {...input}
+                className={cn(className, "appearance-none pr-6 [text-align-last:right]")}
+              >
+                {Object.entries(KIND_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                aria-hidden
+                className="pointer-events-none absolute right-0 size-[18px] text-muted-foreground"
+                strokeWidth={1.8}
+              />
+            </span>
+          )}
+        </FieldRow>
+        <FieldRow
+          label={isCredit ? "Lo que debías" : "Saldo inicial"}
+          error={errors.opening?.message}
+          note={
+            isCredit && opening.trim().startsWith("-")
+              ? "Con signo menos queda como saldo a tu favor."
+              : undefined
+          }
+          field={register("opening", {
+            validate: (text, values) =>
+              openingCentsOf(values.kind, text) !== null || "Escribe una cantidad, como 1,250.50.",
+          })}
+        >
+          {(input) => (
+            <input {...input} inputMode="decimal" autoComplete="off" placeholder="0.00" />
+          )}
+        </FieldRow>
+        <FieldRow
+          label="En esta fecha"
+          error={errors.openingDate?.message}
+          note="Lo anterior a este día no cuenta en el saldo."
+          field={register("openingDate", {
+            validate: (date) => isDay(date) || "Elige una fecha.",
+          })}
+        >
+          {(input) => (
+            <input
               {...input}
-              className={cn(className, "appearance-none pr-6 [text-align-last:right]")}
-            >
-              {Object.entries(KIND_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              aria-hidden
-              className="pointer-events-none absolute right-0 size-[18px] text-muted-foreground"
-              strokeWidth={1.8}
-            />
-          </span>
-        )}
-      </FieldRow>
-      <FieldRow
-        label={isCredit ? "Lo que debías" : "Saldo inicial"}
-        error={errors.opening?.message}
-        note={
-          isCredit && opening.trim().startsWith("-")
-            ? "Con signo menos queda como saldo a tu favor."
-            : undefined
-        }
-        field={register("opening", {
-          validate: (text, values) =>
-            openingCentsOf(values.kind, text) !== null || "Escribe una cantidad, como 1,250.50.",
-        })}
-      >
-        {(input) => <input {...input} inputMode="decimal" autoComplete="off" placeholder="0.00" />}
-      </FieldRow>
-      <FieldRow
-        label="En esta fecha"
-        error={errors.openingDate?.message}
-        note="Lo anterior a este día no cuenta en el saldo."
-        field={register("openingDate", {
-          validate: (date) => isDay(date) || "Elige una fecha.",
-        })}
-      >
-        {(input) => (
-          <input
-            {...input}
-            type="date"
-            max="9999-12-31"
-            className={cn(input.className, "ml-auto w-auto flex-none appearance-none")}
-          />
-        )}
-      </FieldRow>
-      {isCredit ? (
-        <SelectRow
-          label="Día de corte"
-          note="El día en que cierra tu estado de cuenta."
-          options={STATEMENT_DAYS}
-          error={errors.statementDay?.message}
-          field={register("statementDay")}
-        />
-      ) : (
-        <Controller
-          control={control}
-          name="earnsYield"
-          render={({ field }) => (
-            <SwitchRow
-              label="Da rendimientos"
-              detail="Tu dinero gana intereses ahí"
-              checked={field.value}
-              onChange={field.onChange}
+              type="date"
+              max="9999-12-31"
+              className={cn(input.className, "ml-auto w-auto flex-none appearance-none")}
             />
           )}
-        />
-      )}
+        </FieldRow>
+        {isCredit ? (
+          <SelectRow
+            label="Día de corte"
+            note="El día en que cierra tu estado de cuenta."
+            options={STATEMENT_DAYS}
+            error={errors.statementDay?.message}
+            field={register("statementDay")}
+          />
+        ) : (
+          <Controller
+            control={control}
+            name="earnsYield"
+            render={({ field }) => (
+              <SwitchRow
+                label="Da rendimientos"
+                detail="Tu dinero gana intereses ahí"
+                checked={field.value}
+                onChange={field.onChange}
+              />
+            )}
+          />
+        )}
+      </Card>
       <FormActions
         error={errors.root?.server?.message}
         isPending={isPending}
         secondary={
-          account && {
-            label: account.archived ? "Restaurar cuenta" : "Archivar cuenta",
-            onClick: () => run(() => actions.setArchived(account.id, !account.archived)),
-          }
+          account?.archived
+            ? {
+                label: "Restaurar cuenta",
+                onClick: () => run(() => actions.setArchived(account.id, false)),
+              }
+            : undefined
+        }
+        destructive={
+          account && !account.archived
+            ? {
+                ...archiveQuestion(account.name),
+                action: "Archivar cuenta",
+                onConfirm: () => run(() => actions.setArchived(account.id, true)),
+              }
+            : undefined
         }
       />
     </form>
