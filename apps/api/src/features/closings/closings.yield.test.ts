@@ -68,6 +68,31 @@ test.each([
   expect(hints.at(-1)).toMatchObject({ kind: "yield", usualCents: 1_100, unusual });
 });
 
+test("lo normal sale de los últimos seis: uno más viejo ya no cuenta", async () => {
+  const { id, earn } = await createInvestment();
+  await earn("2026-01-05", 9_000);
+  await earn("2026-01-20", 1_000);
+  await earn("2026-02-05", 1_100);
+  await earn("2026-02-20", 1_200);
+  await earn("2026-03-05", 1_300);
+  await earn("2026-03-15", 1_400);
+  await earn("2026-03-25", 1_500);
+
+  const { hints } = await march.resultOfCheck(id, 20_000);
+
+  expect(hints.at(-1)).toMatchObject({ kind: "yield", usualCents: (1_200 + 1_300) / 2 });
+});
+
+test("en una cuenta que abrió después del mes que se cierra, propone el día de su apertura", async () => {
+  const openingDate = "2026-04-01";
+  const { id } = await createInvestment();
+  await my.accounts.edit(id, { openingDate });
+
+  const { hints } = await march.resultOfCheck(id, 500);
+
+  expect(hints).toMatchObject([{ kind: "yield", action: { date: openingDate } }]);
+});
+
 describe("cuál fue el rendimiento anterior", () => {
   /** Una cuenta que se llama como un rendimiento, con dos ingresos que no lo son. */
   const createLookalikes = async () => {

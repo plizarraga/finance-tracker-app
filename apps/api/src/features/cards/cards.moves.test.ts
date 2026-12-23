@@ -126,6 +126,15 @@ describe("editar una compra pasada de corte", () => {
     expect(res).toMatchObject({ status: 200, body: { statementDate } });
   });
 
+  test("cambiarla a ingreso le quita el corte al que se pasó", async () => {
+    const id = await card.buy(BOUGHT, 400);
+    await card.movePurchases([id]);
+
+    const res = await my.edit(id, my.income({ date: BOUGHT, cents: 400, accountId: my.card }));
+
+    expect(res).toMatchObject({ status: 200, body: { type: "income", statementDate: null } });
+  });
+
   test("al volver a la tarjeta desde otra cuenta, entra en el que le toca", async () => {
     const id = await card.buy(BOUGHT, 400);
     await card.movePurchases([id]);
