@@ -1,0 +1,34 @@
+import { REGISTER_PATH } from "@/core/config/paths";
+import { useAccountNames } from "@/features/accounts/api/account-names";
+import { useRankedCategories } from "@/features/movements/api/useRankedCategories";
+import { useQuery } from "@tanstack/react-query";
+import { categoriesQuery } from "@/features/categories/api/categories.queries";
+import { BackButton } from "@/shared/components/BackButton";
+import { FormSkeleton } from "@/shared/components/FormSkeleton";
+import { LoadError } from "@/shared/components/LoadError";
+import { Screen } from "@/shared/components/Screen";
+import { useToday } from "@/shared/hooks/useToday";
+import { combineQueries } from "@/shared/utils/combine-queries";
+import { CaptureFlow } from "./components/CaptureFlow.tsx";
+
+/** Registra algo que no tiene plantilla. */
+export function OtherPage() {
+  const accounts = useAccountNames();
+  const categories = useQuery(categoriesQuery);
+  // El orden de las categorías se pide desde aquí, para que su hoja abra lista.
+  useRankedCategories(useToday());
+  const { error, ...retry } = combineQueries([accounts, categories]);
+
+  if (accounts.data && categories.data) {
+    return <CaptureFlow accounts={accounts.data} categories={categories.data} />;
+  }
+  return (
+    <Screen title="Otro" back={<BackButton fallback={REGISTER_PATH} />}>
+      {error ? (
+        <LoadError error={error} {...retry} />
+      ) : (
+        <FormSkeleton label="Cargando cuentas y categorías" rows={3} />
+      )}
+    </Screen>
+  );
+}

@@ -8,7 +8,9 @@ import { categoryPath, NEW_CATEGORY_PATH } from "@/features/categories/category-
 import { MOVEMENTS_PATH, SEARCH_PATH } from "@/features/movements/movement-paths";
 import { CATALOG_PATH, SETTINGS_PATH, THEME_PATH } from "@/features/settings/settings-path";
 import {
+  CAPTURE_ROUTE,
   NEW_TEMPLATE_PATH,
+  OTHER_PATH,
   TEMPLATE_ROUTE,
   TEMPLATES_PATH,
 } from "@/features/templates/template-paths";
@@ -104,6 +106,19 @@ export const routes: RouteObject[] = [
               {
                 Component: FormLayout,
                 children: [
+                  {
+                    path: CAPTURE_ROUTE,
+                    lazy: async () => ({
+                      Component: (await import("@/features/templates/capture/CapturePage"))
+                        .CapturePage,
+                    }),
+                  },
+                  {
+                    path: OTHER_PATH,
+                    lazy: async () => ({
+                      Component: (await import("@/features/templates/capture/OtherPage")).OtherPage,
+                    }),
+                  },
                   ...[NEW_TEMPLATE_PATH, TEMPLATE_ROUTE].map((path) => ({
                     path,
                     lazy: async () => ({

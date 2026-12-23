@@ -1,0 +1,82 @@
+import { useQueryClient } from "@tanstack/react-query";
+import type { Category, Template } from "contract";
+import { useState } from "react";
+import { useNavigate } from "react-router";
+import { REGISTER_PATH } from "@/core/config/paths";
+import type { AccountName } from "@/features/accounts/api/account-names";
+import { deleteMovement } from "@/features/movements/api/movement-writes";
+import { useGoBack } from "@/shared/hooks/useGoBack";
+import { templatesQuery } from "../../api/templates.queries.ts";
+import { NEW_TEMPLATE_PATH, type NewTemplateState } from "../../template-paths.ts";
+import { type CaptureValues, initialValues } from "../capture-values.ts";
+import { CaptureForm, type Saved } from "./CaptureForm.tsx";
+import { Confirmation } from "./Confirmation.tsx";
+
+type Props = { template?: Template; accounts: AccountName[]; categories: Category[] };
+
+/** Se captura, se confirma y, al deshacer, se vuelve a lo tecleado. */
+export function CaptureFlow({ template, accounts, categories }: Props) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const goBack = useGoBack(REGISTER_PATH);
+  const [saved, setSaved] = useState<Saved>();
+  const [undone, setUndone] = useState<CaptureValues>();
+
+  if (!saved) {
+    return (
+      <CaptureForm
+        template={template}
+        initial={undone ?? initialValues(template, { accounts, categories })}
+        accounts={accounts}
+        categories={categories}
+        onSaved={setSaved}
+      />
+    );
+  }
+
+  const { id, content, values } = saved;
+  const nameOf = (id: string) => [...accounts, ...categories].find((one) => one.id === id)?.name;
+  const title = content.name || nameOf(values.categoryId) || "";
+  const account = nameOf(values.accountId) ?? "";
+
+  async function undo() {
+    await deleteMovement(queryClient, id);
+    // La plantilla regresó a la fecha que tocaba: lo que se guarde ahora vuelve a cumplirla.
+    if (template) await queryClient.invalidateQueries({ queryKey: templatesQuery.queryKey });
+    setUndone(values);
+    setSaved(undefined);
+  }
+
+  function saveTemplate() {
+    const { kind: type, categoryId, accountId, toAccountId } = values;
+    const isTransfer = type === "transfer";
+    const draft: NewTemplateState["draft"] = {
+      type,
+      name: title,
+      cents: content.cents,
+      accountId,
+      toAccountId: isTransfer ? toAccountId : null,
+      categoryId: isTransfer ? null : categoryId,
+      note: "",
+    };
+    // El movimiento ya quedó: volver desde la plantilla lleva a Registrar, no a esta confirmación.
+    void navigate(NEW_TEMPLATE_PATH, {
+      replace: true,
+      state: { draft } satisfies NewTemplateState,
+    });
+  }
+
+  return (
+    <Confirmation
+      cents={content.cents}
+      summary={
+        values.kind === "transfer"
+          ? `De ${account} a ${nameOf(values.toAccountId) ?? ""}`
+          : `${title}, ${account}`
+      }
+      onDone={goBack}
+      onUndo={undo}
+      onSaveTemplate={template ? undefined : saveTemplate}
+    />
+  );
+}
