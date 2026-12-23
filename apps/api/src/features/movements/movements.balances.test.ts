@@ -1,113 +1,109 @@
-import { MOVEMENT_TYPE_LABELS } from "contract";
-import { expect, test } from "vite-plus/test";
+import { beforeEach, describe, expect, test } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
-import { createLedger, type Ledger } from "./test/ledger.ts";
+import { createLedger, type Ledger, OPENING, type Openings } from "./test/ledger.ts";
+import { randomVersions, startRandomWalk, type Version } from "./test/random-movements.ts";
 
-/** Generador con semilla: los datos son variados, pero una falla se puede repetir. */
-function randomFrom(seed: number) {
-  let state = seed;
-  const next = (max: number) => {
-    state = (Math.imul(state, 1_103_515_245) + 12_345) & 0x7fffffff;
-    return Math.floor((state / 0x80000000) * max);
-  };
-  return { next, pick: <T>(items: T[]) => items[next(items.length)] as T };
-}
-type Random = ReturnType<typeof randomFrom>;
+const OPENINGS: Openings = { Débito: 100_000, Efectivo: 20_000, Tarjeta: -30_000 };
+const OPENINGS_SUM = OPENINGS.Débito + OPENINGS.Efectivo + OPENINGS.Tarjeta;
 
-/** Un movimiento cualquiera, sin ids: se arma igual para dos personas con las mismas cuentas. */
-function randomPlan({ next, pick }: Random) {
-  const type = pick(["expense", "income", "transfer", "adjustment"] as const);
-  const from = next(3);
-  return {
-    type,
-    from,
-    to: (from + 1 + next(2)) % 3,
-    cents: (1 + next(500_000)) * (type === "adjustment" ? pick([1, -1]) : 1),
-    date: `2026-0${1 + next(9)}-${10 + next(19)}`,
-  };
-}
-type Plan = ReturnType<typeof randomPlan>;
+let my: Ledger;
+beforeEach(async () => {
+  my = await createLedger(await signedInClient("ana"), OPENINGS);
+});
 
-function toBody(my: Ledger, { type, from, to, cents, date }: Plan) {
-  const accounts = [my.bank, my.cash, my.card];
-  return my[type]({
-    cents,
-    date,
-    accountId: accounts[from],
-    ...(type === "transfer" && { toAccountId: accounts[to] }),
+test("cada tipo mueve el saldo de su cuenta", async () => {
+  await my.create(my.expense({ accountId: my.bank, cents: 1_000 }));
+  await my.create(my.income({ accountId: my.bank, cents: 5_000 }));
+  await my.create(my.transfer({ accountId: my.bank, toAccountId: my.cash, cents: 2_000 }));
+  await my.create(my.adjustment({ accountId: my.bank, cents: -300 }));
+
+  const balances = await my.balances();
+
+  expect(balances).toEqual({
+    Débito: OPENINGS.Débito - 1_000 + 5_000 - 2_000 - 300,
+    Efectivo: OPENINGS.Efectivo + 2_000,
+    Tarjeta: OPENINGS.Tarjeta,
   });
-}
+});
 
-const sum = (balances: Record<string, number>) =>
-  Object.values(balances).reduce((total, cents) => total + cents, 0);
-/** Lo que un movimiento le hace a la suma de todas las cuentas. */
-const effect = ({ type, cents }: Plan) =>
-  ({ expense: -cents, income: cents, transfer: 0, adjustment: cents })[type];
+test("en la tarjeta, comprar aumenta lo que se debe", async () => {
+  await my.create(my.expense({ accountId: my.card, cents: 5_000 }));
+
+  const balances = await my.balances();
+
+  expect(balances).toEqual({ ...OPENINGS, Tarjeta: OPENINGS.Tarjeta - 5_000 });
+});
+
+test("en la tarjeta, pagar baja lo que se debe", async () => {
+  await my.create(my.transfer({ accountId: my.bank, toAccountId: my.card, cents: 30_000 }));
+
+  const balances = await my.balances();
+
+  expect(balances).toEqual({ ...OPENINGS, Débito: OPENINGS.Débito - 30_000, Tarjeta: 0 });
+});
+
+test("lo del mismo día de la apertura sí cuenta", async () => {
+  const { status } = await my.create(my.expense({ date: OPENING, cents: 1_000 }));
+
+  const balances = await my.balances();
+
+  expect(status).toBe(201);
+  expect(balances).toEqual({ ...OPENINGS, Débito: OPENINGS.Débito - 1_000 });
+});
 
 test.each([1, 2, 3])(
   "la suma de saldos solo cambia por gastos, ingresos y ajustes (semilla %i)",
   async (seed) => {
-    const random = randomFrom(seed);
-    const my = await createLedger(await signedInClient("ana"));
-    const live: { id: string; plan: Plan }[] = [];
-    let expected = 90_000;
-    expect(sum(await my.balances())).toBe(expected);
+    const walk = startRandomWalk(my, seed);
+    const opening = await walk.balancesSum();
+    let expected = OPENINGS_SUM;
 
     for (let step = 0; step < 30; step++) {
-      const plan = randomPlan(random);
-      const action = live.length < 3 ? 0 : random.next(4);
-      if (action <= 1) {
-        const { status, body } = await my.create(toBody(my, plan));
-        expect(status).toBe(201);
-        live.push({ id: body.id, plan });
-        expected += effect(plan);
-      } else {
-        const target = random.pick(live);
-        expected -= effect(target.plan);
-        if (action === 2) {
-          expect((await my.edit(target.id, toBody(my, plan))).status).toBe(200);
-          target.plan = plan;
-          expected += effect(plan);
-        } else {
-          expect((await my.remove(target.id)).status).toBe(204);
-          live.splice(live.indexOf(target), 1);
-        }
-      }
-      expect(sum(await my.balances())).toBe(expected);
+      const { status, success, effect } = await walk.step();
+      expected += effect;
+      expect(status).toBe(success);
+      expect(await walk.balancesSum()).toBe(expected);
     }
+
+    expect(opening).toBe(OPENINGS_SUM);
   },
 );
 
-test("editar equivale a borrar y volver a crear", async () => {
-  const random = randomFrom(4);
-  const edits = await createLedger(await signedInClient("ana"));
-  const recreates = await createLedger(await signedInClient("beto"));
-  const id = crypto.randomUUID();
-  /** El nombre distingue cada versión; el tipo y la cuenta son las etiquetas que arma la base. */
-  const version = (step: number) => {
-    const plan = randomPlan(random);
-    const account = ["Débito", "Efectivo", "Tarjeta"][plan.from];
-    const name = `versión${step}`;
-    return { plan, name, q: `${name} ${MOVEMENT_TYPE_LABELS[plan.type]} ${account}` };
-  };
-  const bodyOf = (my: Ledger, { plan, name }: ReturnType<typeof version>) => ({
-    ...toBody(my, plan),
-    name,
+describe("la misma historia en dos libros", () => {
+  const ID = "11111111-1111-4111-8111-111111111111";
+  let other: Ledger;
+  beforeEach(async () => {
+    other = await createLedger(await signedInClient("beto"), OPENINGS);
   });
 
-  let old = version(0);
-  await edits.create({ ...bodyOf(edits, old), id });
-  await recreates.create({ ...bodyOf(recreates, old), id });
-  for (let step = 1; step <= 25; step++) {
-    const next = version(step);
-    expect((await edits.edit(id, bodyOf(edits, next))).status).toBe(200);
-    expect((await recreates.remove(id)).status).toBe(204);
-    expect((await recreates.create({ ...bodyOf(recreates, next), id })).status).toBe(201);
-    expect(await edits.balances()).toEqual(await recreates.balances());
-    for (const my of [edits, recreates]) {
-      expect((await my.page({ q: next.q })).movements.map((m) => m.id)).toEqual([id]);
-      expect((await my.page({ q: old.name })).movements).toEqual([]);
+  /** En un libro la edita; en el otro la borra y la vuelve a crear. */
+  const applyToBoth = async ({ bodyFor }: Version) => {
+    const edited = await my.edit(ID, bodyFor(my));
+    const removed = await other.remove(ID);
+    const created = await other.create({ ...bodyFor(other), id: ID });
+    return [edited.status, removed.status, created.status];
+  };
+  /** Los saldos, y qué encuentran la búsqueda de esa versión y la de la anterior. */
+  const stateOf = async (ledger: Ledger, { q, oldName }: Version) => {
+    const { movements } = await ledger.page({ q });
+    return {
+      balances: await ledger.balances(),
+      found: movements.map((m) => m.id),
+      old: await ledger.names({ q: oldName }),
+    };
+  };
+
+  test("editar equivale a borrar y volver a crear", async () => {
+    const [first, ...versions] = randomVersions(4, 26) as [Version, ...Version[]];
+    await my.create({ ...first.bodyFor(my), id: ID });
+    await other.create({ ...first.bodyFor(other), id: ID });
+
+    for (const version of versions) {
+      const statuses = await applyToBoth(version);
+      const edited = await stateOf(my, version);
+      expect(statuses).toEqual([200, 204, 201]);
+      expect(edited).toMatchObject({ found: [ID], old: [] });
+      expect(await stateOf(other, version)).toEqual(edited);
     }
-    old = next;
-  }
+  });
 });

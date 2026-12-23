@@ -1,144 +1,201 @@
 import { type Account, accountSchema } from "contract";
-import type { AccountBody } from "contract/test";
+import { type AccountBody, buildNewAccount } from "contract/test";
 import { beforeEach, describe, expect, test } from "vite-plus/test";
-import { signedInClient, type TestClient } from "../../test/client.ts";
+import { signedInClient } from "../../test/client.ts";
+import { failsWith } from "../../test/fails-with.ts";
 import { createAccounts } from "./test/accounts.ts";
 
-const CASH = {
-  name: "Efectivo",
-  kind: "cash",
-  openingCents: 50_000,
-  openingDate: "2026-01-01",
-} satisfies AccountBody;
+const ID = "11111111-1111-4111-8111-111111111111";
 
-let ana: TestClient;
+type Accounts = ReturnType<typeof createAccounts>;
+let accounts: Accounts;
 beforeEach(async () => {
-  ana = await signedInClient("ana");
+  accounts = createAccounts(await signedInClient("ana"));
 });
 
-const create = (change: Partial<AccountBody> = {}, client = ana) =>
-  createAccounts(client).create({ ...CASH, ...change });
-const list = (client = ana) => createAccounts(client).list();
+test("al crear una cuenta la devuelve completa, con su saldo de apertura, y la lista", async () => {
+  const account = buildNewAccount({ name: "Efectivo", openingCents: 50_000 });
 
-describe("cuentas", () => {
-  test("crea una cuenta y la lista con su saldo de apertura", async () => {
-    const res = await create();
-    expect(res.status).toBe(201);
-    expect(accountSchema.parse(res.body)).toEqual({
-      ...CASH,
-      id: res.body.id,
-      earnsYield: false,
-      sortOrder: 0,
-      archived: false,
-      balanceCents: 50_000,
-      statementDay: null,
-      lastReconciledDate: null,
-      paymentDueDate: null,
-    });
-    expect(await list()).toEqual([res.body]);
+  const { status, body } = await accounts.create(account);
+
+  expect(status).toBe(201);
+  expect(accountSchema.parse(body)).toEqual({
+    ...account,
+    id: body.id,
+    earnsYield: false,
+    sortOrder: 0,
+    archived: false,
+    balanceCents: 50_000,
+    statementDay: null,
+    lastReconciledDate: null,
+    paymentDueDate: null,
   });
+  expect(await accounts.list()).toEqual([body]);
+});
 
-  test("las lista en el orden elegido y luego por nombre", async () => {
-    await create({ name: "Zeta", sortOrder: 1 });
-    await create({ name: "Beta", sortOrder: 2 });
-    await create({ name: "Alfa", sortOrder: 2 });
-    expect((await list()).map((a) => a.name)).toEqual(["Zeta", "Alfa", "Beta"]);
-  });
+test("las cuentas se listan en el orden elegido y luego por nombre", async () => {
+  await accounts.create(buildNewAccount({ name: "Zeta", sortOrder: 1 }));
+  await accounts.create(buildNewAccount({ name: "Beta", sortOrder: 2 }));
+  await accounts.create(buildNewAccount({ name: "Alfa", sortOrder: 2 }));
 
-  test("repetir el alta con el mismo id no la duplica; con otro contenido responde 409", async () => {
-    const id = crypto.randomUUID();
-    const first = await create({ id });
-    const again = await create({ id });
+  const list = await accounts.list();
+
+  expect(list.map(({ name }) => name)).toEqual(["Zeta", "Alfa", "Beta"]);
+});
+
+describe("repetir el alta con el mismo id", () => {
+  test("no la duplica", async () => {
+    const account = buildNewAccount({ id: ID });
+    const first = await accounts.create(account);
+
+    const again = await accounts.create(account);
+
     expect(again).toEqual({ status: 200, body: first.body });
-    const other = await create({ id, openingCents: 1 });
-    expect(other).toMatchObject({ status: 409, body: { error: { code: "id_already_used" } } });
-    expect(await list()).toEqual([first.body]);
+    expect(await accounts.list()).toEqual([first.body]);
   });
 
-  test("no repite nombre, ni al crear ni al renombrar", async () => {
-    await create();
-    const debit = await create({ name: "Débito" });
-    const taken = { status: 409, body: { error: { code: "account_name_taken" } } };
-    expect(await create()).toMatchObject(taken);
-    expect(
-      await ana.call("PATCH", `/accounts/${debit.body.id}`, { name: "Efectivo" }),
-    ).toMatchObject(taken);
-    expect((await list()).map((a) => a.name)).toEqual(["Débito", "Efectivo"]);
+  test("con otro contenido responde 409 y no la cambia", async () => {
+    const account = buildNewAccount({ id: ID });
+    const first = await accounts.create(account);
+
+    const res = await accounts.create({ ...account, openingCents: 1 });
+
+    expect(res).toMatchObject(failsWith(409, "id_already_used"));
+    expect(await accounts.list()).toEqual([first.body]);
+  });
+});
+
+describe("una cuenta no repite nombre", () => {
+  const TAKEN = failsWith(409, "account_name_taken");
+  beforeEach(async () => {
+    await accounts.create(buildNewAccount({ name: "Efectivo" }));
   });
 
-  test("edita solo lo que se manda", async () => {
-    const { body } = await create({ earnsYield: true });
-    const path = `/accounts/${body.id}`;
-    const edited = await ana.call("PATCH", path, { name: "Cartera", openingCents: -100 });
-    expect(edited).toEqual({
-      status: 200,
-      body: { ...body, name: "Cartera", openingCents: -100, balanceCents: -100 },
-    });
-    expect((await ana.call<Account>("PATCH", path, { earnsYield: false })).body.earnsYield).toBe(
-      false,
-    );
+  test("al crear", async () => {
+    const res = await accounts.create(buildNewAccount({ name: "Efectivo" }));
+
+    expect(res).toMatchObject(TAKEN);
+    expect(await accounts.list()).toHaveLength(1);
   });
 
-  test("archiva y restaura, y repetirlo no es error", async () => {
-    const { body } = await create();
-    for (const [action, archived] of [
-      ["archive", true],
-      ["archive", true],
-      ["restore", false],
-      ["restore", false],
-    ] as const) {
-      const res = await ana.call("POST", `/accounts/${body.id}/${action}`);
-      expect(res).toEqual({ status: 200, body: { ...body, archived } });
-    }
+  test("al renombrar", async () => {
+    const { body } = await accounts.create(buildNewAccount({ name: "Débito" }));
+
+    const res = await accounts.edit(body.id, { name: "Efectivo" });
+
+    expect(res).toMatchObject(TAKEN);
+    expect(await accounts.list()).toMatchObject([{ name: "Débito" }, { name: "Efectivo" }]);
+  });
+});
+
+describe("editar una cuenta cambia solo lo que se manda", () => {
+  test("el nombre y la apertura, que mueve el saldo", async () => {
+    const { body } = await accounts.create(buildNewAccount({ earnsYield: true }));
+    const change = { name: "Cartera", openingCents: -100 };
+
+    const edited = await accounts.edit(body.id, change);
+
+    expect(edited).toEqual({ status: 200, body: { ...body, ...change, balanceCents: -100 } });
   });
 
-  test.each([
-    { name: " " },
-    { kind: "otra" } as unknown as Partial<AccountBody>,
-    { openingCents: 1.5 },
-    { openingDate: "2026-02-30" },
-    { extra: 1 } as unknown as Partial<AccountBody>,
-  ])("rechaza %o", async (change) => {
-    expect((await create(change)).status).toBe(400);
+  test("que ya no da rendimientos", async () => {
+    const { body } = await accounts.create(buildNewAccount({ earnsYield: true }));
+
+    const edited = await accounts.edit(body.id, { earnsYield: false });
+
+    expect(edited).toEqual({ status: 200, body: { ...body, earnsYield: false } });
+  });
+});
+
+test("archivar una cuenta dos veces no es error", async () => {
+  const { body } = await accounts.create(buildNewAccount());
+
+  const first = await accounts.archive(body.id);
+  const second = await accounts.archive(body.id);
+
+  expect(first).toEqual({ status: 200, body: { ...body, archived: true } });
+  expect(second).toEqual(first);
+});
+
+test("restaurar una cuenta dos veces no es error", async () => {
+  const { body } = await accounts.create(buildNewAccount());
+  const archived = await accounts.archive(body.id);
+
+  const first = await accounts.restore(body.id);
+  const second = await accounts.restore(body.id);
+
+  expect(archived.body.archived).toBe(true);
+  expect(first).toEqual({ status: 200, body: { ...body, archived: false } });
+  expect(second).toEqual(first);
+});
+
+test.each<[string, Partial<AccountBody>]>([
+  ["sin nombre", { name: " " }],
+  ["de un tipo que no existe", { kind: "otra" } as unknown as Partial<AccountBody>],
+  ["con centavos con decimales", { openingCents: 1.5 }],
+  ["con una fecha que no existe", { openingDate: "2026-02-30" }],
+  ["con un campo de más", { extra: 1 } as unknown as Partial<AccountBody>],
+])("no crea una cuenta %s", async (_, change) => {
+  const res = await accounts.create(buildNewAccount(change));
+
+  expect(res).toMatchObject(failsWith(400, "invalid_request"));
+});
+
+type Change = (their: Accounts, id: string) => ReturnType<Accounts["edit"]>;
+const CHANGES: [string, Change, Partial<Account>][] = [
+  ["editar", (their, id) => their.edit(id, { name: "Otra" }), { name: "Otra" }],
+  ["archivar", (their, id) => their.archive(id), { archived: true }],
+  ["restaurar", (their, id) => their.restore(id), { archived: false }],
+];
+
+describe("la cuenta de otra persona", () => {
+  let beto: Accounts;
+  beforeEach(async () => {
+    beto = createAccounts(await signedInClient("beto"));
   });
 
-  test("otra persona no la ve ni la cambia, y puede usar el mismo nombre y el mismo id", async () => {
-    const { body } = await create();
-    const beto = await signedInClient("beto");
-    expect(await list(beto)).toEqual([]);
-    for (const [method, action] of [
-      ["PATCH", ""],
-      ["POST", "/archive"],
-      ["POST", "/restore"],
-    ] as const) {
-      const res = await beto.call(method, `/accounts/${body.id}${action}`, { name: "Robada" });
-      expect(res).toMatchObject({ status: 404, body: { error: { code: "account_not_found" } } });
-    }
-    const own = await create({ id: body.id, openingCents: 7 }, beto);
-    expect(own.status).toBe(201);
-    expect(await list()).toEqual([body]);
+  test("no se ve", async () => {
+    const { status } = await accounts.create(buildNewAccount());
+
+    const list = await beto.list();
+
+    expect(status).toBe(201);
+    expect(list).toEqual([]);
   });
 
-  test("la URL acepta el id en mayúsculas", async () => {
+  test.each(CHANGES)("no se puede %s", async (_, change) => {
+    const { body } = await accounts.create(buildNewAccount());
+
+    const res = await change(beto, body.id);
+
+    expect(res).toMatchObject(failsWith(404, "account_not_found"));
+    expect(await accounts.list()).toEqual([body]);
+  });
+
+  test("no estorba para usar el mismo nombre y el mismo id", async () => {
+    const account = buildNewAccount({ id: ID });
+    const { body } = await accounts.create(account);
+
+    const { status } = await beto.create({ ...account, openingCents: 7 });
+
+    expect(status).toBe(201);
+    expect(await accounts.list()).toEqual([body]);
+  });
+});
+
+describe("id en la URL", () => {
+  test.each(CHANGES)("acepta mayúsculas al %s", async (_, change, expected) => {
     const id = "ABCDEF11-1111-4111-8111-111111111111";
-    const { body } = await create({ id });
-    const path = `/accounts/${id}`;
-    expect(await ana.call("PATCH", path, { name: "Otra" })).toEqual({
-      status: 200,
-      body: { ...body, name: "Otra" },
-    });
-    expect((await ana.call("POST", `${path}/archive`)).status).toBe(200);
-    expect((await ana.call("POST", `${path}/restore`)).status).toBe(200);
+    const { body } = await accounts.create(buildNewAccount({ id }));
+
+    const res = await change(accounts, id);
+
+    expect(res).toEqual({ status: 200, body: { ...body, ...expected } });
   });
 
-  test("un id que no es UUID responde 404", async () => {
-    for (const [method, action] of [
-      ["PATCH", ""],
-      ["POST", "/archive"],
-      ["POST", "/restore"],
-    ] as const) {
-      const res = await ana.call(method, `/accounts/no-es-uuid${action}`, { name: "Otra" });
-      expect(res).toMatchObject({ status: 404, body: { error: { code: "not_found" } } });
-    }
+  test.each(CHANGES)("si no es UUID responde 404 al %s", async (_, change) => {
+    const res = await change(accounts, "no-es-uuid");
+
+    expect(res).toMatchObject(failsWith(404, "not_found"));
   });
 });
