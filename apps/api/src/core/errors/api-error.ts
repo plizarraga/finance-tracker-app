@@ -12,19 +12,18 @@ const DEFAULTS: Record<number, [code: string, message: string]> = {
   429: ["too_many_attempts", "Demasiados intentos. Espera un minuto y vuelve a probar."],
 };
 
-/** Códigos que dicen algo más preciso que su estado. */
-const MESSAGES: Record<string, string> = {
-  invalid_credentials: "El correo o la contraseña no son correctos.",
-  invalid_password: "La contraseña actual no es correcta.",
-};
-
 const FALLBACK = ["internal_error", "Algo falló de nuestro lado. Vuelve a intentar."] as const;
 
-/** Todos los errores de la API salen de aquí, con la misma forma. */
-export function errorBody(status: number, code?: string): ApiErrorBody {
-  const [defaultCode, message] = DEFAULTS[status] ?? FALLBACK;
-  if (!code) return { error: { code: defaultCode, message } };
-  return { error: { code, message: MESSAGES[code] ?? message } };
+/**
+ * Todos los errores de la API salen de aquí, con la misma forma. Cada dominio define en su carpeta los
+ * que dicen algo más preciso que su estado y los pasa en `error`; lo que falte sale del estado.
+ */
+export function errorBody(
+  status: number,
+  error: Partial<ApiErrorBody["error"]> = {},
+): ApiErrorBody {
+  const [code, message] = DEFAULTS[status] ?? FALLBACK;
+  return { error: { code: error.code ?? code, message: error.message ?? message } };
 }
 
 export function handleNotFound(c: Context): Response {

@@ -1,6 +1,7 @@
 import { errorBody } from "../../core/errors/api-error.ts";
 import type { Env } from "../../core/config/env.ts";
 import { resetAttempts } from "./attempt-limit.ts";
+import { authError } from "./auth-errors.ts";
 import { AUTH_PATH, createAuth } from "./auth.ts";
 
 type Credentials = { email: string; password: string };
@@ -48,7 +49,7 @@ function toError(res: Response, code?: string): Response {
   const headers = cookiesOf(res);
   const retryAfter = res.headers.get("x-retry-after") ?? res.headers.get("retry-after");
   if (retryAfter) headers.set("retry-after", retryAfter);
-  return Response.json(errorBody(res.status, code), { status: res.status, headers });
+  return Response.json(errorBody(res.status, authError(code)), { status: res.status, headers });
 }
 
 function cookiesOf(res: Response): Headers {
