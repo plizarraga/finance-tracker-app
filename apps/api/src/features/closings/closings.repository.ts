@@ -29,9 +29,10 @@ const EXPECTED = expectedSql("COALESCE(ca.pending_ids, '[]')");
 const ACCOUNTS_OF_MONTH = `accounts a LEFT JOIN closing_accounts ca
   ON ca.user_id = ?1 AND ca.account_id = a.id AND ca.month = ?2`;
 
-type ClosingAccountRow = Omit<ClosingAccount, "pendingIds" | "differenceCents"> & {
-  pendingIds: string;
-};
+type ClosingAccountRow = Omit<
+  ClosingAccount,
+  "pendingIds" | "answerReconciled" | "differenceCents"
+> & { pendingIds: string; answerReconciled: number };
 type ClosingRow = Omit<Closing, "accounts">;
 
 /** Un mes sin empezar se lee como abierto y sin respuestas. */
@@ -46,7 +47,8 @@ export async function findClosing(db: D1Database, userId: string, month: string)
       .prepare(
         `SELECT a.id AS accountId, ca.answered_cents AS answeredCents,
            ca.answered_date AS answeredDate, COALESCE(ca.pending_ids, '[]') AS pendingIds,
-           ca.reconciled_date AS reconciledDate, 
+           ca.reconciled_date AS reconciledDate,
+           COALESCE(ca.reconciled_at = ca.updated_at, 0) AS answerReconciled,
            CASE WHEN c.closed_at IS NULL THEN ${BANK} ELSE ca.closed_cents END AS bankCents,
            CASE WHEN c.closed_at IS NULL THEN ${EXPECTED} ELSE ca.closed_cents END AS expectedCents
          FROM ${ACCOUNTS_OF_MONTH}
@@ -64,6 +66,7 @@ export async function findClosing(db: D1Database, userId: string, month: string)
     accounts: ((accounts?.results ?? []) as ClosingAccountRow[]).map((row) => ({
       ...row,
       pendingIds: JSON.parse(row.pendingIds) as string[],
+      answerReconciled: row.answerReconciled === 1,
       differenceCents: row.bankCents === null ? null : row.bankCents - row.expectedCents,
     })),
   };
@@ -80,7 +83,10 @@ export async function findClosings(db: D1Database, userId: string): Promise<Clos
   return results;
 }
 
-/** Guarda la respuesta y, si cuadra, la fecha. No escribe si no se puede comprobar esa cuenta. */
+/**
+ * Guarda la respuesta y, si cuadra, la fecha. No escribe si no se puede comprobar esa cuenta. La última respuesta
+ * cuadró si `updated_at` es igual a `reconciled_at`; la que no cuadra queda siempre después, aunque el reloj no avance.
+ */
 export async function saveAccountCheck(
   db: D1Database,
   userId: string,
@@ -123,7 +129,9 @@ export async function saveAccountCheck(
            pending_ids = excluded.pending_ids,
            reconciled_date = COALESCE(excluded.reconciled_date, closing_accounts.reconciled_date),
            reconciled_at = COALESCE(excluded.reconciled_at, closing_accounts.reconciled_at),
-           updated_at = excluded.updated_at
+           updated_at = CASE WHEN excluded.reconciled_at IS NULL
+             THEN MAX(excluded.updated_at, COALESCE(closing_accounts.reconciled_at + 1, 0))
+             ELSE excluded.updated_at END
          RETURNING account_id`,
       )
       .bind(...values),

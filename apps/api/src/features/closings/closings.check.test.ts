@@ -31,6 +31,7 @@ test("compara con el saldo de hoy, no con el del último día del mes", async ()
       answeredDate: TODAY,
       pendingIds: [],
       reconciledDate: TODAY,
+      answerReconciled: true,
       bankCents: 99_000,
       expectedCents: OPENINGS.Débito - 1_000,
       differenceCents: 0,
@@ -51,6 +52,43 @@ test("la cuenta que cuadra guarda ese día como el último en que cuadró", asyn
       [my.card, null],
     ]),
   );
+});
+
+describe("si la respuesta guardada cuadraba al darla", () => {
+  const readBank = async () => (await march.get()).accounts.find((a) => a.accountId === my.bank);
+
+  test("sigue siendo cierto cuando un movimiento posterior la descuadra", async () => {
+    await march.resultOfCheck(my.bank, OPENINGS.Débito);
+    await my.create(my.expense({ accountId: my.bank, cents: 5_700 }));
+
+    const account = await readBank();
+
+    expect(account).toMatchObject({ answerReconciled: true, differenceCents: 5_700 });
+  });
+
+  test("deja de serlo al responder otro monto el mismo día, aunque conserva cuándo cuadró", async () => {
+    await march.resultOfCheck(my.bank, OPENINGS.Débito);
+    await march.resultOfCheck(my.bank, OPENINGS.Débito - 1);
+
+    const account = await readBank();
+
+    expect(account).toMatchObject({
+      answerReconciled: false,
+      reconciledDate: TODAY,
+      differenceCents: -1,
+    });
+  });
+
+  test("no lo es si solo cuadró por una corrección, hasta repetir la respuesta", async () => {
+    await march.resultOfCheck(my.bank, OPENINGS.Débito - 1_000);
+    await my.create(my.expense({ accountId: my.bank, cents: 1_000 }));
+    const corrected = await readBank();
+
+    const { account } = await march.resultOfCheck(my.bank, OPENINGS.Débito - 1_000);
+
+    expect(corrected).toMatchObject({ answerReconciled: false, differenceCents: 0 });
+    expect(account).toMatchObject({ answerReconciled: true, reconciledDate: TODAY });
+  });
 });
 
 test.each([

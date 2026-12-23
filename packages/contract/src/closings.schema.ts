@@ -26,6 +26,8 @@ export const closingAccountSchema = z.strictObject({
   pendingIds: z.array(idSchema),
   /** El último día en que cuadró en este cierre. No dice si cuadra ahora: eso es `differenceCents`. */
   reconciledDate: localDateSchema.nullable(),
+  /** La respuesta guardada cuadraba al darla: si ahora hay diferencia, algo cambió después. */
+  answerReconciled: z.boolean(),
   /** El saldo del banco según la respuesta. `null` sin respuesta, o en crédito sin límite. */
   bankCents: z.int().nullable(),
   /** El saldo de la app sin los movimientos pendientes. */
