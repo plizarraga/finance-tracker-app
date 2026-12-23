@@ -1,2 +1,6 @@
 # Copia este archivo a `.dev.vars` y genera el valor con: openssl rand -base64 32
 BETTER_AUTH_SECRET=
+# Opcionales: sin ellas la app funciona sin avisos. Las tres salen de: node apps/api/scripts/vapid-keys.ts https://localhost
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
+VAPID_SUBJECT=

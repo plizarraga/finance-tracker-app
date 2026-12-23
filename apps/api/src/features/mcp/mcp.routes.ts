@@ -1,9 +1,11 @@
 import { type AuthInfo, createMcpHandler } from "@modelcontextprotocol/server";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
+import { readVapid } from "../../core/web-push/vapid.ts";
 import {
   type AssistantEnv,
   requireAssistant,
 } from "../assistants/middleware/require-assistant.middleware.ts";
+import { notifyAssistantChange } from "../notifications/assistant-notices.service.ts";
 import { buildServer, type Caller } from "./server.ts";
 
 /*
@@ -22,8 +24,20 @@ const toAuthInfo = (caller: Caller): AuthInfo => ({
   extra: caller,
 });
 
-export const mcpRoutes = new Hono<AssistantEnv>().use(requireAssistant).all("/", (c) =>
-  handler.fetch(c.req.raw, {
-    authInfo: toAuthInfo({ db: c.env.DB, assistant: c.var.assistant }),
-  }),
-);
+/** El aviso sale después de responder: el asistente no espera al servicio push. */
+function callerOf(c: Context<AssistantEnv>): Caller {
+  const { DB: db } = c.env;
+  const { assistant } = c.var;
+  const vapid = readVapid(c.env);
+  return {
+    db,
+    assistant,
+    notify: (action) => {
+      if (vapid) c.executionCtx.waitUntil(notifyAssistantChange(db, vapid, assistant, action));
+    },
+  };
+}
+
+export const mcpRoutes = new Hono<AssistantEnv>()
+  .use(requireAssistant)
+  .all("/", (c) => handler.fetch(c.req.raw, { authInfo: toAuthInfo(callerOf(c)) }));

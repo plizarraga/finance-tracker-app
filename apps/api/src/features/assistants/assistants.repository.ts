@@ -2,7 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import type { Assistant, AssistantChange, NewAssistant } from "contract";
 
 /** Quién hace la petición en `/mcp`, sin importar cómo se autenticó. */
-export type AssistantIdentity = Pick<Assistant, "id" | "canRecord" | "timeZone"> & {
+export type AssistantIdentity = Pick<Assistant, "id" | "name" | "canRecord" | "timeZone"> & {
   userId: string;
 };
 
@@ -102,14 +102,14 @@ export async function identifyAssistant(
 ): Promise<AssistantIdentity | undefined> {
   const row = await db
     .prepare(
-      `SELECT id, user_id AS userId, can_record AS canRecord, time_zone AS timeZone,
+      `SELECT id, name, user_id AS userId, can_record AS canRecord, time_zone AS timeZone,
          last_used_at AS lastUsedAt
        FROM assistants WHERE token_hash = ?1 AND revoked_at IS NULL`,
     )
     .bind(tokenHash)
     .first<AssistantRow & { userId: string }>();
   if (!row) return undefined;
-  const { id, userId, canRecord, timeZone, lastUsedAt } = row;
+  const { id, name, userId, canRecord, timeZone, lastUsedAt } = row;
   const now = Date.now();
   if (lastUsedAt === null || lastUsedAt <= now - USE_INTERVAL_MS) {
     await db
@@ -117,7 +117,7 @@ export async function identifyAssistant(
       .bind(userId, id, now)
       .run();
   }
-  return { id, userId, canRecord: canRecord === 1, timeZone };
+  return { id, name, userId, canRecord: canRecord === 1, timeZone };
 }
 
 function result(
