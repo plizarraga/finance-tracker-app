@@ -103,6 +103,8 @@ const answerCash = async (page: Page) => {
   await page.keyboard.type("1");
   await page.getByRole("button", { name: "Comprobar" }).click();
   await expect(page.getByRole("button", { name: "Ver los que no marqué" })).toBeVisible();
+  // Mientras se vuelve a comprobar están deshabilitados, y así no se pueden tocar.
+  await expect(page.getByRole("button", { name: /registrar un ajuste/ })).toBeEnabled();
 };
 
 /** Una pista que no depende de los movimientos que dejaron otras pruebas. */

@@ -19,6 +19,8 @@ const TABLES_AND_ALIASES = [
   "c",
   "ca",
   "pc",
+  "assistant_changes",
+  "h",
 ];
 
 const OPENINGS: Openings = { Débito: 100_000, Efectivo: 20_000, Tarjeta: -30_000 };

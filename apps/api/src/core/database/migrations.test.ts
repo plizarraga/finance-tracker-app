@@ -33,8 +33,12 @@ const prepareBefore = async (name: string) => {
 };
 
 test.each([
-  ["templates", { template_id: null, template_due_date: null, statement_date: null }],
-  ["cards_and_closings", { statement_date: null }],
+  [
+    "templates",
+    { template_id: null, template_due_date: null, statement_date: null, assistant_id: null },
+  ],
+  ["cards_and_closings", { statement_date: null, assistant_id: null }],
+  ["assistants", { assistant_id: null }],
 ])(
   "la migración %s se aplica sobre una base con datos y no los cambia",
   async (name, newColumns) => {

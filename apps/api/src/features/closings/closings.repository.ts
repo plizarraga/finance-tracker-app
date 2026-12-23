@@ -1,5 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { type AccountCheck, type Closing, type ClosingAccount, type Movement } from "contract";
+import { undoneAfter } from "../assistants/assistant-changes.ts";
 import { ACCOUNT_BALANCE, MOVEMENT_EFFECT } from "../accounts/accounts.repository.ts";
 import { creditLimitSql } from "../cards/cards.repository.ts";
 import { IS_EDITABLE, MOVEMENT_COLUMNS } from "../movements/movements.repository.ts";
@@ -212,7 +213,7 @@ export async function reopenMonth(db: D1Database, userId: string, month: string)
   return Boolean(reopened?.results.length);
 }
 
-/** `isRecent`: desde la última vez que cuadró la cuenta, por su fecha o porque se registró o cambió después. */
+/** `isRecent`: desde la última vez que cuadró la cuenta, por su fecha o porque se registró, cambió o se deshizo después. */
 export type HintMovement = Movement & { isRecent: number; isEditable: number };
 export type IncomeMovement = Movement & { categoryName: string | null; categoryArchived: number };
 
@@ -230,8 +231,9 @@ export async function findHintMovements(
   const lastReconciled = (column: string) => `(SELECT ca.${column} FROM closing_accounts ca
     WHERE ca.user_id = ?1 AND ca.account_id = ?2 AND ca.reconciled_at IS NOT NULL
     ORDER BY ca.reconciled_at DESC LIMIT 1)`;
+  const reconciledAt = lastReconciled("reconciled_at");
   const isRecent = `(m.date >= COALESCE(${lastReconciled("reconciled_date")}, ?4)
-    OR COALESCE(m.updated_at > ${lastReconciled("reconciled_at")}, 0))`;
+    OR COALESCE(m.updated_at > ${reconciledAt}, 0) OR ${undoneAfter("m.id", reconciledAt)})`;
   const [own, elsewhere, incomes] = await db.batch<HintMovement | IncomeMovement>([
     db
       .prepare(
