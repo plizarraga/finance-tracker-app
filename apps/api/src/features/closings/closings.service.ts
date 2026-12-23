@@ -84,13 +84,14 @@ export async function compareAccount(
     findAccount(db, userId, accountId),
     findCurrentLimit(db, userId, accountId, today),
   ]);
-  if (!account) throw accountNotFound();
-  if (account.archived) throw archivedNotInClosing(account);
-  if (account.kind === "credit" && limitCents === null) throw creditLimitMissing(account);
   const current = closing.accounts.find((a) => a.accountId === accountId);
-  if (!current) throw changedMeanwhile();
+  // En crédito se contesta el disponible: sin límite no se sabe cuánto se debe.
+  const limit = account?.kind === "credit" ? limitCents : 0;
+  if (!account || !current || limit === null) {
+    throw await checkRejection(db, userId, month, accountId, { today, pendingIds: [] });
+  }
   const { expectedCents, pendingIds } = current;
-  const bankCents = account.kind === "credit" ? answeredCents - (limitCents ?? 0) : answeredCents;
+  const bankCents = answeredCents - limit;
   const differenceCents = bankCents - expectedCents;
   const hints = await hintsFor(db, userId, account, { month, today, differenceCents, pendingIds });
   return { account, bankCents, expectedCents, differenceCents, pendingIds, hints };
@@ -109,7 +110,7 @@ async function checkRejection(
   userId: string,
   month: string,
   accountId: string,
-  { today, pendingIds }: AccountCheck,
+  { today, pendingIds }: Pick<AccountCheck, "today" | "pendingIds">,
 ): Promise<Error> {
   const account = await findAccount(db, userId, accountId);
   if (!account) return accountNotFound();
