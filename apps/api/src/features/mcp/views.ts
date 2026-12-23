@@ -6,12 +6,10 @@ import {
   type Movement,
   MOVEMENT_TYPE_LABELS,
   type Template,
+  toPesos,
 } from "contract";
 import { findAccounts } from "../accounts/accounts.repository.ts";
 import { findCategories } from "../categories/categories.repository.ts";
-
-/** «1234.50»: igual que como se recibe, sin comas. */
-export const toPesos = (cents: number): string => formatCents(cents).replaceAll(",", "");
 
 /** «$1,234.50», para las frases. */
 export const inWords = (cents: number): string => formatCents(cents).replace(/^(-?)/, "$1$");

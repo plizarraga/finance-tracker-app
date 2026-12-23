@@ -1,5 +1,5 @@
-import type { ClosingHint } from "contract";
-import { type Catalog, inWords, toPesos, viewMovement } from "./views.ts";
+import { type ClosingHint, toPesos } from "contract";
+import { type Catalog, inWords, viewMovement } from "./views.ts";
 
 /** Lo que podría explicar la diferencia. Ninguna se aplica: la persona decide. */
 const EXPLANATIONS: Record<ClosingHint["kind"], string> = {

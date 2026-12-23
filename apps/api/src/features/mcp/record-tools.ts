@@ -1,4 +1,10 @@
-import type { Account, Movement, MovementInput, NewMovement } from "contract";
+import {
+  type Account,
+  type Movement,
+  type MovementInput,
+  type NewMovement,
+  toPesos,
+} from "contract";
 import { z } from "zod";
 import { findAccounts } from "../accounts/accounts.repository.ts";
 import type { AssistantRequest } from "../assistants/assistant-changes.ts";
@@ -17,7 +23,7 @@ import {
   transferHasNoCategory,
 } from "./mcp-errors.ts";
 import { defineTool, type ToolContext } from "./tool.ts";
-import { inWords, readCatalog, titleOf, toPesos, viewMovement } from "./views.ts";
+import { inWords, readCatalog, titleOf, viewMovement } from "./views.ts";
 
 /** Las cuentas del movimiento, con el saldo que quedó. */
 async function accountsAfter(

@@ -12,6 +12,9 @@ export function parseCents(text: string): number | null {
   return sign && cents ? -cents : cents;
 }
 
+/** «1234.50»: para una máquina, sin separar los miles. */
+export const toPesos = (cents: number): string => formatCents(cents).replaceAll(",", "");
+
 /** «1,234.50», sin símbolo de moneda. */
 export function formatCents(cents: number): string {
   const digits = String(Math.abs(cents)).padStart(3, "0");
