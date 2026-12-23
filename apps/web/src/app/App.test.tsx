@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter } from "react-router";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
@@ -23,11 +23,13 @@ const SIGNED_IN: Record<string, unknown> = {
 /** Una API de mentira con una sesión que se abre y se cierra. */
 let signedIn: boolean;
 let online: boolean;
-let signInResponse: () => Response;
+let signInResponse: () => Response | Promise<Response>;
+let signInRequests: number;
 
 beforeEach(() => {
   signedIn = false;
   online = true;
+  signInRequests = 0;
   signInResponse = () => {
     signedIn = true;
     return new Response(null, { status: 204 });
@@ -35,7 +37,10 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     if (!online) throw new TypeError("Failed to fetch");
     const { pathname } = new URL(input instanceof Request ? input.url : input);
-    if (pathname === "/api/v1/auth/sign-in/email") return signInResponse();
+    if (pathname === "/api/v1/auth/sign-in/email") {
+      signInRequests++;
+      return signInResponse();
+    }
     if (pathname === "/api/v1/auth/sign-out") {
       signedIn = false;
       return new Response(null, { status: 204 });
@@ -69,6 +74,49 @@ describe("inicio de sesión", () => {
     await signIn();
     expect((await screen.findByRole("alert")).textContent).toBe("Los datos no son correctos.");
     expect((screen.getByLabelText("Correo") as HTMLInputElement).value).toBe(USER.email);
+  });
+
+  test("con campos vacíos lo dice junto a cada uno, sin preguntarle a la API", async () => {
+    openApp("/login");
+    const email = await screen.findByLabelText("Correo");
+    const password = screen.getByLabelText("Contraseña");
+    const help = (field: HTMLElement) =>
+      document.getElementById(field.getAttribute("aria-describedby") ?? "")?.textContent;
+    await userEvent.click(screen.getByRole("button", { name: "Entrar" }));
+    await waitFor(() => expect(help(email)).toBe("Escribe tu correo."));
+    expect(help(password)).toBe("Escribe tu contraseña.");
+    expect(document.activeElement).toBe(email);
+    expect(signInRequests).toBe(0);
+    await userEvent.type(email, USER.email);
+    await waitFor(() => expect(email.getAttribute("aria-invalid")).toBeNull());
+    expect(password.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  test("un correo sin forma de correo no llega a la API", async () => {
+    openApp("/login");
+    await userEvent.type(await screen.findByLabelText("Correo"), "ana");
+    await userEvent.type(screen.getByLabelText("Contraseña"), "una-clave-de-prueba");
+    await userEvent.click(screen.getByRole("button", { name: "Entrar" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Revisa tu correo.");
+    expect(signInRequests).toBe(0);
+  });
+
+  test("dos toques en Entrar mandan una sola petición", async () => {
+    let answer: (response: Response) => void = () => {};
+    signInResponse = () => new Promise((resolve) => (answer = resolve));
+    openApp("/login");
+    await userEvent.type(await screen.findByLabelText("Correo"), USER.email);
+    await userEvent.type(screen.getByLabelText("Contraseña"), "una-clave-de-prueba");
+    const button = screen.getByRole("button", { name: "Entrar" });
+    act(() => {
+      button.click();
+      button.click();
+    });
+    await screen.findByRole("button", { name: "Entrando…" });
+    signedIn = true;
+    answer(new Response(null, { status: 204 }));
+    await heading("¿Qué registras?");
+    expect(signInRequests).toBe(1);
   });
 
   test("sin conexión lo dice, en vez de culpar a los datos", async () => {

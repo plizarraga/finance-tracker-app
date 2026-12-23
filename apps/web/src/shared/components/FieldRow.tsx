@@ -1,8 +1,9 @@
 import { type ReactNode, useId } from "react";
+import type { UseFormRegisterReturn } from "react-hook-form";
 import { cn } from "@/shared/utils/cn";
 import { Label } from "@/components/ui/label";
 
-type FieldProps = {
+type InputProps = UseFormRegisterReturn & {
   id: string;
   className: string;
   "aria-invalid": true | undefined;
@@ -12,12 +13,14 @@ type FieldProps = {
 type Props = {
   label: string;
   note?: string | undefined;
-  error: string | undefined;
-  children: (field: FieldProps) => ReactNode;
+  error?: string | undefined;
+  /** Lo que devuelve `register`. Llega al campo junto con lo que lo une a su etiqueta y a su error. */
+  field: UseFormRegisterReturn;
+  children: (input: InputProps) => ReactNode;
 };
 
 /** Un campo en una fila: a la izquierda qué es, a la derecha lo escrito y debajo su nota o su error. */
-export function FieldRow({ label, note, error, children }: Props) {
+export function FieldRow({ label, note, error, field, children }: Props) {
   const id = useId();
   const help = error ?? note;
   return (
@@ -30,6 +33,7 @@ export function FieldRow({ label, note, error, children }: Props) {
           {label}
         </Label>
         {children({
+          ...field,
           id,
           // Letra de 17 px: con menos de 16, iOS acerca la página al enfocar el campo.
           className:

@@ -1,52 +1,80 @@
-import type { FormEvent } from "react";
+import type { Credentials } from "contract";
+import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { errorMessage } from "@/core/http/client";
 import { FormError } from "@/shared/components/FormError";
 import { PageContainer } from "@/shared/components/PageContainer";
 import { Screen } from "@/shared/components/Screen";
+import { useFormAction } from "@/shared/hooks/useFormAction";
 import { useSignIn } from "../api/session.queries.ts";
+
+/** Con `noValidate` el navegador ya no revisa el correo. Si existe o no, lo dice la API. */
+function emailProblem(email: string) {
+  if (!email) return "Escribe tu correo.";
+  return /^\S+@\S+$/.test(email) || "Revisa tu correo.";
+}
 
 export function LoginPage() {
   const signIn = useSignIn();
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    signIn.mutate({ email: form.get("email") as string, password: form.get("password") as string });
-  }
+  const form = useForm<Credentials>({ defaultValues: { email: "", password: "" } });
+  const { errors } = form.formState;
+  // Al entrar no hay a dónde ir desde aquí: `PublicOnly` ve la sesión y lleva a su pantalla.
+  const { isPending, run } = useFormAction({ form });
 
   return (
     <PageContainer className="pb-[max(24px,env(safe-area-inset-bottom))]">
       <Screen title="Inicia sesión">
-        <form onSubmit={submit} className="mt-8">
-          <Label htmlFor="email">Correo</Label>
-          <Input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-            required
-            className="mt-2 mb-5"
-          />
+        <form
+          noValidate
+          onSubmit={form.handleSubmit((credentials) => run(() => signIn.mutateAsync(credentials)))}
+          className="mt-8"
+        >
+          <div className="mb-5">
+            <Label htmlFor="email">Correo</Label>
+            <Input
+              {...form.register("email", { validate: emailProblem })}
+              id="email"
+              type="email"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+              aria-invalid={errors.email ? true : undefined}
+              aria-describedby={errors.email && "email-error"}
+              className="mt-2"
+            />
+            <FieldError id="email-error" message={errors.email?.message} />
+          </div>
           <Label htmlFor="password">Contraseña</Label>
           <Input
+            {...form.register("password", {
+              validate: (password) => !!password || "Escribe tu contraseña.",
+            })}
             id="password"
-            name="password"
             type="password"
             autoComplete="current-password"
             required
+            aria-invalid={errors.password ? true : undefined}
+            aria-describedby={errors.password && "password-error"}
             className="mt-2"
           />
-          <FormError message={signIn.error ? errorMessage(signIn.error) : undefined} />
-          <Button type="submit" variant="primary" disabled={signIn.isPending}>
-            {signIn.isPending ? "Entrando…" : "Entrar"}
+          <FieldError id="password-error" message={errors.password?.message} />
+          <FormError message={errors.root?.server?.message} />
+          <Button type="submit" variant="primary" disabled={isPending}>
+            {isPending ? "Entrando…" : "Entrar"}
           </Button>
         </form>
       </Screen>
     </PageContainer>
+  );
+}
+
+function FieldError({ id, message }: { id: string; message: string | undefined }) {
+  if (!message) return null;
+  return (
+    <p id={id} role="alert" className="mt-2 text-sm text-destructive">
+      {message}
+    </p>
   );
 }

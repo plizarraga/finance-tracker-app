@@ -1,54 +1,44 @@
 import { useMutation } from "@tanstack/react-query";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { useRef } from "react";
+import type { FieldPath, FieldValues, UseFormReturn } from "react-hook-form";
 import { ApiError, errorMessage } from "@/core/http/client";
 
-export type FormErrors<Field extends string> = Partial<Record<Field | "form", string>>;
-
-type Options<Field extends string> = {
-  form: RefObject<HTMLFormElement | null>;
-  /** De qué campo es cada código de error de la API. Lo demás es del formulario. */
-  fieldOf: Record<string, Field>;
-  onDone: () => void;
+type Options<Values extends FieldValues> = {
+  form: Pick<UseFormReturn<Values>, "clearErrors" | "setError">;
+  /** De qué campo es cada código de error de la API. Lo demás queda en `root.server`. */
+  fieldOf?: Record<string, FieldPath<Values>>;
+  onDone?: () => void;
 };
 
-/** Lo que hace un formulario: una acción a la vez, y cada error junto al campo que lo causa. */
-export function useFormAction<Field extends string>({ form, fieldOf, onDone }: Options<Field>) {
-  const [errors, setErrors] = useState<FormErrors<Field>>({});
+/**
+ * Lo que React Hook Form no hace: una acción a la vez y cada error de la API en su campo. `run` sirve igual
+ * dentro de `handleSubmit` que en otro botón, como Archivar.
+ */
+export function useFormAction<Values extends FieldValues>(options: Options<Values>) {
+  const { form, fieldOf = {}, onDone } = options;
   const { mutate, isPending } = useMutation({
-    mutationFn: (action: () => Promise<void>) => action(),
+    mutationFn: (action: () => Promise<unknown>) => action(),
   });
-  // `isPending` llega hasta el siguiente pintado: dos toques seguidos pasarían.
+  // `isPending` llega hasta el siguiente pintado y `handleSubmit` no bloquea: dos toques seguidos pasarían.
   const busy = useRef(false);
-  const rejected = useRef(false);
 
-  // Lleva al primer campo con error, que puede haber quedado fuera de la vista.
-  useEffect(() => {
-    if (!rejected.current) return;
-    rejected.current = false;
-    form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
-  }, [errors, form]);
-
-  function reject(next: FormErrors<Field>) {
-    rejected.current = true;
-    setErrors(next);
-  }
-
-  function run(action: () => Promise<void>) {
+  function run(action: () => Promise<unknown>) {
     if (busy.current) return;
     busy.current = true;
-    setErrors({});
+    // Una acción que no pasa por `handleSubmit` dejaría a la vista los errores de antes.
+    form.clearErrors();
     mutate(action, {
       // Al terminar bien sigue ocupado: ya va de salida y otro toque no debe volver dos veces.
       onSuccess: onDone,
       onError: (error) => {
         busy.current = false;
         const field = error instanceof ApiError ? fieldOf[error.code] : undefined;
-        reject({ [field ?? "form"]: errorMessage(error) } as FormErrors<Field>);
+        const message = errorMessage(error);
+        if (field) form.setError(field, { type: "server", message }, { shouldFocus: true });
+        else form.setError("root.server", { type: "server", message });
       },
     });
   }
 
-  const clearError = (field: Field) => setErrors((now) => ({ ...now, [field]: undefined }));
-
-  return { errors, isPending, run, reject, clearError };
+  return { isPending, run };
 }

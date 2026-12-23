@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type Category, createCategorySchema, updateCategorySchema } from "contract";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
@@ -17,12 +17,14 @@ const OLD = makeCategory(testId(3), "Vieja", { archived: true });
 let categories: Category[];
 let requests: string[];
 let edited: () => unknown;
+let archived: () => unknown;
 const sent: unknown[] = [];
 
 beforeEach(() => {
   categories = [FOOD, PAY, OLD];
   sent.length = 0;
   edited = () => ({});
+  archived = () => ({});
   requests = stubApi({
     "/session": () => ({ user: { name: "Prueba", email: "prueba@example.com" } }),
     "/accounts": () => ({ accounts: [] }),
@@ -36,6 +38,7 @@ beforeEach(() => {
       sent.push(updateCategorySchema.parse(body));
       return edited();
     },
+    [`POST /categories/${FOOD.id}/archive`]: () => archived(),
     [`POST /categories/${OLD.id}/restore`]: () => ({}),
   });
 });
@@ -94,6 +97,37 @@ test("un nombre repetido se dice junto al nombre, sin perder lo escrito", async 
   await waitFor(() => expect(name.getAttribute("aria-invalid")).toBe("true"));
   expect(screen.getByRole("alert").textContent).toBe("Ya tienes una categoría con ese nombre.");
   expect(name.value).toBe("Comida fuera");
+  await userEvent.type(name, " de casa");
+  await waitFor(() => expect(name.getAttribute("aria-invalid")).toBeNull());
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("dos toques en Guardar mandan una sola petición", async () => {
+  let answer: (body: unknown) => void = () => {};
+  edited = () => new Promise((resolve) => (answer = resolve));
+  openApp(`/cuentas/ajustes/categorias/${FOOD.id}`);
+  const button = await screen.findByRole("button", { name: "Guardar" });
+  act(() => {
+    button.click();
+    button.click();
+  });
+  await screen.findByRole("button", { name: "Guardando…" });
+  answer({});
+  await inCatalog();
+  expect(sent).toHaveLength(1);
+});
+
+test("al archivar se quita el error de antes, aunque no pase por Guardar", async () => {
+  edited = () => fail(500, "Algo falló.", "internal");
+  openApp(`/cuentas/ajustes/categorias/${FOOD.id}`);
+  await userEvent.click(await screen.findByRole("button", { name: "Guardar" }));
+  await screen.findByRole("alert");
+  let answer: (body: unknown) => void = () => {};
+  archived = () => new Promise((resolve) => (answer = resolve));
+  await userEvent.click(screen.getByRole("button", { name: "Archivar categoría" }));
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  answer({});
+  await inCatalog();
 });
 
 test("una archivada se restaura", async () => {

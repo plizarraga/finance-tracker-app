@@ -19,6 +19,7 @@ App personal de finanzas, en uso desde el 1-ene-2027. Registrar en el teléfono 
 
 ## Convenciones
 - Identificadores, tablas y archivos en inglés; interfaz, comentarios y commits en español. Conventional Commits, sin atribución a IA.
+- Los formularios usan React Hook Form: validan con las funciones de `contract`, sin adaptador de Zod, y los errores de la API pasan por `useFormAction`.
 - Lo que se toca mide al menos 48×48 px; las acciones principales, 56 o más.
 - Nunca se suben datos reales, correos ni secretos: ni en tests, ni en ejemplos, ni en documentación. Los datos de prueba son inventados.
 
