@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { expect, test } from "vite-plus/test";
-import { runSql } from "../test/run-sql.ts";
+import { runSql } from "../src/test/run-sql.ts";
 import { buildCreateUserSql } from "./user-sql.ts";
 
 const valid = {

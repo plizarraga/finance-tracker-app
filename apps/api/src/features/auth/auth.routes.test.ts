@@ -1,7 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, test } from "vite-plus/test";
 import { buildCreateUserSql } from "../../../scripts/user-sql.ts";
-import { runSql } from "../../../test/run-sql.ts";
+import { runSql } from "../../test/run-sql.ts";
 import { app } from "../../app.ts";
 
 const ORIGIN = "http://app.test";

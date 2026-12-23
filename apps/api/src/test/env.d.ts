@@ -1,6 +1,6 @@
 import type { D1Migration } from "@cloudflare/vitest-plugin";
-import type { Env } from "../src/core/config/env.ts";
-import type worker from "../src/index.ts";
+import type { Env } from "../core/config/env.ts";
+import type worker from "../index.ts";
 
 declare global {
   namespace Cloudflare {

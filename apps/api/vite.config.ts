@@ -11,9 +11,9 @@ export default defineConfig({
           BETTER_AUTH_SECRET: "secreto-solo-para-pruebas-0123456789abcdef",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
         },
-        assets: { directory: "./test/assets" },
+        assets: { directory: "./src/test/assets" },
       },
     })),
   ],
-  test: { include: ["{src,scripts,test}/**/*.test.ts"], setupFiles: ["./test/setup.ts"] },
+  test: { include: ["{src,scripts}/**/*.test.ts"], setupFiles: ["./src/test/setup.ts"] },
 });
