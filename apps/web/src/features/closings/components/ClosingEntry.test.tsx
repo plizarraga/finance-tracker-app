@@ -1,16 +1,14 @@
 import { screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { makeAccount } from "@/features/movements/test/movement.factory";
+import { buildAccount } from "@/features/accounts/test/account.factory";
 import { openApp } from "@/test/open-app";
 import { fail } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
 import { closingApi } from "../test/closing-api.ts";
 
-vi.mock("virtual:pwa-register/react", () => ({
-  useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),
-}));
+vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
-const ACCOUNTS = [makeAccount(testId(101), "Nómina")];
+const ACCOUNTS = [buildAccount({ id: testId(101), name: "Nómina" })];
 
 beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-01T12:00:00") }));
 afterEach(() => void vi.useRealTimers());

@@ -2,14 +2,15 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { MovementTotal } from "contract";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { buildAccount } from "@/features/accounts/test/account.factory";
+import { buildCategory } from "@/features/categories/test/category.factory";
 import { openApp } from "@/test/open-app";
+import { signedInApi } from "@/test/signed-in-api";
 import { stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
-import { makeAccount, makeCategory, makeMovement } from "../test/movement.factory.ts";
+import { buildMovement } from "../test/movement.factory.ts";
 
-vi.mock("virtual:pwa-register/react", () => ({
-  useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),
-}));
+vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
 const CAFE = testId(201);
 const ROPA = testId(202);
@@ -30,13 +31,15 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 11, 22, 12));
   matches = () => true;
   requests = stubApi({
-    "/session": () => ({ user: { name: "Prueba", email: "prueba@example.com" } }),
-    "/accounts": () => ({ accounts: [makeAccount(testId(101), "Nómina")] }),
-    "/categories": () => ({
-      categories: [makeCategory(CAFE, "Café"), makeCategory(ROPA, "Ropa")],
+    ...signedInApi({
+      accounts: () => [buildAccount({ id: testId(101), name: "Nómina" })],
+      categories: () => [
+        buildCategory({ id: CAFE, name: "Café" }),
+        buildCategory({ id: ROPA, name: "Ropa" }),
+      ],
     }),
     "/movements": (query) => ({
-      movements: matches(query) ? [makeMovement({ name: "Mocasines" })] : [],
+      movements: matches(query) ? [buildMovement({ name: "Mocasines" })] : [],
       nextCursor: null,
     }),
     "/movements/totals": (query) => {

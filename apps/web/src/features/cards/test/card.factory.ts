@@ -1,15 +1,14 @@
 import type { Card, CardPurchase, CardStatement } from "contract";
 import { testId } from "@/test/test-id";
 
-export const makePurchase = (n: number, change: Partial<CardPurchase> = {}): CardPurchase => ({
-  id: testId(n),
-  date: "2026-12-10",
-  name: `Compra ${n}`,
-  cents: 10_000,
-  ...change,
-});
+type Captured = NonNullable<CardStatement["captured"]>;
 
-export const makeStatement = (change: Partial<CardStatement> = {}): CardStatement => ({
+/** Una compra de $100.00, dos días antes del corte de diciembre. */
+export const buildPurchase = (
+  change: Pick<CardPurchase, "id" | "name"> & Partial<CardPurchase>,
+): CardPurchase => ({ date: "2026-12-10", cents: 10_000, ...change });
+
+export const buildStatement = (change: Partial<CardStatement> = {}): CardStatement => ({
   date: "2026-12-12",
   askedCents: 451_900,
   paidCents: 0,
@@ -23,11 +22,9 @@ export const makeStatement = (change: Partial<CardStatement> = {}): CardStatemen
 });
 
 /** Lo que pidió el banco. Sin diferencia mientras no se diga otra cosa. */
-export const makeCaptured = (
-  bankCents: number,
-  change: Partial<NonNullable<CardStatement["captured"]>> = {},
-): NonNullable<CardStatement["captured"]> => ({
-  bankCents,
+export const buildCaptured = (
+  change: Pick<Captured, "bankCents"> & Partial<Captured>,
+): Captured => ({
   dueDate: "2026-12-31",
   differenceCents: 0,
   candidates: [],
@@ -35,14 +32,14 @@ export const makeCaptured = (
   ...change,
 });
 
-export const makeCard = (change: Partial<Card> = {}): Card => ({
+export const buildCard = (change: Partial<Card> = {}): Card => ({
   accountId: testId(101),
   statementDay: 12,
   limitCents: 5_000_000,
   limits: [{ fromDate: "2026-01-01", cents: 5_000_000 }],
   availableCents: 4_157_000,
   owedCents: 843_000,
-  currentStatement: makeStatement(),
+  currentStatement: buildStatement(),
   nextStatement: { date: "2027-01-12", suggestedDueDate: "2027-01-31" },
   ...change,
 });

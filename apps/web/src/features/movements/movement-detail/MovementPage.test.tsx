@@ -2,16 +2,17 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type Category, localDate, type Movement } from "contract";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { buildAccount } from "@/features/accounts/test/account.factory";
+import { buildCategory } from "@/features/categories/test/category.factory";
 import { openApp } from "@/test/open-app";
+import { signedInApi } from "@/test/signed-in-api";
 import { fail, stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
-import { makeAccount, makeCategory, makeMovement } from "../test/movement.factory.ts";
+import { buildMovement } from "../test/movement.factory.ts";
 
-vi.mock("virtual:pwa-register/react", () => ({
-  useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),
-}));
+vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
-const GROCERIES = makeMovement({
+const GROCERIES = buildMovement({
   date: "2026-11-03",
   categoryId: testId(201),
   templateId: testId(301),
@@ -27,7 +28,10 @@ let pending: Promise<never> | undefined;
 
 beforeEach(() => {
   movements = [GROCERIES];
-  categories = [makeCategory(testId(201), "Hogar"), makeCategory(testId(202), "Comida")];
+  categories = [
+    buildCategory({ id: testId(201), name: "Hogar" }),
+    buildCategory({ id: testId(202), name: "Comida" }),
+  ];
   sent = [];
   pending = undefined;
   answer = () => undefined;
@@ -38,14 +42,13 @@ beforeEach(() => {
       return answer() ?? respond(body as object, id);
     };
   requests = stubApi({
-    "/session": () => ({ user: { name: "Prueba", email: "prueba@example.com" } }),
-    "/accounts": () => ({
-      accounts: [
-        makeAccount(testId(101), "Nómina", { openingDate: "2026-06-01" }),
-        makeAccount(testId(102), "Efectivo"),
+    ...signedInApi({
+      accounts: () => [
+        buildAccount({ id: testId(101), name: "Nómina", openingDate: "2026-06-01" }),
+        buildAccount({ id: testId(102), name: "Efectivo" }),
       ],
+      categories: () => categories,
     }),
-    "/categories": () => ({ categories }),
     "/templates": () => ({ templates: [] }),
     "/movements": () => pending ?? { movements, nextCursor: null },
     "/movements/totals": () => ({ totals: [] }),
@@ -100,8 +103,8 @@ test("tocar una fila lo abre; guardar conserva su fecha original y vuelve", asyn
 
 test("la categoría se cambia en una hoja, y la archivada que tenía se puede conservar", async () => {
   categories = [
-    makeCategory(testId(201), "Hogar", { archived: true }),
-    makeCategory(testId(202), "Comida"),
+    buildCategory({ id: testId(201), name: "Hogar", archived: true }),
+    buildCategory({ id: testId(202), name: "Comida" }),
   ];
   const router = await openFirst();
   await userEvent.click(await field("Categoría"));
@@ -228,7 +231,7 @@ test("uno de antes de que empezara su cuenta se ve sin botones y dice por qué",
 });
 
 test("un ajuste se ve sin botones y dice por qué", async () => {
-  movements = [makeMovement({ type: "adjustment", name: "", cents: -500 })];
+  movements = [buildMovement({ type: "adjustment", name: "", cents: -500 })];
   await openFirst();
   await screen.findByText(/ajuste/);
   expect(screen.queryByRole("button", { name: "Guardar" })).toBeNull();

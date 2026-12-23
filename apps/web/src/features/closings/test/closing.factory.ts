@@ -1,11 +1,9 @@
 import type { ClosingAccount, ClosingHint, Movement } from "contract";
 
 /** Una cuenta sin responder. */
-export const makeClosingAccount = (
-  accountId: string,
-  change: Partial<ClosingAccount> = {},
+export const buildClosingAccount = (
+  change: Pick<ClosingAccount, "accountId"> & Partial<ClosingAccount>,
 ): ClosingAccount => ({
-  accountId,
   answeredCents: null,
   answeredDate: null,
   pendingIds: [],

@@ -2,7 +2,8 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ClosingAccount } from "contract";
 import { vi } from "vite-plus/test";
-import { makeAccount, makeMovement } from "@/features/movements/test/movement.factory";
+import { buildAccount } from "@/features/accounts/test/account.factory";
+import { buildMovement } from "@/features/movements/test/movement.factory";
 import { testId } from "@/test/test-id";
 
 /** El día en que se hace el cierre de diciembre. */
@@ -10,19 +11,24 @@ export const TODAY = "2027-01-01";
 export const PAGE = "/cuentas/cierre/2026-12";
 export const pageOf = (accountId: string) => `${PAGE}?cuenta=${accountId}`;
 
-export const NOMINA = makeAccount(testId(101), "Nómina", { openingCents: 1_000_000 });
-export const CASH = makeAccount(testId(102), "Efectivo", { kind: "cash", openingCents: 50_000 });
-export const CARD = makeAccount(testId(103), "Azul", { kind: "credit" });
+export const NOMINA = buildAccount({ id: testId(101), name: "Nómina", openingCents: 1_000_000 });
+export const CASH = buildAccount({
+  id: testId(102),
+  name: "Efectivo",
+  kind: "cash",
+  openingCents: 50_000,
+});
+export const CARD = buildAccount({ id: testId(103), name: "Azul", kind: "credit" });
 
 const FOOD = testId(201);
 /** Dos gastos de Nómina en diciembre. */
-export const LUNCH = makeMovement({
+export const LUNCH = buildMovement({
   id: testId(1),
   name: "Comida corrida",
   cents: 9_050,
   categoryId: FOOD,
 });
-export const TAXI = makeMovement({
+export const TAXI = buildMovement({
   id: testId(2),
   name: "Taxi",
   cents: 18_000,

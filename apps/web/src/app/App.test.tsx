@@ -3,22 +3,19 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter } from "react-router";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { openApp } from "@/test/open-app";
+import { USER, signedInApi } from "@/test/signed-in-api";
+import type { Handler } from "@/test/stub-api";
 import { App } from "./App.tsx";
 import { RouteError } from "./router/RouteError.tsx";
 
-vi.mock("virtual:pwa-register/react", () => ({
-  useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),
-}));
+vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
-const USER = { name: "Prueba", email: "prueba@example.com" };
 const json = (status: number, body: unknown) => Response.json(body, { status });
 
-const SIGNED_IN: Record<string, unknown> = {
-  "/session": { user: USER },
-  "/accounts": { accounts: [] },
-  "/categories": { categories: [] },
-  "/templates": { templates: [] },
-  "/movements": { movements: [], nextCursor: null },
+const SIGNED_IN: Record<string, Handler> = {
+  ...signedInApi(),
+  "/templates": () => ({ templates: [] }),
+  "/movements": () => ({ movements: [], nextCursor: null }),
 };
 
 /** Una API de mentira con una sesión que se abre y se cierra. */
@@ -46,7 +43,7 @@ beforeEach(() => {
       signedIn = false;
       return new Response(null, { status: 204 });
     }
-    if (signedIn) return json(200, SIGNED_IN[pathname.replace("/api/v1", "")]);
+    if (signedIn) return json(200, SIGNED_IN[pathname.replace("/api/v1", "")]?.({}, undefined, ""));
     return json(401, { error: { code: "unauthorized", message: "Inicia sesión para continuar." } });
   });
 });

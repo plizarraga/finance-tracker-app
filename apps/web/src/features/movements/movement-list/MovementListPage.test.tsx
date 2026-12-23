@@ -2,23 +2,24 @@ import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { MovementPage } from "contract";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { buildAccount } from "@/features/accounts/test/account.factory";
+import { buildCategory } from "@/features/categories/test/category.factory";
 import { scrollToObserved } from "@/test/intersection-observer";
 import { openApp } from "@/test/open-app";
+import { signedInApi } from "@/test/signed-in-api";
 import { fail, stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
-import { makeAccount, makeCategory, makeMovement } from "../test/movement.factory.ts";
+import { buildMovement } from "../test/movement.factory.ts";
 
-vi.mock("virtual:pwa-register/react", () => ({
-  useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),
-}));
+vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
-const NEW = makeMovement({
+const NEW = buildMovement({
   id: testId(1),
   name: "Despensa",
   date: "2024-03-05",
   categoryId: testId(201),
 });
-const OLD = makeMovement({ id: testId(2), name: "Zapatos", date: "2024-03-02" });
+const OLD = buildMovement({ id: testId(2), name: "Zapatos", date: "2024-03-02" });
 
 let page: (cursor: string | undefined) => MovementPage | Response;
 let requests: string[];
@@ -27,9 +28,10 @@ beforeEach(() => {
   page = (cursor) =>
     cursor ? { movements: [OLD], nextCursor: null } : { movements: [NEW], nextCursor: "c1" };
   requests = stubApi({
-    "/session": () => ({ user: { name: "Prueba", email: "prueba@example.com" } }),
-    "/accounts": () => ({ accounts: [makeAccount(testId(101), "Nómina", { archived: true })] }),
-    "/categories": () => ({ categories: [makeCategory(testId(201), "Hogar")] }),
+    ...signedInApi({
+      accounts: () => [buildAccount({ id: testId(101), name: "Nómina", archived: true })],
+      categories: () => [buildCategory({ id: testId(201), name: "Hogar" })],
+    }),
     "/movements": ({ cursor }) => page(cursor),
   });
 });

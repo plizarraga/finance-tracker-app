@@ -1,7 +1,7 @@
 import type { Template } from "contract";
 import { testId } from "@/test/test-id";
 
-export const makeTemplate = (change: Partial<Template> = {}): Template => ({
+export const buildTemplate = (change: Partial<Template> = {}): Template => ({
   id: testId(301),
   type: "expense",
   name: "Celular",

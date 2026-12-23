@@ -1,0 +1,126 @@
+import {
+  type Account,
+  type Category,
+  createMovementSchema,
+  createTemplateSchema,
+  type Movement,
+  nextDueDate,
+  skipTemplateSchema,
+  type Template,
+  updateTemplateSchema,
+} from "contract";
+import { signedInApi } from "@/test/signed-in-api";
+import { fail, stubApi } from "@/test/stub-api";
+import { ACCOUNTS, CATEGORIES } from "./december-templates.ts";
+import { buildTemplate } from "./template.factory.ts";
+
+/** Lo que se escribe: registrar un movimiento o borrarlo, y lo que se hace con una plantilla. */
+type WriteRoute = "record" | "unrecord" | "create" | "update" | "remove" | "skip";
+type Body = Record<string, unknown>;
+export type TemplateApiOptions = {
+  templates?: Template[];
+  accounts?: Account[];
+  categories?: Category[];
+  /** El último movimiento de cada tipo, de donde sale la cuenta que se propone. */
+  last?: Record<string, Movement>;
+  /** Cuánto se ha usado cada categoría. */
+  totals?: () => unknown;
+};
+
+/** Las plantillas de mentira: guarda lo que se le manda, y se puede caer, tardar o rechazar algo. */
+export function templateApi(options: TemplateApiOptions = {}) {
+  let { templates = [] } = options;
+  const { accounts = ACCOUNTS, categories = CATEGORIES, last = {} } = options;
+  const { totals = () => ({ totals: [] }) } = options;
+  let isDown = false;
+  const sent: { route: WriteRoute; body: Body }[] = [];
+  const nextAnswers: Partial<Record<WriteRoute, (body: unknown) => unknown>> = {};
+
+  /** Guarda lo que llegó tal cual: el esquema solo comprueba que la API lo aceptaría. */
+  function write(route: WriteRoute, body: unknown, respond: () => unknown) {
+    sent.push({ route, body: body as Body });
+    const answer = nextAnswers[route];
+    delete nextAnswers[route];
+    return answer ? answer(body) : respond();
+  }
+  const replace = (id: string, change: (old: Template) => Template) => {
+    templates = templates.map((old) => (old.id === id ? change(old) : old));
+    return templates.find((template) => template.id === id);
+  };
+
+  const requests = stubApi({
+    ...signedInApi({ accounts: () => accounts, categories: () => categories }),
+    "/templates": () => (isDown ? fail(400, "No se pudo leer.") : { templates }),
+    "/movements": ({ type = "" }) => ({
+      movements: last[type] ? [last[type]] : [],
+      nextCursor: null,
+    }),
+    "/movements/totals": totals,
+    "POST /movements": (_, body) => {
+      createMovementSchema.parse(body);
+      return write("record", body, () => ({ movement: body }));
+    },
+    "DELETE /movements/:id": (_, __, id) => write("unrecord", { id }, () => undefined),
+    "POST /templates": (_, body) => {
+      createTemplateSchema.parse(body);
+      return write("create", body, () => {
+        const created = { ...buildTemplate(), ...(body as Partial<Template>) };
+        templates = [...templates, created];
+        return created;
+      });
+    },
+    "PUT /templates/:id": (_, body, id) => {
+      const input = updateTemplateSchema.parse(body);
+      return write("update", body, () => replace(id, (old) => ({ ...old, ...input }) as Template));
+    },
+    "DELETE /templates/:id": (_, __, id) =>
+      write("remove", { id }, () => {
+        templates = templates.filter((template) => template.id !== id);
+        return undefined;
+      }),
+    "POST /templates/:id/skip": (_, body, id) => {
+      const { dueDate } = skipTemplateSchema.parse(body);
+      return write("skip", body, () => ({
+        skipped: true,
+        template: replace(id, (old) => ({
+          ...old,
+          nextDate: nextDueDate(dueDate, old.repeatMonths ?? 1, old.anchorDay ?? 1),
+        })),
+      }));
+    },
+  });
+
+  return {
+    requests,
+    /** Lo que se mandó a esa ruta, en orden. */
+    bodies: (route: WriteRoute) =>
+      sent.filter((one) => one.route === route).map(({ body }) => body),
+    /** Lo siguiente que se mande a esa ruta responde eso, en vez de lo suyo: `fail()` u `offline`. */
+    answerNext: (route: WriteRoute, respond: (body: unknown) => unknown) => {
+      nextAnswers[route] = respond;
+    },
+    /** Lo siguiente que se registre no se confirma hasta que se llame lo que devuelve. */
+    holdNextRecord: () => {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      nextAnswers.record = async (body) => {
+        await held;
+        return { movement: body };
+      };
+      return () => release();
+    },
+    /** Las plantillas cambian desde otro lado, como otro teléfono. */
+    changeTemplates: (changed: Template[]) => {
+      templates = changed;
+    },
+    /** Desde aquí leer las plantillas falla. */
+    goDown: () => {
+      isDown = true;
+    },
+    comeBack: () => {
+      isDown = false;
+    },
+  };
+}

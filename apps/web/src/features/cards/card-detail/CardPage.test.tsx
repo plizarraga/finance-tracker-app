@@ -1,0 +1,97 @@
+import { screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { button, follow, link, tap, title } from "@/test/actions";
+import { openApp } from "@/test/open-app";
+import { cardApi } from "../test/card-api.ts";
+import { facts, openCard } from "../test/card-page.ts";
+import { buildCard } from "../test/card.factory.ts";
+import { CASH, NOON, PAGE } from "../test/december-card.ts";
+
+vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
+
+beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: NOON }));
+afterEach(() => void vi.useRealTimers());
+
+test("sin comparar enseña lo registrado hasta el corte y ofrece compararlo", async () => {
+  openCard();
+
+  expect(
+    await screen.findByText("Es lo que registraste hasta el corte del 12 de diciembre"),
+  ).toBeTruthy();
+  expect(screen.getByText("$4,519.00")).toBeTruthy();
+  expect(await link("Comparar con Azul")).toBeTruthy();
+});
+
+test("debajo dice lo comprado después del corte, lo que se debe y lo disponible", async () => {
+  openCard();
+
+  expect(await title("Azul")).toBeTruthy();
+  expect(await facts()).toEqual([
+    "Compras después del corte $3,911.00",
+    "Debes en total $8,430.00",
+    "Disponible de $50,000 $41,570.00",
+  ]);
+});
+
+test("sin día de corte dice lo que se debe", async () => {
+  openCard({
+    card: buildCard({ statementDay: null, currentStatement: null, nextStatement: null }),
+  });
+
+  expect(await screen.findByText("Es lo que debes hoy")).toBeTruthy();
+});
+
+test("sin día de corte lleva a capturarlo", async () => {
+  openCard({
+    card: buildCard({ statementDay: null, currentStatement: null, nextStatement: null }),
+  });
+
+  await follow("Capturar el día de corte");
+
+  expect(await screen.findByLabelText("Día de corte")).toBeTruthy();
+});
+
+test("sin límite lleva a capturarlo", async () => {
+  openCard({ card: buildCard({ limitCents: null, limits: [], availableCents: null }) });
+
+  await follow(/Captura tu límite/);
+
+  expect(await title("¿Cuál es tu límite?")).toBeTruthy();
+});
+
+test("si el primer corte todavía no llega, dice cuándo es y no hay qué comparar", async () => {
+  openCard({ card: buildCard({ currentStatement: null }) });
+
+  expect(
+    await screen.findByText("Es lo que debes hoy. El primer corte es el 12 de enero de 2027."),
+  ).toBeTruthy();
+  expect(screen.queryByRole("link", { name: /Comparar/ })).toBeNull();
+});
+
+test("si no carga lo dice y ofrece reintentar", async () => {
+  const api = cardApi();
+  api.goDown();
+  openApp(PAGE);
+
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(await button("Reintentar")).toBeTruthy();
+});
+
+test("al reintentar con éxito se ve la tarjeta", async () => {
+  const api = cardApi();
+  api.goDown();
+  openApp(PAGE);
+  await button("Reintentar");
+  api.comeBack();
+
+  await tap("Reintentar");
+
+  expect(await link("Comparar con Azul")).toBeTruthy();
+});
+
+test("una cuenta que no es de crédito no existe como tarjeta", async () => {
+  cardApi();
+  openApp(`/cuentas/tarjetas/${CASH}`);
+
+  expect(await screen.findByText("Esta tarjeta no existe")).toBeTruthy();
+});

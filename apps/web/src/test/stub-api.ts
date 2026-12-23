@@ -1,6 +1,6 @@
 import { vi } from "vite-plus/test";
 
-type Handler = (query: Record<string, string>, body: unknown, id: string) => unknown;
+export type Handler = (query: Record<string, string>, body: unknown, id: string) => unknown;
 
 /**
  * Una API de mentira: por ruta (`"/movements"`) o por método y ruta (`"DELETE /movements/:id"`), lo que
@@ -31,3 +31,8 @@ export function stubApi(handlers: Record<string, Handler>) {
 
 export const fail = (status = 400, message = "No se pudo.", code = "error") =>
   Response.json({ error: { code, message } }, { status });
+
+/** Sin red: la petición no llega. */
+export const offline = (): never => {
+  throw new TypeError("Failed to fetch");
+};
