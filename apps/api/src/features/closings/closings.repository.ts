@@ -1,13 +1,14 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { type AccountCheck, type Closing, type ClosingAccount, type Movement } from "contract";
-import { ACCOUNT_BALANCE } from "../accounts/accounts.repository.ts";
-import { creditLimitSql } from "../cards/statement-date.ts";
+import { ACCOUNT_BALANCE, MOVEMENT_EFFECT } from "../accounts/accounts.repository.ts";
+import { creditLimitSql } from "../cards/cards.repository.ts";
 import { IS_EDITABLE, MOVEMENT_COLUMNS } from "../movements/movements.repository.ts";
 import { monthIsOpen } from "./closed-months.ts";
 
 /*
  * Una cuenta cuadra si lo que respondió la persona, como saldo, es el de la app sin lo pendiente. Se calcula
- * siempre aquí, también al cerrar: lo guardado solo dice que cuadró alguna vez. `a` es la cuenta.
+ * siempre aquí, también al cerrar: lo guardado solo dice que cuadró alguna vez. Al cerrar se guarda ese saldo
+ * en `closed_cents`, y desde entonces es el del mes: el de hoy ya incluye los siguientes. `a` es la cuenta.
  */
 
 /** En crédito se responde el disponible: lo que se debe es el límite de ese día menos eso. */
@@ -19,8 +20,7 @@ const pendingIn = (pendingIds: string) =>
      AND a.id IN (m.account_id, m.to_account_id) AND m.date >= a.opening_date`;
 
 const expectedSql = (pendingIds: string) => `(${ACCOUNT_BALANCE} - COALESCE((
-  SELECT SUM(CASE WHEN m.to_account_id = a.id OR m.type IN ('income', 'adjustment')
-    THEN m.cents ELSE -m.cents END)
+  SELECT SUM(${MOVEMENT_EFFECT})
   FROM movements m WHERE ${pendingIn(pendingIds)}), 0))`;
 
 const BANK = bankSql("ca.answered_cents", "ca.answered_date");
@@ -42,16 +42,17 @@ export async function findClosing(db: D1Database, userId: string, month: string)
         "SELECT month, closed_at AS closedAt FROM month_closings WHERE user_id = ?1 AND month = ?2",
       )
       .bind(userId, month),
-    // De un mes cerrado importan las cuentas que había al cerrarlo, aunque después se archiven o se creen.
     db
       .prepare(
         `SELECT a.id AS accountId, ca.answered_cents AS answeredCents,
            ca.answered_date AS answeredDate, COALESCE(ca.pending_ids, '[]') AS pendingIds,
-           ca.reconciled_date AS reconciledDate, ${BANK} AS bankCents, ${EXPECTED} AS expectedCents
+           ca.reconciled_date AS reconciledDate, 
+           CASE WHEN c.closed_at IS NULL THEN ${BANK} ELSE ca.closed_cents END AS bankCents,
+           CASE WHEN c.closed_at IS NULL THEN ${EXPECTED} ELSE ca.closed_cents END AS expectedCents
          FROM ${ACCOUNTS_OF_MONTH}
          LEFT JOIN month_closings c ON c.user_id = ?1 AND c.month = ?2
          WHERE a.user_id = ?1 AND CASE WHEN c.closed_at IS NULL THEN a.archived_at IS NULL
-           ELSE ca.month IS NOT NULL AND COALESCE(a.archived_at > c.closed_at, 1) END
+           ELSE ca.closed_cents IS NOT NULL END
          ORDER BY a.sort_order, a.name_search, a.id`,
       )
       .bind(userId, month),
@@ -60,17 +61,11 @@ export async function findClosing(db: D1Database, userId: string, month: string)
   return {
     month,
     closedAt,
-    accounts: ((accounts?.results ?? []) as ClosingAccountRow[]).map((row) => {
-      // Cerrado, vale lo que cuadró entonces: el saldo de hoy ya incluye los meses siguientes.
-      const expectedCents =
-        closedAt !== null && row.bankCents !== null ? row.bankCents : row.expectedCents;
-      return {
-        ...row,
-        pendingIds: JSON.parse(row.pendingIds) as string[],
-        expectedCents,
-        differenceCents: row.bankCents === null ? null : row.bankCents - expectedCents,
-      };
-    }),
+    accounts: ((accounts?.results ?? []) as ClosingAccountRow[]).map((row) => ({
+      ...row,
+      pendingIds: JSON.parse(row.pendingIds) as string[],
+      differenceCents: row.bankCents === null ? null : row.bankCents - row.expectedCents,
+    })),
   };
 }
 
@@ -136,39 +131,63 @@ export async function saveAccountCheck(
   return Boolean(saved?.results.length);
 }
 
-/** Cierra solo si en este momento cuadran todas las cuentas no archivadas. */
+/** El mes `?2` se puede cerrar: ni él ni uno posterior lo está, y cuadran todas las cuentas no archivadas. */
+const CLOSABLE = `${monthIsOpen("?2")} AND NOT EXISTS (
+  SELECT 1 FROM ${ACCOUNTS_OF_MONTH}
+  WHERE a.user_id = ?1 AND a.archived_at IS NULL AND ${BANK} IS NOT ${EXPECTED})`;
+
+/** Guarda lo que cuadró y cierra, las dos cosas con la misma condición. */
 export async function closeMonth(db: D1Database, userId: string, month: string): Promise<boolean> {
-  const closed = await db
-    .prepare(
-      `UPDATE month_closings SET closed_at = ?3, updated_at = ?3
-       WHERE user_id = ?1 AND month = ?2 AND ${monthIsOpen("?2")}
-         AND NOT EXISTS (
-           SELECT 1 FROM ${ACCOUNTS_OF_MONTH}
-           WHERE a.user_id = ?1 AND a.archived_at IS NULL AND ${BANK} IS NOT ${EXPECTED})
-       RETURNING month`,
-    )
-    .bind(userId, month, Date.now())
-    .first();
-  return closed !== null;
+  const [, closed] = await db.batch([
+    db
+      .prepare(
+        `UPDATE closing_accounts SET closed_cents = n.cents
+         FROM (SELECT a.id, ${BANK} AS cents FROM ${ACCOUNTS_OF_MONTH}
+               WHERE a.user_id = ?1 AND a.archived_at IS NULL) AS n
+         WHERE closing_accounts.user_id = ?1 AND closing_accounts.month = ?2
+           AND closing_accounts.account_id = n.id AND ${CLOSABLE}`,
+      )
+      .bind(userId, month),
+    db
+      .prepare(
+        `UPDATE month_closings SET closed_at = ?3, updated_at = ?3
+         WHERE user_id = ?1 AND month = ?2 AND ${CLOSABLE}
+         RETURNING month`,
+      )
+      .bind(userId, month, Date.now()),
+  ]);
+  return Boolean(closed?.results.length);
 }
 
-/** Solo el último cerrado. Las respuestas se quedan. */
+/** Solo el último cerrado. Las respuestas se quedan; lo que cuadró se vuelve a calcular. */
 export async function reopenMonth(db: D1Database, userId: string, month: string): Promise<boolean> {
-  const reopened = await db
-    .prepare(
-      `UPDATE month_closings SET closed_at = NULL, updated_at = ?3
-       WHERE user_id = ?1 AND month = ?2 AND closed_at IS NOT NULL
-         AND ${monthIsOpen(`date(?2 || '-01', '+1 month')`)}
-       RETURNING month`,
-    )
-    .bind(userId, month, Date.now())
-    .first();
-  return reopened !== null;
+  const [reopened] = await db.batch([
+    db
+      .prepare(
+        `UPDATE month_closings SET closed_at = NULL, updated_at = ?3
+         WHERE user_id = ?1 AND month = ?2 AND closed_at IS NOT NULL
+           AND ${monthIsOpen(`date(?2 || '-01', '+1 month')`)}
+         RETURNING month`,
+      )
+      .bind(userId, month, Date.now()),
+    db
+      .prepare(
+        `UPDATE closing_accounts SET closed_cents = NULL
+         WHERE user_id = ?1 AND month = ?2 AND EXISTS (
+           SELECT 1 FROM month_closings c
+           WHERE c.user_id = ?1 AND c.month = ?2 AND c.closed_at IS NULL)`,
+      )
+      .bind(userId, month),
+  ]);
+  return Boolean(reopened?.results.length);
 }
 
 /** `isRecent`: desde la última vez que cuadró la cuenta, por su fecha o porque se registró o cambió después. */
 export type HintMovement = Movement & { isRecent: number; isEditable: number };
-export type YieldMovement = Movement & { categoryArchived: number };
+export type IncomeMovement = Movement & { categoryName: string | null; categoryArchived: number };
+
+/** Entre estos ingresos de la cuenta se buscan sus rendimientos anteriores. */
+const RECENT_INCOMES = 100;
 
 /** Los movimientos que pueden explicar `differenceCents`, del más reciente al más viejo. */
 export async function findHintMovements(
@@ -177,13 +196,13 @@ export async function findHintMovements(
   month: string,
   accountId: string,
   differenceCents: number,
-): Promise<{ own: HintMovement[]; elsewhere: HintMovement[]; yields: YieldMovement[] }> {
+): Promise<{ own: HintMovement[]; elsewhere: HintMovement[]; incomes: IncomeMovement[] }> {
   const lastReconciled = (column: string) => `(SELECT ca.${column} FROM closing_accounts ca
     WHERE ca.user_id = ?1 AND ca.account_id = ?2 AND ca.reconciled_at IS NOT NULL
     ORDER BY ca.reconciled_at DESC LIMIT 1)`;
   const isRecent = `(m.date >= COALESCE(${lastReconciled("reconciled_date")}, ?4)
     OR COALESCE(m.updated_at > ${lastReconciled("reconciled_at")}, 0))`;
-  const [own, elsewhere, yields] = await db.batch<HintMovement | YieldMovement>([
+  const [own, elsewhere, incomes] = await db.batch<HintMovement | IncomeMovement>([
     db
       .prepare(
         `SELECT ${MOVEMENT_COLUMNS}, ${isRecent} AS isRecent, (${IS_EDITABLE}) AS isEditable
@@ -206,21 +225,20 @@ export async function findHintMovements(
          ORDER BY m.date DESC, m.id DESC LIMIT 5`,
       )
       .bind(userId, accountId, differenceCents, `${month}-01`),
-    // La base no marca los rendimientos: se reconocen por su nombre o su categoría.
     db
       .prepare(
-        `SELECT ${MOVEMENT_COLUMNS}, c.archived_at IS NOT NULL AS categoryArchived
+        `SELECT ${MOVEMENT_COLUMNS}, c.name AS categoryName,
+           c.archived_at IS NOT NULL AS categoryArchived
          FROM movements m
          LEFT JOIN categories c ON c.user_id = ?1 AND c.id = m.category_id
          WHERE m.user_id = ?1 AND m.account_id = ?2 AND m.type = 'income'
-           AND (instr(m.search, ' rendimiento') > 0 OR instr(m.search, ' interes') > 0)
-         ORDER BY m.date DESC, m.id DESC LIMIT 6`,
+         ORDER BY m.date DESC, m.id DESC LIMIT ${RECENT_INCOMES}`,
       )
       .bind(userId, accountId),
   ]);
   return {
     own: (own?.results ?? []) as HintMovement[],
     elsewhere: (elsewhere?.results ?? []) as HintMovement[],
-    yields: (yields?.results ?? []) as YieldMovement[],
+    incomes: (incomes?.results ?? []) as IncomeMovement[],
   };
 }

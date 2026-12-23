@@ -23,6 +23,7 @@ CREATE TABLE `closing_accounts` (
 	`pending_ids` text NOT NULL,
 	`reconciled_date` text,
 	`reconciled_at` integer,
+	`closed_cents` integer,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
 	PRIMARY KEY(`user_id`, `account_id`, `month`),
@@ -32,7 +33,8 @@ CREATE TABLE `closing_accounts` (
 	CONSTRAINT "closing_accounts_answered_cents" CHECK(typeof(answered_cents) = 'integer'),
 	CONSTRAINT "closing_accounts_answered_date" CHECK(date(answered_date) IS answered_date),
 	CONSTRAINT "closing_accounts_pending_ids" CHECK(json_valid(pending_ids)),
-	CONSTRAINT "closing_accounts_reconciled_date" CHECK(date(reconciled_date) IS reconciled_date)
+	CONSTRAINT "closing_accounts_reconciled_date" CHECK(date(reconciled_date) IS reconciled_date),
+	CONSTRAINT "closing_accounts_closed_cents" CHECK(typeof(closed_cents) IN ('integer', 'null'))
 );
 --> statement-breakpoint
 CREATE TABLE `credit_limits` (

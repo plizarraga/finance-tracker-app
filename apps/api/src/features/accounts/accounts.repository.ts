@@ -14,14 +14,18 @@ const toAccount = (row: AccountRow): Account => ({
   archived: row.archived === 1,
 });
 
+/** Lo que el movimiento `m` le suma a la cuenta `a`, que es su origen o su destino. */
+export const MOVEMENT_EFFECT = `CASE WHEN m.to_account_id = a.id OR m.type IN ('income', 'adjustment')
+  THEN m.cents ELSE -m.cents END`;
+
 /** El saldo de la cuenta `a` se calcula siempre aquí: apertura + entradas − salidas desde esa fecha. */
 export const ACCOUNT_BALANCE = `(a.opening_cents
   + COALESCE((
-      SELECT SUM(CASE WHEN m.type IN ('income', 'adjustment') THEN m.cents ELSE -m.cents END)
+      SELECT SUM(${MOVEMENT_EFFECT})
       FROM movements m
       WHERE m.user_id = ?1 AND m.account_id = a.id AND m.date >= a.opening_date), 0)
   + COALESCE((
-      SELECT SUM(m.cents)
+      SELECT SUM(${MOVEMENT_EFFECT})
       FROM movements m
       WHERE m.user_id = ?1 AND m.to_account_id = a.id AND m.date >= a.opening_date), 0))`;
 

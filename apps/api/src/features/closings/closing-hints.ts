@@ -1,10 +1,19 @@
-import { type Account, addDays, type ClosingHint, type Movement, monthEnd } from "contract";
-import type { HintMovement, YieldMovement } from "./closings.repository.ts";
+import {
+  type Account,
+  addDays,
+  type ClosingHint,
+  type Movement,
+  monthEnd,
+  normalizeText,
+} from "contract";
+import type { HintMovement, IncomeMovement } from "./closings.repository.ts";
 
 /** Dos cargos iguales más separados que esto se toman como distintos. */
 const DUPLICATE_DAYS = 3;
 /** Con menos rendimientos anteriores no se puede decir qué es normal. */
 const MIN_YIELDS = 3;
+/** Lo normal sale solo de los últimos. */
+const USUAL_YIELDS = 6;
 const MAX_HINTS_PER_KIND = 5;
 
 type Difference = {
@@ -16,7 +25,8 @@ type Difference = {
   pendingIds: string[];
   own: HintMovement[];
   elsewhere: HintMovement[];
-  yields: YieldMovement[];
+  /** Los ingresos recientes de la cuenta, del más reciente al más viejo. */
+  incomes: IncomeMovement[];
 };
 
 /** Qué puede explicar la diferencia, de lo más a lo menos probable. Solo propone. */
@@ -79,12 +89,17 @@ function duplicates(removable: HintMovement[], matching: HintMovement[]): Closin
   return hints.slice(0, MAX_HINTS_PER_KIND);
 }
 
-function yieldHint({ account, month, today, differenceCents, yields }: Difference): ClosingHint {
+/** Nada en la base marca los rendimientos: lo dicen su nombre, su nota o su categoría. */
+const isYield = ({ name, note, categoryName }: IncomeMovement) =>
+  /\b(rendimientos?|interes(es)?)\b/.test(normalizeText(`${name} ${note} ${categoryName ?? ""}`));
+
+function yieldHint({ account, month, today, differenceCents, incomes }: Difference): ClosingHint {
+  const yields = incomes.filter(isYield).slice(0, USUAL_YIELDS);
   const [last] = yields;
   const usualCents = yields.length < MIN_YIELDS ? null : median(yields.map(({ cents }) => cents));
   // Es del mes que se cierra; si no ha terminado, de hoy. Nunca antes de que exista la cuenta.
   const date = [monthEnd(month), today].toSorted()[0] ?? today;
-  const { categoryArchived, ...lastYield } = last ?? { categoryArchived: 0 };
+  const { categoryArchived, categoryName: _name, ...lastYield } = last ?? { categoryArchived: 0 };
   return {
     kind: "yield",
     movements: last ? [lastYield as Movement] : [],

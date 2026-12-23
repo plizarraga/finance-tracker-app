@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "30ebc983-0d91-4ea1-8fb2-b40776be9476",
+  "id": "0119869d-9e93-47d9-b6f0-d4d83f90c0ca",
   "prevId": "e6b9544e-cfca-4e95-8bc6-4cefb9734380",
   "tables": {
     "account": {
@@ -560,6 +560,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "closed_cents": {
+          "name": "closed_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "integer",
@@ -648,6 +655,10 @@
         "closing_accounts_reconciled_date": {
           "name": "closing_accounts_reconciled_date",
           "value": "date(reconciled_date) IS reconciled_date"
+        },
+        "closing_accounts_closed_cents": {
+          "name": "closing_accounts_closed_cents",
+          "value": "typeof(closed_cents) IN ('integer', 'null')"
         }
       }
     },

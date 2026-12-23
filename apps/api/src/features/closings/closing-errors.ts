@@ -1,4 +1,4 @@
-import { monthLabel } from "contract";
+import { type Account, monthLabel } from "contract";
 import { ApiError } from "../../core/errors/api-error.ts";
 
 /** `month` es el último cerrado: el único que se puede reabrir. */
@@ -31,6 +31,13 @@ export const accountsNotReconciled = (names: string[]) =>
     422,
     "accounts_not_reconciled",
     `Falta cuadrar: ${names.join(", ")}. Comprueba cuánto hay hoy en cada una y vuelve a cerrar.`,
+  );
+
+export const archivedNotInClosing = ({ name }: Account) =>
+  new ApiError(
+    422,
+    "account_archived",
+    `La cuenta «${name}» está archivada y no entra en el cierre. Restáurala para comprobarla.`,
   );
 
 export const pendingNotInAccount = () =>

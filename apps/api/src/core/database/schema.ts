@@ -364,6 +364,8 @@ export const closingAccounts = sqliteTable(
     pendingIds: text("pending_ids").notNull(),
     reconciledDate: text("reconciled_date"),
     reconciledAt: integer("reconciled_at", { mode: "timestamp_ms" }),
+    /** El saldo que cuadró, desde que se cierra el mes hasta que se reabre. */
+    closedCents: integer("closed_cents"),
     ...timestamps,
   },
   (t) => [
@@ -382,5 +384,6 @@ export const closingAccounts = sqliteTable(
     check("closing_accounts_answered_date", isLocalDate("answered_date")),
     check("closing_accounts_pending_ids", sql`json_valid(pending_ids)`),
     check("closing_accounts_reconciled_date", isLocalDate("reconciled_date")),
+    check("closing_accounts_closed_cents", sql`typeof(closed_cents) IN ('integer', 'null')`),
   ],
 );

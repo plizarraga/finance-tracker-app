@@ -12,9 +12,9 @@ import {
   statementDateOf,
   suggestPurchases,
 } from "contract";
+import { changedMeanwhile } from "../../core/errors/api-error.ts";
 import { accountNotFound } from "../accounts/account-errors.ts";
 import { findAccount } from "../accounts/accounts.repository.ts";
-import { changedMeanwhile } from "../movements/movement-errors.ts";
 import {
   dueDateBeforeStatement,
   notACreditCard,
@@ -25,6 +25,7 @@ import {
 import {
   deleteCreditLimit,
   findCreditLimits,
+  findCurrentLimit,
   movePurchases,
   readStatement,
   saveCreditLimit,
@@ -53,8 +54,10 @@ export async function getCard(
   today: string,
 ): Promise<Card> {
   const card = await requireCard(db, userId, id);
-  const limits = await findCreditLimits(db, userId, id);
-  const limitCents = limits.find(({ fromDate }) => fromDate <= today)?.cents ?? null;
+  const [limits, limitCents] = await Promise.all([
+    findCreditLimits(db, userId, id),
+    findCurrentLimit(db, userId, id, today),
+  ]);
   const statementDay = card.statementDay ?? null;
   const owedCents = 0 - card.balanceCents;
   const nextDate = statementDay && statementDateOf(today, statementDay);

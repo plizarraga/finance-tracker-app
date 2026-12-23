@@ -1,5 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { monthClosed } from "./closing-errors.ts";
+import { laterMonthClosed, monthClosed } from "./closing-errors.ts";
 
 /*
  * Cerrar un mes cierra también todo lo anterior. La condición va dentro de cada escritura que mueve un saldo;
@@ -27,4 +27,14 @@ export async function closedMonthRejection(
 ): Promise<Error | undefined> {
   const month = await findLastClosedMonth(db, userId);
   return month && dates.some((date) => date.slice(0, 7) <= month) ? monthClosed(month) : undefined;
+}
+
+/** Hay un mes cerrado después de `month`, así que este no se puede cerrar ni reabrir. */
+export async function laterMonthRejection(
+  db: D1Database,
+  userId: string,
+  month: string,
+): Promise<Error | undefined> {
+  const lastClosed = await findLastClosedMonth(db, userId);
+  return lastClosed && lastClosed > month ? laterMonthClosed(lastClosed) : undefined;
 }

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { validate } from "../../core/middleware/validate.middleware.ts";
 import type { SessionEnv } from "../auth/middleware/require-session.middleware.ts";
 import { findClosing, findClosings } from "./closings.repository.ts";
-import { checkAccount, closeClosing, reopenClosing } from "./closings.service.ts";
+import { checkAccount, closeMonth, reopenMonth } from "./closings.service.ts";
 
 const params = z.object({ month: monthSchema });
 const validateMonth = validate("param", params, 404);
@@ -25,8 +25,8 @@ export const closingsRoutes = new Hono<SessionEnv>()
   )
   .post("/:month/close", validateMonth, validate("json", closeMonthSchema), async (c) => {
     const { month } = c.req.valid("param");
-    return c.json(await closeClosing(c.env.DB, c.var.user.id, month, c.req.valid("json").today));
+    return c.json(await closeMonth(c.env.DB, c.var.user.id, month, c.req.valid("json").today));
   })
   .post("/:month/reopen", validateMonth, async (c) =>
-    c.json(await reopenClosing(c.env.DB, c.var.user.id, c.req.valid("param").month)),
+    c.json(await reopenMonth(c.env.DB, c.var.user.id, c.req.valid("param").month)),
   );

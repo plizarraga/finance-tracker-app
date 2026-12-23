@@ -1,25 +1,25 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { type AccountCheck, type AccountCheckResult, type Closing, monthEnd } from "contract";
+import { changedMeanwhile } from "../../core/errors/api-error.ts";
 import { accountNotFound } from "../accounts/account-errors.ts";
 import { findAccount, findAccounts } from "../accounts/accounts.repository.ts";
 import { creditLimitMissing } from "../cards/card-errors.ts";
-import { findCreditLimits } from "../cards/cards.repository.ts";
-import { accountArchived, changedMeanwhile } from "../movements/movement-errors.ts";
-import { closedMonthRejection, findLastClosedMonth } from "./closed-months.ts";
+import { findCurrentLimit } from "../cards/cards.repository.ts";
+import { closedMonthRejection, laterMonthRejection } from "./closed-months.ts";
 import {
   accountsNotReconciled,
+  archivedNotInClosing,
   closingNotFound,
-  laterMonthClosed,
   monthNotFinished,
   monthNotStarted,
   pendingNotInAccount,
 } from "./closing-errors.ts";
 import { closingHints } from "./closing-hints.ts";
 import {
-  closeMonth,
+  closeMonth as saveClosed,
   findClosing,
   findHintMovements,
-  reopenMonth,
+  reopenMonth as saveReopened,
   saveAccountCheck,
 } from "./closings.repository.ts";
 
@@ -59,30 +59,32 @@ async function checkRejection(
 ): Promise<Error> {
   const account = await findAccount(db, userId, accountId);
   if (!account) return accountNotFound();
-  if (account.archived) return accountArchived(account);
+  if (account.archived) return archivedNotInClosing(account);
   const closed = await closedMonthRejection(db, userId, month);
   if (closed) return closed;
-  if (account.kind === "credit") {
-    const limits = await findCreditLimits(db, userId, accountId);
-    if (!limits.some(({ fromDate }) => fromDate <= today)) return creditLimitMissing(account);
+  if (
+    account.kind === "credit" &&
+    (await findCurrentLimit(db, userId, accountId, today)) === null
+  ) {
+    return creditLimitMissing(account);
   }
   return pendingIds.length > 0 ? pendingNotInAccount() : changedMeanwhile();
 }
 
 /** Cerrar un mes ya cerrado no es error. */
-export async function closeClosing(
+export async function closeMonth(
   db: D1Database,
   userId: string,
   month: string,
   today: string,
 ): Promise<Closing> {
   if (today <= monthEnd(month)) throw monthNotFinished(month);
-  const written = await closeMonth(db, userId, month);
+  const written = await saveClosed(db, userId, month);
   const closing = await findClosing(db, userId, month);
   if (written || closing.closedAt !== null) return closing;
 
-  const lastClosed = await findLastClosedMonth(db, userId);
-  if (lastClosed && lastClosed > month) throw laterMonthClosed(lastClosed);
+  const later = await laterMonthRejection(db, userId, month);
+  if (later) throw later;
   const accounts = await findAccounts(db, userId);
   const open = closing.accounts.filter(({ differenceCents }) => differenceCents !== 0);
   if (open.length === 0) throw changedMeanwhile();
@@ -92,14 +94,10 @@ export async function closeClosing(
 }
 
 /** Reabrir un mes ya abierto no es error. */
-export async function reopenClosing(
-  db: D1Database,
-  userId: string,
-  month: string,
-): Promise<Closing> {
-  if (!(await reopenMonth(db, userId, month))) {
-    const lastClosed = await findLastClosedMonth(db, userId);
-    if (lastClosed && lastClosed > month) throw laterMonthClosed(lastClosed);
+export async function reopenMonth(db: D1Database, userId: string, month: string): Promise<Closing> {
+  if (!(await saveReopened(db, userId, month))) {
+    const later = await laterMonthRejection(db, userId, month);
+    if (later) throw later;
     const { accounts } = await findClosing(db, userId, month);
     if (!accounts.some(({ answeredCents }) => answeredCents !== null)) throw closingNotFound();
   }

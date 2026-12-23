@@ -9,6 +9,26 @@ import {
 } from "contract";
 import { EFFECTIVE_STATEMENT } from "./statement-date.ts";
 
+/** El límite de la tarjeta `a` que valía el día `date`. `?1` es el usuario. */
+export const creditLimitSql = (date: string) =>
+  `(SELECT l.cents FROM credit_limits l
+    WHERE l.user_id = ?1 AND l.account_id = a.id AND l.from_date <= ${date}
+    ORDER BY l.from_date DESC LIMIT 1)`;
+
+export async function findCurrentLimit(
+  db: D1Database,
+  userId: string,
+  accountId: string,
+  today: string,
+): Promise<number | null> {
+  return db
+    .prepare(
+      `SELECT ${creditLimitSql("?3")} AS cents FROM accounts a WHERE a.user_id = ?1 AND a.id = ?2`,
+    )
+    .bind(userId, accountId, today)
+    .first<number>("cents");
+}
+
 /** Del más reciente al más viejo. */
 export async function findCreditLimits(
   db: D1Database,

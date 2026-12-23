@@ -130,8 +130,11 @@ describe("comprobar una cuenta", () => {
       body: { error: { code: "month_not_started" } },
     });
     await my.client.call("POST", `/accounts/${my.cash}/archive`);
-    expect(await check(my.cash, 1)).toMatchObject({
-      body: { error: { code: "account_archived" } },
+    const archived = (await check(my.cash, 1)).body as unknown as Failure;
+    expect(archived.error).toEqual({
+      code: "account_archived",
+      message:
+        "La cuenta «Efectivo» está archivada y no entra en el cierre. Restáurala para comprobarla.",
     });
   });
 });
@@ -247,6 +250,26 @@ describe("rendimiento", () => {
     expect(await yieldOf(3_700)).toMatchObject({ unusual: true });
   });
 
+  test("los reconoce por nombre, nota o categoría, no por cómo se llama la cuenta", async () => {
+    const change = { kind: "investment", earnsYield: true };
+    const id = await my.account("Rendimientos BancoX", change);
+    const plain = await my.category("Depósitos", "income");
+    const yields = await my.category("RENDIMIENTO", "income");
+    const add = async (date: string, input: object) =>
+      (await my.create(my.income({ accountId: id, categoryId: plain, cents: 100, date, ...input })))
+        .body.id;
+    const last = async () => (await checked(id, 50_000)).hints.at(-1)?.movements.map((m) => m.id);
+    await add("2026-03-20", { name: "Aportación" });
+    await add("2026-03-21", { name: "Interesante" });
+    expect(await last()).toEqual([]);
+    const byNote = await add("2026-03-10", { name: "Abono", note: "INTERÉS de marzo" });
+    expect(await last()).toEqual([byNote]);
+    const byCategory = await add("2026-03-11", { name: "Abono", categoryId: yields });
+    expect(await last()).toEqual([byCategory]);
+    const byName = await add("2026-03-12", { name: "Rendimiento: BancoX" });
+    expect(await last()).toEqual([byName]);
+  });
+
   test("solo si la cuenta da rendimientos y el banco tiene de más", async () => {
     const { id } = await investment();
     expect((await checked(id, 500)).hints).toMatchObject([
@@ -302,6 +325,37 @@ describe("cerrar", () => {
     expect(await closing()).toEqual(closed);
     expect((await close()).body).toEqual(closed);
     expect(await check(my.bank, 1)).toMatchObject({ body: { error: { code: "month_closed" } } });
+  });
+
+  test("una cuenta que no cuadraba y se archivó no aparece, aunque después se restaure", async () => {
+    await check(my.cash, 1);
+    await my.client.call("POST", `/accounts/${my.cash}/archive`);
+    await check(my.bank, 100_000);
+    await check(my.card, 70_000);
+    const closed = closingSchema.parse((await close()).body);
+    expect(closed.accounts).toHaveLength(2);
+    await my.client.call("POST", `/accounts/${my.cash}/restore`);
+    expect((await accounts()).find((x) => x.id === my.cash)?.archived).toBe(false);
+    expect(await closing()).toEqual(closed);
+    // Archivar después una que sí cuadró tampoco la quita.
+    await my.client.call("POST", `/accounts/${my.bank}/archive`);
+    expect(await closing()).toEqual(closed);
+  });
+
+  test("corregir o quitar el límite no cambia un mes cerrado; al reabrir, sí cuenta", async () => {
+    const closed = await closeAll();
+    const limit = `/cards/${my.card}/limits/2026-01-01`;
+    await my.client.call("PUT", limit, { cents: 120_000 });
+    expect(await closing()).toEqual(closed);
+    await my.client.call("DELETE", limit);
+    expect(await closing()).toEqual(closed);
+    await my.client.call("PUT", limit, { cents: 120_000 });
+    await reopen();
+    expect((await closing()).accounts.find((a) => a.accountId === my.card)).toMatchObject({
+      bankCents: -50_000,
+      expectedCents: -30_000,
+    });
+    expect((await close()).body.error.code).toBe("accounts_not_reconciled");
   });
 
   test("no cierra un mes sin terminar ni uno anterior al último cerrado", async () => {

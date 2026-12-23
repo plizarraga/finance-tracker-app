@@ -1,11 +1,10 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { latestMovementDate, type Movement, type MovementInput, type NewMovement } from "contract";
-import { idAlreadyUsed } from "../../core/errors/api-error.ts";
+import { changedMeanwhile, idAlreadyUsed } from "../../core/errors/api-error.ts";
 import { findAccounts } from "../accounts/accounts.repository.ts";
 import { closedMonthRejection } from "../closings/closed-months.ts";
 import { templateAlreadyRecorded } from "../templates/template-errors.ts";
 import {
-  changedMeanwhile,
   dateInFuture,
   movementNotFound,
   movementReadOnly,

@@ -9,9 +9,3 @@ export const statementDateSql = (date: string, day: string) =>
 
 /** El corte en que cuenta la salida `m` de la tarjeta `a`: el que se le puso o el que le toca. */
 export const EFFECTIVE_STATEMENT = `COALESCE(m.statement_date, ${statementDateSql("m.date", "a.statement_day")})`;
-
-/** El límite de la tarjeta `a` que valía el día `date`. `?1` es el usuario. */
-export const creditLimitSql = (date: string) =>
-  `(SELECT l.cents FROM credit_limits l
-    WHERE l.user_id = ?1 AND l.account_id = a.id AND l.from_date <= ${date}
-    ORDER BY l.from_date DESC LIMIT 1)`;
