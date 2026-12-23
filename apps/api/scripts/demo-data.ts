@@ -1,5 +1,12 @@
 import { createHash } from "node:crypto";
-import type { ACCOUNT_KINDS, CATEGORY_KINDS, MovementType } from "contract";
+import {
+  type ACCOUNT_KINDS,
+  addDays,
+  type CATEGORY_KINDS,
+  type MovementType,
+  nextDueDate,
+  type TemplateType,
+} from "contract";
 
 /*
  * Datos inventados y repetibles: el mismo mes siempre sale igual y con los mismos `id`. Por eso volver a
@@ -246,4 +253,80 @@ export function demoMovements(today: string): DemoMovement[] {
       return [...movements, payment];
     })
     .filter((movement) => movement.date <= today);
+}
+
+export type DemoTemplate = {
+  id: string;
+  type: TemplateType;
+  name: string;
+  cents: number | null;
+  accountId: string;
+  toAccountId: string | null;
+  categoryId: string | null;
+  note: string;
+  pinned: boolean;
+  lastUsedAt: number | null;
+  repeatMonths: number | null;
+  nextDate: string | null;
+};
+
+/** Plantillas de todas las formas: una toca `today`, una está atrasada y una usa la cuenta archivada. */
+export function demoTemplates(today: string): DemoTemplate[] {
+  const templates: DemoTemplate[] = [];
+  /** `[monto en pesos, cuenta, categoría o cuenta de destino]`; sin monto se pregunta cada vez. */
+  const add = (
+    type: TemplateType,
+    name: string,
+    [pesos, from, to]: [number | null, DemoAccount, DemoCategory | DemoAccount],
+    rest: Partial<Pick<DemoTemplate, "note" | "pinned" | "repeatMonths" | "nextDate">> = {},
+  ) =>
+    templates.push({
+      id: demoId(`template:${name}`),
+      type,
+      name,
+      cents: pesos === null ? null : pesos * 100,
+      accountId: from.id,
+      toAccountId: type === "transfer" ? to.id : null,
+      categoryId: type === "transfer" ? null : to.id,
+      note: "",
+      pinned: false,
+      // Las primeras son las usadas más recientemente.
+      lastUsedAt: Date.parse(`${today}T12:00:00Z`) - templates.length * 86_400_000,
+      repeatMonths: null,
+      nextDate: null,
+      ...rest,
+    });
+  /** El próximo día `day` después de `today`. */
+  const upcoming = (day: number) => {
+    const thisMonth = `${today.slice(0, 7)}-${String(day).padStart(2, "0")}`;
+    return thisMonth > today ? thisMonth : nextDueDate(thisMonth, 1, day);
+  };
+
+  add("expense", "Celular", [300, card, services], { repeatMonths: 1, nextDate: today });
+  add("expense", "Mantenimiento del edificio", [1_850, payroll, home], {
+    repeatMonths: 1,
+    nextDate: addDays(today, -2),
+  });
+  add("expense", "Despensa", [null, vouchers, groceries], { pinned: true });
+  add("expense", "Café", [57, cash, coffee]);
+  add("expense", "Gasolina", [null, card, transport]);
+  add("income", "Clase particular", [1_400, payroll, refunds]);
+  add("expense", "Tacos", [null, cash, restaurants]);
+  add("transfer", "Retiro del cajero", [1_000, payroll, cash]);
+  add("expense", "Higiene", [null, card, health]);
+  add("expense", "Renta", [12_500, payroll, home], { repeatMonths: 1, nextDate: upcoming(3) });
+  add("expense", "Internet", [649, card, services], { repeatMonths: 1, nextDate: upcoming(8) });
+  add("income", "Rendimiento del plazo", [null, investment, yields], {
+    repeatMonths: 6,
+    nextDate: nextDueDate(upcoming(28), 2, 28),
+  });
+  add("expense", "Seguro del departamento", [4_320.5, card, home], {
+    repeatMonths: 12,
+    nextDate: nextDueDate(upcoming(14), 3, 14),
+    note: "Póliza anual",
+  });
+  add("transfer", "Pago de la tarjeta", [null, payroll, card]);
+  add("expense", "Regalo del intercambio de fin de año con toda la familia", [500, cash, gifts]);
+  add("transfer", "Apartado del ahorro anterior", [800, closed, payroll]);
+  return templates;
 }

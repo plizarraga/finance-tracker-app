@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { expect, test } from "vite-plus/test";
 import { findAccounts } from "../src/features/accounts/accounts.repository.ts";
 import { findMovements, sumMovements } from "../src/features/movements/movements.repository.ts";
+import { findTemplates } from "../src/features/templates/templates.repository.ts";
 import { runSql } from "../src/test/run-sql.ts";
 import { blockersSql, buildDemoSql } from "./demo-sql.ts";
 import { buildCreateUserSql } from "./user-sql.ts";
@@ -69,6 +70,27 @@ test("correrlo otra vez no duplica, y otro día solo agrega lo nuevo", async () 
   await runSql(buildDemoSql(TODAY));
   expect(await count("date <= '2026-12-10'")).toBe(before);
   expect(await count()).toBeGreaterThan(before ?? 0);
+});
+
+test("crea unas 15 plantillas de todas las formas, y repetirlo no las duplica ni las cambia", async () => {
+  const userId = await withUser();
+  await runSql(buildDemoSql(TODAY));
+  const templates = await findTemplates(env.DB, userId);
+  expect(templates.length).toBeGreaterThanOrEqual(15);
+  expect(new Set(templates.map(({ type }) => type))).toEqual(
+    new Set(["expense", "income", "transfer"]),
+  );
+  expect(templates.filter(({ nextDate }) => nextDate === TODAY)).toHaveLength(1);
+  expect(templates.filter(({ nextDate }) => nextDate && nextDate < TODAY)).toHaveLength(1);
+  expect(new Set(templates.map(({ repeatMonths }) => repeatMonths))).toEqual(
+    new Set([null, 1, 6, 12]),
+  );
+  expect(templates.some(({ cents }) => cents === null)).toBe(true);
+  const archived = (await findAccounts(env.DB, userId)).find((account) => account.archived);
+  expect(templates.filter(({ accountId }) => accountId === archived?.id)).toHaveLength(1);
+
+  await runSql(buildDemoSql("2026-12-23"));
+  expect(await findTemplates(env.DB, userId)).toEqual(templates);
 });
 
 test("con un movimiento ajeno lo detecta y no escribe nada", async () => {
