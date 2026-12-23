@@ -13,7 +13,7 @@ App personal de finanzas, en uso desde el 1-ene-2027. Registrar en el teléfono 
 
 ## Arquitectura
 - Monorepo pnpm: `apps/api` (Hono en un Worker, D1 + Drizzle, Better Auth), `apps/web` (React + shadcn, PWA), `packages/contract` (Zod y reglas puras). Un solo Worker sirve la API y la app.
-- La lógica vive en servicios sin `Context` de Hono; las rutas y las herramientas MCP solo los llaman.
+- Las reglas viven en servicios sin `Context` de Hono; las rutas y las herramientas MCP solo los llaman. Una lectura sin reglas puede ir directo al repositorio.
 - `user_id` en todas las tablas de la app y como primera columna de cada índice; las internas de Better Auth siguen su esquema. Las sumas las hace la base; ninguna consulta recorre la tabla completa (lo comprueba un test con `EXPLAIN QUERY PLAN`).
 - Estructura: skills `hono-project-structure` y `react-vite-shadcn-project-structure`.
 
