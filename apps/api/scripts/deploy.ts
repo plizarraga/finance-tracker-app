@@ -19,12 +19,15 @@ const HEALTH_MS = 60_000;
 const read = (command: string, ...args: string[]) =>
   execFileSync(command, args, { encoding: "utf8" }).trim();
 
-/** Corre Wrangler a la vista. Solo se copia stderr: con stdout en la terminal, sigue pidiendo confirmación. */
-function wrangler(args: string[], env: NodeJS.ProcessEnv = {}): Promise<void> {
+/** Corre Wrangler a la vista; stderr además se copia, para reconocer los errores pasajeros. */
+function wrangler(
+  args: string[],
+  { env, stdin = "inherit" }: { env?: NodeJS.ProcessEnv; stdin?: "inherit" | "ignore" } = {},
+): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn("wrangler", args, {
       env: { ...process.env, ...env },
-      stdio: ["inherit", "inherit", "pipe"],
+      stdio: [stdin, "inherit", "pipe"],
     });
     let errors = "";
     child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
@@ -72,7 +75,7 @@ async function publish(environment: string, commit: string): Promise<string | un
     const file = join(dir, "output.ndjson");
     await retrying(() =>
       wrangler(["deploy", "--env", environment, "--var", `COMMIT_SHA:${commit}`], {
-        WRANGLER_OUTPUT_FILE_PATH: file,
+        env: { WRANGLER_OUTPUT_FILE_PATH: file },
       }),
     );
     return existsSync(file) ? publishedOrigin(readFileSync(file, "utf8")) : undefined;
@@ -118,8 +121,11 @@ async function main() {
   console.log(
     `Marcador de D1 antes de migrar: ${bookmark}\nPara regresar la base a como está ahora:\n  ${restoreCommand(environment, bookmark)}`,
   );
+  // Sin stdin no pregunta: con un «no», Wrangler termina en 0 y se publicaría código sobre una base sin migrar.
   await retrying(() =>
-    wrangler(["d1", "migrations", "apply", "DB", "--env", environment, "--remote"]),
+    wrangler(["d1", "migrations", "apply", "DB", "--env", environment, "--remote"], {
+      stdin: "ignore",
+    }),
   );
 
   const origin = await publish(environment, commit);
