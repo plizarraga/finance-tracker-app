@@ -44,13 +44,20 @@ test.each<[string, CheckRun[], string]>([
 
 const SESSION = '{"type":"wrangler-session","version":1}';
 
-test("la dirección publicada sale de lo que Wrangler anota al publicar", () => {
-  const deploy =
-    '{"type":"deploy","version":1,"targets":["schedule: 0 0 * * *","https://app.ejemplo.workers.dev"]}';
+test.each([
+  ["workers.dev", "https://app.ejemplo.workers.dev", "https://app.ejemplo.workers.dev"],
+  ["un dominio propio", "app.ejemplo.com (custom domain)", "https://app.ejemplo.com"],
+  [
+    "un dominio propio con su zona",
+    "app.ejemplo.com (custom domain - zone name: ejemplo.com)",
+    "https://app.ejemplo.com",
+  ],
+])("la dirección publicada sale de lo que Wrangler anota al publicar en %s", (_, target, url) => {
+  const deploy = JSON.stringify({ type: "deploy", targets: ["schedule: 0 0 * * *", target] });
 
   const origin = publishedOrigin(`${SESSION}\n${deploy}\n`);
 
-  expect(origin).toBe("https://app.ejemplo.workers.dev");
+  expect(origin).toBe(url);
 });
 
 test.each([

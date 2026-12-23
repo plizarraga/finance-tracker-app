@@ -61,12 +61,16 @@ describe("plantillas que tocan", () => {
 
     await runDailyTask(MARCH_28_9AM);
 
-    expect(await push.inbox(phone)).toEqual([
+    expect(await push.messages(phone)).toEqual([
       {
-        title: "Plantillas por registrar",
-        body: "Tienes 2 plantillas que ya tocan.",
-        url: "/registrar",
-        tag: "templates",
+        web_push: 8030,
+        notification: {
+          title: "Plantillas por registrar",
+          body: "Tienes 2 plantillas que ya tocan.",
+          navigate: "https://app.example.com/registrar",
+          tag: "templates",
+          lang: "es",
+        },
       },
     ]);
   });
@@ -114,8 +118,9 @@ describe("pago de la tarjeta", () => {
       {
         title: "Pago de «Tarjeta»",
         body,
-        url: `/cuentas/tarjetas/${my.card}`,
+        navigate: `https://app.example.com/cuentas/tarjetas/${my.card}`,
         tag: `card-${my.card}`,
+        lang: "es",
       },
     ]);
   });
@@ -166,7 +171,13 @@ describe("cierre de mes", () => {
     await runDailyTask(at);
 
     expect(await push.inbox(phone)).toEqual([
-      { title, body, url: "/cuentas/cierre/2026-03", tag: "closing" },
+      {
+        title,
+        body,
+        navigate: "https://app.example.com/cuentas/cierre/2026-03",
+        tag: "closing",
+        lang: "es",
+      },
     ]);
   });
 

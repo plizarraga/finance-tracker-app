@@ -5,6 +5,16 @@ import { SERVER_ROUTES } from "./server-routes.ts";
 /** Lo que se le pide a `showNotification`. */
 type Notice = { title: string; options: NotificationOptions & { data: { url: unknown } } };
 
+/**
+ * Lo que se usa de `PushEvent`. `notification` es el aviso declarativo que el navegador ya entendió; todavía no está en
+ * los tipos de TypeScript.
+ */
+type ReceivedPush = { notification?: unknown; data: { text: () => string } | null };
+/** Lo que se usa de `ServiceWorkerRegistration`. */
+type NoticeTray = {
+  showNotification: (title: string, options: NotificationOptions) => Promise<void>;
+};
+
 /** Lo que se usa de `WindowClient` y de `Clients`. */
 type AppWindow = {
   url: string;
@@ -19,18 +29,20 @@ type AppWindows = {
   openWindow: (url: string) => Promise<unknown>;
 };
 
-const GENERIC: PushMessage = {
+const GENERIC = {
   title: "Finanzas",
   body: "Abre la app para ver qué hay de nuevo.",
-  url: REGISTER_PATH,
+  navigate: REGISTER_PATH,
   tag: "generic",
 };
 
-function parse(text: string | undefined): Partial<Record<keyof PushMessage, unknown>> | null {
+type Unchecked = Partial<Record<keyof PushMessage["notification"], unknown>>;
+
+function parse(text: string | undefined): Unchecked | undefined {
   try {
-    return JSON.parse(text ?? "null");
+    return JSON.parse(text ?? "null")?.notification ?? undefined;
   } catch {
-    return null;
+    return undefined;
   }
 }
 
@@ -39,10 +51,10 @@ const isText = (value: unknown): value is string =>
 
 /** El aviso de ese mensaje. Uno ilegible también da un aviso: iOS quita el permiso si un push no enseña nada. */
 export function readNotice(text: string | undefined): Notice {
-  const message = parse(text);
-  const { title, body, url, tag } =
-    message && isText(message.title) && isText(message.body)
-      ? { title: message.title, body: message.body, url: message.url, tag: message.tag }
+  const sent = parse(text);
+  const { title, body, navigate, tag } =
+    sent && isText(sent.title) && isText(sent.body)
+      ? { title: sent.title, body: sent.body, navigate: sent.navigate, tag: sent.tag }
       : GENERIC;
   return {
     title,
@@ -51,9 +63,19 @@ export function readNotice(text: string | undefined): Notice {
       tag: isText(tag) ? tag : GENERIC.tag,
       icon: "/icon-192.png",
       lang: "es",
-      data: { url: url ?? GENERIC.url },
+      data: { url: navigate ?? GENERIC.navigate },
     },
   };
+}
+
+/**
+ * Enseña el aviso de ese push, salvo que el navegador ya lo haya entendido: el del service worker sustituiría al suyo, y
+ * tocarlo volvería a depender de `openNotice`, que en iOS enfoca la app sin llevarla a la dirección (ADR 0013).
+ */
+export async function showPush({ notification, data }: ReceivedPush, tray: NoticeTray) {
+  if (notification) return;
+  const { title, options } = readNotice(data?.text());
+  await tray.showNotification(title, options);
 }
 
 /** La dirección completa de la app a la que lleva `url`. El inicio, si es de otro sitio o si la contesta el servidor. */

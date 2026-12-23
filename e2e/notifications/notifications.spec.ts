@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
+  deliverNotice,
   deliverPush,
   openControlled,
   shownNotices,
@@ -65,7 +66,7 @@ test("un push se muestra, y al tocarlo la app abre su ruta", async ({ page }) =>
   await stubNoticeTray(worker);
   const notice = { title: "Toca una plantilla", body: "Está en Registrar." };
 
-  await deliverPush(page, JSON.stringify({ ...notice, url: "/movimientos", tag: "templates" }));
+  await deliverNotice(page, notice, "/movimientos");
   await expect.poll(() => shownNotices(worker)).toEqual([notice]);
   await tapNotice(worker);
 
@@ -81,8 +82,7 @@ test("si la app ya está en esa ruta, tocar el aviso no borra lo que se escribe"
   await stubNoticeTray(worker);
   await page.getByRole("searchbox").fill("súper");
 
-  const notice = { title: "Aviso", body: "Uno.", url: "/movimientos/buscar", tag: "test" };
-  await deliverPush(page, JSON.stringify(notice));
+  await deliverNotice(page, { title: "Aviso", body: "Uno." }, "/movimientos/buscar");
   await expect.poll(() => shownNotices(worker)).toHaveLength(1);
   // Se pierde si la página se vuelve a cargar.
   await page.evaluate(() => Object.assign(window, { sameLoad: true }));

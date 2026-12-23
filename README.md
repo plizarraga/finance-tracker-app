@@ -69,7 +69,14 @@ Una cuenta de crédito puede llevar `statementDay` (día de corte, 1 a 28) y `li
 
 ## Desplegar
 
-Se hace a mano, con todo en un commit. `staging` y `production` tienen su propio Worker, su propia base y su propio secreto. La primera vez en cada ambiente:
+Se hace a mano, con todo en un commit. `staging` y `production` tienen su propio Worker, su propia base, su propio secreto y su propio dominio:
+
+| Ambiente | Dirección |
+| --- | --- |
+| `staging` | `https://finanzas-staging.grintalabs.com` |
+| `production` | `https://finanzas.grintalabs.com` |
+
+El dominio está en `routes` de `apps/api/wrangler.jsonc`; al desplegar, Wrangler crea su DNS y su certificado. Cambiarlo obliga a iniciar sesión, instalar la app y activar los avisos otra vez, a reconectar los asistentes y a cambiar el secreto `VAPID_SUBJECT` por la dirección nueva; las llaves se quedan. La primera vez en cada ambiente:
 
 ```bash
 pnpm --filter api exec wrangler login

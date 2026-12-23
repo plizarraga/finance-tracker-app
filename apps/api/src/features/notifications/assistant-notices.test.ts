@@ -32,8 +32,9 @@ test("registrar avisa quién fue, sin decir qué ni cuánto", async () => {
     {
       title: "Claude",
       body: "Registró algo en tus movimientos.",
-      url: "/movimientos",
+      navigate: "https://app.example.com/movimientos",
       tag: `assistant-${claude.id}`,
+      lang: "es",
     },
   ]);
 });

@@ -1,13 +1,23 @@
-import { monthLabel, type PushMessage } from "contract";
+import { monthLabel } from "contract";
 
 /*
  * Los textos de los avisos. Se ven con el dispositivo bloqueado: nunca llevan montos ni notas (ADR 0013). Las rutas son
  * de `apps/web`.
  */
 
+/** Lo que dice un aviso y a dónde lleva. */
+export type NoticeContent = {
+  title: string;
+  body: string;
+  /** La ruta de la app que se abre al tocarlo. La dirección completa se arma al enviar. */
+  url: string;
+  /** Uno nuevo con el mismo `tag` sustituye al que siga a la vista. */
+  tag: string;
+};
+
 /** Un aviso y cuánto tiene sentido entregarlo tarde. */
 export type Notice = {
-  message: PushMessage;
+  message: NoticeContent;
   ttlSeconds: number;
   urgency: "normal" | "high";
 };
@@ -24,7 +34,7 @@ export const testNotice = (): Notice => ({
 });
 
 /** Los tres del día. Sin `ttlSeconds`: lo pone la tarea, que sabe cuánto le queda al día. */
-export const templatesNotice = (count: number): PushMessage => ({
+export const templatesNotice = (count: number): NoticeContent => ({
   title: "Plantillas por registrar",
   body:
     count === 1 ? "Tienes una plantilla que ya toca." : `Tienes ${count} plantillas que ya tocan.`,
@@ -35,7 +45,7 @@ export const templatesNotice = (count: number): PushMessage => ({
 export const cardPaymentNotice = (
   { accountId, name }: { accountId: string; name: string },
   daysLeft: number,
-): PushMessage => ({
+): NoticeContent => ({
   title: `Pago de «${name}»`,
   body:
     daysLeft === 0
@@ -45,7 +55,7 @@ export const cardPaymentNotice = (
   tag: `card-${accountId}`,
 });
 
-export const monthClosingNotice = (month: string, isReminder: boolean): PushMessage => ({
+export const monthClosingNotice = (month: string, isReminder: boolean): NoticeContent => ({
   title: isReminder ? "Falta cerrar el mes" : "Toca cerrar el mes",
   body: isReminder
     ? `${monthLabel(month)} sigue sin cerrar.`

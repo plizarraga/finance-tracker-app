@@ -4,7 +4,7 @@ import {
   precacheAndRoute,
 } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
-import { addressOf, openNotice, readNotice } from "./notices.ts";
+import { addressOf, openNotice, showPush } from "./notices.ts";
 import { SERVER_ROUTES } from "./server-routes.ts";
 
 declare const self: ServiceWorkerGlobalScope & {
@@ -24,8 +24,7 @@ self.addEventListener("message", (event) => {
 });
 
 self.addEventListener("push", (event) => {
-  const { title, options } = readNotice(event.data?.text());
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil(showPush(event, self.registration));
 });
 
 self.addEventListener("notificationclick", (event) => {

@@ -1,4 +1,5 @@
 import type { BrowserContext, Page, Worker } from "@playwright/test";
+import type { PushMessage } from "contract";
 
 /**
  * Sustituye la suscripción del navegador por una inventada: la real la da el servicio push de Google. Queda guardada
@@ -82,6 +83,17 @@ export async function deliverPush(page: Page, data: string) {
 }
 
 type Notice = { title: string; body: string };
+
+/** Entrega un aviso con la forma que manda la API, que abre esa ruta. */
+export function deliverNotice(page: Page, { title, body }: Notice, path: string) {
+  const navigate = new URL(path, page.url()).href;
+  const message: PushMessage = {
+    web_push: 8030,
+    notification: { title, body, navigate, tag: "test", lang: "es" },
+  };
+  return deliverPush(page, JSON.stringify(message));
+}
+
 type NoticeScope = {
   notices: (Notice & { data: unknown; close: () => void })[];
   registration: object;
