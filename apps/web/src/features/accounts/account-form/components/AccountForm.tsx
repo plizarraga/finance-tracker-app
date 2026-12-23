@@ -1,6 +1,7 @@
-import { type Account, localDateSchema } from "contract";
+import type { Account } from "contract";
 import { ChevronDown } from "lucide-react";
-import { type FormEvent, useRef, useState } from "react";
+import { useState } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { CATALOG_PATH } from "@/features/settings/settings-path";
 import { FieldRow } from "@/shared/components/FieldRow";
 import { FormActions } from "@/shared/components/FormActions";
@@ -13,89 +14,75 @@ import { KIND_LABELS } from "../../account-kinds.ts";
 import { useAccountActions } from "../../api/useAccountActions.ts";
 import { openingCentsOf, openingText } from "../opening-amount.ts";
 
-type Field = "name" | "opening" | "openingDate";
-
-const FIELD_OF: Record<string, Field> = {
-  account_name_taken: "name",
-  opening_date_has_movements: "openingDate",
+/** Como se escribe en pantalla: el monto es texto y, en una de crédito, lo que se debe va en positivo. */
+type Values = {
+  name: string;
+  kind: Account["kind"];
+  opening: string;
+  openingDate: string;
+  earnsYield: boolean;
 };
+
+/** El navegador solo entrega días que existen, o vacío. Un año de cinco cifras sí lo deja pasar. */
+const isDay = (date: string) => /^\d{4}-\d{2}-\d{2}$/.test(date);
 
 export function AccountForm({ account }: { account?: Account }) {
   const today = useToday();
-  const form = useRef<HTMLFormElement>(null);
   // Uno por formulario abierto: reintentar no crea otra.
   const [newId] = useState(() => crypto.randomUUID());
-  const [values, setValues] = useState(() => ({
-    name: account?.name ?? "",
-    kind: account?.kind ?? "checking",
-    opening: account ? openingText(account.kind, account.openingCents) : "",
-    openingDate: account?.openingDate ?? today,
-    earnsYield: account?.earnsYield ?? false,
-  }));
+  const form = useForm<Values>({
+    defaultValues: {
+      name: account?.name ?? "",
+      kind: account?.kind ?? "checking",
+      opening: account ? openingText(account.kind, account.openingCents) : "",
+      openingDate: account?.openingDate ?? today,
+      earnsYield: account?.earnsYield ?? false,
+    },
+  });
+  const { control, register } = form;
+  const { errors } = form.formState;
+  const [kind, opening] = useWatch({ control, name: ["kind", "opening"] });
+  const isCredit = kind === "credit";
   const actions = useAccountActions();
-  const { errors, isPending, run, reject, clearError } = useFormAction<Field>({
+  const { isPending, run } = useFormAction({
     form,
-    fieldOf: FIELD_OF,
+    fieldOf: { account_name_taken: "name", opening_date_has_movements: "openingDate" },
     onDone: useGoBack(CATALOG_PATH),
   });
-  const isCredit = values.kind === "credit";
 
-  function change(field: Field, value: string) {
-    setValues((now) => ({ ...now, [field]: value }));
-    clearError(field);
-  }
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    const name = values.name.trim();
-    const openingCents = openingCentsOf(values.kind, values.opening);
-    const hasDate = localDateSchema.safeParse(values.openingDate).success;
-    if (!name || openingCents === null || !hasDate) {
-      reject({
-        ...(!name && { name: "Escribe un nombre." }),
-        ...(openingCents === null && { opening: "Escribe una cantidad, como 1,250.50." }),
-        ...(!hasDate && { openingDate: "Elige una fecha." }),
-      });
-      return;
-    }
+  const submit = form.handleSubmit((values) => {
     const content = {
-      name,
+      name: values.name.trim(),
       kind: values.kind,
-      openingCents,
+      // Ya pasó la validación: sí es una cantidad.
+      openingCents: openingCentsOf(values.kind, values.opening) as number,
       openingDate: values.openingDate,
       // Una de crédito no da rendimientos: ahí ni se pregunta.
-      earnsYield: values.earnsYield && !isCredit,
+      earnsYield: values.earnsYield && values.kind !== "credit",
     };
     run(() => (account ? actions.edit(account.id, content) : actions.create(newId, content)));
-  }
+  });
 
   return (
-    <form ref={form} noValidate onSubmit={submit} className="mt-5 flex flex-1 flex-col">
-      <FieldRow label="Nombre" error={errors.name}>
-        {(field) => (
-          <input
-            {...field}
-            autoComplete="off"
-            maxLength={60}
-            value={values.name}
-            onChange={(event) => change("name", event.target.value)}
-          />
-        )}
+    <form noValidate onSubmit={submit} className="mt-5 flex flex-1 flex-col">
+      <FieldRow
+        label="Nombre"
+        error={errors.name?.message}
+        field={register("name", {
+          validate: (name) => name.trim() !== "" || "Escribe un nombre.",
+        })}
+      >
+        {(input) => <input {...input} autoComplete="off" maxLength={60} />}
       </FieldRow>
-      <FieldRow label="Tipo" error={undefined}>
-        {({ className, ...field }) => (
+      <FieldRow label="Tipo" field={register("kind")}>
+        {({ className, ...input }) => (
           <span className="relative flex min-w-0 flex-1 items-center">
             <select
-              {...field}
+              {...input}
               className={cn(className, "appearance-none pr-6 [text-align-last:right]")}
-              value={values.kind}
-              onChange={(event) => {
-                const kind = event.target.value as Account["kind"];
-                setValues((now) => ({ ...now, kind }));
-              }}
             >
-              {Object.entries(KIND_LABELS).map(([kind, label]) => (
-                <option key={kind} value={kind}>
+              {Object.entries(KIND_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
                   {label}
                 </option>
               ))}
@@ -110,50 +97,52 @@ export function AccountForm({ account }: { account?: Account }) {
       </FieldRow>
       <FieldRow
         label={isCredit ? "Lo que debías" : "Saldo inicial"}
-        error={errors.opening}
+        error={errors.opening?.message}
         note={
-          isCredit && values.opening.trim().startsWith("-")
+          isCredit && opening.trim().startsWith("-")
             ? "Con signo menos queda como saldo a tu favor."
             : undefined
         }
+        field={register("opening", {
+          validate: (text, values) =>
+            openingCentsOf(values.kind, text) !== null || "Escribe una cantidad, como 1,250.50.",
+        })}
       >
-        {(field) => (
-          <input
-            {...field}
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="0.00"
-            value={values.opening}
-            onChange={(event) => change("opening", event.target.value)}
-          />
-        )}
+        {(input) => <input {...input} inputMode="decimal" autoComplete="off" placeholder="0.00" />}
       </FieldRow>
       <FieldRow
         label="En esta fecha"
-        error={errors.openingDate}
+        error={errors.openingDate?.message}
         note="Lo anterior a este día no cuenta en el saldo."
+        field={register("openingDate", {
+          validate: (date) => isDay(date) || "Elige una fecha.",
+        })}
       >
-        {(field) => (
+        {(input) => (
           <input
-            {...field}
+            {...input}
             type="date"
             max="9999-12-31"
-            className={cn(field.className, "ml-auto w-auto flex-none appearance-none")}
-            value={values.openingDate}
-            onChange={(event) => change("openingDate", event.target.value)}
+            className={cn(input.className, "ml-auto w-auto flex-none appearance-none")}
           />
         )}
       </FieldRow>
       {!isCredit && (
-        <SwitchRow
-          label="Da rendimientos"
-          detail="Tu dinero gana intereses ahí"
-          checked={values.earnsYield}
-          onChange={(earnsYield) => setValues((now) => ({ ...now, earnsYield }))}
+        <Controller
+          control={control}
+          name="earnsYield"
+          render={({ field }) => (
+            <SwitchRow
+              label="Da rendimientos"
+              detail="Tu dinero gana intereses ahí"
+              checked={field.value}
+              onChange={field.onChange}
+            />
+          )}
         />
       )}
       <FormActions
-        error={errors.form}
+        error={errors.root?.server?.message}
         isPending={isPending}
         secondary={
           account && {

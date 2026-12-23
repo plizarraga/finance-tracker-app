@@ -161,7 +161,7 @@ describe("cuenta que ya existe", () => {
     expect(name.value).toBe("Repetida");
     // Al corregir ese campo, su error se va.
     fireEvent.change(wrong, { target: { value: label === "Nombre" ? "Otra" : "2026-02-01" } });
-    expect(wrong.getAttribute("aria-invalid")).toBeNull();
+    await waitFor(() => expect(wrong.getAttribute("aria-invalid")).toBeNull());
   });
 
   test("al guardar se piden otra vez las cuentas y los movimientos", async () => {
