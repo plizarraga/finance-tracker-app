@@ -42,11 +42,27 @@ Lo que `code-review` comprueba en un diff y las pruebas, los tipos o el lint no 
 
 ## Pruebas
 
+El estándar de las pruebas unitarias, de componente y de API es el skill `unit-testing-expert`; aquí va lo propio del repo y lo que se aparta de él. `e2e/` queda fuera del skill.
+
 - Prueban lo que se ve desde fuera: la API, por HTTP con `signedInClient` contra una D1 real; la web, la app completa con `openApp` y `stubApi`. Una función pura se prueba directo.
-- El título dice en español la conducta que se espera, no el nombre de la función.
 - Lo que solo se comprueba en un navegador (medidas, foco, recorridos completos) va en `e2e/`, contra el Worker y una D1 recién hecha.
 - Los elementos se buscan por rol y nombre, como los encuentra una persona.
 - En la web, el cuerpo enviado se revisa con el esquema de `contract`, para que el doble no acepte lo que la API rechazaría.
 - Una escritura prueba el camino feliz, cada rechazo con su código, la repetición con el mismo `id` y que otra persona no la alcance.
 - Antes de afirmar que algo no está, la prueba espera a que su contenedor se haya pintado.
+- Los casos de una misma conducta van en `test.each`. Un bucle queda solo si repetir es lo que se prueba, como muchos pasos seguidos sobre los mismos datos.
 - Un arreglo trae la prueba que fallaba. Un diff que cambia la entrada o lo esperado de una prueba existente explica por qué.
+
+### Apoyos
+
+- Una fábrica (`build…`, en `*.factory.ts`) solo arma datos: valores por defecto válidos más un `Partial` de cambios, con los tipos de entrada de `contract`. Las de lo que se manda a la API viven en `packages/contract/src/test/` y se importan de `contract/test`.
+- Una ayuda llama a la API y vive en el `test/` de su función, como `cards/test/cards.ts`. `createLedger` junta las cuentas de siempre; lo compartido entre funciones va en `apps/api/src/test/`.
+- Ni las fábricas ni las ayudas tienen `expect`: devuelven lo que la prueba compara, o lanzan un error si no pudieron preparar.
+- Sin `object` ni `any`. Un cuerpo inválido a propósito se escribe en la prueba con `as unknown as Tipo`; al probar un esquema directo, la entrada es `unknown`.
+- El `setup` solo suple el entorno (la base migrada y vacía, la semilla). Un doble que cambia conducta, como el reloj, se declara en el archivo que lo usa.
+
+### Excepciones al skill
+
+- **Títulos** en español con la conducta que se espera, sin «When…, then…»: es el idioma del repo y la conducta ya dice el caso.
+- **Datos al azar** solo donde el valor no importa, con faker y semilla; si una prueba falla, imprime la `VITE_FAKER_SEED` que la repite. Los montos, fechas y nombres que explican un resultado van fijos: si no, lo esperado tendría que recalcularse como lo hace el código.
+- **Base directa** solo para lo que la API no ofrece: importación, migraciones, restricciones, planes de consulta, dar de alta usuarios y vencer sesiones o límites. Lo demás se prepara y se lee por HTTP.
