@@ -115,7 +115,7 @@ export async function updateAccount(
   return result(results[0], results[1]);
 }
 
-export async function setAccountArchived(
+export async function updateAccountArchived(
   db: D1Database,
   userId: string,
   id: string,

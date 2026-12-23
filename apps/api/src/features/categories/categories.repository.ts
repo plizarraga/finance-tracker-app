@@ -85,7 +85,7 @@ export async function updateCategory(
   return result(results[0], results[1]);
 }
 
-export async function setCategoryArchived(
+export async function updateCategoryArchived(
   db: D1Database,
   userId: string,
   id: string,

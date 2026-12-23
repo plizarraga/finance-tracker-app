@@ -2,7 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import type { Account, AccountChange, NewAccount } from "contract";
 import { idAlreadyUsed } from "../../core/errors/api-error.ts";
 import { accountNameTaken, accountNotFound } from "./account-errors.ts";
-import { insertAccount, setAccountArchived, updateAccount } from "./accounts.repository.ts";
+import { insertAccount, updateAccountArchived, updateAccount } from "./accounts.repository.ts";
 
 /** `created` es `false` si ya existía con el mismo `id` y el mismo contenido. */
 export async function createAccount(
@@ -32,13 +32,13 @@ export async function editAccount(
   return current;
 }
 
-export async function archiveAccount(
+export async function setAccountArchived(
   db: D1Database,
   userId: string,
   id: string,
   archived: boolean,
 ): Promise<Account> {
-  const account = await setAccountArchived(db, userId, id, archived);
+  const account = await updateAccountArchived(db, userId, id, archived);
   if (!account) throw accountNotFound();
   return account;
 }

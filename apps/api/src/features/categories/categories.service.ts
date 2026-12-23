@@ -2,7 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import type { Category, CategoryChange, NewCategory } from "contract";
 import { idAlreadyUsed } from "../../core/errors/api-error.ts";
 import { categoryNameTaken, categoryNotFound } from "./category-errors.ts";
-import { insertCategory, setCategoryArchived, updateCategory } from "./categories.repository.ts";
+import { insertCategory, updateCategoryArchived, updateCategory } from "./categories.repository.ts";
 
 /** `created` es `false` si ya existía con el mismo `id` y el mismo contenido. */
 export async function createCategory(
@@ -32,13 +32,13 @@ export async function editCategory(
   return current;
 }
 
-export async function archiveCategory(
+export async function setCategoryArchived(
   db: D1Database,
   userId: string,
   id: string,
   archived: boolean,
 ): Promise<Category> {
-  const category = await setCategoryArchived(db, userId, id, archived);
+  const category = await updateCategoryArchived(db, userId, id, archived);
   if (!category) throw categoryNotFound();
   return category;
 }
