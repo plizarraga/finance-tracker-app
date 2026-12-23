@@ -3,16 +3,20 @@ import { MOVEMENT_TYPE_LABELS, normalizeText } from "contract";
 
 /*
  * `movements.search` tiene dos partes separadas por un salto de línea: el nombre y la nota, y las etiquetas
- * (tipo, categoría y cuentas). El texto normalizado nunca trae saltos de línea, así que un renombre puede
+ * (tipo, categoría y cuentas). Cada palabra lleva un espacio delante, también la primera de cada parte: así
+ * buscar « ia» encuentra la que empieza así y no «farmacia». El texto normalizado nunca trae saltos de línea, así que un renombre puede
  * cambiar las etiquetas en SQL sin tocar lo demás.
  */
 
 /** La parte propia del movimiento; se normaliza aquí porque SQLite no sabe quitar acentos. */
 export const ownSearchText = (movement: { name: string; note: string }): string =>
-  normalizeText(`${movement.name} ${movement.note}`);
+  ` ${normalizeText(`${movement.name} ${movement.note}`)}`;
+
+/** El trozo de `search` que tiene una palabra que empieza con `word`, ya normalizada. */
+export const wordStart = (word: string): string => ` ${word}`;
 
 const TYPE_LABEL_CASES = Object.entries(MOVEMENT_TYPE_LABELS)
-  .map(([type, label]) => `WHEN '${type}' THEN '${normalizeText(label)}'`)
+  .map(([type, label]) => `WHEN '${type}' THEN ' ${normalizeText(label)}'`)
   .join(" ");
 
 /** Etiquetas de `row`, el alias de algo con las columnas de `movements`. `?1` es el usuario. */

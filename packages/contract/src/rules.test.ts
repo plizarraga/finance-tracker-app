@@ -13,13 +13,14 @@ import {
 } from "./index.ts";
 
 describe("texto", () => {
-  test("quita mayúsculas, acentos y espacios de más", () => {
-    expect(normalizeText("  Café   de\nOLLA, Piñón ")).toBe("cafe de olla, pinon");
+  test("deja solo palabras, sin mayúsculas ni acentos", () => {
+    expect(normalizeText("  Café   de\nOLLA, Piñón ")).toBe("cafe de olla pinon");
+    expect(normalizeText("(Ida) Uber/Didi_iCloud+ 10%")).toBe("ida uber didi icloud 10");
   });
 
   test("parte la búsqueda en palabras distintas", () => {
     expect(searchWords(" Pan  dulce PAN ")).toEqual(["pan", "dulce"]);
-    expect(searchWords("   ")).toEqual([]);
+    expect(searchWords(" ¿? + ")).toEqual([]);
   });
 });
 

@@ -418,15 +418,36 @@ describe("búsqueda", () => {
     expect(await found("  ")).toHaveLength(2);
   });
 
-  test("%, _ y \\ se buscan tal cual", async () => {
-    await my.create(my.expense({ name: "Descuento 10%" }));
-    await my.create(my.expense({ name: "a_b" }));
-    await my.create(my.expense({ name: "c\\d 'x'" }));
-    expect(await found("10%")).toEqual(["Descuento 10%"]);
-    expect(await found("%")).toEqual(["Descuento 10%"]);
-    expect(await found("_")).toEqual(["a_b"]);
-    expect(await found("\\")).toEqual(["c\\d 'x'"]);
-    expect(await found("'x'")).toEqual(["c\\d 'x'"]);
+  test("cada palabra coincide solo al inicio de otra, en el texto y en las etiquetas", async () => {
+    const bank = await my.account("Banco");
+    const ai = await my.category("IA");
+    const pantry = await my.category("Despensa");
+    await my.create(my.expense({ name: "Farmacia", note: "gimnasia" }));
+    await my.create(my.expense({ name: "Suscripción", categoryId: ai }));
+    await my.create(my.expense({ name: "Leche", categoryId: pantry, accountId: bank }));
+    expect(await found("ia")).toEqual(["Suscripción"]);
+    expect(await found("desp ban")).toEqual(["Leche"]);
+    // La primera palabra del nombre y la primera de las etiquetas.
+    expect(await found("lech")).toEqual(["Leche"]);
+    expect(await found("gast")).toHaveLength(3);
+
+    await my.client.call("PATCH", `/categories/${pantry}`, { name: "Víveres (casa)" });
+    await my.client.call("PATCH", `/accounts/${bank}`, { name: "Caja/Ahorro" });
+    expect(await found("lech gast viv cas caj aho")).toEqual(["Leche"]);
+    for (const q of ["desp", "ban", "veres", "horro"]) expect(await found(q)).toEqual([]);
+  });
+
+  test("la puntuación separa palabras, en lo guardado y en lo buscado", async () => {
+    const cloud = await my.category("iCloud+");
+    await my.create(my.expense({ name: "Uber (ida y vuelta)", note: "Uber/Didi" }));
+    await my.create(my.expense({ name: "Bar, Café", categoryId: cloud }));
+    for (const q of ["ida", "(ida)", "didi", "uber/didi", "vuelta)"]) {
+      expect(await found(q)).toEqual(["Uber (ida y vuelta)"]);
+    }
+    for (const q of ["bar", "cafe", "bar,cafe", "icloud", "iCloud+"]) {
+      expect(await found(q)).toEqual(["Bar, Café"]);
+    }
+    for (const q of ["%", "_", "\\", "¿? ..."]) expect(await found(q)).toHaveLength(2);
   });
 
   test("admite una palabra larga y muchas palabras", async () => {

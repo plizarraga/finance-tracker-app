@@ -9,7 +9,7 @@ import {
   type TotalGroup,
   searchWords,
 } from "contract";
-import { ownSearchText, searchSql } from "./movement-search.ts";
+import { ownSearchText, searchSql, wordStart } from "./movement-search.ts";
 
 /** Lo que la persona decide de un movimiento, con las tres referencias siempre presentes. */
 export type MovementContent = Pick<
@@ -134,7 +134,7 @@ export async function deleteMovement(
 
 type Condition = [sql: string, ...values: (string | number)[]];
 
-/** Condiciones de los filtros. `instr` busca texto tal cual: `%` y `_` no significan nada especial. */
+/** Condiciones de los filtros. Cada palabra de `q` debe iniciar una palabra de `search`. */
 function conditionsOf(userId: string, filters: MovementFilters): Condition[] {
   const { type, accountId, categoryId, q, from, to } = filters;
   const conditions: Condition[] = [["m.user_id = ?", userId]];
@@ -145,7 +145,8 @@ function conditionsOf(userId: string, filters: MovementFilters): Condition[] {
   if (categoryId) conditions.push(["m.category_id = ?", categoryId]);
   if (from) conditions.push(["m.date >= ?", from]);
   if (to) conditions.push(["m.date <= ?", to]);
-  for (const word of searchWords(q ?? "")) conditions.push(["instr(m.search, ?) > 0", word]);
+  for (const word of searchWords(q ?? ""))
+    conditions.push(["instr(m.search, ?) > 0", wordStart(word)]);
   return conditions;
 }
 

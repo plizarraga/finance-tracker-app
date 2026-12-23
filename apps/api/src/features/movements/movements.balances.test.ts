@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { MOVEMENT_TYPE_LABELS } from "contract";
 import { expect, test } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
 import { createLedger, type Ledger } from "./test/ledger.ts";
@@ -83,20 +83,31 @@ test("editar equivale a borrar y volver a crear", async () => {
   const edits = await createLedger(await signedInClient("ana"));
   const recreates = await createLedger(await signedInClient("beto"));
   const id = crypto.randomUUID();
-  const first = randomPlan(random);
-  await edits.create({ ...toBody(edits, first), id });
-  await recreates.create({ ...toBody(recreates, first), id });
-  const searchOf = (my: Ledger) =>
-    env.DB.prepare("SELECT search FROM movements WHERE user_id = ?")
-      .bind(my.client.userId)
-      .first("search");
-
-  for (let step = 0; step < 25; step++) {
+  /** El nombre distingue cada versión; el tipo y la cuenta son las etiquetas que arma la base. */
+  const version = (step: number) => {
     const plan = randomPlan(random);
-    expect((await edits.edit(id, toBody(edits, plan))).status).toBe(200);
+    const account = ["Débito", "Efectivo", "Tarjeta"][plan.from];
+    const name = `versión${step}`;
+    return { plan, name, q: `${name} ${MOVEMENT_TYPE_LABELS[plan.type]} ${account}` };
+  };
+  const bodyOf = (my: Ledger, { plan, name }: ReturnType<typeof version>) => ({
+    ...toBody(my, plan),
+    name,
+  });
+
+  let old = version(0);
+  await edits.create({ ...bodyOf(edits, old), id });
+  await recreates.create({ ...bodyOf(recreates, old), id });
+  for (let step = 1; step <= 25; step++) {
+    const next = version(step);
+    expect((await edits.edit(id, bodyOf(edits, next))).status).toBe(200);
     expect((await recreates.remove(id)).status).toBe(204);
-    expect((await recreates.create({ ...toBody(recreates, plan), id })).status).toBe(201);
+    expect((await recreates.create({ ...bodyOf(recreates, next), id })).status).toBe(201);
     expect(await edits.balances()).toEqual(await recreates.balances());
-    expect(await searchOf(edits)).toBe(await searchOf(recreates));
+    for (const my of [edits, recreates]) {
+      expect((await my.page({ q: next.q })).movements.map((m) => m.id)).toEqual([id]);
+      expect((await my.page({ q: old.name })).movements).toEqual([]);
+    }
+    old = next;
   }
 });

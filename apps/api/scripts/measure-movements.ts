@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import type { D1Database } from "@cloudflare/workers-types";
-import { addDays, type MovementListQuery, type MovementTotalsQuery } from "contract";
+import { addDays, type MovementListQuery, type MovementTotalsQuery, normalizeText } from "contract";
 import { getPlatformProxy } from "wrangler";
 import { findAccounts } from "../src/features/accounts/accounts.repository.ts";
 import { findMovements, sumMovements } from "../src/features/movements/movements.repository.ts";
@@ -41,17 +41,17 @@ async function prepare(db: D1Database) {
         .prepare(
           `INSERT INTO accounts (user_id, id, name, name_search, kind, opening_cents, opening_date,
              earns_yield, sort_order, created_at, updated_at)
-           VALUES (?1, ?2, ?2, ?2, 'checking', 0, ?3, 0, ?4, 0, 0)`,
+           VALUES (?1, ?2, ?2, ?3, 'checking', 0, ?4, 0, ?5, 0, 0)`,
         )
-        .bind(USER, id, FIRST_DAY, i),
+        .bind(USER, id, normalizeText(id), FIRST_DAY, i),
     ),
     ...CATEGORIES.map((id, i) =>
       db
         .prepare(
           `INSERT INTO categories (user_id, id, name, name_search, kind, essential, created_at, updated_at)
-           VALUES (?1, ?2, ?2, ?2, ?3, 0, 0, 0)`,
+           VALUES (?1, ?2, ?2, ?3, ?4, 0, 0, 0)`,
         )
-        .bind(USER, id, i < INCOME_CATEGORIES ? "income" : "expense"),
+        .bind(USER, id, normalizeText(id), i < INCOME_CATEGORIES ? "income" : "expense"),
     ),
   ]);
   for (let start = 0; start < TOTAL; start += 2_500) {
