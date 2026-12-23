@@ -83,7 +83,7 @@ const openPayment = async (page: Page) => {
 /** El cierre se abre desde Cuentas, y ahí el efectivo, haya respondido o no otra prueba. */
 const CLOSING = {
   path: "/cuentas",
-  ready: (page: Page) => page.getByRole("link", { name: /^(Cuadrar cuentas|Seguir cuadrando)$/ }),
+  ready: (page: Page) => page.getByRole("link", { name: "Cerrar mes" }),
 };
 const openClosingAccount = async (page: Page, name: RegExp) => {
   await CLOSING.ready(page).click();

@@ -21,7 +21,8 @@ async function answer(page: Page, question: string, cents: number) {
 test("cuadra las cuentas, corrige un duplicado, cierra el mes y lo reabre", async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto("/cuentas");
-  const start = page.getByRole("link", { name: "Cuadrar cuentas" });
+  const start = page.getByRole("link", { name: "Cerrar mes" });
+  await expect(page.getByText(/^Ya puedes cerrar/)).toBeVisible();
   await expect(start).toBeVisible();
   const payroll = await balanceOf(page, "Nómina");
   const cash = await balanceOf(page, "Efectivo");
@@ -40,14 +41,15 @@ test("cuadra las cuentas, corrige un duplicado, cierra el mes y lo reabre", asyn
   await answer(page, "¿Cuánto efectivo tienes hoy?", cash + 5_700);
   await expect(page.getByText("¿Registraste dos veces Café de la esquina?")).toBeVisible();
   await button(page, "Sí, borrar uno").click();
-  await expect(page.getByRole("dialog", { name: "¿Borrar Café de la esquina?" })).toBeVisible();
-  await button(page, "Borrar").click();
+  await expect(page.getByRole("dialog", { name: "¿Borrar «Café de la esquina»?" })).toBeVisible();
+  await button(page, "Borrar gasto").click();
   await expect(page.getByText("Cuadra al centavo")).toBeVisible();
   await button(page, "Seguir con Vales de despensa").click();
 
   // Salir a la mitad no pierde lo que ya cuadró.
   await button(page, "Seguir después").click();
-  await page.getByRole("link", { name: "Seguir cuadrando" }).click();
+  await expect(page.getByText(/^El cierre de .+ está a medias$/)).toBeVisible();
+  await start.click();
   await answer(page, "¿Cuánto hay hoy en Vales de despensa?", vouchers);
   await button(page, "Seguir con Inversión a plazo").click();
   await answer(page, "¿Cuánto hay hoy en Inversión a plazo?", investment);
@@ -57,16 +59,17 @@ test("cuadra las cuentas, corrige un duplicado, cierra el mes y lo reabre", asyn
   await expect(page.getByRole("heading", { name: /quedó cerrado$/ })).toBeVisible();
   await expect(page.getByText("Tus 5 cuentas cuadran con el banco y el efectivo.")).toBeVisible();
   await button(page, "Listo").click();
-  await expect(page.getByRole("link", { name: /está cerrado$/ })).toBeVisible();
+  await expect(page.getByText(/está cerrado$/)).toBeVisible();
   await expect(page.getByText(/^Ya puedes cerrar/)).toHaveCount(0);
 
   await page.goto(`/movimientos/buscar?q=libro+para+regalar&mes=${month}`);
   await page.getByRole("listitem").filter({ hasText: "Libro para regalar" }).click();
-  await button(page, "Borrar").click();
+  await button(page, "Borrar gasto").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Borrar gasto" }).click();
   await expect(page.getByText(/está cerrado, con todo lo anterior/)).toBeVisible();
 
   await page.goto("/cuentas");
-  await page.getByRole("link", { name: /está cerrado$/ }).click();
+  await start.click();
   await button(page, /^Reabrir /).click();
   await page
     .getByRole("dialog")
