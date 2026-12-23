@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { cn } from "@/shared/utils/cn";
+import { Switch } from "./Switch.tsx";
 
 type Props = {
   label: string;
@@ -12,7 +12,10 @@ type Props = {
 export function SwitchRow({ label, detail, checked, onChange }: Props) {
   const id = useId();
   return (
-    <label className="flex min-h-[67px] cursor-pointer items-center justify-between gap-4 transition-opacity active:opacity-55">
+    <label
+      htmlFor={`${id}-switch`}
+      className="flex min-h-[67px] cursor-pointer items-center justify-between gap-4 transition-opacity active:opacity-55"
+    >
       <span className="min-w-0 py-2">
         <span id={`${id}-label`} className="block text-secondary-foreground">
           {label}
@@ -21,21 +24,12 @@ export function SwitchRow({ label, detail, checked, onChange }: Props) {
           {detail}
         </span>
       </span>
-      <input
-        type="checkbox"
-        role="switch"
+      <Switch
+        id={`${id}-switch`}
         aria-labelledby={`${id}-label`}
         aria-describedby={`${id}-detail`}
         checked={checked}
-        aria-checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        // Mide 48 px de alto para el dedo; lo que se dibuja, de 32, son la pista (`before`) y el botón (`after`).
-        className={cn(
-          "relative h-12 w-13 shrink-0 cursor-pointer appearance-none focus-visible:outline-none",
-          "before:absolute before:inset-x-0 before:inset-y-2 before:rounded-full before:bg-switch-off before:transition-colors checked:before:bg-primary",
-          "focus-visible:before:outline-2 focus-visible:before:outline-offset-2 focus-visible:before:outline-primary",
-          "after:absolute after:top-[11px] after:left-[3px] after:size-6.5 after:rounded-full after:bg-[#fefefe] after:transition-transform checked:after:translate-x-5",
-        )}
+        onChange={onChange}
       />
     </label>
   );
