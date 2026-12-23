@@ -1,15 +1,16 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { localDateIn, monthToClose, type PushMessage } from "contract";
+import { localDateIn, monthToClose, type NotificationKind, type PushMessage } from "contract";
 import type { Vapid } from "../../core/web-push/vapid.ts";
 import {
-  claimNotices,
   countDueTemplates,
   findCardsDue,
   findClosingStates,
   findScheduledDevices,
   type PersonDay,
-  releaseNotices,
+  returnNotices,
+  saveDecisions,
   type ScheduledDevice,
+  takeNotices,
 } from "./daily-notices.repository.ts";
 import { deliver } from "./deliver.ts";
 import { cardPaymentNotice, monthClosingNotice, templatesNotice } from "./notices.ts";
@@ -26,7 +27,7 @@ const CLOSING_REMINDER_DAY = "05";
 const BATCH_SIZE = 6;
 
 type DeviceToday = { device: ScheduledDevice; today: string; minute: number };
-type Pending = DeviceToday & { message: PushMessage };
+type DeviceMessage = DeviceToday & { message: PushMessage };
 type PersonMessage = PersonDay & { message: PushMessage };
 
 /** Qué minuto del día es en esa zona. */
@@ -51,7 +52,7 @@ function isDue({ device, minute }: DeviceToday, now: Date): boolean {
 }
 
 /** Las personas de esos dispositivos con el interruptor encendido, sin repetir. */
-function peopleWith(devices: DeviceToday[], kind: "templates" | "cardPayments" | "monthClosing") {
+function peopleWith(devices: DeviceToday[], kind: NotificationKind) {
   const people = devices
     .filter(({ device }) => device[kind] === 1)
     .map(({ device: { userId }, today }) => ({ userId, today }));
@@ -86,39 +87,36 @@ async function findMessages(db: D1Database, devices: DeviceToday[]): Promise<Per
   ];
 }
 
-const claimOf = ({ device: { sessionId }, today, message }: Pending) => ({
+const refOf = ({ device: { sessionId }, message }: DeviceMessage) => ({
   sessionId,
-  localDate: today,
   notice: message.tag,
 });
 
-/** Manda los que nadie ha mandado hoy y suelta los que fallaron. */
-async function sendBatch(db: D1Database, vapid: Vapid, batch: Pending[]): Promise<void> {
-  const claimed = await claimNotices(db, batch.map(claimOf));
-  const isClaimed = ({ device, message }: Pending) =>
-    claimed.some(
-      ({ sessionId, notice }) => sessionId === device.sessionId && notice === message.tag,
-    );
+/** Manda los que siguen pendientes; los que fallan lo vuelven a estar. */
+async function sendBatch(db: D1Database, vapid: Vapid, batch: DeviceMessage[]): Promise<void> {
+  const taken = await takeNotices(db, batch.map(refOf));
+  const isTaken = ({ device, message }: DeviceMessage) =>
+    taken.some(({ sessionId, notice }) => sessionId === device.sessionId && notice === message.tag);
   const results = await Promise.all(
-    batch.filter(isClaimed).map(async (pending) => {
-      const { device, message, minute } = pending;
-      // Es de hoy: si el teléfono sigue apagado a medianoche, ya no se entrega.
+    batch.filter(isTaken).map(async (deviceMessage) => {
+      const { device, message, minute } = deviceMessage;
+      // Es de hoy: si el dispositivo sigue apagado a medianoche, ya no se entrega.
       const ttlSeconds = (MINUTES_PER_DAY - minute) * 60;
       const outcome = await deliver(db, vapid, device, { message, ttlSeconds, urgency: "normal" });
-      return { pending, outcome };
+      return { deviceMessage, outcome };
     }),
   );
   const failed = results.filter(({ outcome }) => outcome === "failed");
   if (failed.length)
-    await releaseNotices(
+    await returnNotices(
       db,
-      failed.map(({ pending }) => claimOf(pending)),
+      failed.map(({ deviceMessage }) => refOf(deviceMessage)),
     );
 }
 
 /**
- * Manda a cada dispositivo los avisos del día que le toquen desde las 9:00 de su zona. Se puede correr las veces que
- * sea: cada uno sale una vez, y el que falló se intenta de nuevo mientras siga siendo ese día.
+ * Manda a cada dispositivo los avisos del día. La primera vez que corre desde las 9:00 de su zona decide cuáles son;
+ * las siguientes solo reintentan los que fallaron, si todavía aplican. Se puede correr las veces que sea.
  */
 export async function sendDailyNotices(db: D1Database, vapid: Vapid, now: Date): Promise<void> {
   const devices = (await findScheduledDevices(db, now))
@@ -131,13 +129,25 @@ export async function sendDailyNotices(db: D1Database, vapid: Vapid, now: Date):
   if (devices.length === 0) return;
 
   const messages = await findMessages(db, devices);
-  const pending = devices.flatMap((due) =>
+  const messagesFor = ({ device, today }: DeviceToday) =>
     messages
-      .filter(({ userId, today }) => userId === due.device.userId && today === due.today)
-      .map(({ message }) => ({ ...due, message })),
+      .filter((person) => person.userId === device.userId && person.today === today)
+      .map(({ message }) => message);
+  await saveDecisions(
+    db,
+    devices.map((due) => ({
+      sessionId: due.device.sessionId,
+      today: due.today,
+      notices: messagesFor(due).map(({ tag }) => tag),
+    })),
   );
-  for (let i = 0; i < pending.length; i += BATCH_SIZE) {
+
+  // Todos los que aplican ahora; de ellos solo salen los que siguen pendientes.
+  const current = devices.flatMap((due) =>
+    messagesFor(due).map((message) => ({ ...due, message })),
+  );
+  for (let i = 0; i < current.length; i += BATCH_SIZE) {
     // De uno en uno los grupos, por el tope de conexiones.
-    await sendBatch(db, vapid, pending.slice(i, i + BATCH_SIZE));
+    await sendBatch(db, vapid, current.slice(i, i + BATCH_SIZE));
   }
 }

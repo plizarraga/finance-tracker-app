@@ -5,6 +5,7 @@ import { createMarchCard } from "../cards/test/march-card.ts";
 import { createMarchClosing } from "../closings/test/march-closing.ts";
 import { createLedger, type Ledger } from "../movements/test/ledger.ts";
 import { type LedgerTemplates, templatesOf } from "../templates/test/templates-of.ts";
+import { prepareAprilFirst } from "./test/april-first.ts";
 import { runDailyTask } from "./test/daily-task.ts";
 import { createNotifications } from "./test/notifications.ts";
 import { createPhone, type Phone } from "./test/phone.ts";
@@ -17,6 +18,7 @@ const MARCH_28_10AM = "2026-03-28T17:00:00Z";
 const MARCH_29_9AM = "2026-03-29T16:00:00Z";
 const MARCH_31_9AM = "2026-03-31T16:00:00Z";
 const APRIL_1_9AM = "2026-04-01T16:00:00Z";
+const APRIL_1_10AM = "2026-04-01T17:00:00Z";
 const APRIL_5_9AM = "2026-04-05T16:00:00Z";
 
 let push: PushService;
@@ -292,6 +294,19 @@ describe("una sola vez al día", () => {
     expect(push.urls()).toHaveLength(1);
   });
 
+  test("lo que falló ayer tampoco sale hoy por algo que aparece en la tarde", async () => {
+    push.answer(phone, () => new Response(null, { status: 503 }));
+    await runDailyTask(MARCH_28_9AM);
+    const [template] = await templates.list();
+    await templates.remove(template?.id ?? "");
+    await runDailyTask(MARCH_29_9AM);
+    await templates.createMonthly("2026-03-29");
+
+    await runDailyTask("2026-03-29T17:00:00Z");
+
+    expect(push.urls()).toHaveLength(1);
+  });
+
   test("volver a entrar el mismo día no lo repite", async () => {
     await runDailyTask(MARCH_28_9AM);
     await ana.call("POST", "/auth/sign-out");
@@ -300,6 +315,138 @@ describe("una sola vez al día", () => {
     await runDailyTask(MARCH_28_10AM);
 
     expect(await titles()).toHaveLength(1);
+  });
+});
+
+describe("lo que toca se decide a las 9:00", () => {
+  test("una plantilla creada después no avisa ese día, y mañana sí", async () => {
+    await runDailyTask(MARCH_28_9AM);
+    await templates.createMonthly("2026-03-28");
+    await runDailyTask(MARCH_28_10AM);
+    const today = push.urls();
+
+    await runDailyTask(MARCH_29_9AM);
+
+    expect(today).toEqual([]);
+    expect(await titles()).toEqual(["Plantillas por registrar"]);
+  });
+
+  test("encender el interruptor después no avisa de lo que ya estaba", async () => {
+    await templates.createMonthly("2026-03-28");
+    await notifications.prefer({ templates: false });
+    await runDailyTask(MARCH_28_9AM);
+    await notifications.prefer({ templates: true });
+
+    await runDailyTask(MARCH_28_10AM);
+
+    expect(push.urls()).toEqual([]);
+  });
+
+  test("un corte comparado después no avisa, aunque venza ese día", async () => {
+    const card = await createMarchCard(my);
+    await runDailyTask(MARCH_31_9AM);
+    await card.prepareCaptured(30_000, { today: "2026-03-31" });
+
+    await runDailyTask("2026-03-31T17:00:00Z");
+
+    expect(push.urls()).toEqual([]);
+  });
+
+  test("un mes que se vuelve a abrir después no avisa", async () => {
+    vi.setSystemTime(new Date("2026-04-02T18:00:00Z"));
+    const closing = await createMarchClosing(my, 100_000);
+    await closing.closeAll();
+    await runDailyTask(APRIL_5_9AM);
+    await closing.reopen();
+
+    await runDailyTask("2026-04-05T17:00:00Z");
+
+    expect(push.urls()).toEqual([]);
+  });
+
+  test("si a las 9:00 la tarea no corrió, se decide en la hora siguiente", async () => {
+    await templates.createMonthly("2026-03-28");
+
+    await runDailyTask(MARCH_28_10AM);
+
+    expect(await titles()).toEqual(["Plantillas por registrar"]);
+  });
+});
+
+describe("lo que falló a las 9:00", () => {
+  /** Los tres avisos del 1 de abril fallan a las 9:00, y desde ahí el servicio vuelve a contestar bien. */
+  const prepareFailed = async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const card = await prepareAprilFirst(my);
+    push.answer(phone, () => new Response(null, { status: 503 }));
+    await runDailyTask(APRIL_1_9AM);
+    push.answer(phone, () => new Response(null, { status: 201 }));
+    return card;
+  };
+  /** Los títulos de lo que se mandó después de los tres que fallaron. */
+  const retried = async () => (await titles()).slice(3).toSorted();
+
+  test("dos tareas a la vez lo reintentan una sola vez", async () => {
+    await prepareFailed();
+
+    await Promise.all([runDailyTask(APRIL_1_10AM), runDailyTask(APRIL_1_10AM)]);
+
+    expect(await retried()).toEqual([
+      "Pago de «Tarjeta»",
+      "Plantillas por registrar",
+      "Toca cerrar el mes",
+    ]);
+  });
+
+  test("no se reintenta si se apagó su interruptor", async () => {
+    await prepareFailed();
+    await notifications.prefer({ templates: false });
+
+    await runDailyTask(APRIL_1_10AM);
+
+    expect(await retried()).toEqual(["Pago de «Tarjeta»", "Toca cerrar el mes"]);
+  });
+
+  test("no se reintenta la plantilla que ya se registró", async () => {
+    await prepareFailed();
+    const [template] = await templates.list();
+    await templates.skip(template?.id ?? "", "2026-04-01");
+
+    await runDailyTask(APRIL_1_10AM);
+
+    expect(await retried()).toEqual(["Pago de «Tarjeta»", "Toca cerrar el mes"]);
+  });
+
+  test("no se reintenta la tarjeta que ya se pagó", async () => {
+    const card = await prepareFailed();
+    await card.pay("2026-04-01", 54_321);
+
+    await runDailyTask(APRIL_1_10AM);
+
+    expect(await retried()).toEqual(["Plantillas por registrar", "Toca cerrar el mes"]);
+  });
+
+  test("no se reintenta el cierre del mes que ya se cerró", async () => {
+    await prepareFailed();
+    await (await createMarchClosing(my, 100_000)).closeAll("2026-03", "2026-04-01");
+
+    await runDailyTask(APRIL_1_10AM);
+
+    expect(await retried()).toEqual(["Pago de «Tarjeta»", "Plantillas por registrar"]);
+  });
+
+  test("reintentarlo no arrastra lo que apareció después", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await templates.createMonthly("2026-03-31");
+    const card = await createMarchCard(my);
+    push.answer(phone, () => new Response(null, { status: 503 }));
+    await runDailyTask(MARCH_31_9AM);
+    push.answer(phone, () => new Response(null, { status: 201 }));
+    await card.prepareCaptured(30_000, { today: "2026-03-31" });
+
+    await runDailyTask("2026-03-31T17:00:00Z");
+
+    expect((await titles()).slice(1)).toEqual(["Plantillas por registrar"]);
   });
 });
 
@@ -326,7 +473,7 @@ describe("a quién le llega", () => {
     expect(push.urls()).toEqual([]);
   });
 
-  test("con la sesión vencida no llega nada, aunque el teléfono no se haya abierto", async () => {
+  test("con la sesión vencida no llega nada, aunque el dispositivo no se haya abierto", async () => {
     await env.DB.prepare("UPDATE session SET expires_at = ?")
       .bind(Date.parse(MARCH_28_9AM) - 1000)
       .run();
@@ -363,19 +510,12 @@ describe("a quién le llega", () => {
   });
 });
 
-/** Un día con los tres avisos: el 1 de abril, con una plantilla y una tarjeta que vence ese día. */
-const prepareEverything = async () => {
-  await templates.createMonthly("2026-04-01");
-  const card = await createMarchCard(my);
-  await card.prepareCaptured(54_321, { today: "2026-03-27", dueDate: "2026-04-01" });
-};
-
 test.each([
   ["templates", ["Pago de «Tarjeta»", "Toca cerrar el mes"]],
   ["cardPayments", ["Plantillas por registrar", "Toca cerrar el mes"]],
   ["monthClosing", ["Pago de «Tarjeta»", "Plantillas por registrar"]],
 ] as const)("con «%s» apagado solo llegan los demás", async (kind, expected) => {
-  await prepareEverything();
+  await prepareAprilFirst(my);
   await notifications.prefer({ [kind]: false });
 
   await runDailyTask(APRIL_1_9AM);
@@ -384,7 +524,7 @@ test.each([
 });
 
 test("ningún aviso lleva montos ni notas", async () => {
-  await prepareEverything();
+  await prepareAprilFirst(my);
   await templates.create({ ...templates.monthly("2026-04-01"), cents: 98_765, note: "Secreta" });
 
   await runDailyTask(APRIL_1_9AM);

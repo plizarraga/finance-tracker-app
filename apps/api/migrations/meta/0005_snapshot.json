@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "fee2b269-cf65-4871-8521-05e92468122d",
+  "id": "5bca7c79-6a1e-42b8-a8bc-cb928d4150a6",
   "prevId": "75feea55-ecf8-4c60-bd7f-bd3f886b34ca",
   "tables": {
     "account": {
@@ -1041,65 +1041,6 @@
         }
       }
     },
-    "daily_notices_sent": {
-      "name": "daily_notices_sent",
-      "columns": {
-        "session_id": {
-          "name": "session_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "local_date": {
-          "name": "local_date",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "notice": {
-          "name": "notice",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "daily_notices_sent_session_id_push_devices_session_id_fk": {
-          "name": "daily_notices_sent_session_id_push_devices_session_id_fk",
-          "tableFrom": "daily_notices_sent",
-          "tableTo": "push_devices",
-          "columnsFrom": [
-            "session_id"
-          ],
-          "columnsTo": [
-            "session_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "daily_notices_sent_session_id_local_date_notice_pk": {
-          "columns": [
-            "session_id",
-            "local_date",
-            "notice"
-          ],
-          "name": "daily_notices_sent_session_id_local_date_notice_pk"
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "daily_notices_sent_local_date": {
-          "name": "daily_notices_sent_local_date",
-          "value": "date(local_date) IS local_date"
-        }
-      }
-    },
     "month_closings": {
       "name": "month_closings",
       "columns": {
@@ -1542,6 +1483,52 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "pending_notices": {
+      "name": "pending_notices",
+      "columns": {
+        "session_id": {
+          "name": "session_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "notice": {
+          "name": "notice",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "pending_notices_session_id_push_devices_session_id_fk": {
+          "name": "pending_notices_session_id_push_devices_session_id_fk",
+          "tableFrom": "pending_notices",
+          "tableTo": "push_devices",
+          "columnsFrom": [
+            "session_id"
+          ],
+          "columnsTo": [
+            "session_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pending_notices_session_id_notice_pk": {
+          "columns": [
+            "session_id",
+            "notice"
+          ],
+          "name": "pending_notices_session_id_notice_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "push_devices": {
       "name": "push_devices",
       "columns": {
@@ -1585,6 +1572,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "decided_on": {
+          "name": "decided_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "created_at": {
@@ -1648,7 +1642,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "push_devices_decided_on": {
+          "name": "push_devices_decided_on",
+          "value": "date(decided_on) IS decided_on"
+        }
+      }
     },
     "rate_limit": {
       "name": "rate_limit",

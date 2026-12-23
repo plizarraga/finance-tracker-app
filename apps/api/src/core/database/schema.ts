@@ -473,9 +473,14 @@ export const pushDevices = sqliteTable(
     p256dh: text("p256dh").notNull(),
     auth: text("auth").notNull(),
     timeZone: text("time_zone").notNull(),
+    /** El último día, en su zona, en que se decidió de qué avisarle. Solo se decide una vez. */
+    decidedOn: text("decided_on"),
     ...timestamps,
   },
-  (t) => [index("push_devices_user_id_idx").on(t.userId)],
+  (t) => [
+    check("push_devices_decided_on", isLocalDate("decided_on")),
+    index("push_devices_user_id_idx").on(t.userId),
+  ],
 );
 
 /** Qué avisos quiere cada quien. Sin fila, todos. */
@@ -487,20 +492,15 @@ export const notificationPreferences = sqliteTable("notification_preferences", {
   assistants: integer("assistants", { mode: "boolean" }).notNull().default(true),
 });
 
-/** Los avisos del día que ya salieron, o están saliendo, en cada dispositivo. */
-export const dailyNoticesSent = sqliteTable(
-  "daily_notices_sent",
+/** Los avisos que se decidieron a las 9:00 y aún no salen. Uno que se está mandando ya no está aquí. */
+export const pendingNotices = sqliteTable(
+  "pending_notices",
   {
     sessionId: text("session_id")
       .notNull()
       .references(() => pushDevices.sessionId, { onDelete: "cascade" }),
-    /** El día en la zona del dispositivo. */
-    localDate: text("local_date").notNull(),
     /** El `tag` del aviso: dice cuál es, también entre dos tarjetas. */
     notice: text("notice").notNull(),
   },
-  (t) => [
-    primaryKey({ columns: [t.sessionId, t.localDate, t.notice] }),
-    check("daily_notices_sent_local_date", isLocalDate("local_date")),
-  ],
+  (t) => [primaryKey({ columns: [t.sessionId, t.notice] })],
 );
