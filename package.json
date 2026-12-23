@@ -1,0 +1,28 @@
+{
+  "name": "finance-tracker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vp run -r --parallel dev",
+    "check": "vp check",
+    "check:fix": "vp check --fix",
+    "typecheck": "vp run -r --parallel typecheck",
+    "test": "vp run -r --parallel test",
+    "build": "vp run web#build",
+    "preview": "vp run build && vp run api#dev",
+    "db:generate": "vp run api#db:generate",
+    "db:check": "vp run api#db:check",
+    "db:migrate:local": "vp run api#db:migrate:local",
+    "user:create": "pnpm --filter api user:create",
+    "deploy:staging": "pnpm --filter api run deploy:staging",
+    "deploy:production": "pnpm --filter api run deploy:production"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2",
+    "vite-plus": "1.11.1"
+  },
+  "engines": {
+    "node": ">=24.11.0 <25"
+  },
+  "packageManager": "pnpm@11.25.0"
+}

@@ -1,0 +1,58 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Sin `--env` es el ambiente local (Miniflare). Los publicados son `staging` y `production`.
+  "name": "finance-tracker-local",
+  "main": "src/index.ts",
+  "account_id": "3cad2d07ab9d44e2c493126ba11df0a1",
+  "compatibility_date": "2026-10-01",
+  // Con `nodejs_compat`, Better Auth cifra las contraseñas con el scrypt nativo y no con el de JavaScript.
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // `/assets/*` pasa por el Worker para responder 404 cuando el archivo ya no existe, en vez del `index.html`.
+    "run_worker_first": ["/api/*", "/health", "/assets/*"],
+  },
+  "vars": { "ENVIRONMENT": "local", "COMMIT_SHA": "local" },
+  "secrets": { "required": ["BETTER_AUTH_SECRET"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "finance-tracker-local-db",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "env": {
+    "staging": {
+      "name": "finance-tracker-staging",
+      "vars": { "ENVIRONMENT": "staging" },
+      "secrets": { "required": ["BETTER_AUTH_SECRET"] },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "finance-tracker-staging-db",
+          "database_id": "5231a650-a64b-4435-8dc9-30b1c64a5503",
+          "migrations_dir": "migrations",
+        },
+      ],
+    },
+    "production": {
+      "name": "finance-tracker",
+      "vars": { "ENVIRONMENT": "production" },
+      "secrets": { "required": ["BETTER_AUTH_SECRET"] },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "finance-tracker-production-db",
+          "database_id": "628f1834-2e64-4a2d-86c5-5e8c669e4c94",
+          "migrations_dir": "migrations",
+        },
+      ],
+    },
+  },
+}
