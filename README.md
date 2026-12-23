@@ -39,3 +39,5 @@ pnpm user:create staging
 ```
 
 Después basta `pnpm deploy:staging` o `pnpm deploy:production`: construye la web, aplica las migraciones y publica. `GET /health` dice qué commit está corriendo.
+
+Iniciar sesión gasta unos 160 ms de CPU por el cifrado de la contraseña, así que la cuenta de Cloudflare necesita Workers Paid: el plan gratuito corta a los 10 ms.
