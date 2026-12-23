@@ -33,7 +33,12 @@ export function MonthPage() {
     <div data-width="month" className="contents">
       <Screen
         title={monthLabel(month)}
-        action={<PeriodArrows unit="Mes" onPrevious={goTo(previous)} onNext={goTo(next)} />}
+        action={
+          // Con fondo, los botones se alinean con la orilla de las cards.
+          <div className="mr-1">
+            <PeriodArrows unit="Mes" onPrevious={goTo(previous)} onNext={goTo(next)} />
+          </div>
+        }
       >
         <MonthSummary month={month} today={today} />
       </Screen>

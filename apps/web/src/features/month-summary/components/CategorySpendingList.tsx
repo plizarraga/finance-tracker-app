@@ -34,7 +34,7 @@ function CategoryRow({ month, category }: { month: string; category: CategorySpe
     <li>
       <Link
         to={categoryMovementsPath(id, month)}
-        className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3 transition-opacity active:opacity-55 lg:grid-cols-[168px_minmax(0,1fr)_200px]"
+        className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3 transition-opacity active:opacity-55 max-[359px]:grid-cols-2 max-[359px]:gap-x-3 lg:grid-cols-[168px_minmax(0,1fr)_200px]"
       >
         <span className="leading-[1.35] font-medium wrap-anywhere">{name}</span>{" "}
         <ShareBar
@@ -45,8 +45,8 @@ function CategoryRow({ month, category }: { month: string; category: CategorySpe
         <span className="text-right">
           <span className="block font-medium whitespace-nowrap">{formatMoney(cents)}</span>{" "}
           {average !== undefined && (
-            <span className="block text-sm whitespace-nowrap text-muted-foreground">
-              {formatMoney(average)} en promedio
+            <span className="block text-sm text-muted-foreground">
+              {formatMoney(average)} <span className="whitespace-nowrap">en promedio</span>
             </span>
           )}
         </span>
