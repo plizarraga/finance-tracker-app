@@ -693,7 +693,7 @@ const SCREENS: Screen[] = [
   { name: "Categoría de ingreso", ...saved("categoría", "Sueldo") },
   { name: "Categoría archivada", ...saved("categoría", "Gimnasio", true) },
   MONTH,
-  { name: "Elegir el mes", ...MONTH, open: openSheet(/ de \d{4}$/) },
+  { ...MONTH, name: "Elegir el mes", open: openSheet(/ de \d{4}$/) },
   {
     name: "Elegir el mes o el año al buscar",
     path: "/movimientos/buscar?q=super",
