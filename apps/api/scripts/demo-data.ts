@@ -51,24 +51,24 @@ type DemoAccount = {
 const account = (
   name: string,
   kind: DemoAccount["kind"],
-  pesos: number,
+  openingCents: number,
   change: Partial<DemoAccount> = {},
 ): DemoAccount => ({
   id: demoId(`account:${name}`),
   name,
   kind,
-  openingCents: pesos * 100,
+  openingCents,
   earnsYield: false,
   archived: false,
   ...change,
 });
 
-const payroll = account("Nómina", "checking", 42_000);
-const cash = account("Efectivo", "cash", 1_500);
-const vouchers = account("Vales de despensa", "voucher", 800);
-const investment = account("Inversión a plazo", "investment", 1_250_000, { earnsYield: true });
-const card = account("Tarjeta Azul", "credit", -4_200);
-const closed = account("Ahorro anterior", "checking", 18_750, { archived: true });
+const payroll = account("Nómina", "checking", 42_000_00);
+const cash = account("Efectivo", "cash", 1_500_00);
+const vouchers = account("Vales de despensa", "voucher", 800_00);
+const investment = account("Inversión a plazo", "investment", 1_250_000_00, { earnsYield: true });
+const card = account("Tarjeta Azul", "credit", -4_200_00);
+const closed = account("Ahorro anterior", "checking", 18_750_00, { archived: true });
 
 export const DEMO_ACCOUNTS = [card, payroll, cash, vouchers, investment, closed];
 
@@ -273,18 +273,18 @@ export type DemoTemplate = {
 /** Plantillas de todas las formas: una toca `today`, una está atrasada y una usa la cuenta archivada. */
 export function demoTemplates(today: string): DemoTemplate[] {
   const templates: DemoTemplate[] = [];
-  /** `[monto en pesos, cuenta, categoría o cuenta de destino]`; sin monto se pregunta cada vez. */
+  /** `[centavos, cuenta, categoría o cuenta de destino]`; sin monto se pregunta cada vez. */
   const add = (
     type: TemplateType,
     name: string,
-    [pesos, from, to]: [number | null, DemoAccount, DemoCategory | DemoAccount],
+    [cents, from, to]: [number | null, DemoAccount, DemoCategory | DemoAccount],
     rest: Partial<Pick<DemoTemplate, "note" | "pinned" | "repeatMonths" | "nextDate">> = {},
   ) =>
     templates.push({
       id: demoId(`template:${name}`),
       type,
       name,
-      cents: pesos === null ? null : pesos * 100,
+      cents,
       accountId: from.id,
       toAccountId: type === "transfer" ? to.id : null,
       categoryId: type === "transfer" ? null : to.id,
@@ -302,31 +302,31 @@ export function demoTemplates(today: string): DemoTemplate[] {
     return thisMonth > today ? thisMonth : nextDueDate(thisMonth, 1, day);
   };
 
-  add("expense", "Celular", [300, card, services], { repeatMonths: 1, nextDate: today });
-  add("expense", "Mantenimiento del edificio", [1_850, payroll, home], {
+  add("expense", "Celular", [300_00, card, services], { repeatMonths: 1, nextDate: today });
+  add("expense", "Mantenimiento del edificio", [1_850_00, payroll, home], {
     repeatMonths: 1,
     nextDate: addDays(today, -2),
   });
   add("expense", "Despensa", [null, vouchers, groceries], { pinned: true });
-  add("expense", "Café", [57, cash, coffee]);
+  add("expense", "Café", [57_00, cash, coffee]);
   add("expense", "Gasolina", [null, card, transport]);
-  add("income", "Clase particular", [1_400, payroll, refunds]);
+  add("income", "Clase particular", [1_400_00, payroll, refunds]);
   add("expense", "Tacos", [null, cash, restaurants]);
-  add("transfer", "Retiro del cajero", [1_000, payroll, cash]);
+  add("transfer", "Retiro del cajero", [1_000_00, payroll, cash]);
   add("expense", "Higiene", [null, card, health]);
-  add("expense", "Renta", [12_500, payroll, home], { repeatMonths: 1, nextDate: upcoming(3) });
-  add("expense", "Internet", [649, card, services], { repeatMonths: 1, nextDate: upcoming(8) });
+  add("expense", "Renta", [12_500_00, payroll, home], { repeatMonths: 1, nextDate: upcoming(3) });
+  add("expense", "Internet", [649_00, card, services], { repeatMonths: 1, nextDate: upcoming(8) });
   add("income", "Rendimiento del plazo", [null, investment, yields], {
     repeatMonths: 6,
     nextDate: nextDueDate(upcoming(28), 2, 28),
   });
-  add("expense", "Seguro del departamento", [4_320.5, card, home], {
+  add("expense", "Seguro del departamento", [4_320_50, card, home], {
     repeatMonths: 12,
     nextDate: nextDueDate(upcoming(14), 3, 14),
     note: "Póliza anual",
   });
   add("transfer", "Pago de la tarjeta", [null, payroll, card]);
-  add("expense", "Regalo del intercambio de fin de año con toda la familia", [500, cash, gifts]);
-  add("transfer", "Apartado del ahorro anterior", [800, closed, payroll]);
+  add("expense", "Regalo del intercambio de fin de año con toda la familia", [500_00, cash, gifts]);
+  add("transfer", "Apartado del ahorro anterior", [800_00, closed, payroll]);
   return templates;
 }
