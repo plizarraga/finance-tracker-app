@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { type Account, monthLabel } from "contract";
+import { type Account, lastFinishedMonth, monthLabel } from "contract";
 import { CalendarCheck } from "lucide-react";
 import { ActionCircle } from "@/shared/components/ActionCircles";
 import { Card } from "@/shared/components/Card";
@@ -8,7 +8,7 @@ import { useToday } from "@/shared/hooks/useToday";
 import { monthName } from "@/shared/utils/dates";
 import { closingListQuery } from "../api/closings.queries.ts";
 import { closingPath } from "../closing-paths.ts";
-import { closingInvite, lastClosedMonth, lastFinishedMonth } from "../utils/closing-month.ts";
+import { closingInvite, lastClosedMonth } from "../utils/closing-month.ts";
 
 /** Abre el último mes que terminó, cerrado o no: ahí también se reabre. */
 export function ClosingCircle() {

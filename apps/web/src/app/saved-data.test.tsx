@@ -7,7 +7,7 @@ import { buildTemplate } from "@/features/templates/test/template.factory";
 import { tap, title } from "@/test/actions";
 import { openApp } from "@/test/open-app";
 import { USER, signedInApi } from "@/test/signed-in-api";
-import { fail, type Handler, offline, stubApi } from "@/test/stub-api";
+import { fail, type Handler, held, offline, stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
 import { SAVED_DATA_KEY } from "./saved-data.ts";
 
@@ -36,6 +36,13 @@ async function openOnce() {
     if (!saved().includes("Celular")) throw new Error("Todavía no guarda lo que se ve");
   });
   unmount();
+}
+
+/** Cambia lo guardado, como si lo hubiera dejado así otra versión o una falla. */
+function damageSaved(damage: (text: string) => string) {
+  const damaged = damage(saved());
+  if (damaged === saved()) throw new Error("Lo guardado quedó igual");
+  localStorage.setItem(SAVED_DATA_KEY, damaged);
 }
 
 /** La sesión vence con un gasto sin guardar a la vista. */
@@ -119,16 +126,17 @@ test.each([
   ["es de otra versión", (text: string) => text.replace('"version":1', '"version":0')],
   ["le falta un campo", (text: string) => text.replace('"pinned":false,', "")],
   ["un campo cambió de tipo", (text: string) => text.replace('"cents":30000', '"cents":"300"')],
-])("un dato guardado que %s se descarta, y la app abre igual", async (_case, damage) => {
+])("un dato guardado que %s no se enseña, y la app abre igual", async (_case, damage) => {
   await openOnce();
-  const whole = saved();
-  localStorage.setItem(SAVED_DATA_KEY, damage(whole));
-  const damaged = saved();
-  stubApi({ ...API, "/templates": () => ({ templates: [buildTemplate({ name: "Internet" })] }) });
+  damageSaved(damage);
+  const answer = held({ templates: [buildTemplate({ name: "Internet" })] });
+  stubApi({ ...API, "/templates": answer.respond });
 
   openApp("/registrar");
+  await title("¿Qué registras?");
+  const meanwhile = screen.queryByText("Celular");
+  await answer.release();
 
+  expect(meanwhile).toBeNull();
   expect(await screen.findByText("Internet")).toBeTruthy();
-  expect(screen.queryByText("Celular")).toBeNull();
-  expect(damaged).not.toBe(whole);
 });
