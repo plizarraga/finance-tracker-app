@@ -1,0 +1,12 @@
+# Solo las actions, que van fijadas por SHA. Las dependencias de npm se actualizan a mano.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]
