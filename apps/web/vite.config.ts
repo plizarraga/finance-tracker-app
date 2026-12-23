@@ -23,7 +23,11 @@ export default defineConfig({
     }),
   ],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-  server: { port: 5173, strictPort: true, proxy: { "/api": worker, "/health": worker } },
+  server: {
+    port: 5173,
+    strictPort: true,
+    proxy: { "/api": worker, "/health": worker, "/mcp": worker },
+  },
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
