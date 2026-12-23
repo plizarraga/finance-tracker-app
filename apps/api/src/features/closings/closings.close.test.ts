@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 import { signedInClient } from "../../test/client.ts";
 import { failsWith } from "../../test/fails-with.ts";
 import { createLedger, type Ledger, type Openings } from "../movements/test/ledger.ts";
-import { createMarchClosing, type MarchClosing, TODAY } from "./test/march-closing.ts";
+import {
+  createMarchClosing,
+  LAST_DAY,
+  type MarchClosing,
+  MONTH,
+  TODAY,
+} from "./test/march-closing.ts";
 
 const OPENINGS: Openings = { Débito: 100_000, Efectivo: 20_000, Tarjeta: -30_000 };
 const LIMIT = 100_000;
@@ -88,6 +94,16 @@ test("no cierra un mes sin terminar", async () => {
   const res = await march.close("2026-04");
 
   expect(res).toMatchObject(failsWith(422, "month_not_finished"));
+});
+
+test("en su último día todavía no se cierra, aunque todo cuadre", async () => {
+  vi.setSystemTime(new Date(`${LAST_DAY}T18:00:00Z`));
+  await march.reconcileAll(MONTH, LAST_DAY);
+
+  const res = await march.close(MONTH, LAST_DAY);
+
+  expect(res).toMatchObject(failsWith(422, "month_not_finished"));
+  expect((await march.get()).closedAt).toBeNull();
 });
 
 test("no cierra uno anterior al último cerrado", async () => {

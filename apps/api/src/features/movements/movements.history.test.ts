@@ -78,6 +78,32 @@ describe("historia anterior a la apertura", () => {
     expect(await my.names({ q: "viejo" })).toEqual([OLD.name]);
   });
 
+  describe("una transferencia anterior solo a la apertura de su destino", () => {
+    const RECEIVED = { id: "22222222-2222-4222-8222-222222222222", cents: 900 };
+    const balances = { ...OPENINGS, Débito: OPENINGS.Débito - RECEIVED.cents, Nueva: 0 };
+    let newer: string;
+    beforeEach(async () => {
+      newer = await my.account("Nueva", { openingDate: LATER, openingCents: 0 });
+      await importMovements(env.DB, my.client.userId, [
+        { ...RECEIVED, type: "transfer", date: OPENING, accountId: my.bank, toAccountId: newer },
+      ]);
+    });
+
+    test("no se edita, ni a una fecha vigente", async () => {
+      const res = await my.edit(RECEIVED.id, my.transfer({ date: LATER, toAccountId: newer }));
+
+      expect(res).toMatchObject(failsWith(422, "movement_read_only"));
+      expect(await my.balances()).toEqual(balances);
+    });
+
+    test("no se borra", async () => {
+      const res = await my.remove(RECEIVED.id);
+
+      expect(res).toMatchObject(failsWith(422, "movement_read_only"));
+      expect(await my.balances()).toEqual(balances);
+    });
+  });
+
   test.each([
     ["por fecha", () => ({ date: BEFORE })],
     ["por cuenta", (newer: string) => ({ accountId: newer })],

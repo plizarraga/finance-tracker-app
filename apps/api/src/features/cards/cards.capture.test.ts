@@ -96,3 +96,11 @@ test.each([
 
   expect(res).toMatchObject(failsWith(422, code));
 });
+
+test("el mismo día del corte todavía no se compara", async () => {
+  vi.setSystemTime(new Date(`${CUT}T18:00:00Z`));
+
+  const res = await card.capture(30_000, { today: CUT });
+
+  expect(res).toMatchObject(failsWith(422, "statement_not_finished"));
+});

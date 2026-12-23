@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
 import { failsWith } from "../../test/fails-with.ts";
-import { createLedger, type Ledger, type Openings } from "./test/ledger.ts";
+import { createLedger, type Ledger, OPENING, type Openings } from "./test/ledger.ts";
 
 const OPENINGS: Openings = { Débito: 100_000, Efectivo: 20_000, Tarjeta: -30_000 };
 
@@ -83,6 +83,28 @@ test("crear con el mismo id deshace el borrado", async () => {
 
   expect(status).toBe(201);
   expect((await my.balances()).Débito).toBe(OPENINGS.Débito - 1_000);
+});
+
+describe("un movimiento del mismo día de la apertura", () => {
+  let id: string;
+  beforeEach(async () => {
+    const { body } = await my.create(my.expense({ date: OPENING, cents: 1_000 }));
+    id = body.id;
+  });
+
+  test("se edita", async () => {
+    const { status } = await my.edit(id, my.expense({ date: OPENING, cents: 2_500 }));
+
+    expect(status).toBe(200);
+    expect(await my.balances()).toEqual({ ...OPENINGS, Débito: OPENINGS.Débito - 2_500 });
+  });
+
+  test("se borra", async () => {
+    const { status } = await my.remove(id);
+
+    expect(status).toBe(204);
+    expect(await my.balances()).toEqual(OPENINGS);
+  });
 });
 
 describe("id en la URL", () => {
