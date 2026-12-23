@@ -70,10 +70,10 @@ export function useTemplateActions(today: string) {
       });
     },
 
-    /** Se llama desde la plantilla, y el aviso se ve en la lista a la que se vuelve. */
+    /** Se llama desde la plantilla, y el aviso se ve en la lista a la que se vuelve. Dice si empezó. */
     remove(template: Template) {
       const { id, name } = template;
-      notice.start({
+      return notice.start({
         key: `remove:${id}`,
         running: "Borrando…",
         done: `Se borró ${name}`,

@@ -34,7 +34,8 @@ export function TemplateRow({ template, details, isDue = false, onUse, onOptions
           isDue ? "min-h-17" : "min-h-[61px]",
         )}
       >
-        <RowText title={name} detail={details.filter(Boolean).join(" · ")} />
+        {/* El punto no puede quedar solo al empezar un renglón. */}
+        <RowText title={name} detail={details.filter(Boolean).join("\u00a0· ")} />
         {cents !== null && <Amount type={type} cents={cents} isPlanned />}
       </button>
       {onOptions && (

@@ -64,8 +64,8 @@ test("arriba van todas las que tocan y debajo solo seis más, cada una con su cu
   openApp("/registrar");
   const rows = within(await screen.findByRole("list")).getAllByRole("listitem");
   expect(rows.map((item) => item.textContent)).toEqual([
-    `AguaTocaba el ${fullDate(YESTERDAY, TODAY)} · NóminaGasto, $300`,
-    "CelularToca hoy · NóminaGasto, $300",
+    `AguaTocaba el ${fullDate(YESTERDAY, TODAY)}\u00a0· NóminaGasto, $300`,
+    "CelularToca hoy\u00a0· NóminaGasto, $300",
     ...[0, 1, 2, 3, 4, 5].map((i) => `Otra ${i}NóminaGasto, $10`),
   ]);
   expect(screen.getAllByRole("button", { name: /^Opciones de/ })).toHaveLength(2);

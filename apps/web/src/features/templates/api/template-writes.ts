@@ -57,5 +57,6 @@ export const undoSkip = (queryClient: QueryClient, skipped: Template, dueDate: s
     return { nextDate: dueDate };
   });
 
-const refuse = (status: number, message: string) =>
+/** Un «no» que se decide aquí, con la forma de los de la API. */
+export const refuse = (status: number, message: string) =>
   new ApiError(status, { error: { code: "changed_meanwhile", message } });

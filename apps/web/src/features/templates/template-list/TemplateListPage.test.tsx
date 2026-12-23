@@ -49,7 +49,7 @@ test("están todas, en el orden de Registrar y con cada cuánto se repiten", asy
   openApp("/registrar/plantillas");
   expect(await rows()).toEqual([
     "CaféNóminaGasto, $57.50",
-    "TeléfonoCada mes, el 22 · NóminaGasto, $300",
+    "TeléfonoCada mes, el 22\u00a0· NóminaGasto, $300",
   ]);
 });
 

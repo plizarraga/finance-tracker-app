@@ -89,10 +89,12 @@ export function createActionNotice() {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
-    start: (task: ActionTask) => {
-      if (isBusy() || settled?.key === task.key) return;
+    /** `false` si había otra a medias o fue el segundo toque de la misma. */
+    start: (task: ActionTask): boolean => {
+      if (isBusy() || settled?.key === task.key) return false;
       home = task.showOnNext ? undefined : here;
       void perform(task, "run", false);
+      return true;
     },
     retry: () => {
       const { current } = state;

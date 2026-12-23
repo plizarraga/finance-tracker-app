@@ -7,7 +7,11 @@ import { PublicOnly, RequireSession } from "@/features/auth/components/SessionGa
 import { categoryPath, NEW_CATEGORY_PATH } from "@/features/categories/category-paths";
 import { MOVEMENTS_PATH, SEARCH_PATH } from "@/features/movements/movement-paths";
 import { CATALOG_PATH, SETTINGS_PATH, THEME_PATH } from "@/features/settings/settings-path";
-import { TEMPLATES_PATH } from "@/features/templates/template-paths";
+import {
+  NEW_TEMPLATE_PATH,
+  TEMPLATE_ROUTE,
+  TEMPLATES_PATH,
+} from "@/features/templates/template-paths";
 import { NotFoundPage } from "./NotFoundPage.tsx";
 import { RouteError } from "./RouteError.tsx";
 
@@ -100,6 +104,14 @@ export const routes: RouteObject[] = [
               {
                 Component: FormLayout,
                 children: [
+                  ...[NEW_TEMPLATE_PATH, TEMPLATE_ROUTE].map((path) => ({
+                    path,
+                    lazy: async () => ({
+                      Component: (
+                        await import("@/features/templates/template-form/TemplateFormPage")
+                      ).TemplateFormPage,
+                    }),
+                  })),
                   ...[NEW_ACCOUNT_PATH, accountPath(":id")].map((path) => ({
                     path,
                     lazy: async () => ({
