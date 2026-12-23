@@ -2,6 +2,7 @@ import { Navigate, type RouteObject } from "react-router";
 import { REGISTER_PATH } from "@/core/config/paths";
 import { AppLayout } from "@/core/layout/AppLayout";
 import { PublicOnly, RequireSession } from "@/features/auth/components/SessionGate";
+import { MOVEMENTS_PATH, SEARCH_PATH } from "@/features/movements/movement-paths";
 import { SETTINGS_PATH } from "@/features/settings/settings-path";
 import { NotFoundPage } from "./NotFoundPage.tsx";
 import { RouteError } from "./RouteError.tsx";
@@ -38,10 +39,18 @@ export const routes: RouteObject[] = [
                 }),
               },
               {
-                path: "movimientos",
+                path: MOVEMENTS_PATH,
                 lazy: async () => ({
                   Component: (await import("@/features/movements/movement-list/MovementListPage"))
                     .MovementListPage,
+                }),
+              },
+              {
+                path: SEARCH_PATH,
+                lazy: async () => ({
+                  Component: (
+                    await import("@/features/movements/movement-search/MovementSearchPage")
+                  ).MovementSearchPage,
                 }),
               },
               {

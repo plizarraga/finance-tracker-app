@@ -31,9 +31,9 @@ function isErrorBody(body: unknown): body is ApiErrorBody {
 /** Espera la respuesta y, si no salió bien, lanza un `ApiError` con el mensaje para la persona. */
 export async function send<R extends { ok: boolean; status: number; json(): Promise<unknown> }>(
   request: Promise<R>,
-): Promise<R> {
+): Promise<Exclude<R, { ok: false }>> {
   const res = await request;
-  if (res.ok) return res;
+  if (res.ok) return res as Exclude<R, { ok: false }>;
   const body = await res.json().catch(() => null);
   throw new ApiError(res.status, isErrorBody(body) ? body : UNEXPECTED);
 }
