@@ -15,6 +15,8 @@
     "db:migrate:local": "vp run api#db:migrate:local",
     "user:create": "pnpm --filter api user:create",
     "demo:seed": "pnpm --filter api demo:seed",
+    "import:check": "pnpm --filter api import:check",
+    "import:apply": "pnpm --filter api import:apply",
     "deploy:staging": "pnpm --filter api run deploy:staging",
     "deploy:production": "pnpm --filter api run deploy:production"
   },

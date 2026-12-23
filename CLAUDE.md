@@ -27,7 +27,7 @@ App personal de finanzas, en uso desde el 1-ene-2027. Registrar en el teléfono 
 - Una sola prueba: `pnpm --filter api test <archivo>` o `pnpm --filter web test <archivo>`.
 - Al cambiar `apps/api/src/core/database/schema.ts`: `pnpm db:generate` y `pnpm db:migrate:local`.
 - `pnpm demo:seed local` llena la app con datos inventados.
-- `deploy:*`, `user:create staging|production` y `demo:seed staging` tocan ambientes reales.
+- `deploy:*`, `user:create staging|production`, `demo:seed staging` e `import:apply staging|production` tocan ambientes reales.
 
 ## Decisiones que el código no explica solo
 - Vite+ (`vp`) hace dev, build, test, lint y formato; no hay `vitest.config.ts` ni Prettier. `vite` y `vitest` van fijados a las versiones que trae Vite+: se suben juntos.
@@ -41,3 +41,5 @@ App personal de finanzas, en uso desde el 1-ene-2027. Registrar en el teléfono 
 - Una plantilla con fecha avanza en el mismo `batch` que su movimiento, antes de insertarlo y con la misma condición (`INSERTABLE`): después, un alta nueva y una repetida se verían igual. La siguiente fecha vive en `contract` (`nextDueDate`) y en SQL (`template-schedule.ts`); un test las compara.
 - `movements.template_id` no tiene llave foránea a propósito: borrar una plantilla no toca sus movimientos.
 - `movements.search` lo arma solo `movement-search.ts`; renombrar una cuenta o categoría lo actualiza en el mismo `batch`. Cada palabra lleva un espacio delante y la puntuación separa, para que `q` coincida solo al inicio de una palabra.
+- La importación de Notion reemplaza todo lo que tiene `source = 'import'`. Sus ids salen del contenido original de cada fila (los nombres de Notion, sin URL): cambiar el mapa de categorías no los cambia, y por eso repetirla no duplica. Lo que no puede notar es un movimiento importado que se borró en la app: al repetirla, vuelve.
+- Las cuentas, categorías y plantillas importadas llevan un UUID v8, que la app nunca genera. Así se distinguen sin una columna más.

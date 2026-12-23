@@ -27,7 +27,27 @@ pnpm dev                 # app en http://localhost:5173, API en http://localhost
 | `pnpm db:generate` | Genera la migración al cambiar `schema.ts` |
 | `pnpm db:check` | Falla si el esquema y las migraciones difieren |
 | `pnpm demo:seed local` | Llena la única cuenta con datos inventados; `staging` también vale, `production` no. Repetirlo no duplica |
+| `pnpm import:check <carpeta>` | Simula la importación de Notion en una base en memoria y escribe `<carpeta>/reporte.md` |
+| `pnpm import:apply <carpeta> local` | Importa de verdad, después de simular y confirmar; también `staging` y `production` |
 | `pnpm --filter api db:measure` | Mide las consultas con 50,000 movimientos inventados en una D1 local en memoria |
+
+## Importar de Notion
+
+La carpeta lleva las exportaciones y lo que se decide sobre ellas:
+
+```
+config.json       cuentas, categorías, ajustes, movimientos extra y totales esperados
+plantillas.json   opcional
+2025/             expenses2025.csv, incomes2025.csv, transfers2025.csv; una carpeta por año
+```
+
+El formato de los dos JSON está en `apps/api/scripts/import/config.ts`; un ejemplo inventado, en `test-source.ts`.
+
+1. `pnpm import:check <carpeta>` hasta que diga «Cuadra». Un total distinto del esperado impide importar; un saldo distinto solo avisa.
+2. Leer `reporte.md`, sobre todo el mapa de categorías y lo que hay por revisar.
+3. `pnpm import:apply <carpeta> staging` y luego `production`. Cada una pide escribir el nombre del ambiente e imprime antes el comando para regresar la base a como estaba.
+
+Se puede repetir con una exportación nueva: lo importado queda como ella dice y lo registrado en la app no se toca. Si algo importado ya se editó en la app, se detiene sin escribir.
 
 ## Desplegar
 

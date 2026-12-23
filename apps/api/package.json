@@ -15,6 +15,8 @@
     "db:measure": "node scripts/measure-movements.ts",
     "user:create": "node scripts/create-user.ts",
     "demo:seed": "node scripts/demo-seed.ts",
+    "import:check": "node scripts/import/check.ts",
+    "import:apply": "node scripts/import/apply.ts",
     "deploy:staging": "node scripts/deploy.ts staging",
     "deploy:production": "node scripts/deploy.ts production"
   },
