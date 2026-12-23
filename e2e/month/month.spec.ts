@@ -30,17 +30,19 @@ test("abre una categoría desde Mes, y volver regresa al mismo mes", async ({ pa
 
 test("descarga en CSV los movimientos del mes que se ve", async ({ page }) => {
   await page.goto("/movimientos");
+  const download = button(page, /^Descargar .+ de \d{4}$/);
+  const currentMonth = await download.innerText();
   await button(page, "Mes anterior").click();
-  const table = page.getByRole("table", { name: /^Movimientos en/ });
-  await expect(table.getByRole("link", { name: "Quincena" }).first()).toBeVisible();
+  // Mientras llega el otro mes, la tabla y el botón siguen siendo del que se veía.
+  await expect(download).not.toHaveText(currentMonth);
   const month = new URL(page.url()).searchParams.get("mes") ?? "";
   const downloading = page.waitForEvent("download");
 
-  await button(page, /^Descargar .+ de \d{4}$/).click();
+  await download.click();
 
-  const download = await downloading;
-  expect(download.suggestedFilename()).toBe(`movimientos-${month}.csv`);
-  const csv = await readFile(await download.path(), "utf8");
+  const file = await downloading;
+  expect(file.suggestedFilename()).toBe(`movimientos-${month}.csv`);
+  const csv = await readFile(await file.path(), "utf8");
   const [header, ...rows] = csv.trimEnd().split("\r\n");
   expect(header).toBe("\uFEFFFecha,Tipo,Nombre,Categoría,Cuenta,Cuenta destino,Monto,Nota");
   expect(rows.filter((row) => !row.startsWith(month))).toEqual([]);
