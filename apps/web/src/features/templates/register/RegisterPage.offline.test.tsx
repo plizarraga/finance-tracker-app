@@ -1,6 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { button, resumeAt, tap } from "@/test/actions";
+import { button, resumeAt, sheetOptions, tap } from "@/test/actions";
 import { openApp } from "@/test/open-app";
 import { fail, offline } from "@/test/stub-api";
 import { NOON, PHONE_DUE, TODAY } from "../test/december-templates.ts";
@@ -101,8 +101,8 @@ test("si se perdió la respuesta, manda exactamente lo mismo y queda uno", async
   vi.setSystemTime(new Date("2026-12-23T00:05:00"));
 
   reconnect();
+  await screen.findByText("Ya se envió todo.");
 
-  expect(await screen.findByText("Ya se envió todo.")).toBeTruthy();
   const [first] = bodies("record");
   expect(bodies("record")).toEqual([first, first]);
   expect(stored()).toEqual([first]);
@@ -120,6 +120,32 @@ test("si la app se cerró a medio envío, al abrirla manda lo mismo", async () =
   await waitFor(() => expect(bodies("record")).toHaveLength(2));
   const [first] = bodies("record");
   expect(bodies("record")).toEqual([first, first]);
+});
+
+test("si llegó, se perdió la respuesta y se cerró la app, al abrirla no se duplica", async () => {
+  const { router, bodies, stored, loseNextAnswer } = openRegister();
+  loseNextAnswer();
+  await tap(/^Café/);
+  await screen.findByText("1 por enviar.");
+  router.unmount();
+
+  openApp("/registrar");
+
+  expect(await screen.findByText("Ya se envió todo.")).toBeTruthy();
+  expect(bodies("record")).toHaveLength(2);
+  expect(stored()).toHaveLength(1);
+});
+
+test("la que se registra de un toque y no se acepta se queda con su motivo", async () => {
+  const { answerNext } = openRegister();
+  answerNext("record", () => fail(409, "Diciembre ya está cerrado.", "month_closed"));
+  await tap(/^Café/);
+
+  await tap("1 no se pudo enviar.");
+
+  expect(await sheetOptions("Por enviar")).toEqual([
+    expect.stringMatching(/^Café.*Diciembre ya está cerrado\./),
+  ]);
 });
 
 test("lo que ya había llegado y se corrigió en otro lado se queda como está", async () => {
@@ -218,7 +244,6 @@ test("«Deshacer» antes de enviarlo borra el que nunca llegó, y la cuenta qued
 test("«Deshacer» el que esperaba su turno lo quita sin mandar nada de él", async () => {
   const { bodies, stored, reconnect } = await openOffline();
   await tap(/^Celular/);
-  await screen.findByText("Sin conexión. 1 se enviará después.");
   await tap(/^Café/);
   await screen.findByText("Sin conexión. 2 se enviarán después.");
 

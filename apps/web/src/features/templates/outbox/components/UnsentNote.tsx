@@ -1,12 +1,12 @@
 import { Link } from "react-router";
 import { REGISTER_PATH } from "@/core/config/paths";
 import { cn } from "@/shared/utils/cn";
+import { isUnsent } from "../outbox-storage.ts";
 import { useOutbox } from "../useOutbox.ts";
 
 /** Junto a un saldo o una suma: lo que está por enviarse no se cuenta ahí. */
 export function UnsentNote({ className }: { className?: string }) {
-  // Lo que se deshizo y no se pudo borrar sí está en la cuenta.
-  const count = useOutbox().queue.filter(({ undone }) => !undone).length;
+  const count = useOutbox().queue.filter(isUnsent).length;
   if (count === 0) return null;
   return (
     <Link

@@ -264,7 +264,7 @@ const SCREENS: Screen[] = [
       // La sesión vence: la siguiente petición ya no la acepta.
       await page.context().clearCookies();
       await page.goto("/registrar");
-      await expect(page.getByText(/^Hay 1 registro por enviar/)).toBeVisible();
+      await expect(page.getByText(/^Hay 1 movimiento por enviar/)).toBeVisible();
     },
   },
   {

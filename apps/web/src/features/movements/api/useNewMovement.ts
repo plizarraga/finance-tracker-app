@@ -34,6 +34,7 @@ export function useNewMovement({ titleOf, writer, id: knownId }: Options) {
   const [isUnsaved, setIsUnsaved] = useState(false);
   const attempt = useRef<SavedMovement & { key: string }>(undefined);
   const inFlight = useRef<Promise<SaveResult>>(undefined);
+  const isOnScreen = useRef(true);
 
   /** `key` es lo que hay en el formulario: si no cambió, se manda otra vez lo mismo, aunque ya sea otro día. */
   async function save(key: string, contentOf: () => MovementContent) {
@@ -43,7 +44,7 @@ export function useNewMovement({ titleOf, writer, id: knownId }: Options) {
     }
     const { id, content } = attempt.current;
     setIsUnsaved(false);
-    inFlight.current = create(id, content);
+    inFlight.current = create(id, content, () => isOnScreen.current);
     try {
       await inFlight.current;
     } catch (error) {
@@ -60,17 +61,16 @@ export function useNewMovement({ titleOf, writer, id: knownId }: Options) {
     request: Promise<SaveResult> = Promise.resolve("sent"),
   ) {
     let sent: Promise<SaveResult> | undefined = request;
-    let result: SaveResult = "sent";
     const title = titleOf(content) || MOVEMENT_TYPE_LABELS[content.type];
     notice.start({
       key: `capture:${id}`,
       running: "Guardando…",
-      done: () => `${title}, ${shortMoney(content.cents)} ${savedText(result)}`,
+      done: (result) => `${title}, ${shortMoney(content.cents)} ${savedText(result)}`,
       failed: `No se guardó ${title}.`,
-      run: async () => {
+      run: () => {
         const current = sent ?? create(id, content);
         sent = undefined;
-        result = await current;
+        return current;
       },
       undo: () => remove(id),
       showOnNext: true,
@@ -81,7 +81,13 @@ export function useNewMovement({ titleOf, writer, id: knownId }: Options) {
     if (inFlight.current && attempt.current) announce(attempt.current, inFlight.current);
   });
   // Se salió a medio guardar. Va antes de que la otra pantalla se presente al aviso.
-  useLayoutEffect(() => () => handOver(), []);
+  useLayoutEffect(() => {
+    isOnScreen.current = true;
+    return () => {
+      isOnScreen.current = false;
+      handOver();
+    };
+  }, []);
 
   return { isUnsaved, save, announce, latest: () => attempt.current };
 }

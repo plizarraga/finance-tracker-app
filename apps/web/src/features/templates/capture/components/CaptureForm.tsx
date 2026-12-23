@@ -38,7 +38,7 @@ type Props = {
   template?: Template | undefined;
   start?: BlankCaptureState["start"] | undefined;
   corrected?: QueuedMovement | undefined;
-  /** El de `corrected`: se guarda con el mismo. */
+  /** El de `corrected`, si se guarda con el mismo. */
   id?: string | undefined;
   initial: CaptureValues;
   accounts: AccountName[];

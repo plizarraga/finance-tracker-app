@@ -70,7 +70,8 @@ export type SaveResult = "sent" | "kept";
 export type MovementWriter = {
   /** Con qué `id` y contenido mandarlo la primera vez. */
   reserve: (saved: SavedMovement) => SavedMovement;
-  create: (id: string, content: MovementContent) => Promise<SaveResult>;
+  /** `isOnScreen` dice si lo escrito sigue a la vista: si no se acepta, ahí se corrige. */
+  create: (id: string, content: MovementContent, isOnScreen?: () => boolean) => Promise<SaveResult>;
   remove: (id: string) => Promise<unknown>;
 };
 

@@ -48,7 +48,7 @@ export function CaptureFlow({ template, start, corrected, accounts, categories }
         template={template}
         start={start}
         corrected={corrected}
-        // Lo que se deshace ya no existe: lo que se guarde después es otro.
+        // Lo que se deshace ya no existe: lo que se guarde después es otro, con la nota y la plantilla de aquel.
         id={undone ? undefined : corrected?.id}
         initial={undone ?? initialValues(known, { accounts, categories })}
         accounts={accounts}

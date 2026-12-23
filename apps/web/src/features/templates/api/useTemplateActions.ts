@@ -4,7 +4,7 @@ import { useNavigate } from "react-router";
 import { useActionNotice } from "@/core/notice/ActionNoticeProvider";
 import { useAccountNames } from "@/features/accounts/api/account-names";
 import { categoriesQuery } from "@/features/categories/api/categories.queries";
-import { savedText, type SaveResult } from "@/features/movements/api/movement-writes";
+import { savedText } from "@/features/movements/api/movement-writes";
 import { shortMoney } from "@/shared/utils/money";
 import { outboxWriter } from "../outbox/outbox.ts";
 import { capturePath } from "../template-paths.ts";
@@ -36,15 +36,12 @@ export function useTemplateActions(today: string) {
       const id = crypto.randomUUID();
       const content = movementFrom(template, today);
       const writer = outboxWriter(queryClient);
-      let result: SaveResult = "sent";
       notice.start({
         key: `register:${template.id}`,
         running: "Guardando…",
-        done: () => `${name}, ${shortMoney(cents)} ${savedText(result)}`,
+        done: (result) => `${name}, ${shortMoney(cents)} ${savedText(result)}`,
         failed: `No se guardó ${name}.`,
-        run: async () => {
-          result = await writer.create(id, content);
-        },
+        run: () => writer.create(id, content),
         undo: () => writer.remove(id),
       });
     },

@@ -56,8 +56,8 @@ test("«Reintentar» manda lo mismo, aunque ya sea otro día", async () => {
   resumeAt(new Date("2026-12-23T00:05:00"));
 
   await tap("Reintentar");
+  await button("Listo");
 
-  expect(await button("Listo")).toBeTruthy();
   const [first] = bodies("record");
   expect(first).toMatchObject({ date: "2026-12-22" });
   expect(bodies("record")).toEqual([first, first]);

@@ -33,6 +33,13 @@ async function rejectPhone(answer: () => Response) {
   return api;
 }
 
+/** Abre para corregir el Celular que no se aceptó. */
+async function correctPhone() {
+  await tap("1 no se pudo enviar.");
+  await tapInSheet(LIST, /^Celular/);
+  await tapInSheet("Celular", "Corregir");
+}
+
 const inSheet = async (name: string) => within(await screen.findByRole("dialog", { name }));
 
 test("la línea abre lo que está por enviarse, en el orden en que se registró", async () => {
@@ -78,9 +85,7 @@ test("corregirlo lo manda con el mismo id y conserva la fecha de la plantilla qu
   const { bodies, stored } = await rejectPhone(() =>
     fail(422, "La categoría «Servicios» está archivada.", "category_archived"),
   );
-  await tap("1 no se pudo enviar.");
-  await tapInSheet(LIST, /^Celular/);
-  await tapInSheet("Celular", "Corregir");
+  await correctPhone();
   await tap(/^Categoría/);
   await tap("Comida");
 
@@ -91,21 +96,31 @@ test("corregirlo lo manda con el mismo id y conserva la fecha de la plantilla qu
   expect(bodies("record").at(-1)).toMatchObject({ templateDueDate: TODAY });
 });
 
+test("si la corrección se deshace, lo que se guarde después es otro y conserva la fecha que cumple", async () => {
+  const { bodies, stored } = await rejectPhone(monthClosed);
+  await correctPhone();
+  await tap("Guardar");
+  await tap("Deshacer");
+
+  await tap("Guardar");
+
+  await button("Listo");
+  const [rejected, saved] = [bodies("record")[0], bodies("record").at(-1)];
+  expect(stored()).toContainEqual(expect.objectContaining({ templateDueDate: TODAY }));
+  expect(saved?.id).not.toBe(rejected?.id);
+});
+
 test("al corregir se ve por qué no se aceptó", async () => {
   await rejectPhone(monthClosed);
-  await tap("1 no se pudo enviar.");
-  await tapInSheet(LIST, /^Celular/);
 
-  await tapInSheet("Celular", "Corregir");
+  await correctPhone();
 
   expect(await screen.findByText("No se pudo enviar. Diciembre ya está cerrado.")).toBeTruthy();
 });
 
 test("si la corrección tampoco se acepta, sigue en la lista", async () => {
   const { answerNext, router } = await rejectPhone(monthClosed);
-  await tap("1 no se pudo enviar.");
-  await tapInSheet(LIST, /^Celular/);
-  await tapInSheet("Celular", "Corregir");
+  await correctPhone();
   await button("Guardar");
   answerNext("record", monthClosed);
   await tap("Guardar");
@@ -120,9 +135,7 @@ test("si la fecha de la plantilla ya estaba registrada, corregirlo lo guarda com
   const { bodies } = await rejectPhone(() =>
     fail(409, "Esa fecha de la plantilla ya está registrada.", "template_already_recorded"),
   );
-  await tap("1 no se pudo enviar.");
-  await tapInSheet(LIST, /^Celular/);
-  await tapInSheet("Celular", "Corregir");
+  await correctPhone();
 
   await tap("Guardar");
 
@@ -177,18 +190,16 @@ test("si todo se envía con la lista abierta, lo dice", async () => {
 });
 
 test("lo que se deshizo y no se pudo borrar dice que sigue en Movimientos", async () => {
-  const { holdNextRecord, answerNext, bodies } = openRegister([COFFEE]);
-  const release = holdNextRecord();
+  const { loseNextAnswer, answerNext } = openRegister([COFFEE]);
+  loseNextAnswer();
   await tap(/^Café/);
-  await screen.findByRole("button", { name: "1 por enviar." }, { timeout: 6_000 });
+  await button("1 por enviar.");
   answerNext("unrecord", monthClosed);
   await tap("Deshacer");
-  release();
-  await waitFor(() => expect(bodies("unrecord")).toHaveLength(1));
-
   await tap("1 no se pudo borrar.");
 
   await tapInSheet(LIST, /^Café/);
+
   const sheet = await inSheet("Café");
   expect(sheet.getByText(/sigue en Movimientos/)).toBeTruthy();
 });

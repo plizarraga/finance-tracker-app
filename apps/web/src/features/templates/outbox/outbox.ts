@@ -16,13 +16,16 @@ import { templatesQuery } from "../api/templates.queries.ts";
 import { advanceDueDate } from "./advance-due-date.ts";
 import {
   clearQueue,
+  disown,
   findQueued,
   isOutboxKey,
+  isOwnerless,
   patchQueued,
   type QueuedMovement,
   readOwner,
   readQueue,
   removeQueued,
+  statusOf,
   writeOwner,
   writeQueued,
 } from "./outbox-storage.ts";
@@ -42,9 +45,31 @@ export type OutboxState = {
   isAllSent: boolean;
   /** Se deshizo algo que pudo haber llegado y falta borrarlo. */
   isUndoing: boolean;
+  /** No se sabe de quién es: se borra cuando alguien inicie sesión. */
+  isOwnerless: boolean;
 };
 
 const isSendable = ({ rejection }: QueuedMovement) => !rejection;
+
+/**
+ * Las fechas de una plantilla llegan en orden: si entra antes la segunda, la plantilla ya no avanza. También se
+ * espera a una rechazada, porque al corregirla cumple su fecha; no, si esa fecha ya estaba registrada.
+ */
+function isTurnOf({ id, undone, content }: QueuedMovement, queue: QueuedMovement[]): boolean {
+  const { templateId, templateDueDate } = content;
+  if (undone || !templateDueDate) return true;
+  const earlier = queue.slice(
+    0,
+    queue.findIndex((one) => one.id === id),
+  );
+  return !earlier.some(
+    (one) =>
+      one.content.templateId === templateId &&
+      one.content.templateDueDate &&
+      statusOf(one) !== "notUndone" &&
+      one.rejection?.code !== "template_already_recorded",
+  );
+}
 
 async function digest(text: string): Promise<string> {
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -64,9 +89,13 @@ function createOutbox(queryClient: QueryClient) {
   /** Se acaban de registrar y aún se espera su primera respuesta: quien los registró lo está contando. */
   const starting = new Set<string>();
   /** En camino desde esta pestaña. */
-  const sending = new Set<string>();
-  /** De quién es la cola, ya confirmado en esta pestaña. */
+  const sending = new Map<string, Promise<void>>();
+  /** De quién es lo que falta por enviar, ya confirmado en esta pestaña. */
   let owner: { email: string; hash: string } | undefined;
+  /** Se pidió la sesión: quien entre puede ser otra persona. */
+  let isSignedOut = false;
+  /** Alguien entró y falta comprobar si es suya: mientras, no se enseña. */
+  let isEntering = false;
   let running: Promise<void> | undefined;
   let isAskedAgain = false;
   let isStarted = false;
@@ -76,15 +105,20 @@ function createOutbox(queryClient: QueryClient) {
   const read = () => {
     const all = readQueue();
     return {
-      queue: all.filter(
-        ({ id, undone, rejection }) => !starting.has(id) && (!undone || rejection !== undefined),
-      ),
-      isUndoing: all.some(({ undone, rejection }) => undone && !rejection),
+      queue: isEntering
+        ? []
+        : all.filter((one) => !starting.has(one.id) && statusOf(one) !== "undoing"),
+      isUndoing: all.some((one) => statusOf(one) === "undoing"),
+      isOwnerless: isOwnerless(),
     };
   };
   let state: OutboxState = { ...read(), isOffline: !navigator.onLine, isAllSent: false };
 
-  const pending = () => readQueue().filter((one) => isSendable(one) && !sending.has(one.id));
+  /** Lo que ya se puede mandar, en orden. */
+  function pending() {
+    const all = readQueue();
+    return all.filter((one) => isSendable(one) && !sending.has(one.id) && isTurnOf(one, all));
+  }
 
   function publish(changes: Partial<OutboxState> = {}) {
     state = { ...state, ...changes, ...read() };
@@ -95,14 +129,37 @@ function createOutbox(queryClient: QueryClient) {
     if (state.isOffline !== isOffline) publish({ isOffline });
   };
 
-  /** La cola es de quien la registró: si entra otra persona, se borra. */
+  /**
+   * Lo que falta es de quien lo registró: si entra otra persona, se borra. Si no se sabe de quién es, es de la
+   * sesión que ya estaba abierta, nunca de quien la inicia.
+   */
   async function claim({ email }: SessionUser) {
     if (owner?.email === email) return;
+    if (isSignedOut) {
+      if (isOwnerless()) clearQueue();
+      isEntering = true;
+      publish();
+    }
     const hash = await digest(email);
     const previous = readOwner();
     if (previous !== null && previous !== hash) clearQueue();
     writeOwner(hash);
     owner = { email, hash };
+    isSignedOut = false;
+    isEntering = false;
+    publish();
+  }
+
+  /** Ya no hay sesión: puede entrar cualquiera. */
+  function release() {
+    if (isSignedOut) return;
+    if (isOwnerless() && readQueue().length > 0) {
+      if (owner) writeOwner(owner.hash);
+      else disown();
+    }
+    owner = undefined;
+    isSignedOut = true;
+    clearTimeout(timer);
     publish();
   }
 
@@ -143,9 +200,10 @@ function createOutbox(queryClient: QueryClient) {
 
   /** `false` si no tiene caso seguir con los demás: no hay respuesta o no hay sesión. */
   async function attempt(id: string): Promise<boolean> {
-    sending.add(id);
+    const delivery = withLock(id, () => deliver(id));
+    sending.set(id, delivery);
     try {
-      await withLock(id, () => deliver(id));
+      await delivery;
       setOffline(false);
       return true;
     } catch (error) {
@@ -156,7 +214,7 @@ function createOutbox(queryClient: QueryClient) {
     }
   }
 
-  /** Una vuelta a la cola, en orden: una plantilla registrada dos veces cumple primero su primera fecha. */
+  /** Una vuelta a lo que falta, en orden: una plantilla registrada dos veces cumple primero su primera fecha. */
   async function sendAll() {
     const tried = new Set<string>();
     for (;;) {
@@ -199,18 +257,23 @@ function createOutbox(queryClient: QueryClient) {
 
   function retryLater() {
     clearTimeout(timer);
-    if (pending().length === 0 || !isStarted) return;
+    if (pending().length === 0 || !isStarted || isSignedOut) return;
     timer = setTimeout(() => void flush(), Math.min(FIRST_RETRY_MS * 2 ** failures, MAX_RETRY_MS));
     failures += 1;
   }
 
   /** El que se acaba de registrar va directo si nadie espera antes que él: uno lento no detiene al siguiente. */
   function sendNew(id: string): Promise<void> {
-    const isFirst = pending().every((one) => one.id === id);
+    const ready = pending();
+    const isFirst = ready.length === 1 && ready[0]?.id === id;
     if (!owner || !isFirst) return flush();
     return thenRefresh(
       queryClient,
-      attempt(id).then(() => retryLater()),
+      attempt(id).then(() => {
+        // Al salir este puede haberle tocado a la siguiente fecha de su plantilla.
+        if (findQueued(id)) retryLater();
+        else void flush();
+      }),
     );
   }
 
@@ -229,14 +292,20 @@ function createOutbox(queryClient: QueryClient) {
 
     /**
      * Guarda en el teléfono y manda. Dice si ya está en la cuenta o si quedó por enviarse; lanza si el servidor
-     * lo rechazó enseguida. Con un `id` que ya está en la cola, lo corrige.
+     * lo rechazó enseguida. Con el `id` de uno que sigue por enviarse, lo corrige.
      */
-    register: async (id: string, content: MovementContent): Promise<SaveResult> => {
+    register: async (
+      id: string,
+      content: MovementContent,
+      isOnScreen: () => boolean = () => false,
+    ): Promise<SaveResult> => {
       const previous = findQueued(id);
       const order = previous?.order ?? (readQueue().at(-1)?.order ?? 0) + 1;
-      if (!writeQueued({ id, content, order })) {
+      if (!writeQueued({ id, content, order, attempted: false, undone: false })) {
         // No se pudo guardar aquí: no se puede prometer que se enviará después.
         await createMovement(queryClient, id, content);
+        removeQueued(id);
+        publish();
         return "sent";
       }
       if (owner && readOwner() === null) writeOwner(owner.hash);
@@ -250,8 +319,8 @@ function createOutbox(queryClient: QueryClient) {
       clearTimeout(wait);
       starting.delete(id);
       const queued = findQueued(id);
-      // Lo que se acaba de escribir sigue en la pantalla; lo que se corrige no debe perderse al salir de ella.
-      if (queued?.rejection && !previous) removeQueued(id);
+      // Lo que sigue escrito en la pantalla se corrige ahí. Lo demás solo está aquí: se queda con su motivo.
+      if (queued?.rejection && !previous && isOnScreen()) removeQueued(id);
       publish();
       if (queued?.rejection) throw new ApiError(409, { error: queued.rejection });
       return queued ? "kept" : "sent";
@@ -266,6 +335,18 @@ function createOutbox(queryClient: QueryClient) {
       publish({ isAllSent: false });
       void flush();
       return true;
+    },
+
+    /**
+     * Uno que ya se ve en Movimientos llegó: deja de estar por enviarse, para que no se cree otra vez al
+     * borrarlo. Si va en camino, se espera a que termine.
+     */
+    settle: async (id: string) => {
+      if (!findQueued(id)) return;
+      await sending.get(id)?.catch(() => undefined);
+      await withLock(id, async () => removeQueued(id));
+      publish();
+      void flush();
     },
 
     /** «Ya se envió todo.» se dice una vez. */
@@ -306,13 +387,12 @@ function createOutbox(queryClient: QueryClient) {
         if ((query.queryKey as unknown[])[0] !== "session") return;
         const user = queryClient.getQueryData(sessionQuery.queryKey);
         if (user) void claim(user).then(flushNow);
-        else {
-          owner = undefined;
-          clearTimeout(timer);
-        }
+        else release();
       });
       isStarted = true;
       publish();
+      // Si al abrir no hay respuesta, nada más avisa que ya se puede.
+      retryLater();
       return () => {
         isStarted = false;
         window.removeEventListener("online", onOnline);
@@ -330,7 +410,7 @@ export type Outbox = ReturnType<typeof createOutbox>;
 
 const outboxes = new WeakMap<QueryClient, Outbox>();
 
-/** La cola de esta app. Va con su `QueryClient`, como lo demás que vive fuera de las pantallas. */
+/** Lo que falta por enviar en esta app. Va con su `QueryClient`, como lo demás que vive fuera de las pantallas. */
 export function outboxOf(queryClient: QueryClient): Outbox {
   const outbox = outboxes.get(queryClient) ?? createOutbox(queryClient);
   outboxes.set(queryClient, outbox);
@@ -340,6 +420,12 @@ export function outboxOf(queryClient: QueryClient): Outbox {
 /** Lo que se registra desde Registrar: con red o sin ella. */
 export const outboxWriter = (queryClient: QueryClient): MovementWriter => ({
   reserve: (saved) => saved,
-  create: (id, content) => outboxOf(queryClient).register(id, content),
+  create: (id, content, isOnScreen) => outboxOf(queryClient).register(id, content, isOnScreen),
   remove: async (id) => outboxOf(queryClient).discard(id) || deleteMovement(queryClient, id),
 });
+
+/** Borra uno que se ve en Movimientos, aunque este teléfono todavía lo tenga por enviar. */
+export async function deleteArrived(queryClient: QueryClient, id: string): Promise<void> {
+  await outboxOf(queryClient).settle(id);
+  await deleteMovement(queryClient, id);
+}

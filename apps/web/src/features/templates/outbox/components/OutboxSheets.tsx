@@ -14,7 +14,7 @@ import { useToday } from "@/shared/hooks/useToday";
 import { briefDate } from "@/shared/utils/dates";
 import { formatMoney } from "@/shared/utils/money";
 import { BLANK_CAPTURE_PATH, type BlankCaptureState } from "../../template-paths.ts";
-import type { QueuedMovement } from "../outbox-storage.ts";
+import { type QueuedMovement, statusOf } from "../outbox-storage.ts";
 import { useOutbox } from "../useOutbox.ts";
 
 const LIST = "outbox";
@@ -90,22 +90,24 @@ export function OutboxSheets({ sheets, queue }: Props) {
 const describe = ({ content }: QueuedMovement, names: Names) =>
   describeMovement({ toAccountId: null, categoryId: null, ...content }, names);
 
-/** Por qué sigue aquí. Vacía si solo espera su turno. */
-function problemOf({ rejection, undone }: QueuedMovement): string {
-  if (!rejection) return "";
-  return undone
-    ? `No se pudo borrar y sigue en Movimientos. ${rejection.message}`
-    : `No se pudo enviar. ${rejection.message}`;
-}
+/** Qué pasó con uno que ya no se manda solo. El motivo va después. */
+const PROBLEMS = {
+  waiting: "",
+  undoing: "",
+  rejected: "No se pudo enviar. ",
+  notUndone: "No se pudo borrar y sigue en Movimientos. ",
+};
 
 type ItemProps = { queued: QueuedMovement; names: Names; today: string };
 
 function ItemButton({ queued, names, today, onClick }: ItemProps & { onClick: () => void }) {
-  const { content, rejection, undone } = queued;
+  const { content, rejection } = queued;
   const { type, cents, date } = content;
   const { title, detail } = describe(queued, names);
   // En la fila caben dos renglones: va el motivo, y al abrirlo se dice completo.
-  const problem = rejection && `${undone ? "No se pudo borrar. " : ""}${rejection.message}`;
+  const problem =
+    rejection &&
+    `${statusOf(queued) === "notUndone" ? "No se pudo borrar. " : ""}${rejection.message}`;
   return (
     <button
       type="button"
@@ -133,7 +135,8 @@ type ItemSheetProps = ItemProps & {
 
 function ItemSheet({ queued, names, today, onRemove, onForget, onClose }: ItemSheetProps) {
   const navigate = useNavigate();
-  const { id, content, rejection, undone } = queued;
+  const { id, content, rejection } = queued;
+  const status = statusOf(queued);
   const { title, detail } = describe(queued, names);
   const correct = () =>
     void navigate(BLANK_CAPTURE_PATH, {
@@ -148,13 +151,15 @@ function ItemSheet({ queued, names, today, onRemove, onForget, onClose }: ItemSh
         .join("\u00a0· ")}
       onClose={onClose}
     >
-      {rejection && <p className="pt-2 pb-3 text-destructive">{problemOf(queued)}</p>}
-      {undone ? (
+      {rejection && (
+        <p className="pt-2 pb-3 text-destructive">{PROBLEMS[status] + rejection.message}</p>
+      )}
+      {status === "notUndone" ? (
         // El movimiento sigue en la cuenta: aquí no se pierde nada.
         <SheetAction label="Entendido, quitar de esta lista" onClick={onForget} />
       ) : (
         <>
-          {rejection && <SheetAction label="Corregir" onClick={correct} />}
+          {status === "rejected" && <SheetAction label="Corregir" onClick={correct} />}
           <SheetAction label="Quitar" destructiveIcon={Trash2} onClick={onRemove} />
         </>
       )}

@@ -20,7 +20,7 @@ import { CaptureFlow } from "./components/CaptureFlow.tsx";
 /** Registra algo que no tiene plantilla, o corrige uno que no se pudo enviar. */
 export function BlankCapturePage() {
   const { start, correct } = (useLocation().state as BlankCaptureState | null) ?? {};
-  // El de ese momento: al guardar la corrección sale de la cola y la pantalla sigue aquí.
+  // El de ese momento: al guardar la corrección deja de estar por enviarse y la pantalla sigue aquí.
   const { queue } = useOutbox();
   const [corrected] = useState(() => queue.find(({ id }) => id === correct));
   const accounts = useAccountNames();

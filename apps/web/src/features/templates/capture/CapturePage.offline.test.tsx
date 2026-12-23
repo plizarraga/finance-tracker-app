@@ -1,6 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { button, tap, tapInSheet, title, typeAmount, typedAmount } from "@/test/actions";
+import { alerts, button, tap, tapInSheet, title, typeAmount, typedAmount } from "@/test/actions";
 import { fail, offline } from "@/test/stub-api";
 import { chooseCategory, openBlank, openBlankFrom, openCapture } from "../test/capture-page.ts";
 import {
@@ -113,14 +113,22 @@ test("si al enviarlo no se acepta, la confirmación abierta dice por qué", asyn
   expect(await title(/^Sin enviar: ?.+300\.00$/)).toBeTruthy();
 });
 
-test("«Deshacer» sin red vuelve a lo tecleado y no se manda nunca", async () => {
-  const { bodies, reconnect } = await captureOffline();
+test("«Deshacer» sin red vuelve a lo tecleado", async () => {
+  await captureOffline();
 
   await tap("Deshacer");
 
   expect(await button("Guardar")).toBeTruthy();
   expect(await typedAmount()).toBe("$300");
+});
+
+test("lo que se deshizo sin red no se manda nunca", async () => {
+  const { bodies, reconnect } = await captureOffline();
+  await tap("Deshacer");
+  await button("Guardar");
+
   reconnect();
+
   await waitFor(() => expect(screen.queryByText(/Sin conexión/)).toBeNull());
   expect(bodies("record")).toHaveLength(0);
 });
@@ -139,6 +147,34 @@ test("si se sale mientras guarda y no hay red, Registrar dice que quedó en el t
   cut();
 
   expect(await screen.findByText("Celular, $300 quedó en el teléfono")).toBeTruthy();
+});
+
+test("lo que no se acepta con el formulario abierto se corrige ahí, y al salir no queda nada", async () => {
+  const { router, answerNext } = await openCapture(PHONE_DUE);
+  answerNext("record", monthClosed);
+  await tap("Guardar");
+  await waitFor(() => expect(alerts()).toContain("Diciembre ya está cerrado."));
+
+  await router.navigate(-1);
+
+  expect(await title("¿Qué registras?")).toBeTruthy();
+  expect(screen.queryByText(/no se pudo enviar/)).toBeNull();
+});
+
+test("si se sale mientras guarda y no se acepta, se queda con su motivo", async () => {
+  const { router, answerNext } = await openCapture(PHONE_DUE);
+  let reject = () => {};
+  answerNext("record", async () => {
+    await new Promise<void>((resolve) => (reject = resolve));
+    return monthClosed();
+  });
+  await tap("Guardar");
+  await router.navigate(-1);
+  await title("¿Qué registras?");
+
+  reject();
+
+  expect(await button("1 no se pudo enviar.")).toBeTruthy();
 });
 
 test("lo que se registra desde otra pantalla sigue pidiendo red", async () => {

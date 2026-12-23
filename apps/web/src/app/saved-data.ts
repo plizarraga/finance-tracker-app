@@ -97,7 +97,7 @@ export function keepSavedData(queryClient: QueryClient): void {
     if (hasNoSession) {
       if (key === "session") {
         // Al cerrarla o al vencer se va todo, también lo que estaba en memoria: puede entrar otra persona.
-        // Lo que falta por enviar se queda: es la única copia, y la cola sabe de quién es.
+        // Lo que falta por enviar se queda: es la única copia, y se sabe de quién es.
         tryStorage(() => localStorage.removeItem(SAVED_DATA_KEY));
         forgetUnsaved(queryClient);
         queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== "session" });

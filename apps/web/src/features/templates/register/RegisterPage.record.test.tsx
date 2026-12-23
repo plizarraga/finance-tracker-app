@@ -149,8 +149,8 @@ test("«Reintentar» manda exactamente lo mismo", async () => {
   await tap(/^Café/);
 
   await tap("Reintentar");
+  await screen.findByText("Café, $57.50 guardado");
 
-  expect(await screen.findByText("Café, $57.50 guardado")).toBeTruthy();
   const [first] = bodies("record");
   expect(bodies("record")).toEqual([first, first]);
 });
