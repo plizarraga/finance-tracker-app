@@ -107,6 +107,18 @@ test("un pago del mismo día del corte ya venía restado: no cuenta para lo que 
   expect({ remainingCents, dueDates }).toEqual({ remainingCents: 15_000, dueDates: [DUE_DATE] });
 });
 
+test("una devolución y un ajuste del mismo día del corte tampoco cuentan", async () => {
+  const sameDay = { accountId: my.card, date: CUT };
+  await my.create(my.income({ ...sameDay, cents: 10_000 }));
+  await my.create(my.adjustment({ ...sameDay, cents: 5_000 }));
+  await card.prepareCaptured(30_000 - 15_000);
+
+  const { remainingCents } = await card.statement();
+  const dueDates = await card.dueDates();
+
+  expect({ remainingCents, dueDates }).toEqual({ remainingCents: 15_000, dueDates: [DUE_DATE] });
+});
+
 test("con lo que pide el banco pagado no hay fecha, aunque la app tenga una compra de más", async () => {
   const id = await card.buy("2026-03-14", 400);
   await card.prepareCaptured(30_000);
