@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import type { Movement } from "contract";
+import { button } from "@/test/actions";
 import { openApp } from "@/test/open-app";
 import { fail } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
@@ -8,7 +9,6 @@ import { closingApi } from "../../test/closing-api.ts";
 import {
   answer,
   answered,
-  button,
   endClosingDay,
   LUNCH,
   NOMINA,

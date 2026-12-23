@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { button } from "@/test/actions";
 import { openApp } from "@/test/open-app";
 import { fail } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
@@ -8,7 +9,6 @@ import { closingApi } from "../test/closing-api.ts";
 import {
   answer,
   answered,
-  button,
   CASH,
   endClosingDay,
   NOMINA,
@@ -29,6 +29,13 @@ beforeEach(startClosingDay);
 afterEach(endClosingDay);
 
 const closedDecember = { month: "2026-12", closedAt: 1 };
+
+/** Abre el mes desde Cuentas, cuando la lista de cierres ya llegó. */
+async function openAfterClosingsArrived(shownInAccounts: string) {
+  const router = openApp("/cuentas");
+  await screen.findByText(shownInAccounts);
+  await act(() => router.navigate(PAGE));
+}
 
 test("abre en la primera cuenta que falta y pone el foco en su monto", async () => {
   closingApi({ accounts: [NOMINA, CASH], answers: { [NOMINA.id]: reconciled(1_000_000) } });
@@ -173,11 +180,8 @@ test("un mes cerrado que no es el último no ofrece reabrirse", async () => {
     answers: { [NOMINA.id]: reconciled(1_000_000) },
     closings: [{ month: "2027-01", closedAt: 2 }, closedDecember],
   });
-  // Desde Cuentas, la lista de cierres ya llegó cuando se abre el mes.
-  const router = openApp("/cuentas");
-  await screen.findByText("Enero de 2027 está cerrado");
 
-  await act(() => router.navigate(PAGE));
+  await openAfterClosingsArrived("Enero de 2027 está cerrado");
   await button("Listo");
 
   expect(screen.queryByRole("button", { name: "Reabrir diciembre" })).toBeNull();

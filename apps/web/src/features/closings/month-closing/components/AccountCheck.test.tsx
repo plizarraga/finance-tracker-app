@@ -2,6 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { buildMovement } from "@/features/movements/test/movement.factory";
+import { button } from "@/test/actions";
 import { openApp } from "@/test/open-app";
 import { fail } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
@@ -9,7 +10,6 @@ import { closingApi } from "../../test/closing-api.ts";
 import {
   answer,
   answered,
-  button,
   CARD,
   CASH,
   endClosingDay,
