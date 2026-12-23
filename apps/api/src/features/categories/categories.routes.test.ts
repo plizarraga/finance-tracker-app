@@ -1,107 +1,164 @@
 import { type Category, categorySchema } from "contract";
-import type { CategoryBody } from "contract/test";
+import { buildNewCategory } from "contract/test";
 import { beforeEach, describe, expect, test } from "vite-plus/test";
-import { signedInClient, type TestClient } from "../../test/client.ts";
+import { signedInClient } from "../../test/client.ts";
+import { failsWith } from "../../test/fails-with.ts";
 import { createCategories } from "./test/categories.ts";
 
-const FOOD = { name: "Comida", kind: "expense" } satisfies CategoryBody;
+const ID = "11111111-1111-4111-8111-111111111111";
 
-let ana: TestClient;
+let categories: ReturnType<typeof createCategories>;
 beforeEach(async () => {
-  ana = await signedInClient("ana");
+  categories = createCategories(await signedInClient("ana"));
 });
 
-const create = (change: Partial<CategoryBody> = {}, client = ana) =>
-  createCategories(client).create({ ...FOOD, ...change });
-const list = (client = ana) => createCategories(client).list();
+test("al crear devuelve la categoría completa", async () => {
+  const category = buildNewCategory({ name: "Comida", kind: "expense" });
 
-describe("categorías", () => {
-  test("crea, lista por nombre y edita", async () => {
-    const food = await create();
-    expect(food.status).toBe(201);
-    expect(categorySchema.parse(food.body)).toEqual({
-      ...FOOD,
-      id: food.body.id,
-      essential: false,
-      archived: false,
-    });
-    await create({ name: "Agua" });
-    expect((await list()).map((c) => c.name)).toEqual(["Agua", "Comida"]);
-    const edited = await ana.call("PATCH", `/categories/${food.body.id}`, { essential: true });
-    expect(edited).toEqual({ status: 200, body: { ...food.body, essential: true } });
+  const { status, body } = await categories.create(category);
+
+  expect(status).toBe(201);
+  expect(categorySchema.parse(body)).toEqual({
+    ...category,
+    id: body.id,
+    essential: false,
+    archived: false,
+  });
+});
+
+test("las lista por nombre", async () => {
+  await categories.create(buildNewCategory({ name: "Comida" }));
+  await categories.create(buildNewCategory({ name: "Agua" }));
+
+  const list = await categories.list();
+
+  expect(list).toMatchObject([{ name: "Agua" }, { name: "Comida" }]);
+});
+
+test("editar cambia solo lo que se manda", async () => {
+  const { body } = await categories.create(buildNewCategory());
+
+  const edited = await categories.edit(body.id, { essential: true });
+
+  expect(edited).toEqual({ status: 200, body: { ...body, essential: true } });
+});
+
+describe("nombre único dentro de su tipo", () => {
+  const TAKEN = failsWith(409, "category_name_taken");
+  beforeEach(async () => {
+    await categories.create(buildNewCategory({ name: "Otros", kind: "expense" }));
   });
 
-  test("el nombre es único dentro de su tipo", async () => {
-    await create({ name: "Otros" });
-    const income = await create({ name: "Otros", kind: "income" });
-    expect(income.status).toBe(201);
-    const taken = { status: 409, body: { error: { code: "category_name_taken" } } };
-    expect(await create({ name: "Otros" })).toMatchObject(taken);
-    const { body } = await create();
-    expect(await ana.call("PATCH", `/categories/${body.id}`, { name: "Otros" })).toMatchObject(
-      taken,
-    );
+  test("se puede repetir en el otro tipo", async () => {
+    const income = buildNewCategory({ name: "Otros", kind: "income" });
+
+    const { status } = await categories.create(income);
+
+    expect(status).toBe(201);
   });
 
-  test("repetir el alta con el mismo id no la duplica; con otro contenido responde 409", async () => {
-    const id = crypto.randomUUID();
-    const first = await create({ id });
-    expect(await create({ id })).toEqual({ status: 200, body: first.body });
-    expect(await create({ id, essential: true })).toMatchObject({
-      status: 409,
-      body: { error: { code: "id_already_used" } },
-    });
+  test("no se crea otra igual", async () => {
+    const again = buildNewCategory({ name: "Otros", kind: "expense" });
+
+    const res = await categories.create(again);
+
+    expect(res).toMatchObject(TAKEN);
   });
 
-  test("no deja cambiar el tipo", async () => {
-    const { body } = await create();
-    expect((await ana.call("PATCH", `/categories/${body.id}`, { kind: "income" })).status).toBe(
-      400,
-    );
+  test("no se renombra a uno que ya está", async () => {
+    const { body } = await categories.create(buildNewCategory({ name: "Comida" }));
+
+    const res = await categories.edit(body.id, { name: "Otros" });
+
+    expect(res).toMatchObject(TAKEN);
+  });
+});
+
+describe("repetir el alta con el mismo id", () => {
+  test("no la duplica", async () => {
+    const category = buildNewCategory({ id: ID });
+    const first = await categories.create(category);
+
+    const again = await categories.create(category);
+
+    expect(again).toEqual({ status: 200, body: first.body });
   });
 
-  test("archiva y restaura", async () => {
-    const { body } = await create();
-    const path = `/categories/${body.id}`;
-    expect((await ana.call<Category>("POST", `${path}/archive`)).body.archived).toBe(true);
-    expect((await ana.call<Category>("POST", `${path}/restore`)).body.archived).toBe(false);
+  test("con otro contenido responde 409", async () => {
+    const category = buildNewCategory({ id: ID });
+    await categories.create(category);
+
+    const res = await categories.create({ ...category, essential: true });
+
+    expect(res).toMatchObject(failsWith(409, "id_already_used"));
+  });
+});
+
+test("no deja cambiar el tipo", async () => {
+  const { body } = await categories.create(buildNewCategory({ kind: "expense" }));
+  const change = { kind: "income" } as unknown as Parameters<typeof categories.edit>[1];
+
+  const res = await categories.edit(body.id, change);
+
+  expect(res).toMatchObject(failsWith(400, "invalid_request"));
+});
+
+test("archiva y restaura", async () => {
+  const { body } = await categories.create(buildNewCategory());
+
+  const archived = await categories.archive(body.id);
+  const restored = await categories.restore(body.id);
+
+  expect(archived.body.archived).toBe(true);
+  expect(restored.body.archived).toBe(false);
+});
+
+type Categories = typeof categories;
+type Change = (their: Categories, id: string) => ReturnType<Categories["edit"]>;
+const CHANGES: [string, Change, Partial<Category>][] = [
+  ["editar", (their, id) => their.edit(id, { name: "Otra" }), { name: "Otra" }],
+  ["archivar", (their, id) => their.archive(id), { archived: true }],
+  ["restaurar", (their, id) => their.restore(id), { archived: false }],
+];
+
+describe("la de otra persona", () => {
+  let beto: Categories;
+  beforeEach(async () => {
+    beto = createCategories(await signedInClient("beto"));
   });
 
-  test("otra persona no la ve ni la cambia", async () => {
-    const { body } = await create();
-    const beto = await signedInClient("beto");
-    expect(await list(beto)).toEqual([]);
-    for (const [method, action] of [
-      ["PATCH", ""],
-      ["POST", "/archive"],
-      ["POST", "/restore"],
-    ] as const) {
-      const res = await beto.call(method, `/categories/${body.id}${action}`, { name: "Robada" });
-      expect(res).toMatchObject({ status: 404, body: { error: { code: "category_not_found" } } });
-    }
-    expect(await list()).toEqual([body]);
+  test("no se ve", async () => {
+    const { status } = await categories.create(buildNewCategory());
+
+    const list = await beto.list();
+
+    expect(status).toBe(201);
+    expect(list).toEqual([]);
   });
 
-  test("la URL acepta el id en mayúsculas", async () => {
+  test.each(CHANGES)("no se puede %s", async (_, change) => {
+    const { body } = await categories.create(buildNewCategory());
+
+    const res = await change(beto, body.id);
+
+    expect(res).toMatchObject(failsWith(404, "category_not_found"));
+    expect(await categories.list()).toEqual([body]);
+  });
+});
+
+describe("id en la URL", () => {
+  test.each(CHANGES)("acepta mayúsculas al %s", async (_, change, expected) => {
     const id = "ABCDEF11-1111-4111-8111-111111111111";
-    const { body } = await create({ id });
-    const path = `/categories/${id}`;
-    expect(await ana.call("PATCH", path, { name: "Otra" })).toEqual({
-      status: 200,
-      body: { ...body, name: "Otra" },
-    });
-    expect((await ana.call("POST", `${path}/archive`)).status).toBe(200);
-    expect((await ana.call("POST", `${path}/restore`)).status).toBe(200);
+    const { body } = await categories.create(buildNewCategory({ id }));
+
+    const res = await change(categories, id);
+
+    expect(res).toEqual({ status: 200, body: { ...body, ...expected } });
   });
 
-  test("un id que no es UUID responde 404", async () => {
-    for (const [method, action] of [
-      ["PATCH", ""],
-      ["POST", "/archive"],
-      ["POST", "/restore"],
-    ] as const) {
-      const res = await ana.call(method, `/categories/no-es-uuid${action}`, { name: "Otra" });
-      expect(res).toMatchObject({ status: 404, body: { error: { code: "not_found" } } });
-    }
+  test.each(CHANGES)("si no es UUID responde 404 al %s", async (_, change) => {
+    const res = await change(categories, "no-es-uuid");
+
+    expect(res).toMatchObject(failsWith(404, "not_found"));
   });
 });

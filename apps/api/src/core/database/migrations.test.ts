@@ -18,28 +18,32 @@ const ROWS = [
   ),
 ];
 
+type Row = Record<string, unknown>;
+const rowsOf = async (table: string) =>
+  (await env.DB.prepare(`SELECT * FROM ${table} ORDER BY id`).all<Row>()).results;
+
+/** Deja la base como estaba antes de la migración que se llama así, con datos, y devuelve sus filas. */
+const prepareBefore = async (name: string) => {
+  const index = env.TEST_MIGRATIONS.findIndex((migration) => migration.name.includes(name));
+  if (index < 1) throw new Error(`No hay una migración anterior a «${name}»`);
+  await reset();
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS.slice(0, index));
+  await env.DB.batch(ROWS.map((sql) => env.DB.prepare(sql)));
+  return { movements: await rowsOf("movements"), accounts: await rowsOf("accounts") };
+};
+
 test.each([
-  ["templates", { template_id: null, template_due_date: null, statement_date: null }, {}],
-  ["cards_and_closings", { statement_date: null }, { statement_day: null }],
+  ["templates", { template_id: null, template_due_date: null, statement_date: null }],
+  ["cards_and_closings", { statement_date: null }],
 ])(
   "la migración %s se aplica sobre una base con datos y no los cambia",
-  async (name, movementColumns, accountColumns) => {
-    await reset();
-    const index = env.TEST_MIGRATIONS.findIndex((migration) => migration.name.includes(name));
-    expect(index).toBeGreaterThan(0);
-    await applyD1Migrations(env.DB, env.TEST_MIGRATIONS.slice(0, index));
-    await env.DB.batch(ROWS.map((sql) => env.DB.prepare(sql)));
-    const rows = async (table: string) =>
-      (await env.DB.prepare(`SELECT * FROM ${table} ORDER BY id`).all()).results;
-    const movements = await rows("movements");
-    const accounts = await rows("accounts");
+  async (name, newColumns) => {
+    const { movements, accounts } = await prepareBefore(name);
 
     await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
 
     expect(movements).toHaveLength(2);
-    expect(await rows("movements")).toEqual(movements.map((m) => ({ ...m, ...movementColumns })));
-    expect(await rows("accounts")).toEqual(
-      accounts.map((a) => ({ ...a, statement_day: null, ...accountColumns })),
-    );
+    expect(await rowsOf("movements")).toEqual(movements.map((m) => ({ ...m, ...newColumns })));
+    expect(await rowsOf("accounts")).toEqual(accounts.map((a) => ({ ...a, statement_day: null })));
   },
 );
