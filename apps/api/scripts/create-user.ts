@@ -5,6 +5,9 @@ import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { buildCreateUserSql } from "./user-sql.ts";
 
+// Se abre desde el principio: con la terminal ya cerrada, abrirla dejaría el proceso colgado en macOS.
+const { stderr: terminal } = process;
+
 const TARGETS: Record<string, string[]> = {
   local: ["--local"],
   staging: ["--env", "staging", "--remote"],
@@ -88,8 +91,7 @@ async function main() {
 
   // Con estos oyentes Node no muere a media escritura: termina Wrangler y se llega al `finally`.
   const ignore = () => {};
-  process.on("SIGINT", ignore);
-  process.on("SIGTERM", ignore);
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, ignore);
   // `mkdtemp` crea la carpeta solo para esta cuenta del sistema.
   const dir = mkdtempSync(join(tmpdir(), "user-"));
   try {
@@ -106,6 +108,6 @@ async function main() {
 try {
   await main();
 } catch (error) {
-  console.error(error instanceof Error ? error.message : error);
+  terminal.write(`${error instanceof Error ? error.message : String(error)}\n`);
   process.exitCode = 1;
 }
