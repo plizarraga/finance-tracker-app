@@ -21,6 +21,9 @@
   --primary-soft: #f0f4fe;
   --selection: #d5dffb;
   --destructive: #c8322b;
+  --income: #0b7a4b;
+  --skeleton: #e9eef5;
+  --segment: #f1f5f9;
   /* Barra de pestañas: 60 px que se tocan y el área segura del teléfono, con 24 px como mínimo. */
   --tab-bar-inset: max(24px, env(safe-area-inset-bottom));
   --tab-bar: calc(60px + var(--tab-bar-inset));
@@ -39,6 +42,9 @@
     --primary-soft: #161e3a;
     --selection: #2a3a6b;
     --destructive: #ff7b72;
+    --income: #4cc38a;
+    --skeleton: #1e2333;
+    --segment: #1e2333;
   }
 }
 
@@ -54,6 +60,16 @@
   --color-primary: var(--primary);
   --color-primary-soft: var(--primary-soft);
   --color-destructive: var(--destructive);
+  --color-income: var(--income);
+  --color-skeleton: var(--skeleton);
+  --color-segment: var(--segment);
+  --animate-skeleton: skeleton 1.4s ease-in-out infinite alternate;
+
+  @keyframes skeleton {
+    to {
+      opacity: 0.55;
+    }
+  }
 }
 
 @layer base {

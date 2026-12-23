@@ -1,9 +1,20 @@
+import { useQuery } from "@tanstack/react-query";
 import { Settings } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { SETTINGS_PATH } from "@/features/settings/settings-path";
+import { BigTotal } from "@/shared/components/BigTotal";
 import { EmptyState } from "@/shared/components/EmptyState";
+import { Loading } from "@/shared/components/Loading";
+import { LoadError } from "@/shared/components/LoadError";
+import { RowText } from "@/shared/components/RowText";
 import { Screen } from "@/shared/components/Screen";
+import { SkeletonRows } from "@/shared/components/SkeletonRows";
+import { combineQueries } from "@/shared/utils/combine-queries";
+import { formatMoney } from "@/shared/utils/money";
+import { accountsQuery } from "../api/accounts.queries.ts";
+import { visibleAccounts } from "./visible-accounts.ts";
 
 export function AccountListPage() {
   const settings = (
@@ -15,7 +26,56 @@ export function AccountListPage() {
   );
   return (
     <Screen title="Cuentas" action={settings}>
-      <EmptyState title="Aún no hay cuentas">Aquí vas a ver el saldo de cada una.</EmptyState>
+      <Balances />
     </Screen>
+  );
+}
+
+function Balances() {
+  const query = useQuery(accountsQuery);
+  const { error, ...retry } = combineQueries([query]);
+
+  if (error) return <LoadError error={error} {...retry} />;
+  if (!query.data) return <BalancesSkeleton />;
+  const { accounts, totalCents } = visibleAccounts(query.data);
+  if (accounts.length === 0) {
+    return <EmptyState title="Aún no hay cuentas">Aquí vas a ver el saldo de cada una.</EmptyState>;
+  }
+  return (
+    <>
+      <div className="pt-9 pb-7">
+        <BigTotal cents={totalCents} />
+        <p className="mt-1.5 leading-[1.35] text-secondary-foreground">
+          Lo que tienes, ya sin lo que debes
+        </p>
+      </div>
+      <ul>
+        {accounts.map(({ id, name, balanceCents }) => (
+          <li
+            key={id}
+            className="flex min-h-15 items-center justify-between gap-4 border-b last:border-0"
+          >
+            <RowText title={name} />
+            <span className="shrink-0 font-medium">{formatMoney(balanceCents)}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function BalancesSkeleton() {
+  return (
+    <Loading label="Cargando cuentas">
+      <div className="pt-9 pb-7">
+        <div className="flex h-[53px] items-center">
+          <Skeleton className="h-9 w-60 max-w-full" />
+        </div>
+        <div className="mt-1.5 flex h-[23px] items-center">
+          <Skeleton className="h-3.5 w-64 max-w-full" />
+        </div>
+      </div>
+      <SkeletonRows count={6} className="h-15 last:border-0" />
+    </Loading>
   );
 }
