@@ -1,3 +1,4 @@
+import { act } from "@testing-library/react";
 import { vi } from "vite-plus/test";
 
 export type Handler = (query: Record<string, string>, body: unknown, id: string) => unknown;
@@ -36,3 +37,15 @@ export const fail = (status = 400, message = "No se pudo.", code = "error") =>
 export const offline = (): never => {
   throw new TypeError("Failed to fetch");
 };
+
+/** Una respuesta que no llega hasta `release()`: `{ "/movements": page.respond }`. */
+export function held(answer?: unknown) {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  return {
+    respond: async () => {
+      await promise;
+      return answer;
+    },
+    release: () => act(async () => resolve()),
+  };
+}

@@ -1,206 +1,112 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter } from "react-router";
-import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
+import { sessionApi } from "@/features/auth/test/session-api";
+import { alerts, button, follow, link, tap, title } from "@/test/actions";
 import { openApp } from "@/test/open-app";
-import { USER, signedInApi } from "@/test/signed-in-api";
-import type { Handler } from "@/test/stub-api";
 import { App } from "./App.tsx";
 import { RouteError } from "./router/RouteError.tsx";
 
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
-const json = (status: number, body: unknown) => Response.json(body, { status });
+test("abre en Registrar, con las tres pestañas", async () => {
+  sessionApi({ isSignedIn: true });
 
-const SIGNED_IN: Record<string, Handler> = {
-  ...signedInApi(),
-  "/templates": () => ({ templates: [] }),
-  "/movements": () => ({ movements: [], nextCursor: null }),
-};
+  openApp("/");
+  const nav = within(await screen.findByRole("navigation", { name: "Principal" }));
+  const tabs = nav.getAllByRole("link");
 
-/** Una API de mentira con una sesión que se abre y se cierra. */
-let signedIn: boolean;
-let online: boolean;
-let signInResponse: () => Response | Promise<Response>;
-let signInRequests: number;
-
-beforeEach(() => {
-  signedIn = false;
-  online = true;
-  signInRequests = 0;
-  signInResponse = () => {
-    signedIn = true;
-    return new Response(null, { status: 204 });
-  };
-  vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
-    if (!online) throw new TypeError("Failed to fetch");
-    const { pathname } = new URL(input instanceof Request ? input.url : input);
-    if (pathname === "/api/v1/auth/sign-in/email") {
-      signInRequests++;
-      return signInResponse();
-    }
-    if (pathname === "/api/v1/auth/sign-out") {
-      signedIn = false;
-      return new Response(null, { status: 204 });
-    }
-    if (signedIn) return json(200, SIGNED_IN[pathname.replace("/api/v1", "")]?.({}, undefined, ""));
-    return json(401, { error: { code: "unauthorized", message: "Inicia sesión para continuar." } });
-  });
+  expect(await title("¿Qué registras?")).toBeTruthy();
+  expect(tabs.map(({ textContent }) => textContent)).toEqual([
+    "Registrar",
+    "Movimientos",
+    "Cuentas",
+  ]);
 });
 
-const heading = (name: string) => screen.findByRole("heading", { level: 1, name });
-
-async function signIn() {
-  await userEvent.type(await screen.findByLabelText("Correo"), USER.email);
-  await userEvent.type(screen.getByLabelText("Contraseña"), "una-clave-de-prueba");
-  await userEvent.click(screen.getByRole("button", { name: "Entrar" }));
-}
-
-describe("inicio de sesión", () => {
-  test("sin sesión pide iniciarla y después vuelve a la pantalla que se quería abrir", async () => {
-    const router = openApp("/cuentas");
-    await heading("Inicia sesión");
-    await signIn();
-    await heading("Cuentas");
-    expect(router.state.location.pathname).toBe("/cuentas");
-  });
-
-  test("con datos equivocados lo dice y conserva el correo", async () => {
-    signInResponse = () =>
-      json(401, { error: { code: "invalid_credentials", message: "Los datos no son correctos." } });
-    openApp("/login");
-    await signIn();
-    expect((await screen.findByRole("alert")).textContent).toBe("Los datos no son correctos.");
-    expect((screen.getByLabelText("Correo") as HTMLInputElement).value).toBe(USER.email);
-  });
-
-  test("con campos vacíos lo dice junto a cada uno, sin preguntarle a la API", async () => {
-    openApp("/login");
-    const email = await screen.findByLabelText("Correo");
-    const password = screen.getByLabelText("Contraseña");
-    const help = (field: HTMLElement) =>
-      document.getElementById(field.getAttribute("aria-describedby") ?? "")?.textContent;
-    await userEvent.click(screen.getByRole("button", { name: "Entrar" }));
-    await waitFor(() => expect(help(email)).toBe("Escribe tu correo."));
-    expect(help(password)).toBe("Escribe tu contraseña.");
-    expect(document.activeElement).toBe(email);
-    expect(signInRequests).toBe(0);
-    await userEvent.type(email, USER.email);
-    await waitFor(() => expect(email.getAttribute("aria-invalid")).toBeNull());
-    expect(password.getAttribute("aria-invalid")).toBe("true");
-  });
-
-  test("un correo sin forma de correo no llega a la API", async () => {
-    openApp("/login");
-    await userEvent.type(await screen.findByLabelText("Correo"), "ana");
-    await userEvent.type(screen.getByLabelText("Contraseña"), "una-clave-de-prueba");
-    await userEvent.click(screen.getByRole("button", { name: "Entrar" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("Revisa tu correo.");
-    expect(signInRequests).toBe(0);
-  });
-
-  test("dos toques en Entrar mandan una sola petición", async () => {
-    let answer: (response: Response) => void = () => {};
-    signInResponse = () => new Promise((resolve) => (answer = resolve));
-    openApp("/login");
-    await userEvent.type(await screen.findByLabelText("Correo"), USER.email);
-    await userEvent.type(screen.getByLabelText("Contraseña"), "una-clave-de-prueba");
-    const button = screen.getByRole("button", { name: "Entrar" });
-    act(() => {
-      button.click();
-      button.click();
-    });
-    await screen.findByRole("button", { name: "Entrando…" });
-    signedIn = true;
-    answer(new Response(null, { status: 204 }));
-    await heading("¿Qué registras?");
-    expect(signInRequests).toBe(1);
-  });
-
-  test("sin conexión lo dice, en vez de culpar a los datos", async () => {
-    openApp("/login");
-    await heading("Inicia sesión");
-    online = false;
-    await signIn();
-    expect((await screen.findByRole("alert")).textContent).toContain("No hay conexión");
-  });
-
-  test("con sesión abierta, la pantalla de inicio de sesión lleva a Registrar", async () => {
-    signedIn = true;
-    openApp("/login");
-    await heading("¿Qué registras?");
-  });
-});
-
-describe("con sesión", () => {
-  beforeEach(() => {
-    signedIn = true;
-  });
-
-  test("abre en Registrar y las pestañas llevan a Movimientos y Cuentas", async () => {
+test.each(["Movimientos", "Cuentas"])(
+  "la pestaña %s lleva a su pantalla y queda marcada como la actual",
+  async (tab) => {
+    sessionApi({ isSignedIn: true });
     openApp("/");
-    await heading("¿Qué registras?");
-    const nav = screen.getByRole("navigation", { name: "Principal" });
-    expect([...nav.querySelectorAll("a")].map((a) => a.textContent)).toEqual([
-      "Registrar",
-      "Movimientos",
-      "Cuentas",
-    ]);
 
-    await userEvent.click(screen.getByRole("link", { name: "Movimientos" }));
-    await heading("Movimientos");
-    const current = screen.getByRole("link", { name: "Movimientos" });
-    expect(current.getAttribute("aria-current")).toBe("page");
+    await follow(tab);
 
-    await userEvent.click(screen.getByRole("link", { name: "Cuentas" }));
-    await heading("Cuentas");
-  });
+    expect(await title(tab)).toBeTruthy();
+    expect((await link(tab)).getAttribute("aria-current")).toBe("page");
+  },
+);
 
-  test("se cierra sesión desde el engrane de Cuentas", async () => {
-    openApp("/cuentas");
-    await userEvent.click(await screen.findByRole("link", { name: "Preferencias" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Cerrar sesión" }));
-    await heading("Inicia sesión");
-    expect(signedIn).toBe(false);
-  });
+test("se cierra sesión desde el engrane de Cuentas", async () => {
+  const { session } = sessionApi({ isSignedIn: true });
+  openApp("/cuentas");
+  await follow("Preferencias");
 
-  test("si no se pudo cerrar la sesión, lo dice y la deja abierta", async () => {
-    openApp("/cuentas/ajustes");
-    const button = await screen.findByRole("button", { name: "Cerrar sesión" });
-    online = false;
-    await userEvent.click(button);
-    expect((await screen.findByRole("alert")).textContent).toContain("No hay conexión");
-  });
+  await tap("Cerrar sesión");
 
-  test("si no hay conexión al abrir, ofrece reintentar sin sacar a la persona", async () => {
-    online = false;
-    openApp("/movimientos");
-    await heading("Sin conexión");
-    online = true;
-    await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-    await heading("Movimientos");
-  });
+  expect(await title("Inicia sesión")).toBeTruthy();
+  expect(session.isSignedIn).toBe(false);
+});
 
-  test("una dirección que no existe ofrece volver al inicio", async () => {
-    openApp("/no-existe");
-    await heading("Esta página no existe");
-    await userEvent.click(screen.getByRole("link", { name: "Ir a Registrar" }));
-    await heading("¿Qué registras?");
-  });
+test("si no se pudo cerrar la sesión, lo dice y la deja abierta", async () => {
+  const { session } = sessionApi({ isSignedIn: true });
+  openApp("/cuentas/ajustes");
+  await button("Cerrar sesión");
+  session.isOnline = false;
+
+  await tap("Cerrar sesión");
+
+  await waitFor(() => expect(alerts()).toEqual([expect.stringContaining("No hay conexión")]));
+  expect(await title("Preferencias")).toBeTruthy();
+});
+
+test("si no hay conexión al abrir lo dice, sin sacar a la persona", async () => {
+  sessionApi({ isSignedIn: true, isOnline: false });
+
+  openApp("/movimientos");
+
+  expect(await title("Sin conexión")).toBeTruthy();
+});
+
+test("al reintentar con conexión se abre la pantalla que se quería", async () => {
+  const { session } = sessionApi({ isSignedIn: true, isOnline: false });
+  openApp("/movimientos");
+  await title("Sin conexión");
+  session.isOnline = true;
+
+  await tap("Reintentar");
+
+  expect(await title("Movimientos")).toBeTruthy();
+});
+
+test("una dirección que no existe lo dice", async () => {
+  sessionApi({ isSignedIn: true });
+
+  openApp("/no-existe");
+
+  expect(await title("Esta página no existe")).toBeTruthy();
+});
+
+test("desde una dirección que no existe se vuelve a Registrar", async () => {
+  sessionApi({ isSignedIn: true });
+  openApp("/no-existe");
+
+  await follow("Ir a Registrar");
+
+  expect(await title("¿Qué registras?")).toBeTruthy();
 });
 
 test("si una pantalla falla al cargar, ofrece recargar con la versión nueva", async () => {
+  sessionApi();
   const reloadFresh = vi.fn();
   vi.stubGlobal("reloadFresh", reloadFresh);
   vi.spyOn(console, "error").mockImplementation(() => {});
-  const broken = [
-    {
-      ErrorBoundary: RouteError,
-      children: [{ path: "/", lazy: () => Promise.reject(new TypeError("Importing failed")) }],
-    },
-  ];
+  const lazy = () => Promise.reject(new TypeError("Importing failed"));
+  const broken = [{ ErrorBoundary: RouteError, children: [{ path: "/", lazy }] }];
   render(<App router={createMemoryRouter(broken)} />);
-  await heading("Algo falló");
-  await userEvent.click(screen.getByRole("button", { name: "Recargar" }));
-  await waitFor(() => expect(reloadFresh).toHaveBeenCalledOnce());
+
+  await tap("Recargar");
+
+  expect(await title("Algo falló")).toBeTruthy();
+  expect(reloadFresh).toHaveBeenCalledOnce();
 });

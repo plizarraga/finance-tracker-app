@@ -2,159 +2,196 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Account } from "contract";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { buildAccount } from "@/features/accounts/test/account.factory";
+import { alerts, button, follow, link, sheetButton, tap, title } from "@/test/actions";
 import { openApp } from "@/test/open-app";
 import { signedInApi } from "@/test/signed-in-api";
 import { fail, stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
+import { buildAccount } from "../test/account.factory.ts";
 
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
-const PAYROLL = testId(102);
-let accounts: () => Account[] | Response;
-let requests: string[];
-let paymentDueDate: string | null;
+beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T12:00:00") }));
+afterEach(() => void vi.useRealTimers());
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T12:00:00") });
-  paymentDueDate = null;
-  accounts = () => [
-    buildAccount({
-      id: "1",
-      name: "Tarjeta",
-      kind: "credit",
-      balanceCents: -843000,
-      paymentDueDate,
-    }),
-    buildAccount({ id: PAYROLL, name: "Nómina", balanceCents: 1000000 }),
-    buildAccount({ id: "3", name: "Cerrada", archived: true }),
-  ];
-  requests = stubApi({
-    ...signedInApi({ accounts: () => accounts() }),
-    [`POST /accounts/${PAYROLL}/archive`]: () => ({}),
-    [`POST /accounts/${PAYROLL}/restore`]: () => ({}),
+const CARD = buildAccount({ id: "1", name: "Tarjeta", kind: "credit", balanceCents: -843_000 });
+const PAYROLL = buildAccount({ id: testId(102), name: "Nómina", balanceCents: 1_000_000 });
+const CLOSED = buildAccount({ id: "3", name: "Cerrada", archived: true });
+const ARCHIVE = `POST /accounts/${PAYROLL.id}/archive`;
+const RESTORE = `POST /accounts/${PAYROLL.id}/restore`;
+
+/** Abre Cuentas con esas cuentas. */
+function openAccounts(accounts: () => Account[] | Response = () => [CARD, PAYROLL, CLOSED]) {
+  const requests = stubApi({
+    ...signedInApi({ accounts }),
+    [ARCHIVE]: () => ({}),
+    [RESTORE]: () => ({}),
     "/templates": () => ({ templates: [] }),
     "/movements": () => ({ movements: [], nextCursor: null }),
     "/movements/totals": () => ({ totals: [] }),
   });
-});
+  return { requests, router: openApp("/cuentas") };
+}
 
-afterEach(() => void vi.useRealTimers());
-
-const rowsIn = (title: string) =>
-  within(screen.getByRole("region", { name: title }))
+const rowsIn = (section: string) =>
+  within(screen.getByRole("region", { name: section }))
     .getAllByRole("listitem")
     .map((row) => row.textContent);
 
 test("muestra el total y una fila por cuenta, con las de crédito aparte", async () => {
-  openApp("/cuentas");
-  await screen.findByText("$1,570.00");
+  openAccounts();
+
+  expect(await screen.findByText("$1,570.00")).toBeTruthy();
   expect(rowsIn("Tu dinero")).toEqual(["NóminaCuenta de banco $10,000.00"]);
   expect(rowsIn("Tarjetas de crédito")).toEqual(["TarjetaTarjeta de crédito −$8,430.00"]);
 });
 
-test("la tarjeta se abre, y dice hasta cuándo pagar solo si su corte tiene algo por pagar", async () => {
-  paymentDueDate = "2026-12-31";
-  openApp("/cuentas");
-  const card = await screen.findByRole("link", { name: /Tarjeta/ });
+test("la tarjeta lleva a su pantalla y dice hasta cuándo pagar si su corte tiene algo por pagar", async () => {
+  openAccounts(() => [{ ...CARD, paymentDueDate: "2026-12-31" }]);
+
+  const card = await link(/Tarjeta/);
+
   expect(card.textContent).toBe("TarjetaPaga antes del 31 dic −$8,430.00");
   expect(card.getAttribute("href")).toBe("/cuentas/tarjetas/1");
 });
 
 test.each([
-  ["Ver movimientos", "Buscar y sumar"],
-  ["Editar cuenta", "Nómina"],
-])(
-  "las demás abren una hoja con su saldo; «%s» lleva a «%s» y volver regresa a Cuentas",
-  async (action, title) => {
-    const router = openApp("/cuentas");
-    await userEvent.click(await screen.findByRole("button", { name: /Nómina/ }));
-    const sheet = screen.getByRole("dialog", {
-      name: "Nómina",
-      description: "Cuenta de banco · $10,000.00",
-    });
-    await userEvent.click(within(sheet).getByRole("button", { name: action }));
-    await screen.findByRole("heading", { level: 1, name: title });
-    await act(() => router.navigate(-1));
-    await screen.findByRole("heading", { level: 1, name: "Cuentas" });
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(router.state.location.pathname).toBe("/cuentas");
-  },
-);
+  ["si la fecha para pagar ya pasó, lo dice", "2026-12-21", "La fecha para pagar era el 21 dic"],
+  ["el último día todavía pide pagar", "2026-12-22", "Paga antes del 22 dic"],
+])("%s", async (_title, paymentDueDate, text) => {
+  openAccounts(() => [{ ...CARD, paymentDueDate }]);
 
-test("«Ver movimientos» busca los de esa cuenta", async () => {
-  const router = openApp("/cuentas");
-  await userEvent.click(await screen.findByRole("button", { name: /Nómina/ }));
-  await userEvent.click(screen.getByRole("button", { name: "Ver movimientos" }));
-  expect(router.state.location.pathname + router.state.location.search).toBe(
-    `/movimientos/buscar?cuenta=${PAYROLL}`,
-  );
+  const card = await link(/Tarjeta/);
+
+  expect(card.textContent).toBe(`Tarjeta${text} −$8,430.00`);
 });
 
-test("desde su hoja se archiva al confirmar, una sola vez, y se puede deshacer", async () => {
-  openApp("/cuentas");
-  await userEvent.click(await screen.findByRole("button", { name: /Nómina/ }));
-  await userEvent.click(screen.getByRole("button", { name: /^Archivar cuenta/ }));
-  const sheet = within(await screen.findByRole("dialog", { name: "¿Archivar «Nómina»?" }));
-  await userEvent.dblClick(sheet.getByRole("button", { name: "Archivar cuenta" }));
-  await screen.findByText("Se archivó Nómina");
-  await userEvent.click(screen.getByRole("button", { name: "Deshacer" }));
-  await waitFor(() => expect(requests).toContain(`POST /accounts/${PAYROLL}/restore`));
-  expect(requests.filter((one) => one === `POST /accounts/${PAYROLL}/archive`)).toHaveLength(1);
+test("las demás abren una hoja que dice de qué tipo son y su saldo", async () => {
+  openAccounts();
+
+  await tap(/Nómina/);
+
+  expect(
+    await screen.findByRole("dialog", {
+      name: "Nómina",
+      description: "Cuenta de banco · $10,000.00",
+    }),
+  ).toBeTruthy();
+});
+
+test.each([
+  ["Ver movimientos", "Buscar y sumar"],
+  ["Editar cuenta", "Nómina"],
+])("en la hoja, «%s» lleva a «%s»", async (action, destination) => {
+  openAccounts();
+  await tap(/Nómina/);
+
+  await tap(action);
+
+  expect(await title(destination)).toBeTruthy();
+});
+
+test.each([
+  ["Ver movimientos", "Buscar y sumar"],
+  ["Editar cuenta", "Nómina"],
+])("volver de «%s» regresa a Cuentas, sin la hoja que lo abrió", async (action, destination) => {
+  const { router } = openAccounts();
+  await tap(/Nómina/);
+  await tap(action);
+  await title(destination);
+
+  await act(() => router.navigate(-1));
+
+  expect(await title("Cuentas")).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(router.state.location.pathname).toBe("/cuentas");
+});
+
+test("«Ver movimientos» busca los de esa cuenta", async () => {
+  const { router } = openAccounts();
+  await tap(/Nómina/);
+
+  await tap("Ver movimientos");
+
+  expect(router.state.location).toMatchObject({
+    pathname: "/movimientos/buscar",
+    search: `?cuenta=${PAYROLL.id}`,
+  });
+});
+
+test("desde su hoja se archiva al confirmar, una sola vez aunque se toque dos veces", async () => {
+  const { requests } = openAccounts();
+  await tap(/Nómina/);
+  await tap(/^Archivar cuenta/);
+
+  await userEvent.dblClick(await sheetButton("¿Archivar «Nómina»?", "Archivar cuenta"));
+
+  expect(await screen.findByText("Se archivó Nómina")).toBeTruthy();
+  expect(requests.filter((one) => one === ARCHIVE)).toHaveLength(1);
+});
+
+test("«Deshacer» restaura la que se archivó", async () => {
+  const { requests } = openAccounts();
+  await tap(/Nómina/);
+  await tap(/^Archivar cuenta/);
+  await userEvent.click(await sheetButton("¿Archivar «Nómina»?", "Archivar cuenta"));
+
+  await tap("Deshacer");
+
+  await waitFor(() => expect(requests).toContain(RESTORE));
 });
 
 test("«Cancelar» no la archiva y regresa a Cuentas", async () => {
-  openApp("/cuentas");
-  await userEvent.click(await screen.findByRole("button", { name: /Nómina/ }));
-  await userEvent.click(screen.getByRole("button", { name: /^Archivar cuenta/ }));
-  await userEvent.click(await screen.findByRole("button", { name: "Cancelar" }));
+  const { requests } = openAccounts();
+  await tap(/Nómina/);
+  await tap(/^Archivar cuenta/);
+
+  await tap("Cancelar");
+
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  screen.getByRole("heading", { level: 1, name: "Cuentas" });
-  expect(requests).not.toContain(`POST /accounts/${PAYROLL}/archive`);
+  expect(await title("Cuentas")).toBeTruthy();
+  expect(requests).not.toContain(ARCHIVE);
 });
 
 test("una ya archivada que conserva saldo no se ofrece archivar", async () => {
-  accounts = () => [
-    buildAccount({ id: PAYROLL, name: "Nómina", balanceCents: 500, archived: true }),
-  ];
-  openApp("/cuentas");
-  await userEvent.click(await screen.findByRole("button", { name: /Nómina/ }));
-  screen.getByRole("button", { name: "Editar cuenta" });
+  openAccounts(() => [{ ...PAYROLL, balanceCents: 500, archived: true }]);
+
+  await tap(/Nómina/);
+
+  expect(await button("Editar cuenta")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /^Archivar/ })).toBeNull();
 });
 
-test("«Transferir» abre la transferencia y «Nueva cuenta», su formulario", async () => {
-  const { unmount } = openApp("/cuentas");
-  await userEvent.click(await screen.findByRole("link", { name: "Transferir" }));
-  await screen.findByRole("heading", { level: 1, name: "Transferencia" });
-  unmount();
-  openApp("/cuentas");
-  await userEvent.click(await screen.findByRole("link", { name: "Nueva cuenta" }));
-  await screen.findByRole("heading", { level: 1, name: "Nueva cuenta" });
+test.each([
+  ["Transferir", "Transferencia"],
+  ["Nueva cuenta", "Nueva cuenta"],
+])("«%s» abre «%s»", async (action, destination) => {
+  openAccounts();
+
+  await follow(action);
+
+  expect(await title(destination)).toBeTruthy();
 });
 
-test("si la fecha para pagar ya pasó, no pide pagar antes de ella; el último día todavía sí", async () => {
-  paymentDueDate = "2026-12-21";
-  const { unmount } = openApp("/cuentas");
-  await screen.findByRole("link", { name: /La fecha para pagar era el 21 dic/ });
-  unmount();
-  paymentDueDate = "2026-12-22";
-  openApp("/cuentas");
-  await screen.findByRole("link", { name: /Paga antes del 22 dic/ });
+test("si falla, lo dice", async () => {
+  openAccounts(() => fail());
+
+  await waitFor(() => expect(alerts()).toEqual([expect.stringContaining("No se pudo.")]));
 });
 
-test("si falla, lo dice y al reintentar aparece", async () => {
-  const working = accounts;
-  accounts = () => fail();
-  openApp("/cuentas");
+test("al reintentar con éxito aparecen las cuentas", async () => {
+  let accounts: () => Account[] | Response = () => fail();
+  openAccounts(() => accounts());
   await screen.findByRole("alert");
-  accounts = working;
-  await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-  await screen.findByText("Nómina");
+  accounts = () => [PAYROLL];
+
+  await tap("Reintentar");
+
+  expect(await button(/Nómina/)).toBeTruthy();
 });
 
 test("sin cuentas lo dice", async () => {
-  accounts = () => [];
-  openApp("/cuentas");
-  await screen.findByText("Aún no hay cuentas");
+  openAccounts(() => []);
+
+  expect(await screen.findByText("Aún no hay cuentas")).toBeTruthy();
 });

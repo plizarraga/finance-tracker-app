@@ -24,8 +24,18 @@ test.each([
   expect(nextToReconcile(accounts, TODAY, current)?.accountId).toBe(expected);
 });
 
+test("sin respuesta hay que preguntar cuánto hay hoy", () => {
+  const unanswered = {
+    answeredCents: null,
+    answeredDate: null,
+    differenceCents: null,
+    answerReconciled: false,
+  };
+
+  expect(mustAnswer(unanswered, TODAY)).toBe(true);
+});
+
 test.each([
-  ["sin respuesta", null, null, false, true],
   ["hoy no cuadró", 5, TODAY, false, false],
   ["hoy cuadró", 0, TODAY, true, false],
   ["hoy se corrigió hasta cuadrar", 0, TODAY, false, false],
@@ -37,8 +47,7 @@ test.each([
 ])(
   "hay que preguntar cuánto hay hoy: %s",
   (_title, differenceCents, answeredDate, answerReconciled, expected) => {
-    const answeredCents = answeredDate === null ? null : 100;
-    const row = { answeredCents, answeredDate, differenceCents, answerReconciled };
+    const row = { answeredCents: 100, answeredDate, differenceCents, answerReconciled };
 
     expect(mustAnswer(row, TODAY)).toBe(expected);
   },

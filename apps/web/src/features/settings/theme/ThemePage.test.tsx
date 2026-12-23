@@ -1,10 +1,12 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { follow, title } from "@/test/actions";
 import { loadTheme, unloadTheme } from "@/test/load-theme";
 import { openApp } from "@/test/open-app";
 import { signedInApi } from "@/test/signed-in-api";
 import { stubApi } from "@/test/stub-api";
+import { SETTINGS_PATH, THEME_PATH } from "../settings-path.ts";
 
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
@@ -51,6 +53,7 @@ afterEach(() => {
 describe("al abrir la app, antes de pintar", () => {
   test("sin nada guardado sigue al teléfono", () => {
     loadTheme();
+
     expect(painted()).toEqual(AUTO);
   });
 
@@ -59,7 +62,9 @@ describe("al abrir la app, antes de pintar", () => {
     ["light", LIGHT],
   ])("aplica el tema guardado: %s", (saved, expected) => {
     localStorage.setItem("theme", saved);
+
     loadTheme();
+
     expect(painted()).toEqual(expected);
   });
 
@@ -76,7 +81,9 @@ describe("al abrir la app, antes de pintar", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new DOMException("Bloqueado", "SecurityError");
     });
+
     loadTheme();
+
     expect(painted()).toEqual(AUTO);
   });
 });
@@ -88,20 +95,46 @@ describe("en Preferencias", () => {
   });
 
   const option = (name: string) => screen.findByRole<HTMLInputElement>("radio", { name });
+  /** El que está marcado, una vez que se ve la pantalla. */
+  const chosen = async () => {
+    const options = await screen.findAllByRole<HTMLInputElement>("radio");
+    return options.filter(({ checked }) => checked).map((one) => one.getAttribute("aria-label"));
+  };
+  const choose = async (name: string) => userEvent.click(await option(name));
 
-  test("elegir uno se aplica al momento, se recuerda al volver a abrir y se puede deshacer", async () => {
-    openApp("/cuentas/ajustes/tema");
-    expect((await option("Automático")).checked).toBe(true);
+  test("sin haber elegido, está puesto el automático", async () => {
+    openApp(THEME_PATH);
 
-    await userEvent.click(await option("Oscuro"));
-    expect((await option("Oscuro")).checked).toBe(true);
+    expect(await chosen()).toEqual(["Automático"]);
+  });
+
+  test("elegir uno lo marca y se aplica al momento", async () => {
+    openApp(THEME_PATH);
+
+    await choose("Oscuro");
+
+    expect(await chosen()).toEqual(["Oscuro"]);
     expect(painted()).toEqual(DARK);
-    loadTheme();
-    expect(painted()).toEqual(DARK);
+  });
 
-    await userEvent.click(await option("Automático"));
-    expect(painted()).toEqual(AUTO);
+  test("el elegido se recuerda al volver a abrir", async () => {
+    openApp(THEME_PATH);
+    await choose("Oscuro");
+
     loadTheme();
+
+    expect(painted()).toEqual(DARK);
+  });
+
+  test("se puede volver al automático, y también se recuerda", async () => {
+    openApp(THEME_PATH);
+    await choose("Oscuro");
+
+    await choose("Automático");
+    const now = painted();
+    loadTheme();
+
+    expect(now).toEqual(AUTO);
     expect(painted()).toEqual(AUTO);
   });
 
@@ -109,18 +142,28 @@ describe("en Preferencias", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("Lleno", "QuotaExceededError");
     });
-    openApp("/cuentas/ajustes/tema");
-    await userEvent.click(await option("Claro"));
+    openApp(THEME_PATH);
+
+    await choose("Claro");
+
     expect(painted()).toEqual(LIGHT);
   });
 
   test("Preferencias dice cuál está puesto y lleva a cambiarlo", async () => {
     localStorage.setItem("theme", "dark");
     loadTheme();
-    const router = openApp("/cuentas/ajustes");
-    await screen.findByRole("heading", { level: 1, name: "Preferencias" });
-    await userEvent.click(await screen.findByRole("link", { name: "Tema Oscuro" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/cuentas/ajustes/tema"));
+    const router = openApp(SETTINGS_PATH);
+
+    await follow("Tema Oscuro");
+
+    expect(await title("Tema")).toBeTruthy();
+    expect(router.state.location.pathname).toBe(THEME_PATH);
+  });
+
+  test("Preferencias no ofrece notificaciones, que todavía no existen", async () => {
+    openApp(SETTINGS_PATH);
+
+    expect(await title("Preferencias")).toBeTruthy();
     expect(screen.queryByText("Notificaciones")).toBeNull();
   });
 });

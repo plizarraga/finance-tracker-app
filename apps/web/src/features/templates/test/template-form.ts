@@ -1,6 +1,7 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Template } from "contract";
+import { choose, field, fill, setDate } from "@/test/fields";
 import { openApp } from "@/test/open-app";
 import { NEW_TEMPLATE_PATH, templatePath, TEMPLATES_PATH } from "../template-paths.ts";
 import { templateApi } from "./template-api.ts";
@@ -17,18 +18,7 @@ export function openEdit(template: Template) {
   return { ...api, router: openApp(TEMPLATES_PATH, templatePath(template.id)) };
 }
 
-export const field = (label: string) => screen.findByLabelText<HTMLInputElement>(label);
-export const valueOf = async (label: string) => (await field(label)).value;
-
-export async function fill(label: string, text: string) {
-  const input = await field(label);
-  await userEvent.clear(input);
-  await userEvent.type(input, text);
-}
-export const choose = async (label: string, option: string) =>
-  userEvent.selectOptions(await field(label), option);
-export const setNextDate = async (value: string) =>
-  fireEvent.change(await field("Próxima fecha"), { target: { value } });
+export const setNextDate = (value: string) => setDate("Próxima fecha", value);
 
 export async function chooseCategory(name: string) {
   await userEvent.click(await field("Categoría"));
@@ -42,8 +32,3 @@ export async function fillNew(name: string, category: string, account: string) {
   await chooseCategory(category);
   await choose("Cuenta", account);
 }
-
-export const optionsOf = async (label: string) =>
-  within(await field(label))
-    .getAllByRole("option")
-    .map(({ textContent }) => textContent);
