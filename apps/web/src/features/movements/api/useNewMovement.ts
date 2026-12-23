@@ -2,34 +2,48 @@ import { useQueryClient } from "@tanstack/react-query";
 import { MOVEMENT_TYPE_LABELS } from "contract";
 import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { isUnresolved } from "@/core/http/client";
-import { reserveAttempt } from "@/core/http/create-once";
 import { useActionNotice } from "@/core/notice/ActionNoticeProvider";
 import { shortMoney } from "@/shared/utils/money";
-import { createMovement, deleteMovement, type MovementContent } from "./movement-writes.ts";
+import {
+  type MovementContent,
+  type MovementWriter,
+  onlineWriter,
+  type SavedMovement,
+  savedText,
+  type SaveResult,
+} from "./movement-writes.ts";
 
-export type SavedMovement = { id: string; content: MovementContent };
+type Options = {
+  /** Cómo se llama en el aviso. */
+  titleOf: (content: MovementContent) => string;
+  /** Sin ella, directo a la API. */
+  writer?: MovementWriter | undefined;
+  /** El de uno que ya existe y se corrige. */
+  id?: string | undefined;
+};
 
 /**
  * Registrar un movimiento desde un formulario. El `id` es del formulario: reintentarlo o corregirlo no crea
- * otro. `titleOf` es cómo se llama en el aviso.
+ * otro.
  */
-export function useNewMovement(titleOf: (content: MovementContent) => string) {
+export function useNewMovement({ titleOf, writer, id: knownId }: Options) {
   const queryClient = useQueryClient();
+  const { reserve, create, remove } = writer ?? onlineWriter(queryClient);
   const notice = useActionNotice();
-  const [newId] = useState(() => crypto.randomUUID());
+  const [newId] = useState(() => knownId ?? crypto.randomUUID());
   const [isUnsaved, setIsUnsaved] = useState(false);
   const attempt = useRef<SavedMovement & { key: string }>(undefined);
-  const inFlight = useRef<Promise<unknown>>(undefined);
+  const inFlight = useRef<Promise<SaveResult>>(undefined);
 
   /** `key` es lo que hay en el formulario: si no cambió, se manda otra vez lo mismo, aunque ya sea otro día. */
   async function save(key: string, contentOf: () => MovementContent) {
     if (attempt.current?.key !== key) {
       const id = attempt.current?.id ?? newId;
-      attempt.current = { key, ...reserveAttempt(queryClient, contentOf(), id) };
+      attempt.current = { key, ...reserve({ id, content: contentOf() }) };
     }
     const { id, content } = attempt.current;
     setIsUnsaved(false);
-    inFlight.current = createMovement(queryClient, id, content);
+    inFlight.current = create(id, content);
     try {
       await inFlight.current;
     } catch (error) {
@@ -41,20 +55,24 @@ export function useNewMovement(titleOf: (content: MovementContent) => string) {
   }
 
   /** Se cuenta en la pantalla que sigue, con «Deshacer». `request` es el guardado que ya se mandó. */
-  function announce({ id, content }: SavedMovement, request: Promise<unknown> = Promise.resolve()) {
-    let sent: Promise<unknown> | undefined = request;
+  function announce(
+    { id, content }: SavedMovement,
+    request: Promise<SaveResult> = Promise.resolve("sent"),
+  ) {
+    let sent: Promise<SaveResult> | undefined = request;
+    let result: SaveResult = "sent";
     const title = titleOf(content) || MOVEMENT_TYPE_LABELS[content.type];
     notice.start({
       key: `capture:${id}`,
       running: "Guardando…",
-      done: `${title}, ${shortMoney(content.cents)} guardado`,
+      done: () => `${title}, ${shortMoney(content.cents)} ${savedText(result)}`,
       failed: `No se guardó ${title}.`,
-      run: () => {
-        const current = sent ?? createMovement(queryClient, id, content);
+      run: async () => {
+        const current = sent ?? create(id, content);
         sent = undefined;
-        return current;
+        result = await current;
       },
-      undo: () => deleteMovement(queryClient, id),
+      undo: () => remove(id),
       showOnNext: true,
     });
   }

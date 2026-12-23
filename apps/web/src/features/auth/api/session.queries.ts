@@ -30,7 +30,8 @@ export function useSignIn() {
   });
 }
 
-export function useSignOut() {
+/** `onSignedOut` corre antes de salir de la pantalla. */
+export function useSignOut({ onSignedOut }: { onSignedOut?: () => void } = {}) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
@@ -42,6 +43,9 @@ export function useSignOut() {
       }
     },
     // Lo demás que estaba en memoria lo quita `keepSavedData`, igual que cuando la sesión vence.
-    onSuccess: () => void queryClient.setQueryData(sessionQuery.queryKey, null),
+    onSuccess: () => {
+      onSignedOut?.();
+      queryClient.setQueryData(sessionQuery.queryKey, null);
+    },
   });
 }

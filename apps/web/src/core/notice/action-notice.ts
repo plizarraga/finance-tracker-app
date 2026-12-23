@@ -5,7 +5,8 @@ export type ActionTask = {
   /** Qué se tocó: dos toques seguidos con la misma llave son uno. */
   key: string;
   running: string;
-  done: string;
+  /** Una función si depende de cómo terminó. */
+  done: string | (() => string);
   /** Al terminar: si no hubo nada que hacer, qué se dice en vez de `done`. Entonces no se deshace. */
   unchanged?: () => string | undefined;
   /** Lo primero que se dice si no se pudo: «No se guardó.» */
@@ -114,9 +115,10 @@ export function createActionNotice() {
       const later = entries.slice(entries.indexOf(entry) + 1);
       if (isGone || !later.every(isFailed)) remove(entry);
       const unchanged = task.unchanged?.();
+      const done = typeof task.done === "string" ? task.done : task.done();
       Object.assign(entry, {
         phase: "done",
-        message: unchanged ?? task.done,
+        message: unchanged ?? done,
         canUndo: unchanged === undefined,
       } satisfies Partial<Entry>);
     } catch (error) {

@@ -9,8 +9,9 @@ import {
   type Template,
   updateTemplateSchema,
 } from "contract";
+import { fireEvent } from "@testing-library/react";
 import { signedInApi } from "@/test/signed-in-api";
-import { fail, stubApi } from "@/test/stub-api";
+import { fail, type Handler, offline, stubApi } from "@/test/stub-api";
 import { ACCOUNTS, CATEGORIES } from "./december-templates.ts";
 import { buildTemplate } from "./template.factory.ts";
 
@@ -33,6 +34,9 @@ export function templateApi(options: TemplateApiOptions = {}) {
   const { accounts = ACCOUNTS, categories = CATEGORIES, last = {} } = options;
   const { totals = () => ({ totals: [] }) } = options;
   let isDown = false;
+  let isOnline = true;
+  /** Los movimientos en la base: uno por `id`, como en la API. */
+  const stored = new Map<string, Body>();
   const sent: { route: WriteRoute; body: Body }[] = [];
   const nextAnswers: Partial<Record<WriteRoute, (body: unknown) => unknown>> = {};
 
@@ -48,7 +52,7 @@ export function templateApi(options: TemplateApiOptions = {}) {
     return templates.find((template) => template.id === id);
   };
 
-  const requests = stubApi({
+  const handlers: Record<string, Handler> = {
     ...signedInApi({ accounts: () => accounts, categories: () => categories }),
     "/templates": () => (isDown ? fail(400, "No se pudo leer.") : { templates }),
     "/movements": ({ type = "" }) => ({
@@ -58,9 +62,18 @@ export function templateApi(options: TemplateApiOptions = {}) {
     "/movements/totals": totals,
     "POST /movements": (_, body) => {
       createMovementSchema.parse(body);
-      return write("record", body, () => ({ movement: body }));
+      return write("record", body, () => {
+        const movement = body as Body & { id: string };
+        stored.set(movement.id, movement);
+        return { movement };
+      });
     },
-    "DELETE /movements/:id": (_, __, id) => write("unrecord", { id }, () => undefined),
+    "DELETE /movements/:id": (_, __, id) =>
+      write("unrecord", { id }, () => {
+        stored.delete(id);
+        return undefined;
+      }),
+    "POST /auth/sign-out": () => undefined,
     "POST /templates": (_, body) => {
       createTemplateSchema.parse(body);
       return write("create", body, () => {
@@ -88,10 +101,37 @@ export function templateApi(options: TemplateApiOptions = {}) {
         })),
       }));
     },
-  });
+  };
+  const requests = stubApi(
+    Object.fromEntries(
+      Object.entries(handlers).map(([path, handler]) => [
+        path,
+        (...sent: Parameters<Handler>) => (isOnline ? handler(...sent) : offline()),
+      ]),
+    ),
+  );
 
   return {
     requests,
+    /** Los movimientos que quedaron en la base. */
+    stored: () => [...stored.values()],
+    /** El movimiento llega a la base, pero no la respuesta al teléfono. */
+    loseNextAnswer: () => {
+      nextAnswers.record = (body) => {
+        const movement = body as Body & { id: string };
+        stored.set(movement.id, movement);
+        return offline();
+      };
+    },
+    /** Se corta la red: ninguna petición llega. */
+    disconnect: () => {
+      isOnline = false;
+    },
+    /** Vuelve la red, y el teléfono lo avisa. */
+    reconnect: () => {
+      isOnline = true;
+      fireEvent(window, new Event("online"));
+    },
     /** Lo que se mandó a esa ruta, en orden. */
     bodies: (route: WriteRoute) =>
       sent.filter((one) => one.route === route).map(({ body }) => body),

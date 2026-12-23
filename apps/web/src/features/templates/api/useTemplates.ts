@@ -1,15 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
 import { sortTemplates } from "contract";
 import { useMemo } from "react";
 import { useNoticeState } from "@/core/notice/ActionNoticeProvider";
 import { useAccountNames } from "@/features/accounts/api/account-names";
 import { useFrozen } from "@/shared/hooks/useFrozen";
 import { combineQueries } from "@/shared/utils/combine-queries";
-import { templatesQuery } from "./templates.queries.ts";
+import { useTemplateList } from "./useTemplateList.ts";
 
 /** Las plantillas en su orden y los nombres de sus cuentas. No se mueven a medio registro. */
 export function useTemplates(today: string) {
-  const query = useQuery(templatesQuery);
+  const query = useTemplateList();
   const accounts = useAccountNames();
   const { isHolding } = useNoticeState();
   const sorted = useMemo(() => query.data && sortTemplates(query.data, today), [query.data, today]);

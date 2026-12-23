@@ -1,12 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SkippedTemplate, Template } from "contract";
 import { useNavigate } from "react-router";
-import { reserveAttempt } from "@/core/http/create-once";
 import { useActionNotice } from "@/core/notice/ActionNoticeProvider";
 import { useAccountNames } from "@/features/accounts/api/account-names";
 import { categoriesQuery } from "@/features/categories/api/categories.queries";
-import { createMovement, deleteMovement } from "@/features/movements/api/movement-writes";
+import { savedText, type SaveResult } from "@/features/movements/api/movement-writes";
 import { shortMoney } from "@/shared/utils/money";
+import { outboxWriter } from "../outbox/outbox.ts";
 import { capturePath } from "../template-paths.ts";
 import { hasArchived, movementFrom } from "../utils/template-content.ts";
 import {
@@ -33,14 +33,19 @@ export function useTemplateActions(today: string) {
         return void navigate(capturePath(template.id));
       }
       // El contenido y el `id` se fijan aquí: reintentar manda exactamente lo mismo.
-      const { id, content } = reserveAttempt(queryClient, movementFrom(template, today));
+      const id = crypto.randomUUID();
+      const content = movementFrom(template, today);
+      const writer = outboxWriter(queryClient);
+      let result: SaveResult = "sent";
       notice.start({
         key: `register:${template.id}`,
         running: "Guardando…",
-        done: `${name}, ${shortMoney(cents)} guardado`,
+        done: () => `${name}, ${shortMoney(cents)} ${savedText(result)}`,
         failed: `No se guardó ${name}.`,
-        run: () => createMovement(queryClient, id, content),
-        undo: () => deleteMovement(queryClient, id),
+        run: async () => {
+          result = await writer.create(id, content);
+        },
+        undo: () => writer.remove(id),
       });
     },
 

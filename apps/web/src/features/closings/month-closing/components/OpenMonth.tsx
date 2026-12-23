@@ -5,6 +5,7 @@ import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { errorMessage } from "@/core/http/client";
+import { UnsentNote } from "@/features/templates/outbox/components/UnsentNote";
 import { Card } from "@/shared/components/Card";
 import { monthName } from "@/shared/utils/dates";
 import { closeMonth } from "../../api/closing-writes.ts";
@@ -107,6 +108,7 @@ export function OpenMonth(props: Props) {
         <ChevronDown aria-hidden className="size-[18px]" strokeWidth={1.8} />
       </Button>
       <section className="flex w-full max-w-[720px] flex-1 flex-col pt-5 min-[1101px]:pt-0">
+        <UnsentNote className="mb-3" />
         {close.error && (
           <p role="alert" className="mb-6 px-2 text-destructive">
             {errorMessage(close.error)}

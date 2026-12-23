@@ -4,7 +4,7 @@ import { buildAccount } from "@/features/accounts/test/account.factory";
 import { signIn } from "@/features/auth/test/login-form";
 import { buildCategory } from "@/features/categories/test/category.factory";
 import { buildTemplate } from "@/features/templates/test/template.factory";
-import { tap, title } from "@/test/actions";
+import { resumeAt, tap, title } from "@/test/actions";
 import { openApp } from "@/test/open-app";
 import { USER, signedInApi } from "@/test/signed-in-api";
 import { fail, type Handler, held, offline, stubApi } from "@/test/stub-api";
@@ -45,17 +45,33 @@ function damageSaved(damage: (text: string) => string) {
   localStorage.setItem(SAVED_DATA_KEY, damaged);
 }
 
-/** La sesión vence con un gasto sin guardar a la vista. */
-async function expireWithUnsaved() {
+/** La sesión vence con el Celular por enviar. */
+async function expireWithUnsent() {
+  const api = { ...API, "/templates": () => fail(401), "/session": () => fail(401) };
   stubApi({ ...API, "POST /movements": offline });
   openApp("/registrar");
   await tap(/^Celular/);
-  await screen.findByText(/No se guardó Celular/);
-  const before = phone();
-  stubApi({ ...API, "/templates": () => fail(401), "POST /movements": offline });
-  await tap("Reintentar");
+  await screen.findByText("1 por enviar.");
+  stubApi({ ...api, "POST /movements": () => fail(401) });
+  resumeAt(new Date());
   await title("Inicia sesión");
-  return before;
+}
+
+/** Entra esa persona. Devuelve lo que se registra desde ahí. */
+async function enterAs(email: string) {
+  const recorded: unknown[] = [];
+  stubApi({
+    ...API,
+    "/session": () => ({ user: { name: "Prueba", email } }),
+    "POST /auth/sign-in/email": () => ({}),
+    "POST /movements": (_query, body) => {
+      recorded.push(body);
+      return { movement: body };
+    },
+  });
+  await signIn(email);
+  await title("¿Qué registras?");
+  return recorded;
 }
 
 beforeEach(() => void stubApi(API));
@@ -101,24 +117,47 @@ test("se borra al cerrar sesión", async () => {
   expect(saved()).toBe("");
 });
 
-test("si la sesión vence, en el teléfono no queda nada de quien estaba", async () => {
-  const before = await expireWithUnsaved();
+test("si la sesión vence, se borra lo guardado menos lo que está por enviarse", async () => {
+  await expireWithUnsent();
 
-  const after = phone();
-
-  expect(before).toContain("Celular");
-  expect(after).not.toContain("Celular");
+  expect(saved()).toBe("");
+  expect(phone()).toContain("Celular");
+  expect(phone()).not.toContain(USER.email);
 });
 
-test("si la sesión vence, quien entra después no ve ni reenvía nada de quien estaba", async () => {
-  await expireWithUnsaved();
-  stubApi({ ...API, ...NOTHING_ARRIVES, "POST /auth/sign-in/email": () => ({}) });
+test("al pedir la sesión dice que hay algo por enviar, sin decir qué", async () => {
+  await expireWithUnsent();
 
-  await signIn("otra@example.com");
+  expect(await screen.findByText(/^Hay 1 registro por enviar en este teléfono\./)).toBeTruthy();
+  expect(screen.queryByText(/Celular/)).toBeNull();
+});
 
-  expect(await title("¿Qué registras?")).toBeTruthy();
-  expect(screen.queryByText("Celular")).toBeNull();
-  expect(screen.queryByText(/No se guardó/)).toBeNull();
+test("si entra la misma persona, lo que faltaba se envía", async () => {
+  await expireWithUnsent();
+
+  const recorded = await enterAs(USER.email);
+
+  await waitFor(() => expect(recorded).toEqual([expect.objectContaining({ name: "Celular" })]));
+});
+
+test("si entra otra persona, se borra y no se envía", async () => {
+  await expireWithUnsent();
+
+  const recorded = await enterAs("otra@example.com");
+
+  await waitFor(() => expect(phone()).not.toContain("outbox:"));
+  expect(screen.queryByText(/por enviar/)).toBeNull();
+  expect(recorded).toEqual([]);
+});
+
+test("si la sesión vence, un alta de otra pantalla que no llegó también se borra", async () => {
+  localStorage.setItem("unsaved", "[]");
+  stubApi({ ...API, "/session": () => fail(401) });
+
+  openApp("/registrar");
+
+  expect(await title("Inicia sesión")).toBeTruthy();
+  expect(localStorage.getItem("unsaved")).toBeNull();
 });
 
 test.each([

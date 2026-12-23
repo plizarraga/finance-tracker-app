@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Category, MOVEMENT_TYPE_LABELS, type Template, TEMPLATE_TYPES } from "contract";
 import { ChevronDown, Pencil } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
@@ -6,7 +6,8 @@ import { REGISTER_PATH } from "@/core/config/paths";
 import type { AccountName } from "@/features/accounts/api/account-names";
 import { accountsQuery } from "@/features/accounts/api/accounts.queries";
 import { latestAccount } from "@/features/accounts/latest-account";
-import { type SavedMovement, useNewMovement } from "@/features/movements/api/useNewMovement";
+import type { SavedMovement } from "@/features/movements/api/movement-writes";
+import { useNewMovement } from "@/features/movements/api/useNewMovement";
 import { CategorySheet } from "@/features/movements/components/CategorySheet";
 import { useProposedAccounts } from "@/features/movements/api/useProposedAccounts";
 import { namesOf } from "@/features/movements/utils/describe-movement";
@@ -20,7 +21,14 @@ import { useSheet } from "@/shared/hooks/useSheet";
 import { useToday } from "@/shared/hooks/useToday";
 import { briefDate } from "@/shared/utils/dates";
 import { keypadCents } from "@/shared/utils/keypad";
-import { type CaptureValues, captureContent, missingChoice } from "../capture-values.ts";
+import {
+  type CaptureValues,
+  captureContent,
+  correctedContent,
+  missingChoice,
+} from "../capture-values.ts";
+import type { QueuedMovement } from "../../outbox/outbox-storage.ts";
+import { outboxWriter } from "../../outbox/outbox.ts";
 import type { BlankCaptureState } from "../../template-paths.ts";
 import { NameSheet } from "./NameSheet.tsx";
 
@@ -29,6 +37,9 @@ export type Saved = SavedMovement & { values: CaptureValues };
 type Props = {
   template?: Template | undefined;
   start?: BlankCaptureState["start"] | undefined;
+  corrected?: QueuedMovement | undefined;
+  /** El de `corrected`: se guarda con el mismo. */
+  id?: string | undefined;
   initial: CaptureValues;
   accounts: AccountName[];
   categories: Category[];
@@ -48,7 +59,8 @@ const ACCOUNT_QUESTIONS = {
 
 /** El teclado, las píldoras con lo demás y Guardar. Con plantilla es Capturar; sin ella, un movimiento suelto. */
 export function CaptureForm(props: Props) {
-  const { template, start, initial, accounts, categories, onSaved } = props;
+  const { template, start, corrected, id, initial, accounts, categories, onSaved } = props;
+  const queryClient = useQueryClient();
   const today = useToday();
   const { sheet, open, close } = useSheet();
   const form = useForm<CaptureValues>({ defaultValues: initial });
@@ -56,7 +68,9 @@ export function CaptureForm(props: Props) {
   const typed = useWatch({ control }) as CaptureValues;
 
   const active = accounts.filter((account) => !account.archived);
-  const proposed = useProposedAccounts(typed.kind, active, template === undefined);
+  // Lo que falta en una plantilla o en uno por corregir se elige: proponerlo lo cambiaría sin decirlo.
+  const isBlank = template === undefined && typed.kind !== corrected?.content.type;
+  const proposed = useProposedAccounts(typed.kind, active, isBlank);
   const accountId = typed.accountId || proposed.accountId;
   const toAccountId = typed.toAccountId || proposed.toAccountId;
   const values: CaptureValues = {
@@ -72,7 +86,12 @@ export function CaptureForm(props: Props) {
   const missing = missingChoice(values);
   const names = namesOf(accounts, categories);
 
-  const movement = useNewMovement(({ name }) => name || (names.get(values.categoryId) ?? ""));
+  const movement = useNewMovement({
+    id,
+    titleOf: ({ name }) => name || (names.get(values.categoryId) ?? ""),
+    // Solo lo que empieza en Registrar espera a la red: las demás pantallas enseñan saldos que ya deben contarlo.
+    writer: start?.returnTo ? undefined : outboxWriter(queryClient),
+  });
   const { isUnsaved } = movement;
   const { isPending, run } = useFormAction({
     form,
@@ -102,7 +121,9 @@ export function CaptureForm(props: Props) {
   async function save() {
     // Desde aquí la fecha es esta, aunque cambie el día antes de reintentar.
     setValue("date", values.date);
-    await movement.save(JSON.stringify(values), () => captureContent(values, template, today));
+    await movement.save(JSON.stringify(values), () =>
+      corrected ? correctedContent(values, corrected) : captureContent(values, template, today),
+    );
   }
 
   function submit() {
@@ -121,6 +142,7 @@ export function CaptureForm(props: Props) {
   const accountOptions = (excluded?: string) =>
     active.filter(({ id }) => id !== excluded).map(({ id, name }) => ({ value: id, label: name }));
   const notes = template ? archivedNotes(template, values, accounts, categories) : [];
+  if (corrected?.rejection) notes.push(`No se pudo enviar. ${corrected.rejection.message}`);
   const cutoff = start?.cutoff;
   if (cutoff && values.date > cutoff.date) notes.push(cutoff.note);
   const { errors } = form.formState;

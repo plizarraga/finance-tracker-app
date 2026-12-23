@@ -3,6 +3,8 @@ import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { unsentAtLogin } from "@/features/templates/outbox/queue-phrases";
+import { useOutbox } from "@/features/templates/outbox/useOutbox";
 import { FormError } from "@/shared/components/FormError";
 import { PageContainer } from "@/shared/components/PageContainer";
 import { Screen } from "@/shared/components/Screen";
@@ -17,6 +19,7 @@ function emailProblem(email: string) {
 
 export function LoginPage() {
   const signIn = useSignIn();
+  const unsent = unsentAtLogin(useOutbox());
   const form = useForm<Credentials>({ defaultValues: { email: "", password: "" } });
   const { errors } = form.formState;
   // Al entrar no hay a dónde ir desde aquí: `PublicOnly` ve la sesión y lleva a su pantalla.
@@ -25,6 +28,7 @@ export function LoginPage() {
   return (
     <PageContainer className="pb-[max(24px,env(safe-area-inset-bottom))]">
       <Screen title="Inicia sesión">
+        {unsent && <p className="mt-3 px-2 text-pretty text-secondary-foreground">{unsent}</p>}
         <form
           noValidate
           onSubmit={form.handleSubmit((credentials) => run(() => signIn.mutateAsync(credentials)))}

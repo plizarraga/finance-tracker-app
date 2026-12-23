@@ -11,7 +11,7 @@ import { tryStorage } from "@/shared/utils/try-storage";
 /*
  * Lo que Registrar necesita para pintarse, guardado en el teléfono: la app abre con eso y lo confirma en
  * segundo plano. Van los nombres y las plantillas; nunca saldos, movimientos ni el correo. Lo que se registró
- * y quedó sin respuesta lo guarda aparte `create-once.ts`.
+ * y falta por enviar lo guarda aparte `outbox-storage.ts`; las altas de otras pantallas, `create-once.ts`.
  */
 
 export const SAVED_DATA_KEY = "saved-data";
@@ -97,6 +97,7 @@ export function keepSavedData(queryClient: QueryClient): void {
     if (hasNoSession) {
       if (key === "session") {
         // Al cerrarla o al vencer se va todo, también lo que estaba en memoria: puede entrar otra persona.
+        // Lo que falta por enviar se queda: es la única copia, y la cola sabe de quién es.
         tryStorage(() => localStorage.removeItem(SAVED_DATA_KEY));
         forgetUnsaved(queryClient);
         queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== "session" });
