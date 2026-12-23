@@ -22,6 +22,7 @@ import {
   deleteMovement,
   type MovementContent,
 } from "@/features/movements/api/movement-writes";
+import { CategorySheet } from "@/features/movements/components/CategorySheet";
 import { useProposedAccounts } from "@/features/movements/api/useProposedAccounts";
 import { BackButton } from "@/shared/components/BackButton";
 import { OptionSheet } from "@/shared/components/OptionSheet";
@@ -33,7 +34,6 @@ import { shortDate } from "@/shared/utils/dates";
 import { shortMoney } from "@/shared/utils/money";
 import { type CaptureValues, captureContent, missingChoice } from "../capture-values.ts";
 import { type Key, keypadCents, keypadLabel, pressKey } from "../keypad.ts";
-import { CategorySheet } from "./CategorySheet.tsx";
 import { DateSheet } from "./DateSheet.tsx";
 import { Keypad } from "./Keypad.tsx";
 import { NameSheet } from "./NameSheet.tsx";

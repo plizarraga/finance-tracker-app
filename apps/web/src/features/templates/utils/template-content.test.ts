@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import { makeAccount, makeCategory, testId } from "@/features/movements/test/movement.factory";
 import { makeTemplate } from "../test/template.factory.ts";
-import { hasArchived, matchesSearch, movementFrom, templateInput } from "./template-content.ts";
+import { hasArchived, movementFrom, templateInput } from "./template-content.ts";
 
 const TODAY = "2026-12-22";
 const due = makeTemplate({ repeatMonths: 1, nextDate: "2026-12-20", anchorDay: 20, note: "Plan" });
@@ -59,11 +59,4 @@ test("se nota si usa una cuenta o una categoría archivada", () => {
   expect(hasArchived(due, active)).toBe(false);
   expect(hasArchived(due, archivedAccount)).toBe(true);
   expect(hasArchived(due, archivedCategory)).toBe(true);
-});
-
-test("la búsqueda no distingue acentos ni mayúsculas, y pide todas las palabras", () => {
-  const phone = makeTemplate({ name: "Recarga del teléfono" });
-  expect(matchesSearch(phone, "TELEFONO rec")).toBe(true);
-  expect(matchesSearch(phone, "telefono luz")).toBe(false);
-  expect(matchesSearch(phone, "  ")).toBe(true);
 });

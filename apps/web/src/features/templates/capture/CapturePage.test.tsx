@@ -327,6 +327,37 @@ describe("sin plantilla", () => {
     ]);
   });
 
+  describe("con más de 12 categorías", () => {
+    const chooseCategory = async () => {
+      categories = Array.from({ length: 13 }, (_, i) =>
+        makeCategory(testId(500 + i), i === 0 ? "Farmacia y más" : `Categoría ${i}`),
+      );
+      other();
+      await type("1");
+      await tap("Elige la categoría");
+      return screen.findByLabelText("Buscar categoría");
+    };
+
+    test("se buscan por inicio de palabra, sin acentos, y se elige una", async () => {
+      const search = await chooseCategory();
+      expect(document.activeElement).not.toBe(search);
+      await userEvent.type(search, "MAS far");
+      expect(await options("¿En qué fue?")).toEqual(["Farmacia y más"]);
+      await tap("Farmacia y más");
+      await tap("Guardar");
+      await screen.findByText("Farmacia y más, Nómina");
+      expect(sent[0]).toMatchObject({ categoryId: testId(500) });
+    });
+
+    test("si no hay ninguna lo dice, y borrar la búsqueda las regresa", async () => {
+      await userEvent.type(await chooseCategory(), "macia");
+      await screen.findByText("Ninguna categoría se llama así.");
+      expect(await options("¿En qué fue?")).toEqual([]);
+      await tap("Borrar búsqueda");
+      expect(await options("¿En qué fue?")).toHaveLength(13);
+    });
+  });
+
   test("si la última cuenta ya se archivó, propone la primera activa", async () => {
     last.expense = makeMovement({ accountId: testId(103) });
     other();
@@ -385,7 +416,7 @@ describe("sin plantilla", () => {
     const field = (label: string) => screen.findByLabelText<HTMLInputElement>(label);
     expect((await field("Nombre")).value).toBe("Pilas");
     expect((await field("Monto")).value).toBe("35.00");
-    expect((await field("Categoría")).value).toBe(testId(202));
+    expect((await field("Categoría")).textContent).toBe("Comida");
     expect(screen.queryByLabelText("Próxima fecha")).toBeNull();
   });
 

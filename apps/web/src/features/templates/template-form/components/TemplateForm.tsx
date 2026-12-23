@@ -11,9 +11,10 @@ import {
   TEMPLATE_TYPES,
 } from "contract";
 import { useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { reserveAttempt } from "@/core/http/create-once";
 import type { AccountName } from "@/features/accounts/api/account-names";
+import { CategoryField } from "@/features/movements/components/CategoryField";
 import { DateRow } from "@/shared/components/DateRow";
 import { FieldRow } from "@/shared/components/FieldRow";
 import { FormActions } from "@/shared/components/FormActions";
@@ -64,9 +65,9 @@ export function TemplateForm({ template, draft, accounts, categories }: Props) {
   });
   const { control, register, setValue } = form;
   const { errors, dirtyFields } = form.formState;
-  const [kind, categoryId, accountId, toAccountId, repeat] = useWatch({
+  const [kind, accountId, toAccountId, repeat] = useWatch({
     control,
-    name: ["kind", "categoryId", "accountId", "toAccountId", "repeat"],
+    name: ["kind", "accountId", "toAccountId", "repeat"],
   });
   const isTransfer = kind === "transfer";
   /** La fecha que tenía cuando se empezó a cambiar. */
@@ -145,18 +146,22 @@ export function TemplateForm({ template, draft, accounts, categories }: Props) {
         )}
       </FieldRow>
       {!isTransfer && (
-        <SelectRow
-          label="Categoría"
-          isEmpty={!categoryId}
-          options={activeOptions(
-            categories.filter((category) => category.kind === kind),
-            template?.categoryId,
-          )}
-          error={errors.categoryId?.message}
-          field={register("categoryId", {
+        <Controller
+          control={control}
+          name="categoryId"
+          rules={{
             validate: (id, values) =>
               values.kind === "transfer" || id !== "" || "Elige una categoría.",
-          })}
+          }}
+          render={({ field }) => (
+            <CategoryField
+              kind={kind}
+              categories={categories}
+              current={template?.categoryId}
+              error={errors.categoryId?.message}
+              field={field}
+            />
+          )}
         />
       )}
       <SelectRow

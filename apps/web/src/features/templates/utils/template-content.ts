@@ -1,4 +1,4 @@
-import { normalizeText, type Template, type TemplateInput } from "contract";
+import type { Template, TemplateInput } from "contract";
 import { type MovementContent, movementInput } from "@/features/movements/api/movement-writes";
 import { dueDateOf } from "./template-phrases.ts";
 
@@ -47,11 +47,4 @@ type Archivable = { id: string; archived: boolean };
 export function hasArchived(template: Template, references: readonly Archivable[]): boolean {
   const used = [template.accountId, template.toAccountId, template.categoryId];
   return references.some(({ id, archived }) => archived && used.includes(id));
-}
-
-export function matchesSearch({ name }: Pick<Template, "name">, text: string): boolean {
-  const normalized = normalizeText(name);
-  return normalizeText(text)
-    .split(" ")
-    .every((word) => normalized.includes(word));
 }

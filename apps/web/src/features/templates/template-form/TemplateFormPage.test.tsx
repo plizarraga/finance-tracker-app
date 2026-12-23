@@ -65,6 +65,11 @@ const fill = async (label: string, text: string) => {
 const choose = async (label: string, option: string) =>
   userEvent.selectOptions(await field(label), option);
 const tap = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
+const chooseCategory = async (name: string) => {
+  await userEvent.click(await field("Categoría"));
+  const sheet = within(await screen.findByRole("dialog"));
+  await userEvent.click(await sheet.findByRole("button", { name }));
+};
 const optionsOf = async (label: string) =>
   within(await field(label))
     .getAllByRole("option")
@@ -79,7 +84,7 @@ describe("nueva", () => {
     const router = create();
     await fill("Nombre", "Café");
     expect(screen.queryByLabelText("Próxima fecha")).toBeNull();
-    await choose("Categoría", "Comida");
+    await chooseCategory("Comida");
     await choose("Cuenta", "Efectivo");
     await tap("Guardar");
     await isBack(router);
@@ -106,7 +111,7 @@ describe("nueva", () => {
     const router = create();
     await fill("Nombre", "Luz");
     await fill("Monto", "1,250.50");
-    await choose("Categoría", "Servicios");
+    await chooseCategory("Servicios");
     await choose("Cuenta", "Nómina");
     await choose("Se repite", "Otro");
     expect((await field("Próxima fecha")).value).toBe(TODAY);
@@ -121,7 +126,7 @@ describe("nueva", () => {
   test("si se quita la repetición se guarda sin fecha", async () => {
     const router = create();
     await fill("Nombre", "Luz");
-    await choose("Categoría", "Servicios");
+    await chooseCategory("Servicios");
     await choose("Cuenta", "Nómina");
     await choose("Se repite", "Cada mes");
     await choose("Se repite", "No");
@@ -140,7 +145,11 @@ describe("nueva", () => {
     expect(sent).toEqual([]);
     expect(await optionsOf("Cuenta")).toEqual(["Elige una", "Nómina", "Efectivo"]);
     await choose("Tipo", "Ingreso");
-    expect(await optionsOf("Categoría")).toEqual(["Elige una", "Sueldo"]);
+    expect((await field("Categoría")).textContent).toBe("Elige una");
+    await userEvent.click(await field("Categoría"));
+    const sheet = within(await screen.findByRole("dialog", { name: "¿De qué fue?" }));
+    await sheet.findByRole("button", { name: "Sueldo" });
+    expect(sheet.queryByRole("button", { name: "Comida" })).toBeNull();
   });
 
   test("una transferencia lleva destino, distinto del origen", async () => {
@@ -164,7 +173,7 @@ describe("nueva", () => {
     };
     const router = create();
     await fill("Nombre", "Café");
-    await choose("Categoría", "Comida");
+    await chooseCategory("Comida");
     await choose("Cuenta", "Efectivo");
     await tap("Guardar");
     await screen.findByRole("alert");

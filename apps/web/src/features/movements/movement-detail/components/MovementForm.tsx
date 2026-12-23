@@ -10,7 +10,7 @@ import {
   type TemplateType,
 } from "contract";
 import { useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { useActionNotice } from "@/core/notice/ActionNoticeProvider";
@@ -31,6 +31,7 @@ import {
   movementInput,
   restoreMovement,
 } from "../../api/movement-writes.ts";
+import { CategoryField } from "../../components/CategoryField.tsx";
 import { MOVEMENTS_PATH } from "../../movement-paths.ts";
 import { latestAccount } from "../read-only.ts";
 
@@ -65,9 +66,9 @@ export function MovementForm({ movement, title, accounts, categories }: Props) {
   });
   const { control, register } = form;
   const { errors } = form.formState;
-  const [categoryId, accountId, toAccountId] = useWatch({
+  const [accountId, toAccountId] = useWatch({
     control,
-    name: ["categoryId", "accountId", "toAccountId"],
+    name: ["accountId", "toAccountId"],
   });
   const isTransfer = movement.type === "transfer";
   const [max] = useState(() => latestMovementDate(new Date()));
@@ -139,17 +140,21 @@ export function MovementForm({ movement, title, accounts, categories }: Props) {
         {(input) => <input {...input} inputMode="decimal" autoComplete="off" />}
       </FieldRow>
       {!isTransfer && (
-        <SelectRow
-          label="Categoría"
-          isEmpty={!categoryId}
-          options={activeOptions(
-            categories.filter((category) => category.kind === movement.type),
-            movement.categoryId,
-          )}
-          error={errors.categoryId?.message}
-          field={register("categoryId", {
+        <Controller
+          control={control}
+          name="categoryId"
+          rules={{
             validate: (id) => isTransfer || id !== "" || "Elige una categoría.",
-          })}
+          }}
+          render={({ field }) => (
+            <CategoryField
+              kind={movement.type === "income" ? "income" : "expense"}
+              categories={categories}
+              current={movement.categoryId}
+              error={errors.categoryId?.message}
+              field={field}
+            />
+          )}
         />
       )}
       <SelectRow

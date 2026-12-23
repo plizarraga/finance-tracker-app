@@ -1,6 +1,6 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { localDate, type Movement } from "contract";
+import { type Category, localDate, type Movement } from "contract";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { openApp } from "@/test/open-app";
 import { fail, stubApi } from "@/test/stub-api";
@@ -18,6 +18,7 @@ const GROCERIES = makeMovement({
 });
 
 let movements: Movement[];
+let categories: Category[];
 let sent: { method: string; id: string; body: unknown }[];
 let requests: string[];
 let answer: () => unknown;
@@ -25,6 +26,7 @@ let pending: Promise<never> | undefined;
 
 beforeEach(() => {
   movements = [GROCERIES];
+  categories = [makeCategory(testId(201), "Hogar"), makeCategory(testId(202), "Comida")];
   sent = [];
   pending = undefined;
   answer = () => undefined;
@@ -42,9 +44,7 @@ beforeEach(() => {
         makeAccount(testId(102), "Efectivo"),
       ],
     }),
-    "/categories": () => ({
-      categories: [makeCategory(testId(201), "Hogar"), makeCategory(testId(202), "Comida")],
-    }),
+    "/categories": () => ({ categories }),
     "/templates": () => ({ templates: [] }),
     "/movements": () => pending ?? { movements, nextCursor: null },
     "/movements/totals": () => ({ totals: [] }),
@@ -89,6 +89,23 @@ test("tocar una fila lo abre; guardar conserva su fecha original y vuelve", asyn
       },
     },
   ]);
+});
+
+test("la categoría se cambia en una hoja, y la archivada que tenía se puede conservar", async () => {
+  categories = [
+    makeCategory(testId(201), "Hogar", { archived: true }),
+    makeCategory(testId(202), "Comida"),
+  ];
+  const router = await openFirst();
+  await userEvent.click(await field("Categoría"));
+  const sheet = within(await screen.findByRole("dialog", { name: "¿En qué fue?" }));
+  expect(sheet.queryByLabelText("Buscar categoría")).toBeNull();
+  await sheet.findByRole("button", { name: "Hogar (archivada)", pressed: true });
+  await userEvent.click(sheet.getByRole("button", { name: "Comida" }));
+  expect((await field("Categoría")).textContent).toBe("Comida");
+  await tap("Guardar");
+  await isBack(router);
+  expect(sent[0]?.body).toMatchObject({ categoryId: testId(202) });
 });
 
 test("volver a abrirlo enseguida trae lo que se acaba de guardar", async () => {
@@ -143,7 +160,7 @@ test("de ahí sale una plantilla nueva, sin fecha", async () => {
   await tap("Guardar como plantilla");
   await waitFor(() => expect(router.state.location.pathname).toBe("/registrar/plantillas/nueva"));
   expect((await field("Nombre")).value).toBe("Despensa");
-  expect((await field("Categoría")).value).toBe(testId(201));
+  expect((await field("Categoría")).textContent).toBe("Hogar");
   expect(screen.queryByLabelText("Próxima fecha")).toBeNull();
   await userEvent.selectOptions(await field("Se repite"), "Cada mes");
   expect((await field("Próxima fecha")).value).toBe(localDate(new Date()));

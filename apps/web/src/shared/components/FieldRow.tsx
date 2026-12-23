@@ -1,26 +1,26 @@
 import { type ReactNode, useId } from "react";
-import type { UseFormRegisterReturn } from "react-hook-form";
 import { cn } from "@/shared/utils/cn";
 import { Label } from "@/components/ui/label";
 
-type InputProps = UseFormRegisterReturn & {
+type InputProps<Field> = Field & {
   id: string;
   className: string;
   "aria-invalid": true | undefined;
   "aria-describedby": string | undefined;
 };
 
-type Props = {
+type Props<Field> = {
   label: string;
   note?: string | undefined;
   error?: string | undefined;
-  /** Lo que devuelve `register`. Llega al campo junto con lo que lo une a su etiqueta y a su error. */
-  field: UseFormRegisterReturn;
-  children: (input: InputProps) => ReactNode;
+  /** Lo que devuelve `register` o da `Controller`. Llega al campo junto con lo que lo une a su etiqueta y a su error. */
+  field: Field;
+  children: (input: InputProps<Field>) => ReactNode;
 };
 
 /** Un campo en una fila: a la izquierda qué es, a la derecha lo escrito y debajo su nota o su error. */
-export function FieldRow({ label, note, error, field, children }: Props) {
+export function FieldRow<Field extends object>(props: Props<Field>) {
+  const { label, note, error, field, children } = props;
   const id = useId();
   const help = error ?? note;
   return (
