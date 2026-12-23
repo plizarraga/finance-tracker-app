@@ -44,3 +44,17 @@ App personal de finanzas, en uso desde el 1-ene-2027. Registrar en el teléfono 
 - `movements.search` lo arma solo `movement-search.ts`; renombrar una cuenta o categoría lo actualiza en el mismo `batch`. Cada palabra lleva un espacio delante y la puntuación separa, para que `q` coincida solo al inicio de una palabra.
 - La importación de Notion reemplaza todo lo que tiene `source = 'import'`. Sus ids salen del contenido original de cada fila (los nombres de Notion, sin URL): cambiar el mapa de categorías no los cambia, y por eso repetirla no duplica. Lo que no puede notar es un movimiento importado que se borró en la app: al repetirla, vuelve.
 - Las cuentas, categorías y plantillas importadas llevan un UUID v8, que la app nunca genera. Así se distinguen sin una columna más.
+
+## Agent skills
+
+### Issue tracker
+
+Los issues y specs viven en GitHub Issues, con `gh`; un issue se lee entero con `pnpm issue <número>`. Antes de crear, ordenar o cerrar issues y milestones, ver `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Las cinco etiquetas por defecto: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. Ver `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Un solo contexto: `GLOSSARY.md` y `docs/adr/` en la raíz. Ver `docs/agents/domain.md`.
