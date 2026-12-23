@@ -1,4 +1,4 @@
-import type { Account } from "contract";
+import { type Account, longDate } from "contract";
 import { ApiError } from "../../core/errors/api-error.ts";
 
 export const notACreditCard = ({ name }: Account) =>
@@ -19,20 +19,24 @@ export const creditLimitMissing = ({ name }: Account) =>
   );
 
 export const statementNotFound = ({ name }: Account, date: string) =>
-  new ApiError(422, "statement_not_found", `La tarjeta «${name}» no tiene un corte el ${date}.`);
+  new ApiError(
+    422,
+    "statement_not_found",
+    `La tarjeta «${name}» no tiene un corte el ${longDate(date)}.`,
+  );
 
 export const statementNotFinished = (date: string) =>
   new ApiError(
     422,
     "statement_not_finished",
-    `El corte del ${date} todavía recibe compras. Captúralo a partir del día siguiente.`,
+    `El corte del ${longDate(date)} todavía recibe compras. Captúralo a partir del día siguiente.`,
   );
 
 export const dueDateBeforeStatement = (date: string) =>
   new ApiError(
     422,
     "due_date_before_statement",
-    `La fecha límite no puede ser anterior al corte, que es el ${date}.`,
+    `La fecha límite no puede ser anterior al corte, que es el ${longDate(date)}.`,
   );
 
 export const purchasesNotInStatement = () =>

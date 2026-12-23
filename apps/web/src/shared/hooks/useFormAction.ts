@@ -8,6 +8,8 @@ type Options<Values extends FieldValues> = {
   /** De qué campo es cada código de error de la API. Lo demás queda en `root.server`. */
   fieldOf?: Record<string, FieldPath<Values>>;
   onDone?: () => void;
+  /** La pantalla sigue ahí al terminar bien: se puede volver a mandar. */
+  isRepeatable?: boolean;
 };
 
 /**
@@ -15,7 +17,7 @@ type Options<Values extends FieldValues> = {
  * dentro de `handleSubmit` que en otro botón, como Archivar.
  */
 export function useFormAction<Values extends FieldValues>(options: Options<Values>) {
-  const { form, fieldOf = {}, onDone } = options;
+  const { form, fieldOf = {}, onDone, isRepeatable = false } = options;
   const { mutate, isPending } = useMutation({
     mutationFn: (action: () => Promise<unknown>) => action(),
   });
@@ -28,8 +30,11 @@ export function useFormAction<Values extends FieldValues>(options: Options<Value
     // Una acción que no pasa por `handleSubmit` dejaría a la vista los errores de antes.
     form.clearErrors();
     mutate(action, {
-      // Al terminar bien sigue ocupado: ya va de salida y otro toque no debe volver dos veces.
-      onSuccess: onDone,
+      // Al terminar bien sigue ocupado, salvo que se pueda repetir: ya va de salida y otro toque no debe volver dos veces.
+      onSuccess: () => {
+        if (isRepeatable) busy.current = false;
+        onDone?.();
+      },
       onError: (error) => {
         busy.current = false;
         const field = error instanceof ApiError ? fieldOf[error.code] : undefined;

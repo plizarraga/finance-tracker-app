@@ -233,6 +233,9 @@ function movementsOfMonth(month: string): DemoMovement[] {
     spend(11, 90_50, card, restaurants, "Comida corrida");
     spend(12, 180_00, card, transport, "Taxi de regreso");
     spend(13, 320_00, card, gifts, "Libro para regalar");
+    // Uno registrado dos veces: respondiendo $57 más de efectivo, el cierre pregunta si es un duplicado.
+    spend(14, 57_00, cash, coffee, "Café de la esquina");
+    spend(14, 57_00, cash, coffee, "Café de la esquina");
   }
   return movements;
 }

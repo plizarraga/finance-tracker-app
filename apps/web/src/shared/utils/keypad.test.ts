@@ -18,15 +18,20 @@ test.each([
   expect(keypadLabel(text)).toBe(label);
 });
 
-test("admite dos decimales, un solo punto y nueve caracteres", () => {
-  expect(type("1.239")).toBe("1.23");
-  expect(type("1.2.3")).toBe("1.23");
-  expect(type("1234567890")).toBe("123456789");
+test.each([
+  ["dos decimales", "1.239", "1.23"],
+  ["un solo punto", "1.2.3", "1.23"],
+  ["nueve cifras en los pesos", "1234567890", "123456789"],
+  ["decimales después de siete cifras", "1119154.85", "1119154.85"],
+])("admite %s", (_title, keys, expected) => {
+  expect(type(keys)).toBe(expected);
 });
 
-test("borrar quita el último carácter", () => {
-  expect(type("12<")).toBe("1");
-  expect(type("1<<")).toBe("");
+test.each([
+  ["quita el último carácter", "12<", "1"],
+  ["sin nada escrito no hace nada", "1<<", ""],
+])("borrar %s", (_title, keys, expected) => {
+  expect(type(keys)).toBe(expected);
 });
 
 test("un monto ya guardado se muestra sin decimales de sobra", () => {

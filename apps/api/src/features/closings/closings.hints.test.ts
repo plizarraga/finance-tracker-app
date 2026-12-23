@@ -133,6 +133,53 @@ describe("en tránsito", () => {
   });
 });
 
+describe("un pendiente que ya apareció", () => {
+  /** Un gasto apartado y, en otra cuenta, uno igual que también explicaría la diferencia. */
+  const setAside = async () => {
+    const { body } = await my.create(my.expense({ accountId: my.bank, cents: 640 }));
+    await my.create(my.expense({ accountId: my.cash, cents: 640 }));
+    return body.id;
+  };
+
+  test("si volver a contarlo explica la diferencia, es lo primero que se pregunta", async () => {
+    const pending = await setAside();
+
+    const { hints } = await march.resultOfCheck(my.bank, OPENINGS.Débito - 640, {
+      pendingIds: [pending],
+    });
+
+    expect(hints).toMatchObject([
+      {
+        kind: "appeared",
+        movements: [{ id: pending }],
+        action: { type: "unmark_pending", movementId: pending },
+      },
+      { kind: "other_account" },
+    ]);
+  });
+
+  test("al volver a contarlo, cuadra", async () => {
+    await setAside();
+
+    const { account } = await march.resultOfCheck(my.bank, OPENINGS.Débito - 640);
+
+    expect(account.differenceCents).toBe(0);
+  });
+
+  test.each([
+    ["por otra cantidad", -639],
+    ["en el otro sentido", 640],
+  ])("si la diferencia es %s, no lo pregunta", async (_, differenceCents) => {
+    const pending = await setAside();
+
+    const { hints } = await march.resultOfCheck(my.bank, OPENINGS.Débito + differenceCents, {
+      pendingIds: [pending],
+    });
+
+    expect(hints).not.toContainEqual(expect.objectContaining({ kind: "appeared" }));
+  });
+});
+
 test("en una cuenta que nunca ha cuadrado no busca antes del mes", async () => {
   await my.create(my.expense({ date: "2026-02-10", cents: 640 }));
 

@@ -19,6 +19,13 @@ export async function createCategory(page: Page, name: string): Promise<string> 
 
 export const archiveCategory = (page: Page, id: string) => post(page, `/categories/${id}/archive`);
 
+/** Cambia lo que contesta la API en esas rutas, sin tocar lo guardado: las pruebas comparten la base. */
+export const changeResponse = (page: Page, url: RegExp, change: (body: object) => object) =>
+  page.route(url, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: change((await response.json()) as object) });
+  });
+
 /** La primera petición que crea un movimiento sí llega, pero su respuesta se pierde. Da los `id` que se mandan. */
 export async function loseFirstResponse(page: Page): Promise<string[]> {
   const ids: string[] = [];

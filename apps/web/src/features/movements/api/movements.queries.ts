@@ -1,4 +1,4 @@
-import { MOVEMENT_PAGE_SIZE, type MovementFilters, type TotalGroup } from "contract";
+import { MOVEMENT_PAGE_SIZE, type Movement, type MovementFilters, type TotalGroup } from "contract";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { api, send } from "@/core/http/client";
 
@@ -19,6 +19,25 @@ export const movementPagesQuery = (filters: MovementFilters = {}) =>
     getNextPageParam: (page) => page.nextCursor,
     staleTime: FRESH_MS,
     gcTime: KEEP_MS,
+  });
+
+/** Todos los de una cuenta desde ese día, del más nuevo al más viejo: son los de uno o dos meses. */
+export const accountMovementsQuery = (accountId: string, from: string) =>
+  queryOptions({
+    queryKey: ["movements", "account", accountId, from],
+    queryFn: async ({ signal }) => {
+      const movements: Movement[] = [];
+      let cursor: string | undefined;
+      do {
+        const query = { accountId, from, cursor, limit: "100" };
+        const request = api.movements.$get({ query }, { init: { signal } });
+        const page = await (await send(request)).json();
+        movements.push(...page.movements);
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor);
+      return movements;
+    },
+    staleTime: FRESH_MS,
   });
 
 /** Cuánto suman, por tipo. Toda suma de la app sale de aquí. */

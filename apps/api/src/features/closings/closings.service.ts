@@ -1,5 +1,11 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { type AccountCheck, type AccountCheckResult, type Closing, monthEnd } from "contract";
+import {
+  type AccountCheck,
+  type AccountCheckResult,
+  type Closing,
+  isReconciled,
+  monthEnd,
+} from "contract";
 import { changedMeanwhile } from "../../core/errors/api-error.ts";
 import { accountNotFound } from "../accounts/account-errors.ts";
 import { findAccount, findAccounts } from "../accounts/accounts.repository.ts";
@@ -79,14 +85,14 @@ export async function closeMonth(
   today: string,
 ): Promise<Closing> {
   if (today <= monthEnd(month)) throw monthNotFinished(month);
-  const written = await saveClosed(db, userId, month);
+  const written = await saveClosed(db, userId, month, today);
   const closing = await findClosing(db, userId, month);
   if (written || closing.closedAt !== null) return closing;
 
   const later = await laterMonthRejection(db, userId, month);
   if (later) throw later;
   const accounts = await findAccounts(db, userId);
-  const open = closing.accounts.filter(({ differenceCents }) => differenceCents !== 0);
+  const open = closing.accounts.filter((account) => !isReconciled(account, today));
   if (open.length === 0) throw changedMeanwhile();
   throw accountsNotReconciled(
     open.map(({ accountId }) => accounts.find(({ id }) => id === accountId)?.name ?? ""),

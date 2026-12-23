@@ -18,6 +18,7 @@ const TABLES_AND_ALIASES = [
   "mc",
   "c",
   "ca",
+  "pc",
 ];
 
 const OPENINGS: Openings = { Débito: 100_000, Efectivo: 20_000, Tarjeta: -30_000 };

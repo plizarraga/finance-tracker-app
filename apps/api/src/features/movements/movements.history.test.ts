@@ -78,6 +78,14 @@ describe("historia anterior a la apertura", () => {
     expect(await my.names({ q: "viejo" })).toEqual([OLD.name]);
   });
 
+  test("dice en español desde cuándo cuenta y qué ya no se puede", async () => {
+    const { body } = await my.remove(OLD.id);
+
+    expect(body.error?.message).toBe(
+      "Este movimiento es anterior al 1 de enero de 2026, cuando empieza la cuenta «Débito»: ya no se puede cambiar ni borrar.",
+    );
+  });
+
   describe("una transferencia anterior solo a la apertura de su destino", () => {
     const RECEIVED = { id: "22222222-2222-4222-8222-222222222222", cents: 900 };
     const balances = { ...OPENINGS, Débito: OPENINGS.Débito - RECEIVED.cents, Nueva: 0 };

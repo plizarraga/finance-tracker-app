@@ -7,6 +7,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useActionNotice } from "@/core/notice/ActionNoticeProvider";
 import { CaptureCircle } from "@/features/templates/components/CaptureCircle";
 import { cardPath } from "@/features/cards/card-paths";
+import {
+  ClosingCircle,
+  ClosingStatus,
+  EarlierClosedMonth,
+} from "@/features/closings/components/ClosingEntry";
 import { SETTINGS_PATH } from "@/features/settings/settings-path";
 import { ActionCircle, ActionCircles } from "@/shared/components/ActionCircles";
 import { BigTotal } from "@/shared/components/BigTotal";
@@ -31,7 +36,7 @@ import { ACCOUNTS_PATH, NEW_ACCOUNT_PATH } from "../account-paths.ts";
 import { accountsQuery } from "../api/accounts.queries.ts";
 import { useAccountActions } from "../api/useAccountActions.ts";
 import { AccountSheet } from "./components/AccountSheet.tsx";
-import { visibleAccounts } from "./visible-accounts.ts";
+import { visibleAccounts } from "../visible-accounts.ts";
 
 export function AccountListPage() {
   const settings = (
@@ -90,8 +95,11 @@ function Balances() {
       <ActionCircles>
         <ActionCircle to={NEW_ACCOUNT_PATH} icon={Plus} label="Nueva cuenta" isPrimary />
         <CaptureCircle type="transfer" returnTo={ACCOUNTS_PATH} />
+        <ClosingCircle />
       </ActionCircles>
+      <ClosingStatus accounts={query.data} />
       {content()}
+      <EarlierClosedMonth />
     </>
   );
 }

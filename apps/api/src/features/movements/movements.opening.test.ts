@@ -108,7 +108,7 @@ describe("cambiar la apertura", () => {
       const { body } = await my.accounts.edit(my.bank, change);
 
       expect(body.error?.message).toBe(
-        "La cuenta «Débito» tiene movimientos desde el 2026-03-01 y antes del 2026-04-01: cambiar su apertura alteraría el saldo. Elige una fecha que no deje movimientos en medio.",
+        "La cuenta «Débito» tiene movimientos desde el 1 de marzo de 2026 y antes del 1 de abril de 2026: cambiar su apertura alteraría el saldo. Elige una fecha que no deje movimientos en medio.",
       );
     });
   });

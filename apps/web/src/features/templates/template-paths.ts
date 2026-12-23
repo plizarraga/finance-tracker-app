@@ -23,7 +23,10 @@ export type BlankCaptureState = {
   start?: {
     type: TemplateType;
     cents?: number;
+    /** Vacía, la que se propone. */
     accountId?: string;
+    /** En una transferencia, a dónde llega. */
+    toAccountId?: string;
     /** Al guardar se regresa a esta pantalla, con su aviso. Sin ella se confirma ahí mismo. */
     returnTo?: string;
     /** `note` se ve mientras la fecha elegida sea posterior a `date`. */

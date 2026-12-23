@@ -19,6 +19,8 @@ export function useAccountActions() {
     void queryClient.invalidateQueries({ queryKey: ["movements"] });
     // Los cortes salen de su día y de su apertura.
     void queryClient.invalidateQueries({ queryKey: ["cards"] });
+    // Archivarla la saca del cierre, y su apertura mueve el saldo que se compara.
+    void queryClient.invalidateQueries({ queryKey: ["closings"] });
     await queryClient.invalidateQueries({ queryKey: accountsQuery.queryKey });
   }
 

@@ -17,6 +17,20 @@ export function FormLayout() {
   );
 }
 
+/**
+ * Una tarea que en la computadora usa el ancho de la pantalla. Cada una pone sus márgenes. Sin barra de
+ * pestañas, el aviso baja hasta el borde.
+ */
+export function WideTaskLayout() {
+  useNoticeScreen(useLocation().pathname);
+  return (
+    <div data-task className="[--tab-bar:env(safe-area-inset-bottom)]">
+      <Outlet />
+      <ActionNoticeBar />
+    </div>
+  );
+}
+
 /** El armazón: contenido en una columna y las tres pestañas abajo. */
 export function AppLayout() {
   useNoticeScreen(useLocation().pathname);

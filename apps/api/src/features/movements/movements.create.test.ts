@@ -3,7 +3,7 @@ import type { MovementBody } from "contract/test";
 import { beforeEach, describe, expect, test } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
 import { failsWith } from "../../test/fails-with.ts";
-import { createLedger, type Ledger, OPENING, type Openings } from "./test/ledger.ts";
+import { createLedger, type Ledger, type Openings } from "./test/ledger.ts";
 
 const OPENINGS: Openings = { Débito: 100_000, Efectivo: 20_000, Tarjeta: -30_000 };
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -136,6 +136,6 @@ test("los errores dicen en español qué cuenta y qué hacer", async () => {
   const { body } = await my.create(beforeOpening);
 
   expect(body.error?.message).toBe(
-    `La cuenta «Débito» empieza el ${OPENING}. Elige esa fecha o una posterior.`,
+    "La cuenta «Débito» empieza el 1 de enero de 2026. Elige esa fecha o una posterior.",
   );
 });

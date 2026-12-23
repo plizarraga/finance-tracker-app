@@ -72,8 +72,12 @@ Comparar el saldo de la app con el real y explicar la diferencia, si la hay, con
 _Avoid_: conciliar, balancear
 
 **Pendiente**:
-Un movimiento registrado que el banco todavía no muestra. Al cuadrar se aparta de la diferencia.
+Un movimiento registrado que el banco todavía no muestra. Al cuadrar se aparta de la diferencia, y sigue apartado en los meses siguientes hasta que la persona dice que ya aparece.
 _Avoid_: en proceso, que es solo de la tarjeta y su corte
+
+**Pista**:
+Una pregunta que la app hace cuando una cuenta no cuadra y un cambio concreto explica la diferencia completa: un pendiente que ya apareció en el banco, un duplicado, otra cuenta, uno que el banco aún no muestra o un rendimiento. No cambia nada hasta que la persona la acepta.
+_Avoid_: sugerencia, error
 
 **Cerrar un mes**:
 Dar por cuadradas todas las cuentas de un mes. Desde entonces nada de ese mes ni de los anteriores se puede cambiar; se deshace al reabrirlo.

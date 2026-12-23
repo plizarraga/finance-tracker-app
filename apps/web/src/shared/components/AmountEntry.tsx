@@ -20,13 +20,15 @@ type Props = {
   /** Ya hay monto y falta elegir algo: es lo que dice el botón, y tocarlo lo abre. */
   missingLabel?: string | undefined;
   submitLabel?: string;
+  pendingLabel?: string;
   onSubmit: () => void;
 };
 
 /** Un monto con su teclado y Guardar abajo. */
 export function AmountEntry(props: Props) {
   const { amount, isNegative, onChange, children, notes = [], error, onSubmit } = props;
-  const { isPending, isEmpty, missingLabel, submitLabel = "Guardar" } = props;
+  const { isPending, isEmpty, missingLabel } = props;
+  const { submitLabel = "Guardar", pendingLabel = "Guardando…" } = props;
   return (
     <>
       <div className="flex flex-1 flex-col items-center justify-center gap-6 py-4">
@@ -56,7 +58,7 @@ export function AmountEntry(props: Props) {
             (isEmpty || missingLabel) && "border-border bg-segment text-secondary-foreground",
           )}
         >
-          {isPending ? "Guardando…" : (missingLabel ?? submitLabel)}
+          {isPending ? pendingLabel : (missingLabel ?? submitLabel)}
         </Button>
       </div>
     </>

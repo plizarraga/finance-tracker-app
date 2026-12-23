@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { changeResponse } from "../support/api.ts";
 import { findTargetProblems } from "../support/tap-targets.ts";
 
 type Screen = {
@@ -77,6 +78,57 @@ const openPayment = async (page: Page) => {
   await compareCard(page, "99999");
   await page.getByRole("link", { name: "Ya la pagué" }).click();
   await expect(page.getByRole("heading", { name: "¿Cuánto pagaste?" })).toBeVisible();
+};
+
+/** El cierre se abre desde Cuentas, y ahí el efectivo, haya respondido o no otra prueba. */
+const CLOSING = {
+  path: "/cuentas",
+  ready: (page: Page) => page.getByRole("link", { name: "Cerrar mes" }),
+};
+const openClosingAccount = async (page: Page, name: RegExp) => {
+  await CLOSING.ready(page).click();
+  await openSheet(/cuentas cuadran$/)(page);
+  await page.getByRole("dialog").getByRole("button", { name }).click();
+};
+const openCash = async (page: Page) => {
+  await openClosingAccount(page, /^Efectivo/);
+  const change = page.getByRole("button", { name: "Cambiar" });
+  const point = page.getByRole("button", { name: "Punto decimal" });
+  await expect(change.or(point)).toBeVisible();
+  if (await change.isVisible()) await change.click();
+  await expect(point).toBeVisible();
+};
+const answerCash = async (page: Page) => {
+  await openCash(page);
+  await page.keyboard.type("1");
+  await page.getByRole("button", { name: "Comprobar" }).click();
+  await expect(page.getByRole("button", { name: "Ver los que no marqué" })).toBeVisible();
+};
+
+/** Una pista que no depende de los movimientos que dejaron otras pruebas. */
+const YIELD_HINT = {
+  kind: "yield",
+  movements: [],
+  action: {
+    type: "create_income",
+    cents: 123_456,
+    accountId: "00000000-0000-4000-8000-000000000001",
+    categoryId: null,
+    name: "Rendimiento",
+    date: "2026-01-31",
+  },
+  usualCents: 50_000,
+  unusual: true,
+};
+/** El mes por cerrar, como si ya estuviera cerrado. */
+const openClosedMonth = async (page: Page) => {
+  const path = (await CLOSING.ready(page).getAttribute("href")) ?? "";
+  const [month = ""] = /\d{4}-\d\d/.exec(path) ?? [];
+  const closed = { month, closedAt: 1 };
+  await changeResponse(page, /\/closings$/, () => ({ closings: [closed] }));
+  await changeResponse(page, /\/closings\/\d{4}-\d\d$/, (body) => ({ ...body, ...closed }));
+  await page.goto(path);
+  await expect(page.getByRole("button", { name: /^Reabrir / })).toBeVisible();
 };
 
 const SCREENS: Screen[] = [
@@ -261,6 +313,65 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       await openPayment(page);
       await openSheet(/^Sale de:/)(page);
+    },
+  },
+  { name: "Cierre", ...CLOSING, open: openCash },
+  {
+    name: "Cuentas del cierre",
+    ...CLOSING,
+    open: async (page) => {
+      await openCash(page);
+      await openSheet(/cuentas cuadran$/)(page);
+    },
+  },
+  {
+    name: "Diferencia en el cierre",
+    ...CLOSING,
+    open: async (page) => {
+      await answerCash(page);
+      await page.getByRole("button", { name: "Ver los que no marqué" }).click();
+      await expect(page.getByRole("link", { name: /^Corregir/ }).first()).toBeVisible();
+    },
+  },
+  {
+    name: "Ajuste en el cierre",
+    ...CLOSING,
+    open: async (page) => {
+      await answerCash(page);
+      await openSheet(/registrar un ajuste/)(page);
+    },
+  },
+  {
+    name: "Pista en el cierre",
+    ...CLOSING,
+    open: async (page) => {
+      await changeResponse(page, /\/closings\/[\d-]+\/accounts\//, (body) => ({
+        ...body,
+        hints: [YIELD_HINT],
+      }));
+      await answerCash(page);
+      await expect(page.getByRole("region", { name: "Una pista" })).toBeVisible();
+    },
+  },
+  {
+    name: "Tarjeta sin límite en el cierre",
+    ...CLOSING,
+    open: async (page) => {
+      await changeResponse(page, /\/cards\/[\da-f-]+(\?.*)?$/, (body) => ({
+        ...body,
+        limitCents: null,
+      }));
+      await openClosingAccount(page, /^Tarjeta Azul/);
+      await expect(page.getByRole("button", { name: "Capturar el límite" })).toBeVisible();
+    },
+  },
+  { name: "Mes cerrado", ...CLOSING, open: openClosedMonth },
+  {
+    name: "Reabrir el mes",
+    ...CLOSING,
+    open: async (page) => {
+      await openClosedMonth(page);
+      await openSheet(/^Reabrir /)(page);
     },
   },
   {

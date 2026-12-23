@@ -1,6 +1,7 @@
+import type { ReactNode } from "react";
 import { cn } from "@/shared/utils/cn";
 
-type Props = { title: string; detail?: string | undefined; isDestructive?: boolean };
+type Props = { title: string; detail?: ReactNode; isDestructive?: boolean };
 
 /** Lo de la izquierda en una fila: un nombre y, debajo, su detalle. Un nombre largo usa dos renglones. */
 export function RowText({ title, detail, isDestructive = false }: Props) {

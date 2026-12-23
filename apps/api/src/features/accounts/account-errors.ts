@@ -1,4 +1,4 @@
-import type { Account } from "contract";
+import { type Account, longDate } from "contract";
 import { ApiError } from "../../core/errors/api-error.ts";
 
 export const accountNotFound = () =>
@@ -12,10 +12,10 @@ export const accountNameTaken = () =>
   );
 
 export const openingDateHasMovements = ({ name, openingDate }: Account, newDate: string) => {
-  const [from, to] = [openingDate, newDate].toSorted();
+  const [from, to] = openingDate < newDate ? [openingDate, newDate] : [newDate, openingDate];
   return new ApiError(
     422,
     "opening_date_has_movements",
-    `La cuenta «${name}» tiene movimientos desde el ${from} y antes del ${to}: cambiar su apertura alteraría el saldo. Elige una fecha que no deje movimientos en medio.`,
+    `La cuenta «${name}» tiene movimientos desde el ${longDate(from)} y antes del ${longDate(to)}: cambiar su apertura alteraría el saldo. Elige una fecha que no deje movimientos en medio.`,
   );
 };
