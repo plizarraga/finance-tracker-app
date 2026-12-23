@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitForElementToBeRemoved } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { button, link, tap, title, typeAmount, typedAmount } from "@/test/actions";
 import { openCapture, openMissingPurchase, openPayment } from "../test/card-page.ts";
@@ -85,24 +85,26 @@ test("cuando termina el pago que quedó a medias, dice que ya se pagó", async (
   expect(await screen.findByText("Ya pagaste el corte del 12 de diciembre")).toBeTruthy();
 });
 
-test("la pantalla de pago no propone un monto viejo", async () => {
+/** Paga, falla la recarga y vuelve a abrir el pago, con otro error que el de la tarjeta. */
+async function openStalePayment() {
   const api = await openPayment();
   api.goDown();
   await tap("Guardar");
-  await screen.findByText(/No se pudo actualizar/);
-
+  const onCard = await screen.findByText(/No se pudo actualizar/);
   await api.router.navigate(`${PAGE}/pago`);
+  await waitForElementToBeRemoved(onCard);
+  return api;
+}
+
+test("la pantalla de pago no propone un monto viejo", async () => {
+  await openStalePayment();
 
   expect(await button("Reintentar")).toBeTruthy();
   expect(screen.queryByRole("status", { name: "Monto" })).toBeNull();
 });
 
 test("la pantalla de pago propone el monto nuevo con la recarga", async () => {
-  const api = await openPayment();
-  api.goDown();
-  await tap("Guardar");
-  await screen.findByText(/No se pudo actualizar/);
-  await api.router.navigate(`${PAGE}/pago`);
+  const api = await openStalePayment();
   api.comeBack(
     buildCard({ currentStatement: { ...BALANCED, paidCents: 400_000, remainingCents: 33_900 } }),
   );
