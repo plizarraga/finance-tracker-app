@@ -79,6 +79,31 @@ const openPayment = async (page: Page) => {
   await expect(page.getByRole("heading", { name: "¿Cuánto pagaste?" })).toBeVisible();
 };
 
+/** El cierre se abre desde Cuentas, y ahí el efectivo, haya respondido o no otra prueba. */
+const CLOSING = {
+  path: "/cuentas",
+  ready: (page: Page) => page.getByRole("link", { name: /^(Cuadrar cuentas|Seguir cuadrando)$/ }),
+};
+const openCash = async (page: Page) => {
+  await CLOSING.ready(page).click();
+  await openSheet(/cuentas cuadran$/)(page);
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Efectivo/ })
+    .click();
+  const change = page.getByRole("button", { name: "Cambiar" });
+  const point = page.getByRole("button", { name: "Punto decimal" });
+  await expect(change.or(point)).toBeVisible();
+  if (await change.isVisible()) await change.click();
+  await expect(point).toBeVisible();
+};
+const answerCash = async (page: Page) => {
+  await openCash(page);
+  await page.keyboard.type("1");
+  await page.getByRole("button", { name: "Comprobar" }).click();
+  await expect(page.getByRole("button", { name: "Ver los que no marqué" })).toBeVisible();
+};
+
 const SCREENS: Screen[] = [
   {
     name: "Registrar",
@@ -236,6 +261,32 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       await openPayment(page);
       await openSheet(/^Sale de:/)(page);
+    },
+  },
+  { name: "Cierre", ...CLOSING, open: openCash },
+  {
+    name: "Cuentas del cierre",
+    ...CLOSING,
+    open: async (page) => {
+      await openCash(page);
+      await openSheet(/cuentas cuadran$/)(page);
+    },
+  },
+  {
+    name: "Diferencia en el cierre",
+    ...CLOSING,
+    open: async (page) => {
+      await answerCash(page);
+      await page.getByRole("button", { name: "Ver los que no marqué" }).click();
+      await expect(page.getByRole("link", { name: /^Corregir/ }).first()).toBeVisible();
+    },
+  },
+  {
+    name: "Ajuste en el cierre",
+    ...CLOSING,
+    open: async (page) => {
+      await answerCash(page);
+      await openSheet(/registrar un ajuste/)(page);
     },
   },
   {
