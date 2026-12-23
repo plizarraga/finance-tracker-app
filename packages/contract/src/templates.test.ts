@@ -153,6 +153,10 @@ describe("esquemas", () => {
     expect(valid({ templateId: accountId })).toBe(true);
     expect(valid({ templateId: accountId, templateDueDate: "2027-01-05" })).toBe(true);
     expect(valid({ templateDueDate: "2027-01-05" })).toBe(false);
-    expect(valid({ type: "adjustment", categoryId: undefined, templateId: accountId })).toBe(false);
+    const { categoryId: _category, ...rest } = movement;
+    const adjustment = { ...rest, type: "adjustment", note: "Conteo" };
+    const validAdjustment = (value: object) => createMovementSchema.safeParse(value).success;
+    expect(validAdjustment(adjustment)).toBe(true);
+    expect(validAdjustment({ ...adjustment, templateId: accountId })).toBe(false);
   });
 });

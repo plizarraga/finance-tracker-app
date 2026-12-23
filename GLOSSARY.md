@@ -1,0 +1,122 @@
+# Finance Tracker
+
+El lenguaje de una app de finanzas personales: lo que se registra en el teléfono, de dónde sale el dinero y cómo se cuadra cada mes.
+
+## Language
+
+### Cuentas
+
+**Cuenta**:
+Un lugar donde hay dinero o donde se debe: cuenta de banco, efectivo, vales, inversión o tarjeta de crédito.
+_Avoid_: cartera, bolsillo; «cuenta» para hablar del acceso a la app (es el usuario)
+
+**Apertura**:
+El saldo inicial y la fecha con que una cuenta empieza en la app. Lo que pasó antes se conserva, pero no mueve su saldo.
+_Avoid_: alta
+
+**Saldo**:
+Lo que hay en una cuenta: su apertura más las entradas menos las salidas desde esa fecha. En una tarjeta de crédito es lo que se debe.
+_Avoid_: balance
+
+**Tarjeta de crédito**:
+Una cuenta cuyo saldo es deuda. Comprar con ella es un gasto; pagarla es una transferencia.
+
+**Corte**:
+La fecha en que la tarjeta cierra un periodo. Dice en qué estado de cuenta entró una compra, no qué día se gastó.
+_Avoid_: fecha de pago, cierre
+
+**Compra en proceso**:
+Una compra hecha antes del corte que el banco cobra en el siguiente. Ya es gasto y ya es deuda; solo cambia el corte en que entra.
+_Avoid_: compra pendiente
+
+**Límite**:
+Lo máximo que el banco presta en una tarjeta desde cierta fecha. Cambia con el tiempo y se conservan los anteriores.
+_Avoid_: línea de crédito
+
+**Disponible**:
+Lo que queda por usar de una tarjeta: su límite menos lo que se debe.
+_Avoid_: saldo, para lo que queda en la tarjeta
+
+**Rendimiento**:
+El dinero que una cuenta genera por sí sola. La app lo propone y la persona lo confirma.
+_Avoid_: interés, ganancia
+
+### Movimientos
+
+**Movimiento**:
+Un hecho que cambia el saldo de una o dos cuentas en un día. Es un gasto, un ingreso, una transferencia o un ajuste.
+_Avoid_: transacción, operación
+
+**Gasto**:
+Dinero que sale de una cuenta y ya no es de la persona. Cuenta el día que se hace, también con tarjeta.
+_Avoid_: egreso, cargo, pago
+
+**Ingreso**:
+Dinero que entra a una cuenta desde fuera.
+_Avoid_: depósito, abono
+
+**Transferencia**:
+Dinero que pasa de una cuenta propia a otra. No es gasto ni ingreso.
+_Avoid_: traspaso, pago
+
+**Ajuste**:
+La diferencia, a favor o en contra, que hay que sumar al saldo para que coincida con el real. Cambia el saldo y no aparece en los reportes.
+_Avoid_: corrección, ajuste de gasto
+
+**Registrar**:
+Guardar un movimiento que la persona confirma. Nada se registra solo.
+_Avoid_: capturar para el acto completo (capturar es escribir el monto)
+
+**Cuadrar**:
+Comparar el saldo de la app con el real y explicar la diferencia, si la hay, con movimientos o con un ajuste.
+_Avoid_: conciliar, balancear
+
+**Pendiente**:
+Un movimiento registrado que el banco todavía no muestra. Al cuadrar se aparta de la diferencia.
+_Avoid_: en proceso, que es solo de la tarjeta y su corte
+
+**Cerrar un mes**:
+Dar por cuadradas todas las cuentas de un mes. Desde entonces nada de ese mes ni de los anteriores se puede cambiar; se deshace al reabrirlo.
+_Avoid_: corte, conciliar
+
+### Categorías
+
+**Categoría**:
+En qué se gastó o de dónde vino un ingreso. Es de gasto o de ingreso y no cambia de tipo; las transferencias y los ajustes no llevan.
+_Avoid_: etiqueta, rubro
+
+**Esencial**:
+Una categoría de gasto que no se puede dejar de pagar.
+_Avoid_: fijo, necesario
+
+**Archivar**:
+Dejar de ofrecer una cuenta o categoría para movimientos nuevos sin tocar su historia. Se deshace al restaurarla.
+_Avoid_: borrar, desactivar
+
+### Plantillas
+
+**Plantilla**:
+Un gasto, ingreso o transferencia ya descrito, listo para registrarse. Puede no tener monto; entonces se pide al registrar.
+_Avoid_: recurrente, favorito, atajo
+
+**Plantilla con fecha**:
+Una plantilla que se repite cada cierto número de meses y dice cuándo toca otra vez.
+_Avoid_: cargo automático, suscripción
+
+**Fecha que tocaba**:
+El día en que correspondía una plantilla con fecha, aunque se registre otro día. Cada una se registra una sola vez.
+_Avoid_: fecha del movimiento, vencimiento
+
+**Saltar**:
+Pasar una plantilla a su siguiente fecha sin registrar un movimiento.
+_Avoid_: omitir, posponer
+
+**Fijar**:
+Poner una plantilla antes que las demás que no tocan hoy.
+_Avoid_: favorita
+
+### Historia
+
+**Importado**:
+Lo que vino de Notion, a diferencia de lo registrado en la app.
+_Avoid_: migrado, sincronizado

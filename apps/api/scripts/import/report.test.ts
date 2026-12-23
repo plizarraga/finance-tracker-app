@@ -96,7 +96,7 @@ test("al comparar con la simulación, lo registrado en la app no estorba y una c
   });
   for (const body of [
     { type: "transfer", toAccountId: own.body.id, cents: 40 },
-    { type: "adjustment", cents: -30 },
+    { type: "adjustment", cents: -30, note: "Conteo" },
   ]) {
     const reply = await ana.call("POST", "/movements", {
       ...body,

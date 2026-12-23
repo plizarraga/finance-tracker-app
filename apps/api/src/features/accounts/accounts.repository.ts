@@ -1,5 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { type Account, type AccountChange, type NewAccount, normalizeText } from "contract";
+import { monthIsOpen } from "../closings/closed-months.ts";
 import { relabelMovements } from "../movements/movement-search.ts";
 
 type AccountRow = Omit<Account, "earnsYield" | "archived"> & {
@@ -13,20 +14,27 @@ const toAccount = (row: AccountRow): Account => ({
   archived: row.archived === 1,
 });
 
-/** El saldo se calcula siempre aquí: apertura + entradas − salidas con fecha desde la apertura. */
+/** Lo que el movimiento `m` le suma a la cuenta `a`, que es su origen o su destino. */
+export const MOVEMENT_EFFECT = `CASE WHEN m.to_account_id = a.id OR m.type IN ('income', 'adjustment')
+  THEN m.cents ELSE -m.cents END`;
+
+/** El saldo de la cuenta `a` se calcula siempre aquí: apertura + entradas − salidas desde esa fecha. */
+export const ACCOUNT_BALANCE = `(a.opening_cents
+  + COALESCE((
+      SELECT SUM(${MOVEMENT_EFFECT})
+      FROM movements m
+      WHERE m.user_id = ?1 AND m.account_id = a.id AND m.date >= a.opening_date), 0)
+  + COALESCE((
+      SELECT SUM(${MOVEMENT_EFFECT})
+      FROM movements m
+      WHERE m.user_id = ?1 AND m.to_account_id = a.id AND m.date >= a.opening_date), 0))`;
+
 const SELECT_ACCOUNTS = `
   SELECT a.id, a.name, a.kind, a.opening_cents AS openingCents, a.opening_date AS openingDate,
     a.earns_yield AS earnsYield, a.sort_order AS sortOrder, a.archived_at IS NOT NULL AS archived,
-    a.opening_cents
-      + COALESCE((
-          SELECT SUM(CASE WHEN m.type IN ('income', 'adjustment') THEN m.cents ELSE -m.cents END)
-          FROM movements m
-          WHERE m.user_id = ?1 AND m.account_id = a.id AND m.date >= a.opening_date), 0)
-      + COALESCE((
-          SELECT SUM(m.cents)
-          FROM movements m
-          WHERE m.user_id = ?1 AND m.to_account_id = a.id AND m.date >= a.opening_date), 0)
-      AS balanceCents
+    a.statement_day AS statementDay, ${ACCOUNT_BALANCE} AS balanceCents,
+    (SELECT MAX(ca.reconciled_date) FROM closing_accounts ca
+     WHERE ca.user_id = ?1 AND ca.account_id = a.id) AS lastReconciledDate
   FROM accounts a
   WHERE a.user_id = ?1`;
 
@@ -41,9 +49,18 @@ export async function findAccounts(db: D1Database, userId: string): Promise<Acco
   return results.map(toAccount);
 }
 
+export async function findAccount(
+  db: D1Database,
+  userId: string,
+  id: string,
+): Promise<Account | undefined> {
+  const row = await selectOne(db, userId, id).first<AccountRow>();
+  return row ? toAccount(row) : undefined;
+}
+
 type WriteResult = { written: boolean; current: Account | undefined };
 
-/** No inserta si ya existe el `id` o el nombre; `current` es lo que quedó con ese `id`. */
+/** No inserta si ya existe el `id` o el nombre, ni con apertura en un mes cerrado; `current` es lo que quedó con ese `id`. */
 export async function insertAccount(
   db: D1Database,
   userId: string,
@@ -54,8 +71,9 @@ export async function insertAccount(
     db
       .prepare(
         `INSERT INTO accounts (user_id, id, name, name_search, kind, opening_cents, opening_date,
-           earns_yield, sort_order, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)
+           earns_yield, sort_order, created_at, updated_at, statement_day)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11
+         WHERE ${monthIsOpen("?7")}
          ON CONFLICT DO NOTHING RETURNING id`,
       )
       .bind(
@@ -69,6 +87,7 @@ export async function insertAccount(
         Number(input.earnsYield),
         input.sortOrder,
         Date.now(),
+        input.statementDay ?? null,
       ),
     selectOne(db, userId, id),
   ]);
@@ -102,9 +121,15 @@ const selectOpeningBlocked = (
     )
     .bind(userId, id, openingDate);
 
+/** La apertura queda igual, o ni la guardada ni la nueva caen en un mes cerrado. */
+const OPENING_ALLOWED = `(
+  (COALESCE(?3, opening_date) = opening_date AND COALESCE(?7, opening_cents) = opening_cents)
+  OR ${monthIsOpen("min(accounts.opening_date, COALESCE(?3, accounts.opening_date))")})`;
+
 /**
- * Cambia solo lo que venga en `change`. No escribe nada si el nombre ya es de otra cuenta o si la nueva
- * fecha de apertura dejaría movimientos del otro lado.
+ * Cambia solo lo que venga en `change`. No escribe nada si el nombre ya es de otra cuenta, si la nueva
+ * fecha de apertura dejaría movimientos del otro lado, si toca un mes cerrado o si pone día de corte a una
+ * cuenta que no es de crédito; al dejar de serlo, lo pierde.
  */
 export async function updateAccount(
   db: D1Database,
@@ -112,15 +137,20 @@ export async function updateAccount(
   id: string,
   change: AccountChange,
 ): Promise<WriteResult & { openingBlocked: boolean }> {
-  const { name, kind, openingCents, openingDate, earnsYield, sortOrder } = change;
+  const { name, kind, openingCents, openingDate, earnsYield, sortOrder, statementDay } = change;
+  // El día de corte lo respeta la importación, así que cambiarlo no cuenta como editar la cuenta.
+  const onlyStatementDay = Object.keys(change).join() === "statementDay";
   const update = db
     .prepare(
       `UPDATE OR IGNORE accounts SET
          opening_date = COALESCE(?3, opening_date), name = COALESCE(?4, name),
          name_search = COALESCE(?5, name_search), kind = COALESCE(?6, kind),
          opening_cents = COALESCE(?7, opening_cents), earns_yield = COALESCE(?8, earns_yield),
-         sort_order = COALESCE(?9, sort_order), updated_at = ?10
-       WHERE user_id = ?1 AND id = ?2 AND NOT (${HAS_MOVEMENTS_BETWEEN})
+         sort_order = COALESCE(?9, sort_order), updated_at = COALESCE(?10, updated_at),
+         statement_day = CASE WHEN COALESCE(?6, kind) <> 'credit' THEN NULL
+           WHEN ?11 THEN ?12 ELSE statement_day END
+       WHERE user_id = ?1 AND id = ?2 AND NOT (${HAS_MOVEMENTS_BETWEEN}) AND ${OPENING_ALLOWED}
+         AND (?12 IS NULL OR COALESCE(?6, kind) = 'credit')
        RETURNING id`,
     )
     .bind(
@@ -133,7 +163,9 @@ export async function updateAccount(
       openingCents ?? null,
       earnsYield === undefined ? null : Number(earnsYield),
       sortOrder ?? null,
-      Date.now(),
+      onlyStatementDay ? null : Date.now(),
+      Number(statementDay !== undefined),
+      statementDay ?? null,
     );
   const relabel =
     name === undefined

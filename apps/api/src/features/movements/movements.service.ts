@@ -1,10 +1,10 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { latestMovementDate, type Movement, type MovementInput, type NewMovement } from "contract";
-import { idAlreadyUsed } from "../../core/errors/api-error.ts";
+import { changedMeanwhile, idAlreadyUsed } from "../../core/errors/api-error.ts";
 import { findAccounts } from "../accounts/accounts.repository.ts";
+import { closedMonthRejection } from "../closings/closed-months.ts";
 import { templateAlreadyRecorded } from "../templates/template-errors.ts";
 import {
-  changedMeanwhile,
   dateInFuture,
   movementNotFound,
   movementReadOnly,
@@ -88,7 +88,7 @@ async function readOnlyReason(db: D1Database, userId: string, movement: Movement
   const closed = (await findAccounts(db, userId)).find(
     (account) => ids.includes(account.id) && account.openingDate > movement.date,
   );
-  return closed && movementReadOnly(closed);
+  return closed ? movementReadOnly(closed) : closedMonthRejection(db, userId, movement.date);
 }
 
 /** La base ya rechazó el movimiento; aquí solo se averigua qué decirle a la persona. */
@@ -101,5 +101,9 @@ async function rejectionOf(
   const readOnly = was.current && (await readOnlyReason(db, userId, was.current));
   if (readOnly) return readOnly;
 
-  return (await referenceRejection(db, userId, content, was)) ?? changedMeanwhile();
+  return (
+    (await referenceRejection(db, userId, content, was)) ??
+    (await closedMonthRejection(db, userId, content.date)) ??
+    changedMeanwhile()
+  );
 }

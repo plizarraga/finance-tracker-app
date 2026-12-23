@@ -109,8 +109,9 @@ test("con un movimiento ajeno lo detecta y no escribe nada", async () => {
 test("detecta una cuenta ajena con el mismo nombre que una de prueba", async () => {
   await withUser();
   await env.DB.prepare(
-    `INSERT INTO accounts SELECT 'x', id, 'Efectivo', 'efectivo', 'cash', 0, '2024-01-01', 0, 0,
-       NULL, 0, 0 FROM user`,
+    `INSERT INTO accounts (id, user_id, name, name_search, kind, opening_cents, opening_date,
+         earns_yield, sort_order, created_at, updated_at)
+       SELECT 'x', id, 'Efectivo', 'efectivo', 'cash', 0, '2024-01-01', 0, 0, 0, 0 FROM user`,
   ).run();
   expect(await blockers()).toEqual({ users: 1, movements: 0, names: 1 });
 });

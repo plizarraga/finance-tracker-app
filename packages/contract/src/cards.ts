@@ -1,0 +1,52 @@
+import { nextDueDate } from "./templates.ts";
+
+/** El corte `months` meses después, o antes si es negativo. */
+export const shiftStatementDate = (statementDate: string, months: number): string =>
+  nextDueDate(statementDate, months, Number(statementDate.slice(8)));
+
+/** El corte en que entra una compra: el primer día de corte en o después de su fecha. */
+export function statementDateOf(date: string, statementDay: number): string {
+  const inSameMonth = `${date.slice(0, 8)}${String(statementDay).padStart(2, "0")}`;
+  return inSameMonth >= date ? inSameMonth : shiftStatementDate(inSameMonth, 1);
+}
+
+/** El último corte ya pasado. El de hoy no cuenta: todavía recibe compras. */
+export const lastStatementDate = (today: string, statementDay: number): string =>
+  shiftStatementDate(statementDateOf(today, statementDay), -1);
+
+/** Cuántos días antes del corte se busca una compra que el banco pudo dejar para el siguiente. */
+export const NEAR_STATEMENT_DAYS = 7;
+
+/** Con 20 candidatas hay a lo más un millón de combinaciones: se prueban todas al instante. */
+const MAX_COMBINED = 20;
+
+/**
+ * Las compras que suman exactamente `excessCents`: las menos posibles y, a igualdad, las más recientes. Vacío
+ * si ninguna combinación da la cifra.
+ */
+export function suggestPurchases(
+  purchases: readonly { id: string; date: string; cents: number }[],
+  excessCents: number,
+): string[] {
+  const candidates = purchases
+    .filter(({ cents }) => cents > 0 && cents <= excessCents)
+    .toSorted((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
+    .slice(0, MAX_COMBINED);
+
+  /** Prueba en orden, así que lo primero que encuentra es lo más reciente. */
+  function pick(size: number, target: number, from: number): string[] | undefined {
+    if (size === 0) return target === 0 ? [] : undefined;
+    for (let i = from; i <= candidates.length - size; i++) {
+      const candidate = candidates[i];
+      if (!candidate || candidate.cents > target) continue;
+      const rest = pick(size - 1, target - candidate.cents, i + 1);
+      if (rest) return [candidate.id, ...rest];
+    }
+    return undefined;
+  }
+  for (let size = 1; size <= candidates.length; size++) {
+    const found = pick(size, excessCents, 0);
+    if (found) return found;
+  }
+  return [];
+}

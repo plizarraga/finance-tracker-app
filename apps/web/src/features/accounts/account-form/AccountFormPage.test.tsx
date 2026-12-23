@@ -148,6 +148,7 @@ describe("cuenta que ya existe", () => {
   test.each([
     ["account_name_taken", 409, "Nombre"],
     ["opening_date_has_movements", 422, "En esta fecha"],
+    ["month_closed", 422, "En esta fecha"],
   ])("el error %s sale junto a su campo", async (code, status, label) => {
     edited = () => fail(status, "Explica qué pasó.", code);
     openApp(EDIT);

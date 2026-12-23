@@ -37,11 +37,15 @@ const transfer = z.strictObject({
   toAccountId: idSchema,
   ...common,
 });
-const adjustment = z.strictObject({
+const importedAdjustment = z.strictObject({
   type: z.literal("adjustment"),
   /** Con signo: lo que hay que sumarle al saldo para que cuadre. */
   cents: centsSchema.refine((cents) => cents !== 0),
   ...common,
+});
+/** Lo que se ajusta en la app dice por qué. */
+const adjustment = importedAdjustment.extend({
+  note: z.string().trim().min(1).max(MAX_NOTE_LENGTH),
 });
 
 /** Editar manda el movimiento completo, igual que crear. */
@@ -52,6 +56,14 @@ export const updateMovementSchema = z.discriminatedUnion("type", [
   adjustment,
 ]);
 export type MovementInput = z.infer<typeof updateMovementSchema>;
+
+/** Lo que trae la importación: en Notion, los ajustes no llevaban motivo. */
+export const importedMovementSchema = z.discriminatedUnion("type", [
+  expense,
+  income,
+  transfer,
+  importedAdjustment,
+]);
 
 const forCreate = {
   id: newIdSchema,
@@ -90,6 +102,8 @@ export const movementSchema = z.strictObject({
   /** Puede ser de una plantilla ya borrada. */
   templateId: idSchema.nullable(),
   templateDueDate: localDateSchema.nullable(),
+  /** El corte en que entró una compra con tarjeta, solo si no es el que le toca por su fecha. */
+  statementDate: localDateSchema.nullable().optional(),
   createdAt: z.int(),
   updatedAt: z.int(),
 });

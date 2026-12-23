@@ -1,12 +1,12 @@
 import {
   type Category,
   createTemplateSchema,
+  importedMovementSchema,
   type MovementType,
   normalizeText,
   type Template,
   TEMPLATE_TYPES,
   type TemplateType,
-  updateMovementSchema,
 } from "contract";
 import { check, type ImportConfig, readConfig, readTemplates } from "./config.ts";
 import { type Csv, parseCsv } from "./csv.ts";
@@ -179,7 +179,7 @@ export function buildPlan(source: ImportSource): { plan?: Plan; errors: string[]
     { allowZero }: { allowZero: boolean },
   ): ImportMovement | undefined => {
     const { type, date, cents: amount, accountId, toAccountId, categoryId, name, note } = input;
-    const { data, problems } = check(updateMovementSchema, {
+    const { data, problems } = check(importedMovementSchema, {
       type,
       date,
       cents: allowZero && amount === 0 ? 1 : amount,
@@ -356,10 +356,13 @@ export function buildPlan(source: ImportSource): { plan?: Plan; errors: string[]
     errors,
     plan: {
       data: {
-        accounts: config.accounts.map(({ from: _from, ...account }) => ({
+        accounts: config.accounts.map(({ from: _from, limits: _limits, ...account }) => ({
           id: accountIdOf(account.name),
           ...account,
         })),
+        limits: config.accounts.flatMap(({ name, limits }) =>
+          limits.map((limit) => ({ accountId: accountIdOf(name), ...limit })),
+        ),
         categories: plannedCategories,
         templates: planned,
         movements,

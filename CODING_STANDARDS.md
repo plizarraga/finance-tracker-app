@@ -1,0 +1,52 @@
+# Estándares de código
+
+Lo que `code-review` comprueba en un diff y las pruebas, los tipos o el lint no detectan por sí solos. Las reglas del producto y el idioma del código están en `CLAUDE.md`. La estructura de carpetas sigue los skills `hono-project-structure` y `react-vite-shadcn-project-structure`; el porqué de las decisiones está en `docs/adr/`.
+
+## Todo el repo
+
+- Los conceptos se nombran como en `GLOSSARY.md`.
+- El dinero y las fechas se leen y se muestran con las funciones de `contract` (`parseCents`, `formatCents`, `localDate`), no con aritmética propia.
+- Una regla que usan la API y la web vive en `packages/contract`, una sola vez y sin dependencias de las apps. La web toma de la API solo tipos.
+- En `contract`, lo que usa Zod va en `*.schema.ts` y las reglas puras aparte. La web importa de los esquemas solo tipos: un valor le suma 26 kB.
+- Un comentario explica por qué, no qué. Un caso raro que el código resuelve queda dicho junto a él.
+- Los correos de prueba son de `example.com`.
+
+## API
+
+- La ruta valida con el esquema de `contract` (`validate`), llama a un servicio y responde. El servicio recibe `db` y `userId`, nunca el `Context` de Hono, para que las herramientas MCP puedan llamarlo. Una lectura sin reglas va de la ruta al repositorio.
+- Una ruta que exige sesión se registra en `app.ts` después de `requireSession`.
+- Toda consulta filtra por `user_id`, y todo índice empieza por él.
+- Una regla que depende de otras filas va dentro de la sentencia que escribe, y lo atómico en un solo `batch` (ADR 0003).
+- Toda alta acepta un `id` del cliente: repetirla devuelve lo mismo y no crea otro (ADR 0002).
+- Las sumas las hace la base. Una consulta nueva sobre una tabla que crece se agrega a la prueba de planes de su dominio (`<dominio>.plans.test.ts`).
+- D1 admite 100 parámetros por sentencia: varias filas van en un solo parámetro JSON con `json_each`. Sus patrones `LIKE` llegan a 50 bytes: se busca con `instr`.
+- Cada dominio define sus errores en `<dominio>-errors.ts`, con código en inglés y un mensaje en español que le dice a la persona qué hacer. `core/errors` solo tiene los generales.
+- Los logs llevan nombre y mensaje del error, nunca el objeto completo: puede traer datos.
+
+### Base de datos
+
+- Lo que siempre debe cumplirse en una fila va como `CHECK`, sin nombrar la tabla en la condición: con ella dejaría de valer cuando Drizzle rehaga la tabla.
+- Agregar un `CHECK` a una tabla que existe obliga a rehacerla: revisa el `INSERT ... SELECT` generado y prueba la migración con filas guardadas antes (`templates.migration.test.ts`).
+- Una migración ya publicada no se edita; se agrega otra.
+
+## Web
+
+- Los datos se piden con las consultas de `features/<feature>/api/`, y toda petición pasa por `send`, que convierte la respuesta en `ApiError`.
+- Los formularios usan React Hook Form con `noValidate`: validan con las funciones de `contract`, sin adaptador de Zod, y mandan con `useFormAction`. El error de la API aparece junto a su campo (`fieldOf`), sin borrar lo escrito.
+- El `id` de un alta se crea una vez por formulario abierto, para que reintentar no duplique. Las de Registrar pasan por `createOnce`, que además recuerda las que quedaron sin respuesta (ADR 0011).
+- Cada consulta tiene sus tres estados: cargando, fallo con reintento y vacío. Si falló una actualización, se queda lo que ya se veía (`combineQueries`).
+- Lo que se toca mide al menos 48×48 px; las acciones principales, 56 o más. Una pantalla nueva se agrega a `e2e/screens/tap-targets.spec.ts`, que falla si algo mide menos, se encima o queda tapado.
+- Todo control tiene nombre accesible, y todo error se anuncia y se liga a su campo (`FieldRow`).
+- La CSP no permite nada en línea: los scripts sueltos van en `apps/web/public` y los estilos, en clases o en CSS.
+- `components/ui/` es solo shadcn. Algo pasa a `shared/` cuando lo usa un segundo feature.
+
+## Pruebas
+
+- Prueban lo que se ve desde fuera: la API, por HTTP con `signedInClient` contra una D1 real; la web, la app completa con `openApp` y `stubApi`. Una función pura se prueba directo.
+- El título dice en español la conducta que se espera, no el nombre de la función.
+- Lo que solo se comprueba en un navegador (medidas, foco, recorridos completos) va en `e2e/`, contra el Worker y una D1 recién hecha.
+- Los elementos se buscan por rol y nombre, como los encuentra una persona.
+- En la web, el cuerpo enviado se revisa con el esquema de `contract`, para que el doble no acepte lo que la API rechazaría.
+- Una escritura prueba el camino feliz, cada rechazo con su código, la repetición con el mismo `id` y que otra persona no la alcance.
+- Antes de afirmar que algo no está, la prueba espera a que su contenedor se haya pintado.
+- Un arreglo trae la prueba que fallaba. Un diff que cambia la entrada o lo esperado de una prueba existente explica por qué.

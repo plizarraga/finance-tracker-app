@@ -82,6 +82,7 @@ export function MovementForm({ movement, title, accounts, categories }: Props) {
       same_account: "toAccountId",
       date_before_opening: "date",
       date_in_future: "date",
+      month_closed: "date",
     },
     onDone: goBack,
   });

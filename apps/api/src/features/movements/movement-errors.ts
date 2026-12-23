@@ -44,7 +44,3 @@ export const categoryKindMismatch = ({ name, kind }: Category) =>
     "category_kind_mismatch",
     `La categoría «${name}» es de ${kind === "expense" ? "gastos" : "ingresos"} y no sirve para este movimiento.`,
   );
-
-/** Algo cambió entre el intento y la revisión de por qué no se guardó. */
-export const changedMeanwhile = () =>
-  new ApiError(409, "changed_meanwhile", "Algo cambió mientras se guardaba. Vuelve a intentar.");

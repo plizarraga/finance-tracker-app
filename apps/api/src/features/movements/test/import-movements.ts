@@ -23,6 +23,7 @@ export async function importMovements(
 ): Promise<void> {
   await importData(db, userId, {
     accounts: [],
+    limits: [],
     categories: [],
     templates: [],
     movements: movements.map((m) => {

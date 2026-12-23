@@ -41,3 +41,18 @@ export async function explain(
     .all<{ detail: string }>();
   return results.map((row) => row.detail);
 }
+
+/** Las consultas que recorren completa alguna de `tables` (nombres o alias), con su plan. */
+export async function findScans(
+  db: D1Database,
+  queries: Map<string, unknown[]>,
+  tables: string[],
+): Promise<string[]> {
+  const scansTable = new RegExp(`\\bSCAN (${tables.join("|")})\\b`);
+  const scans: string[] = [];
+  for (const [sql, values] of queries) {
+    const plan = await explain(db, sql, values);
+    if (plan.some((step) => scansTable.test(step))) scans.push(`${sql}\n${plan.join("\n")}`);
+  }
+  return scans;
+}

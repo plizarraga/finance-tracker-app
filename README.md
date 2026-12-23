@@ -1,6 +1,6 @@
 # Finance Tracker
 
-App personal de finanzas: una PWA y su API en un solo Worker de Cloudflare, con D1. Las reglas del producto y de la arquitectura están en [CLAUDE.md](CLAUDE.md).
+App personal de finanzas: una PWA y su API en un solo Worker de Cloudflare, con D1. Las reglas del producto y de la arquitectura están en [CLAUDE.md](CLAUDE.md); el vocabulario, en [GLOSSARY.md](GLOSSARY.md); las decisiones, en [docs/adr](docs/adr), y las reglas de código, en [CODING_STANDARDS.md](CODING_STANDARDS.md).
 
 ## Arrancar en local
 
@@ -52,7 +52,9 @@ El formato de los dos JSON está en `apps/api/scripts/import/config.ts`; un ejem
 2. Leer `reporte.md`, sobre todo el mapa de categorías y lo que hay por revisar.
 3. `pnpm import:apply <carpeta> staging` y luego `production`. Cada una pide escribir el nombre del ambiente e imprime antes el comando para regresar la base a como estaba.
 
-Se puede repetir con una exportación nueva: lo importado queda como ella dice y lo registrado en la app no se toca. Si algo importado ya se editó en la app, se detiene sin escribir.
+Se puede repetir con una exportación nueva: lo importado queda como ella dice y lo registrado en la app no se toca. Si algo importado ya se editó en la app, o si hay un mes cerrado, se detiene sin escribir.
+
+Una cuenta de crédito puede llevar `statementDay` (día de corte, 1 a 28) y `limits` (`[{ "fromDate": "2026-01-01", "cents": 9000000 }]`). Solo llenan lo que falte: al repetir gana lo capturado en la app, y la importación avisa si el archivo dice otra cosa.
 
 ## Desplegar
 
