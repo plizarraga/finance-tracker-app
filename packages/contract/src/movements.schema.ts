@@ -79,7 +79,7 @@ const fromTemplate = {
 };
 const fromCard = {
   ...fromTemplate,
-  /** Solo al restaurar: el corte al que se había pasado la compra. Pasarla es otra petición. */
+  /** Solo al restaurar: el corte al que se había pasado la compra. Si ya no es el siguiente al suyo, no se guarda. */
   statementDate: localDateSchema.optional(),
 };
 export const createMovementSchema = z

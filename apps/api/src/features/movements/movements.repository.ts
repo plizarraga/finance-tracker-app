@@ -9,6 +9,7 @@ import {
   type TotalGroup,
   searchWords,
 } from "contract";
+import { statementDateSql } from "../cards/statement-date.ts";
 import { monthIsOpen } from "../closings/closed-months.ts";
 import { followsDueDateSql, nextDueDateSql } from "../templates/template-schedule.ts";
 import { referencesAllowed } from "./movement-references.ts";
@@ -84,9 +85,12 @@ async function writeAndRead(
 const templateField = (value: string) =>
   `(SELECT ${value} FROM templates t WHERE t.user_id = ?1 AND t.id = ?13)`;
 
-/** El corte de una compra restaurada. Queda en `NULL` si la cuenta cambió y ya no tiene ese corte. */
+/**
+ * El corte de una compra restaurada: solo el siguiente al que le toca, como al pasarla. Con cualquier otro queda
+ * en `NULL`, también si mientras tanto cambió el día de corte: no es razón para no restaurarla.
+ */
 const STATEMENT_FIELD = `(SELECT ?15 FROM accounts a WHERE a.user_id = ?1 AND a.id = ?6
-    AND a.kind = 'credit' AND a.statement_day = CAST(substr(?15, 9) AS INTEGER))`;
+    AND a.kind = 'credit' AND ?15 = date(${statementDateSql("?4", "a.statement_day")}, '+1 month'))`;
 
 /**
  * El movimiento nuevo, solo si se puede guardar. La plantilla avanza y el movimiento se inserta desde esta

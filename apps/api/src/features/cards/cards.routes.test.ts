@@ -243,6 +243,17 @@ describe("pasar compras de corte", () => {
     expect((await move([id, id])).status).toBe(200);
   });
 
+  test("solo se pasa al siguiente del suyo, no dos cortes después", async () => {
+    vi.setSystemTime(new Date("2026-04-20T18:00:00Z"));
+    const id = await buy("2026-03-14", 400);
+    expect((await move([id])).status).toBe(200);
+    expect(await move([id], "next", "2026-04-15")).toMatchObject({
+      status: 422,
+      body: { error: { code: "purchases_not_in_statement" } },
+    });
+    expect((await movementOf(id)).statementDate).toBe("2026-04-15");
+  });
+
   test("cambiar la fecha o la cuenta la regresa a su corte; cambiar otra cosa no", async () => {
     const id = await buy("2026-03-14", 400);
     const edit = (change: object) =>
@@ -351,6 +362,25 @@ describe("la apertura de la tarjeta", () => {
   });
 });
 
+test("con el mes cerrado se compara y se pasan compras: ninguna mueve un saldo", async () => {
+  const id = await buy("2026-03-14", 400);
+  // Cerrarlo de verdad pide cuadrar todas las cuentas; aquí solo importa que ya lo esté.
+  await env.DB.prepare(
+    `INSERT INTO month_closings (user_id, month, closed_at, created_at, updated_at)
+     SELECT user_id, '2026-03', 1, 1, 1 FROM accounts WHERE id = ?1`,
+  )
+    .bind(my.card)
+    .run();
+  expect((await my.create(my.expense({ date: "2026-03-14" }))).body).toMatchObject({
+    error: { code: "month_closed" },
+  });
+  const before = await my.balances();
+  expect((await capture(30_000)).status).toBe(200);
+  expect((await move([id])).status).toBe(200);
+  expect((await move([id], "own")).status).toBe(200);
+  expect(await my.balances()).toEqual(before);
+});
+
 describe("restaurar una compra pasada de corte", () => {
   const purchase = (change: object = {}) =>
     my.expense({ date: "2026-03-14", cents: 400, accountId: my.card, ...change });
@@ -370,6 +400,25 @@ describe("restaurar una compra pasada de corte", () => {
     ["un corte anterior a la compra", { restore: true, statementDate: "2026-02-15" }],
   ])("no lo acepta %s", async (_, change) => {
     expect((await my.create(purchase(change))).status).toBe(400);
+  });
+
+  test.each([
+    ["el que le toca por su fecha", { date: "2026-03-16" }],
+    ["uno que no es el siguiente al suyo", { date: "2026-02-14" }],
+  ])("no guarda como excepción %s", async (_, change) => {
+    const back = await my.create(
+      purchase({ ...change, restore: true, statementDate: "2026-04-15" }),
+    );
+    expect(back).toMatchObject({ status: 201, body: { statementDate: null } });
+  });
+
+  test("si mientras tanto cambió el día de corte, vuelve sin la excepción", async () => {
+    const id = await buy("2026-03-14", 400);
+    await move([id]);
+    await my.remove(id);
+    await my.client.call("PATCH", `/accounts/${my.card}`, { statementDay: 20 });
+    const back = await my.create(purchase({ id, restore: true, statementDate: "2026-04-15" }));
+    expect(back).toMatchObject({ status: 201, body: { statementDate: null } });
   });
 
   test("solo se guarda en una tarjeta con ese día de corte", async () => {

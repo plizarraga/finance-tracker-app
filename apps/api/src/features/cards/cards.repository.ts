@@ -7,7 +7,7 @@ import {
   type PurchaseMove,
   type StatementCapture,
 } from "contract";
-import { EFFECTIVE_STATEMENT } from "./statement-date.ts";
+import { EFFECTIVE_STATEMENT, NATURAL_STATEMENT } from "./statement-date.ts";
 
 /** El límite de la tarjeta `a` que valía el día `date`. `?1` es el usuario. */
 export const creditLimitSql = (date: string) =>
@@ -182,7 +182,7 @@ export async function saveStatement(
 }
 
 /**
- * Pasa las compras del corte `date` al siguiente (`nextDate`), o las regresa al suyo. Todas o ninguna, y
+ * Pasa las compras que tocan en el corte `date` al siguiente (`nextDate`), o las regresa al suyo. Todas o ninguna, y
  * repetirlo no cambia nada. No toca `updated_at`: la importación creería que se editó el movimiento.
  */
 export async function movePurchases(
@@ -195,7 +195,8 @@ export async function movePurchases(
 ): Promise<boolean> {
   const allowed = `m.user_id = ?1 AND m.id IN (SELECT value FROM json_each(?3))
     AND m.account_id = a.id AND m.date >= a.opening_date AND m.type IN ('expense', 'transfer')
-    AND (?4 IS NULL OR m.statement_date = ?4 OR ${EFFECTIVE_STATEMENT} = ?5)`;
+    AND (?4 IS NULL OR (${NATURAL_STATEMENT} = ?5
+      AND (m.statement_date IS NULL OR m.statement_date = ?4)))`;
   const { results } = await db
     .prepare(
       `UPDATE movements AS u SET statement_date = ?4
