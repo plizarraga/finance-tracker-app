@@ -1,5 +1,5 @@
 import type { MovementTotal } from "contract";
-import { beforeEach, expect, test } from "vite-plus/test";
+import { beforeEach, describe, expect, test } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
 import { createLedger, type Ledger } from "./test/ledger.ts";
 
@@ -21,73 +21,75 @@ const total = (
   averageCents: number,
 ): MovementTotal => ({ type, cents, count, averageCents, key: null, toAccountId: null });
 
-test("separa siempre por tipo; los ajustes nunca entran en gastos o ingresos", async () => {
-  const totals = await my.totals({});
+describe("sumatorias", () => {
+  test("separa siempre por tipo; los ajustes nunca entran en gastos o ingresos", async () => {
+    const totals = await my.totals({});
 
-  expect(totals).toHaveLength(4);
-  expect(totals).toEqual(
-    expect.arrayContaining([
-      total("expense", 100 + 201, 2, 151),
-      total("income", 1_000, 1, 1_000),
-      total("transfer", 400, 1, 400),
-      total("adjustment", -30 + 10, 2, -10),
-    ]),
-  );
-});
+    expect(totals).toHaveLength(4);
+    expect(totals).toEqual(
+      expect.arrayContaining([
+        total("expense", 100 + 201, 2, 151),
+        total("income", 1_000, 1, 1_000),
+        total("transfer", 400, 1, 400),
+        total("adjustment", -30 + 10, 2, -10),
+      ]),
+    );
+  });
 
-test("por mes", async () => {
-  const totals = await my.totals({ groupBy: "month", type: "expense" });
+  test("por mes", async () => {
+    const totals = await my.totals({ groupBy: "month", type: "expense" });
 
-  expect(totals).toHaveLength(2);
-  expect(totals).toEqual(
-    expect.arrayContaining([
-      { ...total("expense", 100, 1, 100), key: "2026-01" },
-      { ...total("expense", 201, 1, 201), key: "2026-02" },
-    ]),
-  );
-});
+    expect(totals).toHaveLength(2);
+    expect(totals).toEqual(
+      expect.arrayContaining([
+        { ...total("expense", 100, 1, 100), key: "2026-01" },
+        { ...total("expense", 201, 1, 201), key: "2026-02" },
+      ]),
+    );
+  });
 
-test("por categoría", async () => {
-  const totals = await my.totals({ groupBy: "category", from: "2026-02-01" });
+  test("por categoría", async () => {
+    const totals = await my.totals({ groupBy: "category", from: "2026-02-01" });
 
-  expect(totals).toHaveLength(4);
-  expect(totals).toEqual(
-    expect.arrayContaining([
-      { ...total("expense", 201, 1, 201), key: my.food },
-      { ...total("income", 1_000, 1, 1_000), key: my.salary },
-      total("transfer", 400, 1, 400),
-      total("adjustment", -20, 2, -10),
-    ]),
-  );
-});
+    expect(totals).toHaveLength(4);
+    expect(totals).toEqual(
+      expect.arrayContaining([
+        { ...total("expense", 201, 1, 201), key: my.food },
+        { ...total("income", 1_000, 1, 1_000), key: my.salary },
+        total("transfer", 400, 1, 400),
+        total("adjustment", -20, 2, -10),
+      ]),
+    );
+  });
 
-test("por cuenta, una transferencia cuenta una vez y dice hacia dónde fue", async () => {
-  const totals = await my.totals({ groupBy: "account" });
+  test("por cuenta, una transferencia cuenta una vez y dice hacia dónde fue", async () => {
+    const totals = await my.totals({ groupBy: "account" });
 
-  expect(totals).toHaveLength(5);
-  expect(totals).toEqual(
-    expect.arrayContaining([
-      { ...total("expense", 100, 1, 100), key: my.bank },
-      { ...total("expense", 201, 1, 201), key: my.cash },
-      { ...total("income", 1_000, 1, 1_000), key: my.bank },
-      { ...total("transfer", 400, 1, 400), key: my.bank, toAccountId: my.cash },
-      { ...total("adjustment", -20, 2, -10), key: my.bank },
-    ]),
-  );
-});
+    expect(totals).toHaveLength(5);
+    expect(totals).toEqual(
+      expect.arrayContaining([
+        { ...total("expense", 100, 1, 100), key: my.bank },
+        { ...total("expense", 201, 1, 201), key: my.cash },
+        { ...total("income", 1_000, 1, 1_000), key: my.bank },
+        { ...total("transfer", 400, 1, 400), key: my.bank, toAccountId: my.cash },
+        { ...total("adjustment", -20, 2, -10), key: my.bank },
+      ]),
+    );
+  });
 
-test.each<[string, () => Record<string, string>, MovementTotal[]]>([
-  ["búsqueda", () => ({ q: "uno gasto" }), [total("expense", 100, 1, 100)]],
-  [
-    "cuenta",
-    () => ({ accountId: my.cash }),
-    [total("expense", 201, 1, 201), total("transfer", 400, 1, 400)],
-  ],
-  ["categoría", () => ({ categoryId: my.salary }), [total("income", 1_000, 1, 1_000)]],
-  ["fecha", () => ({ from: "2027-01-01" }), []],
-])("filtra como la lista: por %s", async (_, queryOf, expected) => {
-  const totals = await my.totals(queryOf());
+  test.each<[string, () => Record<string, string>, MovementTotal[]]>([
+    ["búsqueda", () => ({ q: "uno gasto" }), [total("expense", 100, 1, 100)]],
+    [
+      "cuenta",
+      () => ({ accountId: my.cash }),
+      [total("expense", 201, 1, 201), total("transfer", 400, 1, 400)],
+    ],
+    ["categoría", () => ({ categoryId: my.salary }), [total("income", 1_000, 1, 1_000)]],
+    ["fecha", () => ({ from: "2027-01-01" }), []],
+  ])("filtra como la lista: por %s", async (_, queryOf, expected) => {
+    const totals = await my.totals(queryOf());
 
-  expect(totals).toHaveLength(expected.length);
-  expect(totals).toEqual(expect.arrayContaining(expected));
+    expect(totals).toHaveLength(expected.length);
+    expect(totals).toEqual(expect.arrayContaining(expected));
+  });
 });

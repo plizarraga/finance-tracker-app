@@ -22,6 +22,13 @@ beforeEach(async () => {
   anaExpense = (await ana.create(expense)).body;
 });
 
+/** Todo lo suyo que beto podría cambiar. */
+const anaData = async () => ({
+  movements: (await ana.page()).movements,
+  balances: await ana.balances(),
+});
+const untouched = () => ({ movements: [anaExpense], balances: ANA_BALANCES });
+
 test.each<[string, () => Promise<unknown[]>]>([
   ["ve en la lista", async () => (await beto.page()).movements],
   ["ve al filtrar por la cuenta", async () => (await beto.page({ accountId: ana.bank })).movements],
@@ -39,28 +46,30 @@ test("no edita lo de otra persona", async () => {
   const res = await beto.edit(anaExpense.id, beto.expense());
 
   expect(res).toMatchObject(failsWith(404, "movement_not_found"));
-  expect((await ana.page()).movements).toEqual([anaExpense]);
-  expect(await ana.balances()).toEqual(ANA_BALANCES);
+  expect(await anaData()).toEqual(untouched());
 });
 
 test("no borra lo de otra persona, y responde como si no existiera", async () => {
   const { status } = await beto.remove(anaExpense.id);
 
   expect(status).toBe(204);
-  expect((await ana.page()).movements).toEqual([anaExpense]);
-  expect(await ana.balances()).toEqual(ANA_BALANCES);
+  expect(await anaData()).toEqual(untouched());
 });
 
 test.each<[string, () => Partial<ExpenseBody>, Partial<ExpenseBody>, string]>([
   ["cuenta", () => ({ accountId: ana.bank }), { accountId: NOTHING }, "account_not_found"],
   ["categoría", () => ({ categoryId: ana.food }), { categoryId: NOTHING }, "category_not_found"],
-])("usar la %s de otra persona responde igual que si no existiera", async (_, own, none, code) => {
-  const theirs = await beto.create(beto.expense(own()));
-  const missing = await beto.create(beto.expense(none));
+])(
+  "usar la %s de otra persona responde igual que si no existiera y no cambia lo suyo",
+  async (_, own, none, code) => {
+    const theirs = await beto.create(beto.expense(own()));
+    const missing = await beto.create(beto.expense(none));
 
-  expect(theirs).toMatchObject(failsWith(404, code));
-  expect(theirs).toEqual(missing);
-});
+    expect(theirs).toMatchObject(failsWith(404, code));
+    expect(theirs).toEqual(missing);
+    expect(await anaData()).toEqual(untouched());
+  },
+);
 
 test("no pasa un movimiento propio a la cuenta de otra persona", async () => {
   const { body } = await beto.create(beto.expense());
@@ -68,20 +77,19 @@ test("no pasa un movimiento propio a la cuenta de otra persona", async () => {
   const res = await beto.edit(body.id, beto.expense({ accountId: ana.bank }));
 
   expect(res).toMatchObject(failsWith(404, "account_not_found"));
-  expect(await ana.balances()).toEqual(ANA_BALANCES);
+  expect(await anaData()).toEqual(untouched());
 });
 
 test("no transfiere a la cuenta de otra persona", async () => {
   const res = await beto.create(beto.transfer({ toAccountId: ana.cash }));
 
   expect(res).toMatchObject(failsWith(404, "account_not_found"));
-  expect(await ana.balances()).toEqual(ANA_BALANCES);
+  expect(await anaData()).toEqual(untouched());
 });
 
 test("el mismo id sirve para las dos sin chocar", async () => {
   const { status } = await beto.create(beto.expense({ id: anaExpense.id }));
 
   expect(status).toBe(201);
-  expect((await ana.page()).movements).toEqual([anaExpense]);
-  expect(await ana.balances()).toEqual(ANA_BALANCES);
+  expect(await anaData()).toEqual(untouched());
 });

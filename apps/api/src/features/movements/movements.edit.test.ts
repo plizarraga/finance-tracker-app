@@ -12,7 +12,9 @@ beforeEach(async () => {
 
 describe("cambiar un gasto por una transferencia en otra fecha", () => {
   const editExpense = async () => {
-    const { body: before } = await my.create(my.expense({ name: "Pago", cents: 1_000 }));
+    const { body: before } = await my.create(
+      my.expense({ name: "Pago", cents: 1_000, categoryId: my.food }),
+    );
     const transfer = my.transfer({
       name: "Pago",
       date: "2026-04-01",

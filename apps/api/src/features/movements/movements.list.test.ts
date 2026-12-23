@@ -1,9 +1,7 @@
-import { env } from "cloudflare:workers";
 import type { Movement } from "contract";
 import { beforeEach, describe, expect, test } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
 import { failsWith } from "../../test/fails-with.ts";
-import { importMovements } from "./test/import-movements.ts";
 import { createLedger, type Ledger } from "./test/ledger.ts";
 
 let my: Ledger;
@@ -28,12 +26,7 @@ describe("con 23 movimientos en 5 días", () => {
   const PER_PAGE = 4;
   const dates = Array.from({ length: 23 }, (_, i) => `2026-02-0${(i % 5) + 1}`);
   beforeEach(async () => {
-    const { bank: accountId, food: categoryId } = my;
-    await importMovements(
-      env.DB,
-      my.client.userId,
-      dates.map((date) => ({ type: "expense", cents: 1, accountId, categoryId, date })),
-    );
+    await Promise.all(dates.map((date) => my.create(my.expense({ date }))));
   });
 
   test("las páginas no repiten ni saltan ninguno", async () => {
@@ -71,9 +64,11 @@ test.each<[string, () => Record<string, string>, string[]]>([
   ["fechas", () => ({ from: "2026-03-02", to: "2026-03-02" }), ["ingreso"]],
   ["varios a la vez", () => ({ accountId: my.cash, type: "transfer", from: "2026-03-04" }), []],
 ])("filtra por %s", async (_, queryOf, expected) => {
-  await my.create(my.expense({ name: "gasto", date: "2026-03-01" }));
+  await my.create(my.expense({ name: "gasto", date: "2026-03-01", accountId: my.bank }));
   await my.create(my.income({ name: "ingreso", date: "2026-03-02", accountId: my.cash }));
-  await my.create(my.transfer({ name: "traspaso", date: "2026-03-03" }));
+  await my.create(
+    my.transfer({ name: "traspaso", date: "2026-03-03", accountId: my.bank, toAccountId: my.cash }),
+  );
 
   const found = await my.names(queryOf());
 

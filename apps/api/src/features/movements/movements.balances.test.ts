@@ -4,6 +4,7 @@ import { createLedger, type Ledger, OPENING, type Openings } from "./test/ledger
 import { randomVersions, startRandomWalk, type Version } from "./test/random-movements.ts";
 
 const OPENINGS: Openings = { Débito: 100_000, Efectivo: 20_000, Tarjeta: -30_000 };
+const OPENINGS_SUM = OPENINGS.Débito + OPENINGS.Efectivo + OPENINGS.Tarjeta;
 
 let my: Ledger;
 beforeEach(async () => {
@@ -55,7 +56,7 @@ test.each([1, 2, 3])(
   async (seed) => {
     const walk = startRandomWalk(my, seed);
     const opening = await walk.balancesSum();
-    let expected = 90_000;
+    let expected = OPENINGS_SUM;
 
     for (let step = 0; step < 30; step++) {
       const { status, success, effect } = await walk.step();
@@ -64,7 +65,7 @@ test.each([1, 2, 3])(
       expect(await walk.balancesSum()).toBe(expected);
     }
 
-    expect(opening).toBe(90_000);
+    expect(opening).toBe(OPENINGS_SUM);
   },
 );
 
