@@ -2,10 +2,18 @@ import { Navigate, type RouteObject } from "react-router";
 import { REGISTER_PATH } from "@/core/config/paths";
 import { AppLayout, FormLayout } from "@/core/layout/AppLayout";
 import { accountPath, NEW_ACCOUNT_PATH } from "@/features/accounts/account-paths";
+import { SessionLayout } from "@/core/layout/SessionLayout";
 import { PublicOnly, RequireSession } from "@/features/auth/components/SessionGate";
 import { categoryPath, NEW_CATEGORY_PATH } from "@/features/categories/category-paths";
-import { MOVEMENTS_PATH, SEARCH_PATH } from "@/features/movements/movement-paths";
+import { MOVEMENT_ROUTE, MOVEMENTS_PATH, SEARCH_PATH } from "@/features/movements/movement-paths";
 import { CATALOG_PATH, SETTINGS_PATH, THEME_PATH } from "@/features/settings/settings-path";
+import {
+  CAPTURE_ROUTE,
+  NEW_TEMPLATE_PATH,
+  OTHER_PATH,
+  TEMPLATE_ROUTE,
+  TEMPLATES_PATH,
+} from "@/features/templates/template-paths";
 import { NotFoundPage } from "./NotFoundPage.tsx";
 import { RouteError } from "./RouteError.tsx";
 
@@ -30,75 +38,119 @@ export const routes: RouteObject[] = [
         Component: RequireSession,
         children: [
           {
-            Component: AppLayout,
+            Component: SessionLayout,
             children: [
-              { index: true, element: <Navigate to={REGISTER_PATH} replace /> },
               {
-                path: REGISTER_PATH,
-                lazy: async () => ({
-                  Component: (await import("@/features/movements/register/RegisterPage"))
-                    .RegisterPage,
-                }),
+                Component: AppLayout,
+                children: [
+                  { index: true, element: <Navigate to={REGISTER_PATH} replace /> },
+                  {
+                    path: REGISTER_PATH,
+                    lazy: async () => ({
+                      Component: (await import("@/features/templates/register/RegisterPage"))
+                        .RegisterPage,
+                    }),
+                  },
+                  {
+                    path: TEMPLATES_PATH,
+                    lazy: async () => ({
+                      Component: (
+                        await import("@/features/templates/template-list/TemplateListPage")
+                      ).TemplateListPage,
+                    }),
+                  },
+                  {
+                    path: MOVEMENTS_PATH,
+                    lazy: async () => ({
+                      Component: (
+                        await import("@/features/movements/movement-list/MovementListPage")
+                      ).MovementListPage,
+                    }),
+                  },
+                  {
+                    path: SEARCH_PATH,
+                    lazy: async () => ({
+                      Component: (
+                        await import("@/features/movements/movement-search/MovementSearchPage")
+                      ).MovementSearchPage,
+                    }),
+                  },
+                  {
+                    path: "cuentas",
+                    lazy: async () => ({
+                      Component: (await import("@/features/accounts/account-list/AccountListPage"))
+                        .AccountListPage,
+                    }),
+                  },
+                  {
+                    path: SETTINGS_PATH,
+                    lazy: async () => ({
+                      Component: (await import("@/features/settings/SettingsPage")).SettingsPage,
+                    }),
+                  },
+                  {
+                    path: THEME_PATH,
+                    lazy: async () => ({
+                      Component: (await import("@/features/settings/theme/ThemePage")).ThemePage,
+                    }),
+                  },
+                  {
+                    path: CATALOG_PATH,
+                    lazy: async () => ({
+                      Component: (await import("@/features/settings/catalog/CatalogPage"))
+                        .CatalogPage,
+                    }),
+                  },
+                ],
               },
               {
-                path: MOVEMENTS_PATH,
-                lazy: async () => ({
-                  Component: (await import("@/features/movements/movement-list/MovementListPage"))
-                    .MovementListPage,
-                }),
+                Component: FormLayout,
+                children: [
+                  {
+                    path: CAPTURE_ROUTE,
+                    lazy: async () => ({
+                      Component: (await import("@/features/templates/capture/CapturePage"))
+                        .CapturePage,
+                    }),
+                  },
+                  {
+                    path: OTHER_PATH,
+                    lazy: async () => ({
+                      Component: (await import("@/features/templates/capture/OtherPage")).OtherPage,
+                    }),
+                  },
+                  ...[NEW_TEMPLATE_PATH, TEMPLATE_ROUTE].map((path) => ({
+                    path,
+                    lazy: async () => ({
+                      Component: (
+                        await import("@/features/templates/template-form/TemplateFormPage")
+                      ).TemplateFormPage,
+                    }),
+                  })),
+                  {
+                    path: MOVEMENT_ROUTE,
+                    lazy: async () => ({
+                      Component: (await import("@/features/movements/movement-detail/MovementPage"))
+                        .MovementPage,
+                    }),
+                  },
+                  ...[NEW_ACCOUNT_PATH, accountPath(":id")].map((path) => ({
+                    path,
+                    lazy: async () => ({
+                      Component: (await import("@/features/accounts/account-form/AccountFormPage"))
+                        .AccountFormPage,
+                    }),
+                  })),
+                  ...[NEW_CATEGORY_PATH, categoryPath(":id")].map((path) => ({
+                    path,
+                    lazy: async () => ({
+                      Component: (
+                        await import("@/features/categories/category-form/CategoryFormPage")
+                      ).CategoryFormPage,
+                    }),
+                  })),
+                ],
               },
-              {
-                path: SEARCH_PATH,
-                lazy: async () => ({
-                  Component: (
-                    await import("@/features/movements/movement-search/MovementSearchPage")
-                  ).MovementSearchPage,
-                }),
-              },
-              {
-                path: "cuentas",
-                lazy: async () => ({
-                  Component: (await import("@/features/accounts/account-list/AccountListPage"))
-                    .AccountListPage,
-                }),
-              },
-              {
-                path: SETTINGS_PATH,
-                lazy: async () => ({
-                  Component: (await import("@/features/settings/SettingsPage")).SettingsPage,
-                }),
-              },
-              {
-                path: THEME_PATH,
-                lazy: async () => ({
-                  Component: (await import("@/features/settings/theme/ThemePage")).ThemePage,
-                }),
-              },
-              {
-                path: CATALOG_PATH,
-                lazy: async () => ({
-                  Component: (await import("@/features/settings/catalog/CatalogPage")).CatalogPage,
-                }),
-              },
-            ],
-          },
-          {
-            Component: FormLayout,
-            children: [
-              ...[NEW_ACCOUNT_PATH, accountPath(":id")].map((path) => ({
-                path,
-                lazy: async () => ({
-                  Component: (await import("@/features/accounts/account-form/AccountFormPage"))
-                    .AccountFormPage,
-                }),
-              })),
-              ...[NEW_CATEGORY_PATH, categoryPath(":id")].map((path) => ({
-                path,
-                lazy: async () => ({
-                  Component: (await import("@/features/categories/category-form/CategoryFormPage"))
-                    .CategoryFormPage,
-                }),
-              })),
             ],
           },
         ],

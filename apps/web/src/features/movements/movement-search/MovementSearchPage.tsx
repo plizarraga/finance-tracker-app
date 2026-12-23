@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { categoriesQuery } from "@/features/categories/api/categories.queries";
+import { useGoBack } from "@/shared/hooks/useGoBack";
 import { useToday } from "@/shared/hooks/useToday";
 import { MOVEMENTS_PATH } from "../movement-paths.ts";
 import { CategoryList } from "./components/CategoryList.tsx";
@@ -18,6 +19,7 @@ export function MovementSearchPage() {
   const today = useToday();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const goBack = useGoBack(MOVEMENTS_PATH);
   const search = useMemo(() => readSearch(params, today), [params, today]);
   const categories = useQuery(categoriesQuery);
   const category = categories.data?.find(({ id }) => id === search.categoryId)?.name;
@@ -26,13 +28,6 @@ export function MovementSearchPage() {
   /** Ajustar la búsqueda reemplaza la entrada del historial; abrir una categoría o un mes la agrega. */
   const change = (next: Partial<Search>) =>
     void navigate(searchPath({ ...search, ...next }), { replace: true });
-
-  function goBack() {
-    // Quien llegó por un enlace no tiene a dónde volver dentro de la app.
-    const { idx } = (window.history.state ?? {}) as { idx?: number };
-    if (idx) void navigate(-1);
-    else void navigate(MOVEMENTS_PATH, { replace: true });
-  }
 
   return (
     <>

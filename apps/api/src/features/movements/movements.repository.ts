@@ -85,7 +85,7 @@ const templateField = (value: string) =>
  * El movimiento nuevo, solo si se puede guardar. La plantilla avanza y el movimiento se inserta desde esta
  * misma fuente, así que o pasan las dos cosas o ninguna.
  */
-const INSERTABLE = `
+const insertable = (restore: boolean) => `
   (SELECT ${NEW_FIELDS}, ${templateField("t.id")} AS template_id,
      ${templateField("?14")} AS template_due_date) AS n
   WHERE NOT EXISTS (SELECT 1 FROM movements m WHERE m.user_id = ?1 AND m.id = n.id)
@@ -94,7 +94,7 @@ const INSERTABLE = `
       WHERE m.user_id = ?1 AND m.template_id = n.template_id
         AND m.template_due_date = n.template_due_date)
     AND ${monthIsOpen("n.date")}
-    AND ${referencesAllowed({ dated: true })}`;
+    AND ${referencesAllowed({ dated: true, restore })}`;
 
 export function insertMovement(
   db: D1Database,
@@ -102,7 +102,9 @@ export function insertMovement(
   id: string,
   movement: MovementContent,
   { templateId, templateDueDate }: TemplateUse,
+  restore: boolean,
 ): Promise<WriteResult> {
+  const source = insertable(restore);
   const values = [...contentValues(userId, id, movement), templateId, templateDueDate];
   // Antes de insertar: después ya no se distinguiría un alta nueva de una repetida.
   const useTemplate = db
@@ -110,7 +112,7 @@ export function insertMovement(
       `UPDATE templates AS t SET last_used_at = n.now, updated_at = n.now,
          next_date = CASE WHEN t.next_date = n.template_due_date
            THEN ${nextDueDateSql("t", "t.next_date")} ELSE t.next_date END
-       FROM ${INSERTABLE} AND t.user_id = ?1 AND t.id = n.template_id`,
+       FROM ${source} AND t.user_id = ?1 AND t.id = n.template_id`,
     )
     .bind(...values);
   const insert = db
@@ -120,7 +122,7 @@ export function insertMovement(
        SELECT ?1, n.id, n.type, n.date, n.cents, n.account_id, n.to_account_id, n.category_id,
          n.name, n.note, ${searchSql("n", "n.text")}, 'app',
          n.template_id, n.template_due_date, n.now, n.now
-       FROM ${INSERTABLE}
+       FROM ${source}
        RETURNING id`,
     )
     .bind(...values);

@@ -46,7 +46,11 @@ export function AccountForm({ account }: { account?: Account }) {
   const actions = useAccountActions();
   const { isPending, run } = useFormAction({
     form,
-    fieldOf: { account_name_taken: "name", opening_date_has_movements: "openingDate" },
+    fieldOf: {
+      account_name_taken: "name",
+      opening_date_has_movements: "openingDate",
+      month_closed: "openingDate",
+    },
     onDone: useGoBack(CATALOG_PATH),
   });
 

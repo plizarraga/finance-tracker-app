@@ -29,12 +29,17 @@ export async function findTemplates(db: D1Database, userId: string): Promise<Tem
   return results.map(toTemplate);
 }
 
-/** La plantilla nueva como una fila; sus parámetros los pone `contentValues`. */
+/** La plantilla nueva como una fila; sus parámetros los pone `contentValues`. `?14` es el día elegido. */
 const NEW_ROW = `(SELECT ?2 AS id, ?3 AS type, ?4 AS name, ?5 AS cents, ?6 AS account_id,
   ?7 AS to_account_id, ?8 AS category_id, ?9 AS note, ?10 AS pinned, ?11 AS repeat_months,
-  ?12 AS next_date, CAST(substr(?12, 9) AS INTEGER) AS anchor_day, ?13 AS now) AS n`;
+  ?12 AS next_date, COALESCE(?14, CAST(substr(?12, 9) AS INTEGER)) AS anchor_day, ?13 AS now) AS n`;
 
-const contentValues = (userId: string, id: string, template: TemplateContent) => [
+const contentValues = (
+  userId: string,
+  id: string,
+  template: TemplateContent,
+  anchorDay: number | null,
+) => [
   userId,
   id,
   template.type,
@@ -48,6 +53,7 @@ const contentValues = (userId: string, id: string, template: TemplateContent) =>
   template.repeatMonths,
   template.nextDate,
   Date.now(),
+  anchorDay,
 ];
 
 type WriteResult = { written: boolean; current: Template | undefined };
@@ -63,62 +69,70 @@ async function writeAndRead(
   return { written: Boolean(written?.results.length), current: row && toTemplate(row) };
 }
 
+/** Lo que solo se manda para dejarla como estaba. Sin `anchorDay`, el día elegido sale de la fecha. */
+export type RestoredFields = { restore: boolean; lastUsedAt: number | null };
+
 export function insertTemplate(
   db: D1Database,
   userId: string,
   id: string,
   template: TemplateContent,
+  anchorDay: number | null,
+  { restore, lastUsedAt }: RestoredFields,
 ): Promise<WriteResult> {
   const insert = db
     .prepare(
       `INSERT INTO templates (user_id, id, type, name, cents, account_id, to_account_id, category_id,
-         note, pinned, repeat_months, next_date, anchor_day, created_at, updated_at)
+         note, pinned, repeat_months, next_date, anchor_day, last_used_at, created_at, updated_at)
        SELECT ?1, n.id, n.type, n.name, n.cents, n.account_id, n.to_account_id, n.category_id,
-         n.note, n.pinned, n.repeat_months, n.next_date, n.anchor_day, n.now, n.now
+         n.note, n.pinned, n.repeat_months, n.next_date, n.anchor_day, ?15, n.now, n.now
        FROM ${NEW_ROW}
-       WHERE ${referencesAllowed({ dated: false })}
+       WHERE ${referencesAllowed({ dated: false, restore })}
        ON CONFLICT (user_id, id) DO NOTHING RETURNING id`,
     )
-    .bind(...contentValues(userId, id, template));
+    .bind(...contentValues(userId, id, template, anchorDay), lastUsedAt);
   return writeAndRead(db, insert, selectOne(db, userId, id));
 }
 
-/** El día elegido solo cambia con la fecha: un 28 de febrero que viene de un 31 lo conserva. */
+/** Sin `anchorDay`, solo cambia con la fecha: un 28 de febrero que viene de un 31 lo conserva. */
 export function updateTemplate(
   db: D1Database,
   userId: string,
   id: string,
   template: TemplateContent,
+  anchorDay: number | null,
 ): Promise<WriteResult> {
   const update = db
     .prepare(
       `UPDATE templates AS t SET type = n.type, name = n.name, cents = n.cents,
          account_id = n.account_id, to_account_id = n.to_account_id, category_id = n.category_id,
          note = n.note, pinned = n.pinned, repeat_months = n.repeat_months, next_date = n.next_date,
-         anchor_day = CASE WHEN n.next_date IS t.next_date THEN t.anchor_day ELSE n.anchor_day END,
+         anchor_day = CASE WHEN ?14 IS NULL AND n.next_date IS t.next_date
+           THEN t.anchor_day ELSE n.anchor_day END,
          updated_at = n.now
        FROM ${NEW_ROW}
        WHERE t.user_id = ?1 AND t.id = ?2 AND ${referencesAllowed({ dated: false, current: "t" })}
        RETURNING id`,
     )
-    .bind(...contentValues(userId, id, template));
+    .bind(...contentValues(userId, id, template, anchorDay));
   return writeAndRead(db, update, selectOne(db, userId, id));
 }
 
-/** Avanza solo si `dueDate` sigue siendo la siguiente. Devuelve la plantilla como quedó. */
-export async function advanceTemplate(
+/** Avanza solo si `dueDate` sigue siendo la siguiente. */
+export function advanceTemplate(
   db: D1Database,
   userId: string,
   id: string,
   dueDate: string,
-): Promise<Template | undefined> {
+): Promise<WriteResult> {
   const advance = db
     .prepare(
       `UPDATE templates AS t SET next_date = ${nextDueDateSql("t", "t.next_date")}, updated_at = ?4
-       WHERE t.user_id = ?1 AND t.id = ?2 AND t.next_date = ?3`,
+       WHERE t.user_id = ?1 AND t.id = ?2 AND t.next_date = ?3
+       RETURNING id`,
     )
     .bind(userId, id, dueDate, Date.now());
-  return (await writeAndRead(db, advance, selectOne(db, userId, id))).current;
+  return writeAndRead(db, advance, selectOne(db, userId, id));
 }
 
 /** Borrar lo que ya no existe no es error. */

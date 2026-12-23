@@ -1,10 +1,5 @@
-import { z } from "zod";
-
 /** Mil millones de pesos. Con este tope, sumar decenas de miles de movimientos sigue siendo exacto en JavaScript. */
 export const MAX_CENTS = 100_000_000_000;
-
-/** Dinero en centavos enteros, con signo. */
-export const centsSchema = z.int().min(-MAX_CENTS).max(MAX_CENTS);
 
 const AMOUNT = /^(-?)(\d{1,3}(?:,\d{3})+|\d*)(?:\.(\d{1,2}))?$/;
 

@@ -215,6 +215,33 @@ describe("archivar", () => {
     await my.client.call("POST", `/categories/${my.food}/archive`);
     expect(await my.create(my.expense())).toMatchObject(failsWith(422, "category_archived"));
   });
+
+  test("restaurar uno borrado vale aunque su cuenta y su categoría ya estén archivadas", async () => {
+    const { body } = await my.create(my.expense({ accountId: my.cash }));
+    await my.client.call("POST", `/accounts/${my.cash}/archive`);
+    await my.client.call("POST", `/categories/${my.food}/archive`);
+    expect((await my.remove(body.id)).status).toBe(204);
+    const again = my.expense({ accountId: my.cash, id: body.id });
+    expect(await my.create(again)).toMatchObject(failsWith(422, "account_archived"));
+    expect(await my.create({ ...again, restore: true })).toMatchObject({
+      status: 201,
+      body: { id: body.id, accountId: my.cash, categoryId: my.food },
+    });
+    expect((await my.balances()).Efectivo).toBe(20_000 - 1_000);
+  });
+
+  test("restaurar no se salta las demás reglas", async () => {
+    const restore = { restore: true };
+    for (const [change, status, code] of [
+      [{ accountId: crypto.randomUUID() }, 404, "account_not_found"],
+      [{ categoryId: my.salary }, 422, "category_kind_mismatch"],
+      [{ date: "2025-12-31" }, 422, "date_before_opening"],
+    ] as const) {
+      expect(await my.create(my.expense({ ...change, ...restore }))).toMatchObject(
+        failsWith(status, code),
+      );
+    }
+  });
 });
 
 describe("editar y borrar", () => {

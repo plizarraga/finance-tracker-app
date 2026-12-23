@@ -2,9 +2,10 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type Account, createAccountSchema, updateAccountSchema } from "contract";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
-import { makeAccount, testId } from "@/features/movements/test/movement.factory";
+import { makeAccount } from "@/features/movements/test/movement.factory";
 import { openApp } from "@/test/open-app";
 import { fail, stubApi } from "@/test/stub-api";
+import { testId } from "@/test/test-id";
 
 vi.mock("virtual:pwa-register/react", () => ({
   useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),
@@ -147,6 +148,7 @@ describe("cuenta que ya existe", () => {
   test.each([
     ["account_name_taken", 409, "Nombre"],
     ["opening_date_has_movements", 422, "En esta fecha"],
+    ["month_closed", 422, "En esta fecha"],
   ])("el error %s sale junto a su campo", async (code, status, label) => {
     edited = () => fail(status, "Explica qué pasó.", code);
     openApp(EDIT);

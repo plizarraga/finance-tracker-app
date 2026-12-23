@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - e2e
 
 # Vite+ trae su propia copia de Vite y de Vitest. Sin este pin los plugins instalarían otra y quedarían dos Vitest.
 # Al subir `vite-plus`, toma las versiones de `pnpm vp toolchain vite-plus-core` y `pnpm vp toolchain vitest`.

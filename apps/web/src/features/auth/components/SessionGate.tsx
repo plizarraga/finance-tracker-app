@@ -4,15 +4,19 @@ import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/core/http/client";
 import { SETTINGS_PATH } from "@/features/settings/settings-path";
 import { Notice } from "@/shared/components/Notice";
-import { sessionQuery } from "../api/session.queries.ts";
+import { restoredQuery, sessionQuery } from "../api/session.queries.ts";
 import { safeReturnPath } from "../safe-return-path.ts";
 
-/** Deja pasar solo con sesión. Si no se pudo saber (sin conexión), no saca a la persona. */
+/**
+ * Deja pasar solo con sesión. Si no se pudo saber (sin conexión), no saca a la persona. Con datos guardados
+ * en el teléfono pasa sin esperar la respuesta.
+ */
 export function RequireSession() {
   const { data, error, isPending, isFetching, refetch } = useQuery(sessionQuery);
+  const { data: isRestored = false } = useQuery(restoredQuery);
   const { pathname, search } = useLocation();
 
-  if (data) return <Outlet />;
+  if (data || (data === undefined && isRestored)) return <Outlet />;
   if (isPending) return null;
   if (data === null) {
     // De Preferencias se sale al cerrar sesión: la siguiente vez se empieza por el inicio.

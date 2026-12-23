@@ -26,9 +26,18 @@
   --skeleton: light-dark(#e9eef5, #1e2333);
   --segment: light-dark(#f1f5f9, #1e2333);
   --switch-off: light-dark(#8a94a6, #5a6377);
+  --notice: light-dark(#020520, #f5f7ff);
+  --notice-foreground: light-dark(#fcfcfc, #0b0d17);
+  --notice-action: light-dark(#b6cbfd, #1d4fd8);
   /* Barra de pestañas: 60 px que se tocan y el área segura del teléfono, con 24 px como mínimo. */
   --tab-bar-inset: max(24px, env(safe-area-inset-bottom));
   --tab-bar: calc(60px + var(--tab-bar-inset));
+  /* Lo que ocupa la píldora o el aviso que va encima de la barra, cuando hay. */
+  --bottom-bar: 0px;
+}
+
+:root:has([data-bottom-bar]) {
+  --bottom-bar: 80px;
 }
 
 /* Lo pone `public/theme.js` cuando no se eligió Automático. */
@@ -56,7 +65,18 @@
   --color-skeleton: var(--skeleton);
   --color-segment: var(--segment);
   --color-switch-off: var(--switch-off);
+  --color-notice: var(--notice);
+  --color-notice-foreground: var(--notice-foreground);
+  --color-notice-action: var(--notice-action);
+  --animate-sheet: sheet 0.18s ease-out;
   --animate-skeleton: skeleton 1.4s ease-in-out infinite alternate;
+
+  @keyframes sheet {
+    from {
+      transform: translateY(24px);
+      opacity: 0;
+    }
+  }
 
   @keyframes skeleton {
     to {
@@ -87,6 +107,11 @@
     text-wrap: pretty;
     caret-color: var(--primary);
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* Con una hoja abierta, lo de atrás no se mueve. */
+  html:has(dialog[open]) {
+    overflow: hidden;
   }
 
   ::selection {

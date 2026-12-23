@@ -19,10 +19,18 @@ import {
 /**
  * Condición sobre `n`, la fila nueva; `?1` es el usuario. `current` es el alias de la fila que se edita: lo
  * que ya usaba se puede conservar aunque esté archivado. `dated` pide que la cuenta ya esté abierta en
- * `n.date`.
+ * `n.date`. `restore` devuelve algo borrado: vale aunque lo suyo ya esté archivado.
  */
-export const referencesAllowed = ({ current, dated }: { current?: string; dated: boolean }) => {
-  const kept = (condition: string) => (current ? ` OR ${condition}` : "");
+export const referencesAllowed = ({
+  current,
+  dated,
+  restore = false,
+}: {
+  current?: string;
+  dated: boolean;
+  restore?: boolean;
+}) => {
+  const kept = (condition: string) => (restore ? " OR TRUE" : current ? ` OR ${condition}` : "");
   const accountIsOpen = (column: string) =>
     `EXISTS (SELECT 1 FROM accounts a
              WHERE a.user_id = ?1 AND a.id = n.${column}${dated ? " AND a.opening_date <= n.date" : ""}
@@ -48,14 +56,14 @@ export async function referenceRejection(
   db: D1Database,
   userId: string,
   content: References & { date?: string },
-  current?: References,
+  { current, restore = false }: { current?: References; restore?: boolean } = {},
 ): Promise<Error | undefined> {
   const accounts = await findAccounts(db, userId);
   const kept = current ? accountsOf(current) : [];
   for (const id of accountsOf(content)) {
     const account = accounts.find((a) => a.id === id);
     if (!account) return accountNotFound();
-    if (account.archived && !kept.includes(id)) return accountArchived(account);
+    if (account.archived && !restore && !kept.includes(id)) return accountArchived(account);
     if (content.date && account.openingDate > content.date) return dateBeforeOpening(account);
   }
   if (content.categoryId) {
@@ -63,7 +71,9 @@ export async function referenceRejection(
     const category = categories.find((c) => c.id === content.categoryId);
     if (!category) return categoryNotFound();
     if (category.kind !== content.type) return categoryKindMismatch(category);
-    if (category.archived && current?.categoryId !== category.id) return categoryArchived(category);
+    if (category.archived && !restore && current?.categoryId !== category.id) {
+      return categoryArchived(category);
+    }
   }
   return undefined;
 }

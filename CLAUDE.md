@@ -30,6 +30,7 @@ App personal de finanzas, en uso desde el 1-ene-2027. Registrar en el teléfono 
 | Tocar la importación de Notion o generar ids | `docs/adr/0008` |
 | Tocar los cortes de la tarjeta o usar el día de hoy en la API | `docs/adr/0009` |
 | Escribir algo que mueva saldos, o tocar el cierre de mes | `docs/adr/0010` |
+| Guardar algo en el teléfono, o tocar el alta desde Registrar | `docs/adr/0011` |
 | Implementar en un worktree, o lanzar un agente que lo haga | `docs/agents/worktree-implementer.md` |
 
 Una decisión nueva, difícil de revertir y que sorprendería a quien lea el código, va en un ADR; una regla que se revisa en cada diff, en `CODING_STANDARDS.md`. Aquí solo queda lo que hace falta en toda sesión.
@@ -39,7 +40,7 @@ Una decisión nueva, difícil de revertir y que sorprendería a quien lea el có
 - Identificadores, tablas y archivos en inglés; interfaz, comentarios y commits en español. Conventional Commits, sin atribución a IA.
 
 ## Comandos
-- `pnpm dev`, `pnpm preview` (build servido por el Worker, con service worker), `pnpm check:fix`, `pnpm typecheck`, `pnpm test`, `pnpm db:check`. El resto, en el README.
+- `pnpm dev`, `pnpm preview` (build servido por el Worker, con service worker), `pnpm check:fix`, `pnpm typecheck`, `pnpm test`, `pnpm test:e2e`, `pnpm db:check`. El resto, en el README.
 - Una sola prueba: `pnpm --filter api test <archivo>` o `pnpm --filter web test <archivo>`.
 - Al cambiar `apps/api/src/core/database/schema.ts`: `pnpm db:generate` y `pnpm db:migrate:local`.
 - `pnpm demo:seed local` llena la app con datos inventados.

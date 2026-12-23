@@ -9,6 +9,7 @@
     "check:fix": "vp check --fix",
     "typecheck": "vp run -r --parallel typecheck",
     "test": "vp run -r --parallel test",
+    "test:e2e": "vp run web#build && pnpm --filter e2e e2e",
     "build": "vp run web#build",
     "preview": "vp run build && vp run api#dev",
     "db:generate": "vp run api#db:generate",

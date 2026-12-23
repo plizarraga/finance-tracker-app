@@ -1,6 +1,12 @@
 import { normalizeText } from "contract";
 import { ownSearchText, searchSql } from "../src/features/movements/movement-search.ts";
-import { DEMO_ACCOUNTS, DEMO_CATEGORIES, demoMovements, OPENING_DATE } from "./demo-data.ts";
+import {
+  DEMO_ACCOUNTS,
+  DEMO_CATEGORIES,
+  demoMovements,
+  demoTemplates,
+  OPENING_DATE,
+} from "./demo-data.ts";
 import { quote } from "./quote.ts";
 
 /** Marca los movimientos de prueba: son los únicos que pueden existir para sembrar otra vez. */
@@ -52,6 +58,12 @@ export function buildDemoSql(today: string): string {
      SELECT u.id, ${fields("id", "name", "nameSearch", "kind", "essential")}, ${archivedAt},
        ${now}, ${now}
      ${from(DEMO_CATEGORIES.map(searchable))}`,
+    `INSERT INTO templates (user_id, id, type, name, cents, account_id, to_account_id, category_id,
+       note, pinned, last_used_at, repeat_months, next_date, anchor_day, created_at, updated_at)
+     SELECT u.id, ${fields("id", "type", "name", "cents", "accountId", "toAccountId", "categoryId")},
+       ${fields("note", "pinned", "lastUsedAt", "repeatMonths", "nextDate")},
+       CAST(substr(${field("nextDate")}, 9) AS INTEGER), ${now}, ${now}
+     ${from(demoTemplates(today))}`,
   ];
 
   const movements = demoMovements(today).map((m) => ({ ...m, text: ownSearchText(m) }));

@@ -1,5 +1,6 @@
 import { expect, test } from "vite-plus/test";
-import { makeAccount, makeCategory, makeMovement, testId } from "../test/movement.factory.ts";
+import { testId } from "@/test/test-id";
+import { makeAccount, makeCategory, makeMovement } from "../test/movement.factory.ts";
 import { describeMovement, namesOf } from "./describe-movement.ts";
 
 const names = namesOf(

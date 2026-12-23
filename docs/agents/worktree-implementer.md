@@ -11,7 +11,7 @@ Para el agente que implementa un ticket o un encargo en su propio worktree. Quie
 
 ## Mientras trabajas
 
-- Corre las pruebas de lo que tocas (`pnpm --filter api test <archivo>` o `pnpm --filter web test <archivo>`) y `pnpm typecheck`. Todas (`pnpm test`), una vez al final.
+- Corre las pruebas de lo que tocas (`pnpm --filter api test <archivo>` o `pnpm --filter web test <archivo>`) y `pnpm typecheck`. Todas (`pnpm test`), una vez al final; si tocaste una pantalla, también `pnpm test:e2e`.
 - Las pruebas van en primer plano, con el timeout máximo de la llamada.
 - Si cambias `schema.ts`: `pnpm db:generate`, `pnpm db:migrate:local`, y guarda la migración en el mismo commit.
 - Una prueba existente que falla por lo nuevo: si el ticket decide esa conducta, ajústala y nómbrala en el reporte. Si no la decide, déjala como está y repórtala con el caso que se rompe.
@@ -22,6 +22,6 @@ Para el agente que implementa un ticket o un encargo en su propio worktree. Quie
 ## Antes de reportar
 
 1. Trae la base a tu rama (`git fetch` y `git merge origin/main`, o la rama de integración que te indicaron) y repite tus pruebas: otro trabajo pudo entrar mientras tanto.
-2. `pnpm check:fix`, `pnpm typecheck`, `pnpm db:check` y `pnpm test` terminan bien.
+2. `pnpm check:fix`, `pnpm typecheck`, `pnpm db:check`, `pnpm test` y, si tocaste una pantalla, `pnpm test:e2e` terminan bien.
 3. Todo queda en commits de tu rama, con el árbol limpio y sin push.
 4. Reporta en pocas líneas: rama y ruta del worktree, qué cambió, resultado de las pruebas, rutas absolutas de las capturas, decisiones que tomaste y lo que quedó sin hacer o sin comprobar.

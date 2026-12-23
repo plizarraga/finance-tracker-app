@@ -1,9 +1,11 @@
-import { type Account, type Category, type Movement, MOVEMENT_TYPE_LABELS } from "contract";
+import { type Movement, MOVEMENT_TYPE_LABELS } from "contract";
 
 /** Nombre de cada cuenta y categoría por su `id`. */
 export type Names = ReadonlyMap<string, string>;
 
-export const namesOf = (accounts: Account[], categories: Category[]): Names =>
+type Named = { id: string; name: string };
+
+export const namesOf = (accounts: Named[], categories: Named[]): Names =>
   new Map([...accounts, ...categories].map(({ id, name }) => [id, name]));
 
 /** Lo que se lee en la fila de un movimiento: qué fue y en qué cuenta. */

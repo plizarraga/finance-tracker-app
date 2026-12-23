@@ -24,14 +24,14 @@ import {
 export async function createMovement(
   db: D1Database,
   userId: string,
-  { id = crypto.randomUUID(), ...input }: NewMovement,
+  { id = crypto.randomUUID(), restore = false, ...input }: NewMovement,
 ): Promise<{ created: boolean; movement: Movement }> {
   const content = toContent(input);
   const use = toTemplateUse(input);
-  const { written, current } = await insertMovement(db, userId, id, content, use);
+  const { written, current } = await insertMovement(db, userId, id, content, use, restore);
   if (!current) {
     if (await isTemplateDateRecorded(db, userId, use)) throw templateAlreadyRecorded();
-    throw await rejectionOf(db, userId, content);
+    throw await rejectionOf(db, userId, content, { restore });
   }
   if (!written && !(hasContent(current, content) && hasTemplateUse(current, use))) {
     throw idAlreadyUsed();
@@ -48,7 +48,7 @@ export async function editMovement(
   const content = toContent(input);
   const { written, current } = await updateMovement(db, userId, id, content);
   if (!current) throw movementNotFound();
-  if (!written) throw await rejectionOf(db, userId, content, current);
+  if (!written) throw await rejectionOf(db, userId, content, { current });
   return current;
 }
 
@@ -96,13 +96,13 @@ async function rejectionOf(
   db: D1Database,
   userId: string,
   content: MovementContent,
-  current?: Movement,
+  was: { current?: Movement; restore?: boolean },
 ): Promise<Error> {
-  const readOnly = current && (await readOnlyReason(db, userId, current));
+  const readOnly = was.current && (await readOnlyReason(db, userId, was.current));
   if (readOnly) return readOnly;
 
   return (
-    (await referenceRejection(db, userId, content, current)) ??
+    (await referenceRejection(db, userId, content, was)) ??
     (await closedMonthRejection(db, userId, content.date)) ??
     changedMeanwhile()
   );

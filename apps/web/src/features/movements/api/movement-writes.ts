@@ -1,0 +1,95 @@
+import type { InfiniteData, QueryClient } from "@tanstack/react-query";
+import type { Movement, MovementInput, MovementPage, NewMovement } from "contract";
+import { api, send } from "@/core/http/client";
+import { createOnce } from "@/core/http/create-once";
+
+/** Lo que cambia con cualquier movimiento o plantilla: las listas, los saldos y qué toca después. */
+const refreshAfterChange = (queryClient: QueryClient): void => {
+  for (const key of ["movements", "accounts", "templates"]) {
+    void queryClient.invalidateQueries({ queryKey: [key] });
+  }
+};
+
+/** Se actualiza también si falló: no se sabe si llegó, y si la sesión venció así se nota. */
+export async function thenRefresh<T>(queryClient: QueryClient, change: Promise<T>): Promise<T> {
+  try {
+    return await change;
+  } finally {
+    refreshAfterChange(queryClient);
+  }
+}
+
+/** Un movimiento por registrar, sin su `id`. */
+export type MovementContent = MovementInput & { templateId?: string; templateDueDate?: string };
+
+const putMovement = (id: string, json: MovementInput) =>
+  send(api.movements[":id"].$put({ param: { id }, json }));
+
+/** Repetirlo con el mismo `id` y el mismo contenido no lo duplica. */
+export const createMovement = (queryClient: QueryClient, id: string, content: MovementContent) =>
+  thenRefresh(
+    queryClient,
+    createOnce(queryClient, id, content, {
+      create: (json) => send(api.movements.$post({ json: json as NewMovement })),
+      // Editar no cambia de qué plantilla vino.
+      replace: (_id, { templateId: _t, templateDueDate: _d, ...input }) => putMovement(id, input),
+    }),
+  );
+
+/** Queda en lo ya cargado: abrirlo antes de que se actualice la lista no debe traer lo de antes. */
+export const editMovement = (queryClient: QueryClient, id: string, input: MovementInput) =>
+  thenRefresh(
+    queryClient,
+    (async () => {
+      const saved = await (await putMovement(id, input)).json();
+      queryClient.setQueriesData<InfiniteData<MovementPage>>(
+        { queryKey: ["movements", "pages"] },
+        (data) =>
+          data && {
+            ...data,
+            pages: data.pages.map((page) => ({
+              ...page,
+              movements: page.movements.map((one) => (one.id === id ? saved : one)),
+            })),
+          },
+      );
+    })(),
+  );
+
+export const deleteMovement = (queryClient: QueryClient, id: string) =>
+  thenRefresh(queryClient, send(api.movements[":id"].$delete({ param: { id } })));
+
+/** Lo borrado vuelve como estaba, aunque su cuenta o su categoría ya se hayan archivado. */
+export const restoreMovement = (queryClient: QueryClient, movement: Movement) => {
+  const json = { id: movement.id, restore: true, ...movementContent(movement) };
+  return thenRefresh(queryClient, send(api.movements.$post({ json: json as NewMovement })));
+};
+
+/** Lo que hay que mandar para que vuelva a quedar igual. */
+function movementContent(movement: Movement): MovementContent {
+  const { templateId, templateDueDate } = movement;
+  return {
+    ...movementInput(movement),
+    ...(templateId && { templateId }),
+    ...(templateId && templateDueDate && { templateDueDate }),
+  };
+}
+
+type Fields = Omit<
+  Movement,
+  "id" | "source" | "templateId" | "templateDueDate" | "createdAt" | "updatedAt"
+>;
+
+/** El movimiento como lo pide la API: cada tipo, solo con lo suyo. */
+export function movementInput(fields: Fields): MovementInput {
+  const { type, date, cents, accountId, name, note } = fields;
+  const common = { date, cents, accountId, name: name.trim(), note: note.trim() };
+  switch (type) {
+    case "transfer":
+      return { type, toAccountId: fields.toAccountId ?? "", ...common };
+    case "adjustment":
+      return { type, ...common };
+    default:
+      return { type, categoryId: fields.categoryId ?? "", ...common };
+  }
+}

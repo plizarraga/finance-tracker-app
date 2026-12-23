@@ -1,0 +1,291 @@
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { addDays, localDate } from "contract";
+import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { makeAccount, makeCategory } from "@/features/movements/test/movement.factory";
+import { fullDate } from "@/shared/utils/dates";
+import { openApp } from "@/test/open-app";
+import { fail, stubApi } from "@/test/stub-api";
+import { testId } from "@/test/test-id";
+import { makeTemplate } from "../test/template.factory.ts";
+
+vi.mock("virtual:pwa-register/react", () => ({
+  useRegisterSW: () => ({ needRefresh: [false, () => {}], updateServiceWorker: () => {} }),
+}));
+
+const TODAY = localDate(new Date());
+const YESTERDAY = addDays(TODAY, -1);
+const PHONE = makeTemplate({ repeatMonths: 1, nextDate: TODAY, anchorDay: 31 });
+const COFFEE = makeTemplate({ id: testId(302), name: "Café", cents: 5_750, lastUsedAt: 9 });
+const GROCERIES = makeTemplate({ id: testId(303), name: "Despensa", cents: null, lastUsedAt: 8 });
+
+let templates: ReturnType<typeof makeTemplate>[];
+let sent: Record<string, unknown>[];
+let api: Record<string, Parameters<typeof stubApi>[0][string]>;
+
+beforeEach(() => {
+  templates = [PHONE, COFFEE, GROCERIES];
+  sent = [];
+  api = {
+    "/session": () => ({ user: { name: "Prueba", email: "prueba@example.com" } }),
+    "/accounts": () => ({ accounts: [makeAccount(testId(101), "Nómina")] }),
+    "/categories": () => ({ categories: [makeCategory(testId(201), "Servicios")] }),
+    "/movements": () => ({ movements: [], nextCursor: null }),
+    "/templates": () => ({ templates }),
+    "POST /movements": (_query, body) => {
+      sent.push(body as Record<string, unknown>);
+      return { movement: body };
+    },
+    "DELETE /movements/:id": () => undefined,
+  };
+});
+
+const notice = () =>
+  screen
+    .getAllByRole("status")
+    .map((status) => status.textContent)
+    .join("");
+const row = async (name: RegExp) =>
+  within(await screen.findByRole("list")).findByRole("button", { name });
+const button = (name: string) => screen.findByRole("button", { name });
+const says = (text: string) => waitFor(() => expect(notice()).toContain(text));
+
+test("arriba van todas las que tocan y debajo solo seis más, cada una con su cuenta", async () => {
+  const late = makeTemplate({
+    id: testId(304),
+    name: "Agua",
+    repeatMonths: 1,
+    nextDate: YESTERDAY,
+  });
+  const others = Array.from({ length: 8 }, (_, i) =>
+    makeTemplate({ id: testId(400 + i), name: `Otra ${i}`, cents: 1_000 }),
+  );
+  templates = [...others, PHONE, late];
+  stubApi(api);
+  openApp("/registrar");
+  const rows = within(await screen.findByRole("list")).getAllByRole("listitem");
+  expect(rows.map((item) => item.textContent)).toEqual([
+    `AguaTocaba el ${fullDate(YESTERDAY, TODAY)}\u00a0· NóminaGasto, $300`,
+    "CelularToca hoy\u00a0· NóminaGasto, $300",
+    ...[0, 1, 2, 3, 4, 5].map((i) => `Otra ${i}NóminaGasto, $10`),
+  ]);
+  expect(screen.getAllByRole("button", { name: /^Opciones de/ })).toHaveLength(2);
+});
+
+test("un toque registra con fecha de hoy la que tocaba, y dice «guardado» solo cuando la API responde", async () => {
+  let respond = () => {};
+  api["POST /movements"] = (_query, body) => {
+    sent.push(body as Record<string, unknown>);
+    return new Promise((resolve) => (respond = () => resolve({ movement: body })));
+  };
+  stubApi(api);
+  openApp("/registrar");
+  await userEvent.click(await row(/^Celular/));
+  expect(notice()).toBe("Guardando…");
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toMatchObject({
+    type: "expense",
+    name: "Celular",
+    cents: 30_000,
+    date: TODAY,
+    templateId: PHONE.id,
+    templateDueDate: TODAY,
+  });
+  act(() => respond());
+  await says("Celular, $300 guardado");
+});
+
+test("«Deshacer» borra lo que se registró y vuelve a pedir plantillas", async () => {
+  const requests = stubApi(api);
+  openApp("/registrar");
+  await userEvent.click(await row(/^Café/));
+  await says("Café, $57.50 guardado");
+  requests.length = 0;
+  await userEvent.click(await button("Deshacer"));
+  await waitFor(() => expect(requests).toContain(`DELETE /movements/${String(sent[0]?.id)}`));
+  await screen.findByRole("link", { name: "Buscar plantilla" });
+  expect(requests).toContain("/templates");
+});
+
+test("dos toques seguidos registran uno, aunque la respuesta llegue entre los dos", async () => {
+  stubApi(api);
+  openApp("/registrar");
+  await userEvent.click(await row(/^Café/));
+  await says("guardado");
+  await userEvent.click(await row(/^Café/));
+  expect(sent).toHaveLength(1);
+});
+
+test("tocar otra mientras una se guarda registra las dos", async () => {
+  let respond = () => {};
+  api["POST /movements"] = (_query, body) => {
+    sent.push(body as Record<string, unknown>);
+    if (sent.length > 1) return { movement: body };
+    return new Promise((resolve) => (respond = () => resolve({ movement: body })));
+  };
+  stubApi(api);
+  openApp("/registrar");
+  await userEvent.click(await row(/^Celular/));
+  await userEvent.click(await row(/^Café/));
+  await says("Café, $57.50 guardado");
+  act(() => respond());
+  expect(sent.map(({ name }) => name)).toEqual(["Celular", "Café"]);
+});
+
+test("sin red dice que no se guardó, y «Reintentar» manda exactamente lo mismo", async () => {
+  let online = false;
+  api["POST /movements"] = (_query, body) => {
+    sent.push(body as Record<string, unknown>);
+    if (!online) throw new TypeError("Failed to fetch");
+    return { movement: body };
+  };
+  stubApi(api);
+  openApp("/registrar");
+  await userEvent.click(await row(/^Café/));
+  await says("No se guardó Café.");
+  online = true;
+  await userEvent.click(await button("Reintentar"));
+  await says("Café, $57.50 guardado");
+  expect(sent).toHaveLength(2);
+  expect(sent[1]).toEqual(sent[0]);
+});
+
+test("sin respuesta, volver a tocarla manda lo mismo aunque la app se haya cerrado y la fecha avanzado", async () => {
+  api["POST /movements"] = (_query, body) => {
+    sent.push(body as Record<string, unknown>);
+    // Sí llegó: la plantilla ya pasó al mes que sigue.
+    templates = [{ ...PHONE, nextDate: addDays(TODAY, 30) }, COFFEE];
+    if (sent.length === 1) throw new TypeError("Failed to fetch");
+    return { movement: body };
+  };
+  stubApi(api);
+  const { unmount } = openApp("/registrar");
+  await userEvent.click(await row(/^Celular/));
+  await says("No se guardó Celular.");
+  unmount();
+
+  openApp("/registrar");
+  await waitFor(async () => expect((await row(/^Celular/)).textContent).not.toContain("Toca hoy"));
+  await userEvent.click(await row(/^Celular/));
+  await says("Celular, $300 guardado");
+  expect(sent).toHaveLength(2);
+  expect(sent[1]).toEqual(sent[0]);
+});
+
+test("si la API no deja deshacer, dice por qué", async () => {
+  api["DELETE /movements/:id"] = () => fail(409, "La plantilla cambió mientras tanto.");
+  stubApi(api);
+  openApp("/registrar");
+  await userEvent.click(await row(/^Café/));
+  await says("guardado");
+  await userEvent.click(await button("Deshacer"));
+  await says("La plantilla cambió mientras tanto.");
+});
+
+test("sin monto, o con una cuenta archivada, abre el teclado en vez de registrar", async () => {
+  api["/accounts"] = () => ({
+    accounts: [
+      makeAccount(testId(101), "Nómina"),
+      makeAccount(testId(102), "Vieja", { archived: true }),
+    ],
+  });
+  templates = [GROCERIES, makeTemplate({ accountId: testId(102) })];
+  stubApi(api);
+  const router = openApp("/registrar");
+  await userEvent.click(await row(/^Despensa/));
+  await waitFor(() =>
+    expect(router.state.location.pathname).toBe(`/registrar/capturar/${GROCERIES.id}`),
+  );
+  await act(() => router.navigate("/registrar"));
+  await userEvent.click(await row(/^Celular/));
+  await waitFor(() =>
+    expect(router.state.location.pathname).toBe(`/registrar/capturar/${PHONE.id}`),
+  );
+  expect(sent).toHaveLength(0);
+});
+
+test("«Saltar esta vez» pasa a la fecha que sigue, y deshacer la regresa", async () => {
+  const next = addDays(TODAY, 30);
+  api["POST /templates/:id/skip"] = (_query, body) => {
+    sent.push(body as Record<string, unknown>);
+    templates = [{ ...PHONE, nextDate: next }, COFFEE];
+    return { skipped: true, template: templates[0] };
+  };
+  api["PUT /templates/:id"] = (_query, body) => {
+    sent.push(body as Record<string, unknown>);
+    return PHONE;
+  };
+  stubApi(api);
+  openApp("/registrar");
+  await userEvent.click(await button("Opciones de Celular"));
+  const sheet = await screen.findByRole("dialog", { name: "Celular" });
+  expect(
+    within(sheet)
+      .getAllByRole("button")
+      .map((item) => item.textContent),
+  ).toEqual(["Cambiar monto o fecha", "Saltar esta vez", "Editar plantilla", ""]);
+  await userEvent.click(await button("Saltar esta vez"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await says("Celular: se saltó esta vez");
+  expect(sent).toEqual([{ dueDate: TODAY }]);
+  await userEvent.click(await button("Deshacer"));
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent[1]).toMatchObject({
+    name: "Celular",
+    nextDate: TODAY,
+    repeatMonths: 1,
+    anchorDay: 31,
+  });
+});
+
+test("si ya se había pasado en otro teléfono, dice que está al día y no ofrece deshacer", async () => {
+  api["POST /templates/:id/skip"] = () => ({
+    skipped: false,
+    template: { ...PHONE, nextDate: addDays(TODAY, 30) },
+  });
+  stubApi(api);
+  openApp("/registrar");
+  await userEvent.click(await button("Opciones de Celular"));
+  await userEvent.click(await button("Saltar esta vez"));
+  await says("Celular ya estaba al día");
+  expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
+});
+
+test("deshacer un salto no pisa una fecha que cambió después", async () => {
+  api["POST /templates/:id/skip"] = () => ({
+    skipped: true,
+    template: { ...PHONE, nextDate: addDays(TODAY, 30) },
+  });
+  const requests = stubApi(api);
+  openApp("/registrar");
+  await userEvent.click(await button("Opciones de Celular"));
+  await userEvent.click(await button("Saltar esta vez"));
+  await says("se saltó");
+  templates = [{ ...PHONE, nextDate: addDays(TODAY, 60) }];
+  await userEvent.click(await button("Deshacer"));
+  await says("La plantilla cambió mientras tanto.");
+  expect(requests.filter((request) => request.startsWith("PUT"))).toEqual([]);
+});
+
+test("al salir de la pantalla el aviso se va, y las listas se vuelven a pedir", async () => {
+  const requests = stubApi(api);
+  openApp("/registrar");
+  await userEvent.click(await row(/^Café/));
+  await says("guardado");
+  await userEvent.click(screen.getByRole("link", { name: "Movimientos" }));
+  await screen.findByRole("heading", { level: 1, name: "Movimientos" });
+  await userEvent.click(screen.getByRole("link", { name: "Registrar" }));
+  await screen.findByRole("link", { name: "Buscar plantilla" });
+  expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
+  expect(requests.filter((request) => request === "/accounts").length).toBeGreaterThan(1);
+});
+
+test("si no llegan las plantillas, ofrece reintentar", async () => {
+  api["/templates"] = () => fail(400, "No se pudo leer.");
+  stubApi(api);
+  openApp("/registrar");
+  expect((await screen.findByRole("alert")).textContent).toBe("No se pudo leer.");
+  api["/templates"] = () => ({ templates });
+  await userEvent.click(await button("Reintentar"));
+  await screen.findByText("Celular");
+});
