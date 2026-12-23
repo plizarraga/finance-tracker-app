@@ -105,18 +105,20 @@ function RefreshError({ error, isRetrying, onRetry }: CardView["refresh"]) {
 
 /** Sin día de corte no hay qué comparar; con él, puede que el primero todavía no llegue. */
 function NoStatement({ view: { account, card, today } }: { view: CardView }) {
+  const cents = Math.abs(card.owedCents);
+  const text = card.owedCents < 0 ? "Saldo a tu favor" : "Es lo que debes hoy";
   if (card.nextStatement) {
     return (
       <CardAmount
-        cents={card.owedCents}
-        text={`Es lo que debes hoy. El primer corte es el ${fullDate(card.nextStatement.date, today)}.`}
+        cents={cents}
+        text={`${text}. El primer corte es el ${fullDate(card.nextStatement.date, today)}.`}
       />
     );
   }
   return (
     <CardAmount
-      cents={card.owedCents}
-      text="Es lo que debes hoy"
+      cents={cents}
+      text={text}
       notice={<p>Falta el día de corte para saber cuánto pagar y hasta cuándo.</p>}
     >
       <Button asChild variant="primary">
