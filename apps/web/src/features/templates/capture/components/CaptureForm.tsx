@@ -15,7 +15,6 @@ import { AmountEntry } from "@/shared/components/AmountEntry";
 import { BackButton } from "@/shared/components/BackButton";
 import { DateSheet } from "@/shared/components/DateSheet";
 import { OptionSheet } from "@/shared/components/OptionSheet";
-import { Pill } from "@/shared/components/Pill";
 import { useFormAction } from "@/shared/hooks/useFormAction";
 import { useSheet } from "@/shared/hooks/useSheet";
 import { useToday } from "@/shared/hooks/useToday";
@@ -30,6 +29,7 @@ import {
 import type { QueuedMovement } from "../../outbox/outbox-storage.ts";
 import { outboxWriter } from "../../outbox/outbox.ts";
 import type { BlankCaptureState } from "../../template-paths.ts";
+import { type Field, FieldGrid } from "./FieldGrid.tsx";
 import { NameSheet } from "./NameSheet.tsx";
 
 export type Saved = SavedMovement & { values: CaptureValues };
@@ -57,7 +57,7 @@ const ACCOUNT_QUESTIONS = {
   transfer: "¿De dónde sale?",
 };
 
-/** El teclado, las píldoras con lo demás y Guardar. Con plantilla es Capturar; sin ella, un movimiento suelto. */
+/** El monto, la tarjeta con lo demás, el teclado y Guardar. Con plantilla es Capturar; sin ella, un movimiento suelto. */
 export function CaptureForm(props: Props) {
   const { template, start, corrected, id, initial, accounts, categories, onSaved } = props;
   const queryClient = useQueryClient();
@@ -71,7 +71,9 @@ export function CaptureForm(props: Props) {
   // Lo que falta en una plantilla o en uno por corregir se elige: proponerlo lo cambiaría sin decirlo.
   const isBlank = template === undefined && typed.kind !== corrected?.content.type;
   const proposed = useProposedAccounts(typed.kind, active, isBlank);
-  const accountId = typed.accountId || proposed.accountId;
+  // La propuesta puede llegar cuando ya se eligió esa misma como destino: lo elegido se queda.
+  const accountId =
+    typed.accountId || (proposed.accountId === typed.toAccountId ? "" : proposed.accountId);
   const toAccountId = typed.toAccountId || proposed.toAccountId;
   const values: CaptureValues = {
     ...typed,
@@ -146,10 +148,54 @@ export function CaptureForm(props: Props) {
   const cutoff = start?.cutoff;
   if (cutoff && values.date > cutoff.date) notes.push(cutoff.note);
   const { errors } = form.formState;
+  const isTransfer = kind === "transfer";
   // La de la plantilla no se enseña, salvo que ya no sirva.
   const showsCategory =
-    kind !== "transfer" &&
-    (values.categoryId !== template?.categoryId || errors.categoryId !== undefined);
+    !isTransfer && (values.categoryId !== template?.categoryId || errors.categoryId !== undefined);
+  const isMissing = (choice: typeof missing) => cents > 0 && missing === choice;
+  const fields: Field[] = [];
+  if (showsCategory) {
+    fields.push({
+      label: "Categoría",
+      value: names.get(values.categoryId) ?? "",
+      isMissing: isMissing("category"),
+      error: errors.categoryId?.message,
+      onClick: () => open("category"),
+    });
+  }
+  fields.push({
+    label: isTransfer ? "Sale de" : "Cuenta",
+    value: names.get(values.accountId) ?? "",
+    isLoading: proposed.isPending && !values.accountId,
+    isMissing: isMissing("account"),
+    error: errors.accountId?.message,
+    onClick: () => open("account"),
+  });
+  if (isTransfer) {
+    fields.push({
+      label: "A dónde va",
+      value: names.get(values.toAccountId) ?? "",
+      isLoading: proposed.isPending && !values.toAccountId,
+      isMissing: isMissing("destination"),
+      error: errors.toAccountId?.message,
+      onClick: () => open("destination"),
+    });
+  }
+  fields.push({
+    label: "Fecha",
+    value: briefDate(values.date, today),
+    error: errors.date?.message,
+    onClick: () => open("date"),
+  });
+  // Con plantilla, el nombre es el título.
+  if (!template) {
+    fields.push({
+      label: "Nombre",
+      value: values.name,
+      placeholder: "Opcional",
+      onClick: () => open("name"),
+    });
+  }
 
   return (
     <>
@@ -192,6 +238,7 @@ export function CaptureForm(props: Props) {
       <AmountEntry
         amount={values.amount}
         onChange={(amount) => setValue("amount", amount)}
+        fields={<FieldGrid fields={fields} />}
         notes={notes}
         error={isUnsaved ? "No se guardó. Revisa tu internet." : errors.root?.server?.message}
         isPending={isPending}
@@ -199,43 +246,7 @@ export function CaptureForm(props: Props) {
         missingLabel={cents > 0 && missing ? MISSING_LABELS[missing] : undefined}
         submitLabel={isUnsaved ? "Reintentar" : "Guardar"}
         onSubmit={submit}
-      >
-        {showsCategory && (
-          <Pill
-            label={values.categoryId && "Categoría"}
-            isMissing={cents > 0 && missing === "category"}
-            error={errors.categoryId?.message}
-            onClick={() => open("category")}
-          >
-            {names.get(values.categoryId) ?? "Categoría"}
-          </Pill>
-        )}
-        <Pill
-          label={values.accountId && (kind === "transfer" ? "Sale de" : "Cuenta")}
-          isMissing={cents > 0 && missing === "account"}
-          error={errors.accountId?.message}
-          onClick={() => open("account")}
-        >
-          {names.get(values.accountId) ?? (kind === "transfer" ? "De dónde sale" : "Cuenta")}
-        </Pill>
-        {kind === "transfer" && (
-          <Pill
-            isMissing={cents > 0 && missing === "destination"}
-            error={errors.toAccountId?.message}
-            onClick={() => open("destination")}
-          >
-            {values.toAccountId ? `A ${names.get(values.toAccountId)}` : "A dónde va"}
-          </Pill>
-        )}
-        <Pill error={errors.date?.message} onClick={() => open("date")}>
-          {briefDate(values.date, today)}
-        </Pill>
-        {!template && (
-          <Pill label={values.name && "Nombre"} onClick={() => open("name")}>
-            {values.name || "Nombre"}
-          </Pill>
-        )}
-      </AmountEntry>
+      />
 
       {sheet === "kind" && (
         <OptionSheet

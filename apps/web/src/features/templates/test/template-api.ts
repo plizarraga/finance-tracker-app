@@ -23,8 +23,8 @@ export type TemplateApiOptions = {
   templates?: Template[];
   accounts?: Account[];
   categories?: Category[];
-  /** El último movimiento de cada tipo, de donde sale la cuenta que se propone. */
-  last?: Record<string, Movement>;
+  /** El último movimiento de cada tipo, de donde sale la cuenta que se propone. Una función decide cuándo llega. */
+  last?: Record<string, Movement | (() => unknown)>;
   /** Cuánto se ha usado cada categoría. */
   totals?: () => unknown;
 };
@@ -71,10 +71,12 @@ export function templateApi(options: TemplateApiOptions = {}) {
   const handlers: Record<string, Handler> = {
     ...signedInApi({ accounts: () => accounts, categories: () => categories }),
     "/templates": () => (isDown ? fail(400, "No se pudo leer.") : { templates }),
-    "/movements": ({ type = "" }) => ({
-      movements: type ? [last[type]].filter(Boolean) : [...stored.values()].map(asMovement),
-      nextCursor: null,
-    }),
+    "/movements": async ({ type = "" }) => {
+      if (!type) return { movements: [...stored.values()].map(asMovement), nextCursor: null };
+      const found = last[type];
+      const movement = typeof found === "function" ? await found() : found;
+      return { movements: movement ? [movement] : [], nextCursor: null };
+    },
     "/movements/totals": totals,
     "POST /movements": (_, body) => {
       createMovementSchema.parse(body);

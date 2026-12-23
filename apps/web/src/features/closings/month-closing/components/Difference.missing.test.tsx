@@ -56,7 +56,7 @@ describe("«Agregar el que falta»", () => {
 
     await tap("Agregar el que falta");
 
-    expect(await button("A Azul")).toBeTruthy();
+    expect(await button("A dónde va: Azul")).toBeTruthy();
     expect(await typedAmount()).toBe("$90.50");
   });
 });

@@ -26,7 +26,7 @@ const typeAmount = async (page: Page) => {
   }
 };
 
-/** Toca una píldora o el título y espera su hoja. */
+/** Toca un dato o el título y espera su hoja. */
 const openSheet = (name: string | RegExp) => async (page: Page) => {
   await page.getByRole("button", { name }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
