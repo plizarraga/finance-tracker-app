@@ -1,6 +1,6 @@
 # Los avisos son de una sesión y nunca llevan montos
 
-El Worker avisa de cuatro cosas: plantillas que tocan, pago de la tarjeta de crédito, cierre de mes y lo que hacen los asistentes. Cada aviso lleva un título, una frase, la ruta que abre y un `tag`. Se ve con el dispositivo bloqueado, así que nunca trae montos ni notas; dice cuántas plantillas tocan, el nombre de la tarjeta de crédito o el del asistente. Avisar no registra ni cambia nada.
+El Worker avisa de cuatro cosas: plantillas que tocan, pago de la tarjeta de crédito, cierre de mes y lo que hacen los asistentes. Cada aviso lleva un título, una frase, la dirección que abre y un `tag`. Se ve con el dispositivo bloqueado, así que nunca trae montos ni notas; dice cuántas plantillas tocan, el nombre de la tarjeta de crédito o el del asistente. Avisar no registra ni cambia nada.
 
 ## Un dispositivo por sesión
 
@@ -26,6 +26,14 @@ Antes de enviar, saca el aviso de `pending_notices`; solo lo manda quien lo sac�
 - Si el servicio push lo aceptó pero su respuesta no llegó, sale otra vez; con el mismo `tag`, el segundo sustituye al primero.
 - Un dispositivo activado después de las 9:00 empieza al día siguiente. Sin eso, salir y volver a entrar repetiría lo ya avisado.
 - En una zona con media hora de diferencia, el aviso sale a las 9:30.
+
+## El navegador abre la dirección
+
+El mensaje es un push declarativo (`web_push: 8030`): el navegador que lo entiende enseña el aviso y, al tocarlo, abre su dirección él mismo. Antes todo pasaba por el service worker, y en un iPhone tocar el aviso enfocaba la app sin llevarla a su pantalla: hay reportes de que ahí `WindowClient.navigate()` no navega después de `focus()` (WebKit 263687 y 268797).
+
+- El `push` también le llega al service worker. Si trae `notification`, el navegador ya lo entendió y el service worker no enseña nada: el suyo sustituiría al declarativo y el toque volvería a fallar. Si no, lee el mismo mensaje y lo enseña él.
+- La dirección tiene que ser completa. El origen sale de `VAPID_SUBJECT`, que ya es el de la app en cada ambiente, porque la tarea de cada hora no tiene petición. Si no coincide, los avisos abren otro sitio.
+- Donde navega el navegador, tocar un aviso con la app ya en esa pantalla puede recargarla y perder lo que se escribía. El service worker, en cambio, solo la enfoca.
 
 ## Envío propio, con WebCrypto
 

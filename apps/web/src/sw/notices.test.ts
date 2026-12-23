@@ -1,18 +1,56 @@
 import type { PushMessage } from "contract";
 import { describe, expect, test, vi } from "vite-plus/test";
-import { addressOf, openNotice, readNotice } from "./notices.ts";
+import { addressOf, openNotice, readNotice, showPush } from "./notices.ts";
 
 const ORIGIN = "https://app.example.com";
-const CLOSING: PushMessage = {
+const CLOSING: PushMessage["notification"] = {
   title: "Toca cerrar el mes",
   body: "Marzo ya terminó. Cuadra tus cuentas y ciérralo.",
-  url: "/cuentas/cierre/2027-03",
+  navigate: `${ORIGIN}/cuentas/cierre/2027-03`,
   tag: "closing",
+  lang: "es",
 };
+/** El mensaje que llega con ese aviso. Admite uno mal hecho. */
+const messageWith = (notification: unknown) => JSON.stringify({ web_push: 8030, notification });
+
+describe("al llegar un push", () => {
+  const buildTray = () => ({ showNotification: vi.fn(async (_title: string) => {}) });
+  const data = { text: () => messageWith(CLOSING) };
+
+  test("si el navegador ya entendió el aviso, no enseña otro", async () => {
+    const tray = buildTray();
+
+    await showPush({ notification: { title: CLOSING.title }, data }, tray);
+
+    expect(tray.showNotification).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["no conoce los declarativos", { data }],
+    ["no lo entendió", { notification: null, data }],
+  ])("si el navegador %s, lo enseña", async (_case, push) => {
+    const tray = buildTray();
+
+    await showPush(push, tray);
+
+    expect(tray.showNotification).toHaveBeenCalledExactlyOnceWith(
+      CLOSING.title,
+      expect.objectContaining({ body: CLOSING.body, data: { url: CLOSING.navigate } }),
+    );
+  });
+
+  test("sin datos enseña el genérico", async () => {
+    const tray = buildTray();
+
+    await showPush({ data: null }, tray);
+
+    expect(tray.showNotification).toHaveBeenCalledExactlyOnceWith("Finanzas", expect.anything());
+  });
+});
 
 describe("lo que se muestra al llegar un aviso", () => {
-  test("es su título y su texto, y guarda la ruta que abre", () => {
-    const notice = readNotice(JSON.stringify(CLOSING));
+  test("es su título y su texto, y guarda la dirección que abre", () => {
+    const notice = readNotice(messageWith(CLOSING));
 
     expect(notice).toEqual({
       title: CLOSING.title,
@@ -21,7 +59,7 @@ describe("lo que se muestra al llegar un aviso", () => {
         tag: CLOSING.tag,
         icon: "/icon-192.png",
         lang: "es",
-        data: { url: CLOSING.url },
+        data: { url: CLOSING.navigate },
       },
     });
   });
@@ -31,9 +69,11 @@ describe("lo que se muestra al llegar un aviso", () => {
     ["sin texto", ""],
     ["que no es JSON", "{"],
     ["nulo", "null"],
-    ["sin título", JSON.stringify({ ...CLOSING, title: undefined })],
-    ["con el título en blanco", JSON.stringify({ ...CLOSING, title: " " })],
-    ["con un texto que no es texto", JSON.stringify({ ...CLOSING, body: 5 })],
+    ["sin aviso", JSON.stringify({ web_push: 8030 })],
+    ["con el aviso nulo", messageWith(null)],
+    ["sin título", messageWith({ ...CLOSING, title: undefined })],
+    ["con el título en blanco", messageWith({ ...CLOSING, title: " " })],
+    ["con un texto que no es texto", messageWith({ ...CLOSING, body: 5 })],
   ])("un mensaje %s muestra uno genérico", (_case, text) => {
     const notice = readNotice(text);
 
@@ -43,10 +83,10 @@ describe("lo que se muestra al llegar un aviso", () => {
     });
   });
 
-  test("sin ruta ni etiqueta se muestra igual y abre el inicio", () => {
+  test("sin dirección ni etiqueta se muestra igual y abre el inicio", () => {
     const { title, body } = CLOSING;
 
-    const notice = readNotice(JSON.stringify({ title, body }));
+    const notice = readNotice(messageWith({ title, body }));
 
     expect(notice).toMatchObject({ title, options: { body, data: { url: "/registrar" } } });
   });
@@ -80,7 +120,7 @@ describe("la ruta que abre", () => {
 });
 
 describe("al tocar el aviso", () => {
-  const ADDRESS = `${ORIGIN}${CLOSING.url}`;
+  const ADDRESS = CLOSING.navigate;
 
   /** Una ventana abierta de la app. */
   const buildWindow = (path: string) => ({
@@ -117,7 +157,7 @@ describe("al tocar el aviso", () => {
 
   test("la que ya está en la ruta solo se enfoca, para no perder lo que se escribe", async () => {
     const other = buildWindow("/registrar");
-    const there = buildWindow(`${CLOSING.url}?paso=2`);
+    const there = buildWindow("/cuentas/cierre/2027-03?paso=2");
 
     await openNotice(buildWindows([other, there]), ADDRESS);
 

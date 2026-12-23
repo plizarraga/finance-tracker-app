@@ -25,13 +25,16 @@ export function stubPushService() {
   vi.stubGlobal("fetch", respond);
 
   const sentTo = ({ device }: Phone) => deliveries.filter(({ url }) => url === device.endpoint);
+  const messages = (phone: Phone) => Promise.all(sentTo(phone).map(({ body }) => phone.read(body)));
   return {
     /** Todas las direcciones a las que se mandó algo, en orden. */
     urls: () => deliveries.map(({ url }) => url),
     /** Las cabeceras de lo que se le mandó a ese dispositivo. */
     headersTo: (phone: Phone) => sentTo(phone).map(({ headers }) => headers),
-    /** Los avisos que ese dispositivo puede leer. */
-    inbox: (phone: Phone) => Promise.all(sentTo(phone).map(({ body }) => phone.read(body))),
+    /** Los mensajes completos, como los recibe el navegador de ese dispositivo. */
+    messages,
+    /** Los avisos que traen esos mensajes. */
+    inbox: async (phone: Phone) => (await messages(phone)).map(({ notification }) => notification),
     /** Desde ahora, lo de ese dispositivo se contesta así. */
     answer: ({ device }: Phone, respondWith: () => Response | Promise<Response>) =>
       answers.set(device.endpoint, respondWith),
