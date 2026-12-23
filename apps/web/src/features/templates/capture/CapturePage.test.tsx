@@ -466,7 +466,9 @@ describe("Otro desde una pantalla que sabe qué falta", () => {
       expect.objectContaining({ type: "expense", cents: 18000, accountId: CASH, date: TODAY }),
     ]);
     await tap("Deshacer");
-    await waitFor(() => expect(requests).toContainEqual(expect.stringMatching(/^DELETE \/movements/)));
+    await waitFor(() =>
+      expect(requests).toContainEqual(expect.stringMatching(/^DELETE \/movements/)),
+    );
   });
 
   test("avisa mientras la fecha cae después del límite", async () => {
