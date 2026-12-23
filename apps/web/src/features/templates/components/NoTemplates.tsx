@@ -1,10 +1,10 @@
 import { EmptyState } from "@/shared/components/EmptyState";
 
-/** Va debajo del círculo «Plantilla», que es donde se crea la primera. */
+/** Sale en Registrar y en Plantillas, donde el botón para crearla se llama distinto. */
 export function NoTemplates() {
   return (
     <EmptyState title="Aún no hay plantillas">
-      Crea una con «Plantilla» y regístrala con un toque.
+      Crea la primera y después regístrala con un toque.
     </EmptyState>
   );
 }

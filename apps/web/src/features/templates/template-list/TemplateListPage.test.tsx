@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { HOLD_MS } from "@/core/notice/action-notice";
-import { button, sheetOptions, tap } from "@/test/actions";
+import { button, follow, sheetOptions, tap, title } from "@/test/actions";
 import { openApp } from "@/test/open-app";
 import { COFFEE, NOON, PHONE } from "../test/december-templates.ts";
 import { templateApi } from "../test/template-api.ts";
@@ -40,6 +40,32 @@ test("están todas, en el orden de Registrar y con cada cuánto se repiten", asy
     "CaféNóminaGasto, −$57.50",
     "TeléfonoCada mes, el 25\u00a0· NóminaGasto, −$30025 dic",
   ]);
+});
+
+test("solo la fijada lo dice junto a su nombre", async () => {
+  templateApi({ templates: [{ ...PHONE_LATER, pinned: true }, COFFEE] });
+  openApp("/registrar/plantillas");
+
+  expect(await rows()).toEqual([
+    expect.stringMatching(/^TeléfonoFijada/),
+    expect.stringMatching(/^CaféNómina/),
+  ]);
+});
+
+test("«Nueva» abre una plantilla nueva", async () => {
+  openList();
+
+  await follow("Nueva plantilla");
+
+  expect(await title("Nueva plantilla")).toBeTruthy();
+});
+
+test("sin plantillas lo dice, y no enseña el buscador", async () => {
+  templateApi();
+  openApp("/registrar/plantillas");
+
+  expect(await screen.findByText("Aún no hay plantillas")).toBeTruthy();
+  expect(screen.queryByRole("searchbox")).toBeNull();
 });
 
 test("busca sin acentos", async () => {

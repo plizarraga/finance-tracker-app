@@ -50,6 +50,13 @@ test("debajo van solo seis más, cada una con su cuenta", async () => {
   ]);
 });
 
+test("una fijada lo dice junto a su nombre", async () => {
+  templateApi({ templates: [{ ...COFFEE, pinned: true }] });
+  openApp("/registrar");
+
+  expect(await rowsIn("Plantillas")).toEqual(["CaféFijadaNóminaGasto, −$57.50"]);
+});
+
 test("sin monto también dice su tipo", async () => {
   templateApi({
     templates: [
