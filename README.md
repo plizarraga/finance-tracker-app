@@ -26,6 +26,7 @@ pnpm dev                 # app en http://localhost:5173, API en http://localhost
 | `pnpm build` | Construye la web en `apps/web/dist` |
 | `pnpm db:generate` | Genera la migración al cambiar `schema.ts` |
 | `pnpm db:check` | Falla si el esquema y las migraciones difieren |
+| `pnpm --filter api db:measure` | Mide las consultas con 50,000 movimientos inventados en una D1 local en memoria |
 
 ## Desplegar
 
