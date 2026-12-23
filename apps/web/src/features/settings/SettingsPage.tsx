@@ -6,7 +6,7 @@ import { Card } from "@/shared/components/Card";
 import { FormError } from "@/shared/components/FormError";
 import { NavRow } from "@/shared/components/NavRow";
 import { Screen } from "@/shared/components/Screen";
-import { CATALOG_PATH, THEME_PATH } from "./settings-path.ts";
+import { CATALOG_PATH, NOTIFICATIONS_PATH, THEME_PATH } from "./settings-path.ts";
 import { currentTheme, THEMES } from "./theme/theme.ts";
 
 export function SettingsPage() {
@@ -16,6 +16,7 @@ export function SettingsPage() {
     <Screen title="Preferencias" back={<BackButton fallback={ACCOUNTS_PATH} />}>
       <Card as="ul" className="mt-3">
         <NavRow to={THEME_PATH} title="Tema" value={theme?.label ?? ""} />
+        <NavRow to={NOTIFICATIONS_PATH} title="Notificaciones" />
         <NavRow to={CATALOG_PATH} title="Cuentas y categorías" />
       </Card>
       <button

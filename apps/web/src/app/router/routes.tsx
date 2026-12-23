@@ -14,7 +14,12 @@ import { SessionLayout } from "@/core/layout/SessionLayout";
 import { PublicOnly, RequireSession } from "@/features/auth/components/SessionGate";
 import { categoryPath, NEW_CATEGORY_PATH } from "@/features/categories/category-paths";
 import { MOVEMENT_ROUTE, MOVEMENTS_PATH, SEARCH_PATH } from "@/features/movements/movement-paths";
-import { CATALOG_PATH, SETTINGS_PATH, THEME_PATH } from "@/features/settings/settings-path";
+import {
+  CATALOG_PATH,
+  NOTIFICATIONS_PATH,
+  SETTINGS_PATH,
+  THEME_PATH,
+} from "@/features/settings/settings-path";
 import {
   CAPTURE_ROUTE,
   NEW_TEMPLATE_PATH,
@@ -106,6 +111,13 @@ export const routes: RouteObject[] = [
                     path: THEME_PATH,
                     lazy: async () => ({
                       Component: (await import("@/features/settings/theme/ThemePage")).ThemePage,
+                    }),
+                  },
+                  {
+                    path: NOTIFICATIONS_PATH,
+                    lazy: async () => ({
+                      Component: (await import("@/features/notifications/NotificationsPage"))
+                        .NotificationsPage,
                     }),
                   },
                   {

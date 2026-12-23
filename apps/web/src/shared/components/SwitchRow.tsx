@@ -5,11 +5,13 @@ type Props = {
   label: string;
   detail: string;
   checked: boolean;
+  /** Se está guardando: sigue enfocado, pero no cambia otra vez. */
+  isBusy?: boolean;
   onChange: (checked: boolean) => void;
 };
 
 /** Un sí o no en una fila: toda la fila lo cambia. */
-export function SwitchRow({ label, detail, checked, onChange }: Props) {
+export function SwitchRow({ label, detail, checked, isBusy = false, onChange }: Props) {
   const id = useId();
   return (
     <label
@@ -29,7 +31,9 @@ export function SwitchRow({ label, detail, checked, onChange }: Props) {
         aria-labelledby={`${id}-label`}
         aria-describedby={`${id}-detail`}
         checked={checked}
-        onChange={onChange}
+        aria-busy={isBusy}
+        aria-disabled={isBusy}
+        onChange={isBusy ? () => {} : onChange}
       />
     </label>
   );

@@ -1,0 +1,348 @@
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, test, vi } from "vite-plus/test";
+import { NOTIFICATIONS_PATH, SETTINGS_PATH } from "@/features/settings/settings-path";
+import { alerts, button, follow, tap, title } from "@/test/actions";
+import { openApp } from "@/test/open-app";
+import { signedInApi } from "@/test/signed-in-api";
+import { fail, type Handler, held, offline, stubApi } from "@/test/stub-api";
+import { notificationsApi } from "./test/notifications-api.ts";
+import { appleBrowser, pushBrowser, removePushBrowser } from "./test/push-browser.ts";
+
+vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
+
+const HERE = "Recibir en este dispositivo";
+const TEMPLATES = "Plantillas que tocan hoy";
+const UNSUPPORTED = {
+  status: 422,
+  code: "push_service_not_supported",
+  message: "Este navegador usa un servicio de avisos que la app no admite. Prueba con otro.",
+};
+
+const toggle = (name: string) => screen.findByRole<HTMLInputElement>("switch", { name });
+const tapSwitch = async (name: string) => userEvent.click(await toggle(name));
+/** Espera a que se termine de guardar y dice cómo quedó. */
+const settled = async (name: string) => {
+  await waitFor(() => {
+    if (screen.getByRole("switch", { name }).ariaBusy === "true") throw new Error("Guardando");
+  });
+  return (await toggle(name)).checked;
+};
+
+type Api = ReturnType<typeof notificationsApi>;
+/** Abre la pantalla con esa API. `change` son las rutas que responden otra cosa. */
+function openPage(api: Api = notificationsApi(), change: Record<string, Handler> = {}) {
+  const requests = stubApi({ ...signedInApi(), ...api.handlers, ...change });
+  openApp(NOTIFICATIONS_PATH);
+  return requests;
+}
+/** La pantalla con este dispositivo ya activo. */
+function openActive(change?: Record<string, Handler>) {
+  const browser = pushBrowser({ permission: "granted" });
+  openPage(notificationsApi({ deviceActive: true }), change);
+  return browser;
+}
+
+afterEach(removePushBrowser);
+
+test("se entra desde Preferencias", async () => {
+  pushBrowser();
+  stubApi({ ...signedInApi(), ...notificationsApi().handlers });
+  openApp(SETTINGS_PATH);
+
+  await follow("Notificaciones");
+
+  expect(await title("Notificaciones")).toBeTruthy();
+  expect(await toggle(HERE)).toBeTruthy();
+});
+
+describe("este dispositivo", () => {
+  test("abrir la pantalla no pide permiso ni activa nada", async () => {
+    const browser = pushBrowser();
+    openPage();
+
+    expect((await toggle(HERE)).checked).toBe(false);
+    expect(browser.requestPermission).not.toHaveBeenCalled();
+    expect(browser.subscribe).not.toHaveBeenCalled();
+  });
+
+  test("activarlo pide permiso y manda la dirección, las llaves y la zona", async () => {
+    const browser = pushBrowser();
+    const api = notificationsApi();
+    openPage(api);
+
+    await tapSwitch(HERE);
+
+    expect(await settled(HERE)).toBe(true);
+    expect(browser.requestPermission).toHaveBeenCalledOnce();
+    expect(api.state.devices).toEqual([
+      {
+        endpoint: browser.subscription?.endpoint,
+        keys: browser.subscription?.toJSON().keys,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      },
+    ]);
+  });
+
+  test("apagarlo quita la suscripción del navegador y deja dicho que aquí no llega nada", async () => {
+    const browser = openActive();
+    await waitFor(() => expect(browser.subscription).toBeDefined());
+
+    await tapSwitch(HERE);
+
+    expect(await settled(HERE)).toBe(false);
+    expect(await screen.findByText("Aquí no llega ningún aviso.")).toBeTruthy();
+    await waitFor(() => expect(browser.subscription).toBeUndefined());
+  });
+
+  test("mientras se activa lo dice, y otro toque no manda nada más", async () => {
+    pushBrowser();
+    const saving = held(notificationsApi({ deviceActive: true }).state.settings);
+    const requests = openPage(undefined, { "PUT /notifications/device": saving.respond });
+    await tapSwitch(HERE);
+    expect(await screen.findByText("Activando…")).toBeTruthy();
+
+    await tapSwitch(HERE);
+    await saving.release();
+
+    expect(await settled(HERE)).toBe(true);
+    expect(requests.filter((request) => request.includes("/device"))).toHaveLength(1);
+  });
+
+  test.each([
+    [UNSUPPORTED],
+    [
+      {
+        status: 422,
+        code: "too_many_devices",
+        message: "Ya tienes avisos en 10 dispositivos. Apágalos en alguno para activarlos aquí.",
+      },
+    ],
+  ])(
+    "si la API lo rechaza ($code), regresa, dice por qué y no deja la suscripción",
+    async (error) => {
+      const browser = pushBrowser();
+      openPage(undefined, {
+        "PUT /notifications/device": () => fail(error.status, error.message, error.code),
+      });
+
+      await tapSwitch(HERE);
+
+      expect(await settled(HERE)).toBe(false);
+      expect(alerts()).toEqual([error.message]);
+      expect(browser.subscription).toBeUndefined();
+    },
+  );
+
+  test("si no se puede apagar por falta de red, sigue encendido y lo dice", async () => {
+    openActive({ "DELETE /notifications/device": offline });
+
+    await tapSwitch(HERE);
+
+    expect(await settled(HERE)).toBe(true);
+    expect(alerts()).toEqual(["No hay conexión. Revisa tu internet y vuelve a intentar."]);
+  });
+
+  test("si el navegador no logra suscribirse, regresa y lo dice", async () => {
+    const browser = pushBrowser();
+    browser.subscribe.mockRejectedValue(new DOMException("push service error", "AbortError"));
+    openPage();
+
+    await tapSwitch(HERE);
+
+    expect(await settled(HERE)).toBe(false);
+    expect(alerts()).toEqual([
+      "Este navegador no pudo activar los avisos. Revisa tu internet y vuelve a intentar.",
+    ]);
+  });
+
+  test("si la persona cierra la pregunta sin contestar, se puede volver a intentar", async () => {
+    pushBrowser({ answer: "default" });
+    openPage();
+
+    await tapSwitch(HERE);
+
+    expect(await settled(HERE)).toBe(false);
+    expect(alerts()).toEqual(["Falta tu permiso. Vuelve a intentar y elige «Permitir»."]);
+  });
+
+  test("si contesta que no, dice cómo permitirlo en vez de ofrecer el interruptor", async () => {
+    const browser = pushBrowser({ answer: "denied" });
+    openPage();
+
+    await tapSwitch(HERE);
+
+    expect((await screen.findByRole("alert")).textContent).toContain("Los avisos están bloqueados");
+    expect(screen.queryByRole("switch", { name: HERE })).toBeNull();
+    expect(browser.subscribe).not.toHaveBeenCalled();
+  });
+
+  test("al desbloquearlos y volver a la app, el interruptor aparece", async () => {
+    const browser = pushBrowser({ permission: "denied" });
+    openPage();
+    await screen.findByText("Los avisos están bloqueados");
+
+    browser.changePermission("default");
+
+    expect((await toggle(HERE)).checked).toBe(false);
+    expect(browser.requestPermission).not.toHaveBeenCalled();
+  });
+});
+
+describe("cuando aquí no se puede", () => {
+  const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15";
+  const IPAD = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15";
+  test("un navegador sin avisos lo dice, y las preferencias siguen ahí", async () => {
+    openPage();
+
+    expect(await screen.findByText("Este navegador no recibe avisos")).toBeTruthy();
+    expect(await toggle(TEMPLATES)).toBeTruthy();
+    expect(screen.queryByRole("switch", { name: HERE })).toBeNull();
+  });
+
+  test.each([
+    ["iPhone", IPHONE],
+    ["iPad, que se presenta como Mac", IPAD],
+  ])("un %s sin la app instalada enseña cómo agregarla", async (_name, userAgent) => {
+    appleBrowser(userAgent);
+    openPage();
+
+    expect(await screen.findByText("Primero agrega la app a tu inicio")).toBeTruthy();
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  test("con la app ya instalada en un iPhone viejo, no pide instalarla otra vez", async () => {
+    appleBrowser(IPHONE, { standalone: true });
+    openPage();
+
+    expect(await screen.findByText("Este navegador no recibe avisos")).toBeTruthy();
+  });
+
+  test("si el servidor no tiene llaves, no ofrece interruptores", async () => {
+    pushBrowser();
+    openPage(notificationsApi({ publicKey: null }));
+
+    expect(await screen.findByText(/Los avisos no están disponibles por ahora/)).toBeTruthy();
+    expect(screen.queryByRole("switch")).toBeNull();
+  });
+});
+
+describe("los avisos que se quieren", () => {
+  test("apagar uno lo guarda y no toca los demás", async () => {
+    pushBrowser();
+    const api = notificationsApi({ preferences: { assistants: false } });
+    openPage(api);
+
+    await tapSwitch(TEMPLATES);
+
+    expect(await settled(TEMPLATES)).toBe(false);
+    expect(api.state.settings.preferences).toEqual({
+      templates: false,
+      cardPayments: true,
+      monthClosing: true,
+      assistants: false,
+    });
+  });
+
+  test("si no se guarda, regresa y lo dice", async () => {
+    pushBrowser();
+    openPage(undefined, { "PATCH /notifications/preferences": offline });
+
+    await tapSwitch(TEMPLATES);
+
+    expect(await settled(TEMPLATES)).toBe(true);
+    expect(alerts()).toEqual(["No hay conexión. Revisa tu internet y vuelve a intentar."]);
+  });
+
+  test("dos cambios seguidos se quedan, aunque la primera respuesta llegue al final", async () => {
+    pushBrowser();
+    const { settings } = notificationsApi({ preferences: { templates: false } }).state;
+    const first = held(settings);
+    const second = { ...settings, preferences: { ...settings.preferences, monthClosing: false } };
+    openPage(undefined, {
+      "PATCH /notifications/preferences": (_query, body) =>
+        "templates" in (body as object) ? first.respond() : second,
+    });
+    await tapSwitch(TEMPLATES);
+    await tapSwitch("Cierre de mes");
+    await settled("Cierre de mes");
+
+    await first.release();
+
+    expect(await settled(TEMPLATES)).toBe(false);
+    expect(await settled("Cierre de mes")).toBe(false);
+  });
+});
+
+describe("el aviso de prueba", () => {
+  const SEND = "Enviar uno de prueba";
+
+  test("solo se ofrece con este dispositivo activo", async () => {
+    pushBrowser();
+    openPage();
+    await toggle(HERE);
+
+    expect(screen.queryByRole("button", { name: SEND })).toBeNull();
+  });
+
+  test("al enviarlo dice que va en camino", async () => {
+    openActive();
+
+    await tap(SEND);
+
+    expect(await screen.findByText("Enviado. Llega en unos segundos.")).toBeTruthy();
+  });
+
+  test("si no salió lo dice, y el dispositivo sigue activo", async () => {
+    const message = "El aviso no salió. Vuelve a intentar en unos minutos.";
+    openActive({ "POST /notifications/test": () => fail(502, message, "push_failed") });
+
+    await tap(SEND);
+
+    await waitFor(() => expect(alerts()).toEqual([message]));
+    expect((await toggle(HERE)).checked).toBe(true);
+    expect((await button(SEND)).disabled).toBe(false);
+  });
+
+  test("si el dispositivo venció, queda apagado y al activarlo se suscribe de nuevo", async () => {
+    const message = "Este dispositivo dejó de recibir avisos. Vuelve a activarlos.";
+    const api = notificationsApi({ deviceActive: true });
+    const browser = pushBrowser({ permission: "granted" });
+    openPage(api, {
+      "POST /notifications/test": () => {
+        api.state.settings.deviceActive = false;
+        return fail(409, message, "device_expired");
+      },
+    });
+    await waitFor(() => expect(api.state.devices).toHaveLength(1));
+    const expired = browser.subscription?.endpoint;
+    await tap(SEND);
+    await waitFor(() => expect(alerts()).toEqual([message]));
+
+    await tapSwitch(HERE);
+
+    expect(await settled(HERE)).toBe(true);
+    expect(browser.subscription?.endpoint).not.toBe(expired);
+  });
+});
+
+describe("al cargar", () => {
+  test("mientras llega, lo dice", async () => {
+    openPage(undefined, { "/notifications": () => new Promise(() => {}) });
+
+    expect(await screen.findByText("Cargando tus avisos")).toBeTruthy();
+  });
+
+  test("sin red lo dice, y reintentar la trae", async () => {
+    pushBrowser();
+    const api = notificationsApi();
+    const answers: Handler[] = [offline];
+    openPage(api, {
+      "/notifications": (...sent) => (answers.pop() ?? api.handlers["/notifications"]!)(...sent),
+    });
+
+    await tap("Reintentar");
+
+    expect(await toggle(HERE)).toBeTruthy();
+  });
+});

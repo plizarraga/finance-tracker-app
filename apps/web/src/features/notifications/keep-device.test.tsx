@@ -1,0 +1,221 @@
+import { act, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, test, vi } from "vite-plus/test";
+import { signIn } from "@/features/auth/test/login-form";
+import { NOTIFICATIONS_PATH, SETTINGS_PATH } from "@/features/settings/settings-path";
+import { REGISTER_PATH } from "@/core/config/paths";
+import { follow, tap, title } from "@/test/actions";
+import { openApp } from "@/test/open-app";
+import { signedInApi, USER } from "@/test/signed-in-api";
+import { fail, type Handler, stubApi } from "@/test/stub-api";
+import { notificationsApi } from "./test/notifications-api.ts";
+import { OLD_PUBLIC_KEY, PUBLIC_KEY, pushBrowser, removePushBrowser } from "./test/push-browser.ts";
+
+vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
+
+const HERE = "Recibir en este dispositivo";
+const TEMPLATES = { "/templates": () => ({ templates: [] }) };
+type Api = ReturnType<typeof notificationsApi>;
+
+/** La API con la sesión de `person`: al entrar cambia por el correo escrito, y cerrar o entrar deja sin dispositivo. */
+function signedIn(api: Api, change: Record<string, Handler> = {}) {
+  let email: string | null = USER.email;
+  const enter = (next: string | null) => {
+    email = next;
+    api.state.settings.deviceActive = false;
+  };
+  return stubApi({
+    ...signedInApi(),
+    ...TEMPLATES,
+    ...api.handlers,
+    "/session": () => (email ? { user: { ...USER, email } } : fail(401)),
+    "POST /auth/sign-out": () => enter(null),
+    "POST /auth/sign-in/email": (_query, body) => enter((body as { email: string }).email),
+    ...change,
+  });
+}
+
+const devicesSaved = (requests: string[]) =>
+  requests.filter((request) => request === "PUT /notifications/device");
+const untilSaved = (api: Api, count = 1) =>
+  waitFor(() => expect(api.state.devices).toHaveLength(count));
+const here = async () => await screen.findByRole<HTMLInputElement>("switch", { name: HERE });
+const waitUntilOff = () => screen.findByText("Aquí no llega ningún aviso.");
+
+async function signOut() {
+  await tap("Cerrar sesión");
+  await title("Inicia sesión");
+}
+
+afterEach(removePushBrowser);
+
+describe("al abrir la app con la sesión iniciada", () => {
+  test("con el permiso dado se activa sin preguntar", async () => {
+    const browser = pushBrowser({ permission: "granted" });
+    const api = notificationsApi();
+    signedIn(api);
+
+    openApp(REGISTER_PATH);
+
+    await untilSaved(api);
+    expect(api.state.devices[0]?.endpoint).toBe(browser.subscription?.endpoint);
+    expect(browser.requestPermission).not.toHaveBeenCalled();
+  });
+
+  test.each(["default", "denied"] as const)(
+    "con el permiso en «%s» no pide nada",
+    async (permission) => {
+      pushBrowser({ permission });
+      const requests = signedIn(notificationsApi());
+
+      openApp(REGISTER_PATH);
+
+      await title("¿Qué registras?");
+      expect(requests).not.toContain("/notifications");
+    },
+  );
+
+  test("lo hace una vez, no en cada pantalla", async () => {
+    pushBrowser({ permission: "granted" });
+    const api = notificationsApi();
+    const requests = signedIn(api);
+    openApp(SETTINGS_PATH);
+    await untilSaved(api);
+
+    await follow(/^Tema/);
+    await title("Tema");
+
+    expect(devicesSaved(requests)).toHaveLength(1);
+  });
+
+  test("ya activo, renueva la misma suscripción", async () => {
+    const browser = pushBrowser({ permission: "granted", subscribedWith: PUBLIC_KEY });
+    const api = notificationsApi({ deviceActive: true });
+    signedIn(api);
+
+    openApp(REGISTER_PATH);
+
+    await untilSaved(api);
+    expect(browser.subscribe).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["la llave del servidor cambió", OLD_PUBLIC_KEY, true],
+    ["el servidor ya no la tiene, porque venció", PUBLIC_KEY, false],
+  ])("si %s, sustituye la suscripción", async (_case, subscribedWith, deviceActive) => {
+    const browser = pushBrowser({ permission: "granted", subscribedWith });
+    const old = browser.subscription?.endpoint;
+    const api = notificationsApi({ deviceActive });
+    signedIn(api);
+
+    openApp(REGISTER_PATH);
+
+    await untilSaved(api);
+    expect(api.state.devices[0]?.endpoint).not.toBe(old);
+    expect(browser.subscribe).toHaveBeenCalledWith({
+      userVisibleOnly: true,
+      applicationServerKey: PUBLIC_KEY,
+    });
+  });
+
+  test("si falla, no estorba", async () => {
+    pushBrowser({ permission: "granted" });
+    const requests = signedIn(notificationsApi(), {
+      "PUT /notifications/device": () => fail(503, "No se pudo.", "notifications_unavailable"),
+    });
+
+    openApp(REGISTER_PATH);
+
+    await waitFor(() => expect(devicesSaved(requests)).toHaveLength(1));
+    expect(await title("¿Qué registras?")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test("si la persona lo apagó aquí, sigue apagado", async () => {
+    pushBrowser({ permission: "granted" });
+    const api = notificationsApi();
+    signedIn(api);
+    const { unmount } = openApp(NOTIFICATIONS_PATH);
+    await untilSaved(api);
+    await waitFor(async () => expect((await here()).checked).toBe(true));
+    await userEvent.click(await here());
+    await waitUntilOff();
+    unmount();
+
+    openApp(NOTIFICATIONS_PATH);
+    await waitUntilOff();
+
+    expect((await here()).checked).toBe(false);
+    expect(api.state.devices).toHaveLength(1);
+  });
+});
+
+describe("al terminar la sesión", () => {
+  /** Preferencias con los avisos activados a mano en este dispositivo y uno a la vista. */
+  async function openActivated() {
+    const browser = pushBrowser();
+    const api = notificationsApi();
+    signedIn(api);
+    const router = openApp(SETTINGS_PATH);
+    await follow("Notificaciones");
+    await userEvent.click(await here());
+    await untilSaved(api);
+    await screen.findByRole("button", { name: "Enviar uno de prueba" });
+    browser.shown = ["Toca cerrar el mes"];
+    await tap("Volver");
+    return { browser, api, router };
+  }
+
+  test("cerrarla quita la suscripción y los avisos a la vista", async () => {
+    const { browser } = await openActivated();
+
+    await signOut();
+
+    await waitFor(() => expect(browser.subscription).toBeUndefined());
+    await waitFor(() => expect(browser.shown).toEqual([]));
+  });
+
+  test("abrir la app con la sesión vencida también", async () => {
+    const browser = pushBrowser({ permission: "granted", subscribedWith: PUBLIC_KEY });
+    browser.shown = ["Toca cerrar el mes"];
+    signedIn(notificationsApi(), { "/session": () => fail(401) });
+
+    openApp(REGISTER_PATH);
+    await title("Inicia sesión");
+
+    await waitFor(() => expect(browser.subscription).toBeUndefined());
+    await waitFor(() => expect(browser.shown).toEqual([]));
+  });
+
+  test("al volver a entrar, la misma persona los recupera con otra suscripción", async () => {
+    const { api } = await openActivated();
+    await signOut();
+
+    await signIn();
+
+    await untilSaved(api, 2);
+    expect(api.state.devices[1]?.endpoint).not.toBe(api.state.devices[0]?.endpoint);
+  });
+
+  test("a otra persona no se le activan: los tiene que encender ella", async () => {
+    const { api, browser, router } = await openActivated();
+    await signOut();
+
+    await signIn("otra@example.com");
+    await title("¿Qué registras?");
+    await act(() => router.navigate(NOTIFICATIONS_PATH));
+    await waitUntilOff();
+
+    expect(browser.subscription).toBeUndefined();
+    expect(api.state.devices).toHaveLength(1);
+  });
+
+  test("lo que queda guardado no dice de quién era", async () => {
+    await openActivated();
+
+    await signOut();
+
+    expect(JSON.stringify(localStorage)).not.toContain(USER.email);
+    expect(JSON.stringify(localStorage)).not.toContain("fcm.googleapis.com");
+  });
+});
