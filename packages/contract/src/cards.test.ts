@@ -17,18 +17,28 @@ describe("fecha de corte", () => {
     ["febrero bisiesto, el 29", "2028-02-29", 28, "2028-03-28"],
     ["el primer día del mes", "2027-01-31", 1, "2027-02-01"],
   ])("%s", (_, date, day, expected) => {
-    expect(statementDateOf(date, day)).toBe(expected);
+    const statementDate = statementDateOf(date, day);
+
+    expect(statementDate).toBe(expected);
   });
 
-  test("el último ya pasado no incluye el de hoy, que todavía recibe compras", () => {
-    expect(lastStatementDate("2027-01-15", 15)).toBe("2026-12-15");
-    expect(lastStatementDate("2027-01-16", 15)).toBe("2027-01-15");
-    expect(lastStatementDate("2027-03-01", 28)).toBe("2027-02-28");
+  test.each([
+    ["no incluye el de hoy, que todavía recibe compras", "2027-01-15", 15, "2026-12-15"],
+    ["al día siguiente ya es ese", "2027-01-16", 15, "2027-01-15"],
+    ["a principios de mes es el del anterior", "2027-03-01", 28, "2027-02-28"],
+  ])("el último ya pasado: %s", (_, today, day, expected) => {
+    const last = lastStatementDate(today, day);
+
+    expect(last).toBe(expected);
   });
 
-  test("el anterior y el siguiente cambian de año", () => {
-    expect(shiftStatementDate("2026-12-28", 1)).toBe("2027-01-28");
-    expect(shiftStatementDate("2027-01-28", -1)).toBe("2026-12-28");
+  test.each([
+    ["siguiente", "2026-12-28", 1, "2027-01-28"],
+    ["anterior", "2027-01-28", -1, "2026-12-28"],
+  ])("el %s cambia de año", (_, date, months, expected) => {
+    const shifted = shiftStatementDate(date, months);
+
+    expect(shifted).toBe(expected);
   });
 });
 
@@ -38,41 +48,69 @@ describe("compras que explican la diferencia", () => {
     date: `2027-01-${String(day).padStart(2, "0")}`,
     cents,
   });
-  const ids = (purchases: { id: string; date: string; cents: number }[], excess: number) =>
-    suggestPurchases(purchases, excess);
 
   test("prefiere menos compras aunque sean más viejas", () => {
-    expect(
-      ids([purchase("a", 15, 300), purchase("b", 14, 200), purchase("c", 9, 500)], 500),
-    ).toEqual(["c"]);
+    const purchases = [purchase("a", 15, 300), purchase("b", 14, 200), purchase("c", 9, 500)];
+
+    const suggested = suggestPurchases(purchases, 500);
+
+    expect(suggested).toEqual(["c"]);
   });
 
-  test("con la misma cantidad, las más recientes", () => {
-    const same = [purchase("a", 10, 500), purchase("b", 15, 500), purchase("c", 12, 500)];
-    expect(ids(same, 500)).toEqual(["b"]);
-    expect(ids(same, 1_000)).toEqual(["b", "c"]);
+  test.each([
+    ["una", 500, ["b"]],
+    ["dos", 1_000, ["b", "c"]],
+  ])("con la misma cantidad, las más recientes: %s", (_, excess, expected) => {
+    const purchases = [purchase("a", 10, 500), purchase("b", 15, 500), purchase("c", 12, 500)];
+
+    const suggested = suggestPurchases(purchases, excess);
+
+    expect(suggested).toEqual(expected);
   });
 
-  test("combina varias y no se conforma con acercarse", () => {
-    const some = [purchase("a", 15, 101), purchase("b", 14, 202), purchase("c", 13, 403)];
-    expect(ids(some, 706)).toEqual(["a", "b", "c"]);
-    expect(ids(some, 705)).toEqual([]);
-    expect(ids([], 100)).toEqual([]);
+  test.each([
+    ["combina varias", 706, ["a", "b", "c"]],
+    ["no se conforma con acercarse", 705, []],
+  ])("%s", (_, excess, expected) => {
+    const purchases = [purchase("a", 15, 101), purchase("b", 14, 202), purchase("c", 13, 403)];
+
+    const suggested = suggestPurchases(purchases, excess);
+
+    expect(suggested).toEqual(expected);
+  });
+
+  test("sin compras no sugiere nada", () => {
+    const suggested = suggestPurchases([], 100);
+
+    expect(suggested).toEqual([]);
   });
 
   test("con cientos de candidatas responde al instante", () => {
     const many = Array.from({ length: 300 }, (_, i) => purchase(`p${i}`, 15, 2 * (i + 1_000)));
     const start = Date.now();
-    expect(ids(many, 40_001)).toEqual([]);
-    expect(Date.now() - start).toBeLessThan(1_000);
+
+    const suggested = suggestPurchases(many, 40_001);
+    const elapsed = Date.now() - start;
+
+    expect(suggested).toEqual([]);
+    expect(elapsed).toBeLessThan(1_000);
   });
 });
 
-test("el mes se nombra completo y termina en su último día", () => {
-  expect(monthLabel("2026-12")).toBe("Diciembre de 2026");
-  expect(monthEnd("2027-02")).toBe("2027-02-28");
-  expect(monthEnd("2028-02")).toBe("2028-02-29");
-  expect(monthEnd("2026-12")).toBe("2026-12-31");
+test("el mes se nombra completo", () => {
+  const label = monthLabel("2026-12");
+
+  expect(label).toBe("Diciembre de 2026");
+});
+
+test.each([
+  ["2027-02", "2027-02-28"],
+  ["2028-02", "2028-02-29"],
+  ["2026-12", "2026-12-31"],
+])("%s termina en su último día", (month, expected) => {
+  const end = monthEnd(month);
+
+  expect(end).toBe(expected);
 });
 
 describe("lo que falta pagar de un corte", () => {
@@ -83,6 +121,8 @@ describe("lo que falta pagar de un corte", () => {
     ["pagado de más es negativo", 100_000, 100_000, 105_000, -5_000],
     ["en cero no pide nada, aunque haya compras registradas", 0, 20_000, 0, 0],
   ])("%s", (_, bankCents, askedCents, paidCents, expected) => {
-    expect(statementPendingCents({ bankCents, askedCents, paidCents })).toBe(expected);
+    const pending = statementPendingCents({ bankCents, askedCents, paidCents });
+
+    expect(pending).toBe(expected);
   });
 });
