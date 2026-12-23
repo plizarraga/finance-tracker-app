@@ -80,4 +80,27 @@ describe("categorías", () => {
     }
     expect(await list()).toEqual([body]);
   });
+
+  test("la URL acepta el id en mayúsculas", async () => {
+    const id = "ABCDEF11-1111-4111-8111-111111111111";
+    const { body } = await create({ id });
+    const path = `/categories/${id}`;
+    expect(await ana.call("PATCH", path, { name: "Otra" })).toEqual({
+      status: 200,
+      body: { ...body, name: "Otra" },
+    });
+    expect((await ana.call("POST", `${path}/archive`)).status).toBe(200);
+    expect((await ana.call("POST", `${path}/restore`)).status).toBe(200);
+  });
+
+  test("un id que no es UUID responde 404", async () => {
+    for (const [method, action] of [
+      ["PATCH", ""],
+      ["POST", "/archive"],
+      ["POST", "/restore"],
+    ] as const) {
+      const res = await ana.call(method, `/categories/no-es-uuid${action}`, { name: "Otra" });
+      expect(res).toMatchObject({ status: 404, body: { error: { code: "not_found" } } });
+    }
+  });
 });

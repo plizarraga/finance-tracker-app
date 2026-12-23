@@ -252,6 +252,22 @@ describe("editar y borrar", () => {
   });
 });
 
+describe("id en la URL", () => {
+  test("en mayúsculas edita y borra el mismo movimiento", async () => {
+    const id = "ABCDEF11-1111-4111-8111-111111111111";
+    await my.create(my.expense({ id }));
+    expect((await my.edit(id, my.expense({ cents: 2_000 }))).status).toBe(200);
+    expect((await my.balances()).Débito).toBe(98_000);
+    expect((await my.remove(id)).status).toBe(204);
+    expect((await my.balances()).Débito).toBe(100_000);
+  });
+
+  test("si no es UUID responde 404, también al borrar", async () => {
+    expect(await my.edit("no-es-uuid", my.expense())).toMatchObject(failsWith(404, "not_found"));
+    expect(await my.remove("no-es-uuid")).toMatchObject(failsWith(404, "not_found"));
+  });
+});
+
 describe("lista", () => {
   test("va de lo más nuevo a lo más viejo, por páginas, sin repetir ni saltar", async () => {
     const { bank: accountId, food: categoryId } = my;
