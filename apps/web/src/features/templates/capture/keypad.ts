@@ -1,0 +1,27 @@
+import { formatCents, parseCents } from "contract";
+
+/** `<` borra el último carácter. */
+export type Key = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "." | "<";
+
+const MAX_LENGTH = 9;
+
+/** Lo tecleado (`"845."`) después de una tecla más. */
+export function pressKey(text: string, key: Key): string {
+  if (key === "<") return text.slice(0, -1);
+  if (key === ".") return text.includes(".") ? text : `${text || "0"}.`;
+  if (/\.\d\d$/.test(text) || text.length >= MAX_LENGTH) return text;
+  return text === "0" ? key : text + key;
+}
+
+export const keypadCents = (text: string): number => parseCents(text.replace(/\.$/, "")) ?? 0;
+
+/** «$1,234.5»: con los miles separados y los decimales tal como se van tecleando. */
+export function keypadLabel(text: string): string {
+  const [whole, decimals] = text.split(".");
+  const pesos = formatCents(Number(whole) * 100).slice(0, -3);
+  return `$${pesos}${decimals === undefined ? "" : `.${decimals}`}`;
+}
+
+/** Un monto que ya existe, como si se hubiera tecleado. */
+export const keypadText = (cents: number | null): string =>
+  cents === null ? "" : formatCents(cents).replaceAll(",", "").replace(/\.00$/, "");
