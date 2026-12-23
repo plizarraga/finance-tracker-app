@@ -1,8 +1,6 @@
-import { addDays, type MovementFilters, searchWords } from "contract";
+import { type MovementFilters, searchWords } from "contract";
 import { SEARCH_PATH } from "../movement-paths.ts";
-
-/** El histórico empieza en enero de este año. */
-export const FIRST_YEAR = 2024;
+import { daysOf, readMonth } from "../utils/history.ts";
 
 /** Lo más largo que acepta la API en `q`. */
 export const MAX_TEXT = 100;
@@ -18,13 +16,9 @@ export type Search = {
   view: "month" | "year";
 };
 
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function readSearch(params: URLSearchParams, today: string): Search {
-  const current = today.slice(0, 7);
-  const month = params.get("mes") ?? "";
-  const inHistory = MONTH.test(month) && month >= `${FIRST_YEAR}-01` && month <= current;
   const idIn = (name: string) => {
     const id = params.get(name) ?? "";
     return UUID.test(id) ? id : undefined;
@@ -35,19 +29,23 @@ export function readSearch(params: URLSearchParams, today: string): Search {
     text: categoryId || accountId ? "" : (params.get("q") ?? "").slice(0, MAX_TEXT),
     categoryId,
     accountId,
-    month: inHistory ? month : current,
+    month: readMonth(params.get("mes"), today),
     view: params.get("ver") === "anio" ? "year" : "month",
   };
 }
 
-export function searchPath({ text, categoryId, accountId, month, view }: Search): string {
+/** `path` es la pantalla que busca: en la computadora la tabla se queda en su dirección. */
+export function searchPath(
+  { text, categoryId, accountId, month, view }: Search,
+  path = SEARCH_PATH,
+): string {
   const params = new URLSearchParams();
   if (categoryId) params.set("categoria", categoryId);
   else if (accountId) params.set("cuenta", accountId);
   else if (text) params.set("q", text);
   params.set("mes", month);
   if (view === "year") params.set("ver", "anio");
-  return `${SEARCH_PATH}?${params}`;
+  return `${path}?${params}`;
 }
 
 /** Con puros signos o emojis la API entendería «sin búsqueda» y sumaría todo: aquí cuenta como vacío. */
@@ -66,14 +64,8 @@ export function withYear(search: Search, year: number, today: string): Search {
 export function filtersOf(search: Search): MovementFilters {
   const { text, categoryId, accountId, month, view } = search;
   const year = yearOf(search);
-  const period =
-    view === "year"
-      ? { from: `${year}-01-01`, to: `${year}-12-31` }
-      : { from: `${month}-01`, to: lastDayOf(month) };
+  const period = view === "year" ? { from: `${year}-01-01`, to: `${year}-12-31` } : daysOf(month);
   if (categoryId) return { categoryId, ...period };
   if (accountId) return { accountId, ...period };
-  return { q: text, ...period };
+  return hasQuery(search) ? { q: text, ...period } : period;
 }
-
-/** El día 28 más cuatro siempre cae en el mes siguiente; de su día 1 se resta uno. */
-const lastDayOf = (month: string) => addDays(`${addDays(`${month}-28`, 4).slice(0, 7)}-01`, -1);

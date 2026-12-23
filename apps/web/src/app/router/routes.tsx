@@ -1,5 +1,5 @@
 import { Navigate, type RouteObject } from "react-router";
-import { REGISTER_PATH } from "@/core/config/paths";
+import { MONTH_PATH, REGISTER_PATH } from "@/core/config/paths";
 import { AppLayout, FormLayout, WideTaskLayout } from "@/core/layout/AppLayout";
 import { ACCOUNTS_PATH, accountPath, NEW_ACCOUNT_PATH } from "@/features/accounts/account-paths";
 import {
@@ -77,6 +77,12 @@ export const routes: RouteObject[] = [
                       Component: (
                         await import("@/features/templates/template-list/TemplateListPage")
                       ).TemplateListPage,
+                    }),
+                  },
+                  {
+                    path: MONTH_PATH,
+                    lazy: async () => ({
+                      Component: (await import("@/features/month-summary/MonthPage")).MonthPage,
                     }),
                   },
                   {

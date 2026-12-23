@@ -14,14 +14,8 @@ import { formatMoney } from "@/shared/utils/money";
 import { movementPagesQuery, movementTotalsQuery } from "../../api/movements.queries.ts";
 import { useNames } from "../../api/useNames.ts";
 import { MovementRow } from "../../components/MovementRow.tsx";
-import {
-  FIRST_YEAR,
-  filtersOf,
-  type Search,
-  searchPath,
-  withYear,
-  yearOf,
-} from "../search-state.ts";
+import { FIRST_YEAR } from "../../utils/history.ts";
+import { filtersOf, type Search, searchPath, withYear, yearOf } from "../search-state.ts";
 import { monthsOf, summarize } from "../summary.ts";
 import { LinkRow } from "./LinkRow.tsx";
 
