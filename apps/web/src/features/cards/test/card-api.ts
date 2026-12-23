@@ -1,0 +1,117 @@
+import { waitFor } from "@testing-library/react";
+import {
+  type Card,
+  type CardStatement,
+  captureStatementSchema,
+  createMovementSchema,
+  type Movement,
+  movePurchasesSchema,
+  setCreditLimitSchema,
+} from "contract";
+import { buildAccount } from "@/features/accounts/test/account.factory";
+import { buildCategory } from "@/features/categories/test/category.factory";
+import { signedInApi } from "@/test/signed-in-api";
+import { fail, stubApi } from "@/test/stub-api";
+import { testId } from "@/test/test-id";
+import { buildCard } from "./card.factory.ts";
+import { BALANCED, CARD, CASH, CHECKING, TODAY } from "./december-card.ts";
+
+type WriteRoute = "capture" | "move" | "limit" | "movement" | "delete";
+export type CardApiOptions = {
+  card?: Card;
+  /** Las transferencias de la tarjeta, de donde sale la cuenta que se propone al pagar. */
+  transfers?: Movement[];
+  /** Cómo queda el corte al capturarlo o al mover una compra. */
+  statementAfter?: CardStatement;
+};
+
+/** La tarjeta Azul de mentira: guarda lo que se le manda, y se puede caer, tardar o rechazar algo. */
+export function cardApi(options: CardApiOptions = {}) {
+  let { card = buildCard(), statementAfter = BALANCED } = options;
+  const { transfers = [] } = options;
+  let isDown = false;
+  let cardAnswers = 0;
+  let failure: (() => Response) | undefined;
+  const sent: { route: WriteRoute; body: unknown }[] = [];
+  const held: Partial<Record<"card" | "movement", Promise<void>>> = {};
+
+  function write(route: WriteRoute, body: unknown, respond: () => unknown) {
+    sent.push({ route, body });
+    const failed = failure;
+    failure = undefined;
+    return failed ? failed() : respond();
+  }
+  const saveStatement = () => {
+    card = { ...card, currentStatement: statementAfter };
+    return statementAfter;
+  };
+
+  const requests = stubApi({
+    ...signedInApi({
+      accounts: () => [
+        buildAccount({ id: CARD, name: "Azul", kind: "credit", statementDay: card.statementDay }),
+        buildAccount({ id: CHECKING, name: "Nómina" }),
+        buildAccount({ id: CASH, name: "Efectivo" }),
+      ],
+      categories: () => [buildCategory({ id: testId(201), name: "Comida" })],
+    }),
+    "/movements": ({ type }) => ({
+      movements: type === "transfer" ? transfers : [],
+      nextCursor: null,
+    }),
+    "/movements/totals": () => ({ totals: [] }),
+    "/cards/:id": async () => {
+      await held.card;
+      cardAnswers += 1;
+      return isDown ? fail() : card;
+    },
+    "PUT /cards/:id/statements/2026-12-12": (_, body) =>
+      write("capture", captureStatementSchema.parse(body), saveStatement),
+    "POST /cards/:id/statements/2026-12-12/purchases": (_, body) =>
+      write("move", movePurchasesSchema.parse(body), saveStatement),
+    [`PUT /cards/:id/limits/${TODAY}`]: (_, body) =>
+      write("limit", setCreditLimitSchema.parse(body), () => ({ limits: [] })),
+    "POST /movements": async (_, body) => {
+      await held.movement;
+      return write("movement", createMovementSchema.parse(body), () => ({ movement: body }));
+    },
+    "DELETE /movements/:id": (_, __, id) => write("delete", id, () => undefined),
+  });
+
+  return {
+    requests,
+    /** Lo que se mandó a esa ruta, en orden. */
+    bodies: (route: WriteRoute) =>
+      sent.filter((one) => one.route === route).map(({ body }) => body),
+    /** Lo siguiente que se guarde responde eso, en vez de lo suyo: `fail()` u `offline`. */
+    failNext: (respond: () => Response) => {
+      failure = respond;
+    },
+    /** Desde aquí leer la tarjeta falla. */
+    goDown: () => {
+      isDown = true;
+    },
+    /** Leer la tarjeta vuelve a funcionar y responde esa. */
+    comeBack: (next = card) => {
+      isDown = false;
+      card = next;
+    },
+    /** Cómo queda el corte la próxima vez que se guarde algo. */
+    saveNextAs: (statement: CardStatement) => {
+      statementAfter = statement;
+    },
+    /** Esa ruta no responde hasta que se llame lo que devuelve. */
+    hold: (route: keyof typeof held) => {
+      let release = () => {};
+      held[route] = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return () => release();
+    },
+    /** Espera a que la tarjeta se haya leído esas veces. */
+    cardReads: (times: number) =>
+      waitFor(() => {
+        if (cardAnswers < times) throw new Error(`La tarjeta se ha leído ${cardAnswers} veces`);
+      }),
+  };
+}
