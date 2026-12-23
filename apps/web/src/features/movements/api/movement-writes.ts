@@ -1,24 +1,29 @@
-import { type InfiniteData, type QueryClient, useIsMutating } from "@tanstack/react-query";
+import {
+  type InfiniteData,
+  type QueryClient,
+  type QueryKey,
+  useIsMutating,
+} from "@tanstack/react-query";
 import type { Movement, MovementInput, MovementPage, NewMovement } from "contract";
 import { api, send } from "@/core/http/client";
 import { createOnce } from "@/core/http/create-once";
 
-/** Lo que cambia con cualquier movimiento o plantilla: las listas, los saldos, los cortes y qué toca después. */
-const refreshAfterChange = (queryClient: QueryClient): void => {
-  for (const key of ["movements", "accounts", "templates", "cards"]) {
-    void queryClient.invalidateQueries({ queryKey: [key] });
-  }
-};
+/** Lo que cambia con cualquier movimiento o plantilla: las listas, los saldos, los cortes, qué toca después y el cierre. */
+const ALL_KEYS: QueryKey[] = [["movements"], ["accounts"], ["templates"], ["cards"], ["closings"]];
 
 const CHANGE_KEY = ["change"];
 
 /** Se actualiza también si falló: no se sabe si llegó, y si la sesión venció así se nota. */
-export function thenRefresh<T>(queryClient: QueryClient, change: Promise<T>): Promise<T> {
+export function thenRefresh<T>(
+  queryClient: QueryClient,
+  change: Promise<T>,
+  keys: QueryKey[] = ALL_KEYS,
+): Promise<T> {
   const mutationFn = async () => {
     try {
       return await change;
     } finally {
-      refreshAfterChange(queryClient);
+      for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey });
     }
   };
   // Como mutación se sabe que sigue en camino aunque ya se haya salido de la pantalla que la mandó.

@@ -1,0 +1,40 @@
+import { useMutation } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Sheet } from "@/components/ui/sheet";
+import { errorMessage } from "@/core/http/client";
+
+type Props = {
+  title: string;
+  message: string;
+  confirm: string;
+  running: string;
+  isDisabled?: boolean;
+  onConfirm: () => Promise<unknown>;
+  onClose: () => void;
+};
+
+/** Qué va a pasar, antes de hacerlo. Si falla se dice aquí mismo y se puede repetir. */
+export function ConfirmSheet(props: Props) {
+  const { title, message, confirm, running, isDisabled, onConfirm, onClose } = props;
+  const action = useMutation({ mutationFn: onConfirm, onSuccess: onClose });
+  return (
+    <Sheet title={title} onClose={onClose}>
+      <p className="mb-6 leading-[1.45] text-secondary-foreground">{message}</p>
+      {action.error && (
+        <p role="alert" className="mb-4 text-sm text-destructive">
+          {errorMessage(action.error)}
+        </p>
+      )}
+      <Button
+        variant="primary"
+        disabled={isDisabled || action.isPending}
+        onClick={() => action.mutate()}
+      >
+        {action.isPending ? running : confirm}
+      </Button>
+      <Button variant="text" className="mt-2 w-full text-[17px]" onClick={onClose}>
+        Cancelar
+      </Button>
+    </Sheet>
+  );
+}

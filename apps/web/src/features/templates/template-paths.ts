@@ -23,7 +23,10 @@ export type OtherState = {
   start?: {
     type: TemplateType;
     cents: number;
+    /** Vacía, la que se propone. */
     accountId: string;
+    /** En una transferencia, a dónde llega. */
+    toAccountId?: string;
     returnTo: string;
     /** `note` se ve mientras la fecha elegida sea posterior a `date`. */
     cutoff?: { date: string; note: string };

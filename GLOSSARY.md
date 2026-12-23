@@ -75,6 +75,10 @@ _Avoid_: conciliar, balancear
 Un movimiento registrado que el banco todavía no muestra. Al cuadrar se aparta de la diferencia.
 _Avoid_: en proceso, que es solo de la tarjeta y su corte
 
+**Pista**:
+Una pregunta que la app hace cuando una cuenta no cuadra y un cambio concreto explica la diferencia completa: un duplicado, otra cuenta, un pendiente o un rendimiento. No cambia nada hasta que la persona la acepta.
+_Avoid_: sugerencia, error
+
 **Cerrar un mes**:
 Dar por cuadradas todas las cuentas de un mes. Desde entonces nada de ese mes ni de los anteriores se puede cambiar; se deshace al reabrirlo.
 _Avoid_: corte, conciliar

@@ -1,7 +1,8 @@
 import { Navigate, type RouteObject } from "react-router";
 import { REGISTER_PATH } from "@/core/config/paths";
-import { AppLayout, FormLayout } from "@/core/layout/AppLayout";
+import { AppLayout, FormLayout, WideTaskLayout } from "@/core/layout/AppLayout";
 import { ACCOUNTS_PATH, accountPath, NEW_ACCOUNT_PATH } from "@/features/accounts/account-paths";
+import { CLOSING_ROUTE } from "@/features/closings/closing-paths";
 import {
   cardLimitPath,
   cardPath,
@@ -112,6 +113,18 @@ export const routes: RouteObject[] = [
                     lazy: async () => ({
                       Component: (await import("@/features/settings/catalog/CatalogPage"))
                         .CatalogPage,
+                    }),
+                  },
+                ],
+              },
+              {
+                Component: WideTaskLayout,
+                children: [
+                  {
+                    path: CLOSING_ROUTE,
+                    lazy: async () => ({
+                      Component: (await import("@/features/closings/month-closing/ClosingPage"))
+                        .ClosingPage,
                     }),
                   },
                 ],

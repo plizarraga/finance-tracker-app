@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cardPath } from "@/features/cards/card-paths";
+import { ClosedMonthLink, ClosingNotice } from "@/features/closings/components/ClosingNotice";
 import { SETTINGS_PATH } from "@/features/settings/settings-path";
 import { BigTotal } from "@/shared/components/BigTotal";
 import { EmptyState } from "@/shared/components/EmptyState";
@@ -18,7 +19,7 @@ import { combineQueries } from "@/shared/utils/combine-queries";
 import { shortDate } from "@/shared/utils/dates";
 import { formatMoney } from "@/shared/utils/money";
 import { accountsQuery } from "../api/accounts.queries.ts";
-import { visibleAccounts } from "./visible-accounts.ts";
+import { visibleAccounts } from "../visible-accounts.ts";
 
 export function AccountListPage() {
   const settings = (
@@ -53,6 +54,7 @@ function Balances() {
           Lo que tienes, ya sin lo que debes
         </p>
       </div>
+      <ClosingNotice accounts={query.data} />
       <ul>
         {accounts.map((account) =>
           account.kind === "credit" ? (
@@ -68,6 +70,7 @@ function Balances() {
           ),
         )}
       </ul>
+      <ClosedMonthLink />
     </>
   );
 }
