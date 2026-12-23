@@ -11,6 +11,7 @@ import { shortDate } from "@/shared/utils/dates";
 import { openApp } from "@/test/open-app";
 import { fail, stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
+import type { OtherState } from "../template-paths.ts";
 import { makeTemplate } from "../test/template.factory.ts";
 
 vi.mock("virtual:pwa-register/react", () => ({
@@ -432,5 +433,54 @@ describe("sin plantilla", () => {
     await type("1");
     await tap("Elige la categoría");
     expect(await options("¿En qué fue?")).toEqual(["Comida", "Servicios"]);
+  });
+});
+
+describe("Otro desde una pantalla que sabe qué falta", () => {
+  const CUTOFF = addDays(TODAY, -3);
+  const openFrom = async () => {
+    const router = openApp("/cuentas");
+    await screen.findByText("Nómina");
+    const start = {
+      type: "expense",
+      cents: 18000,
+      accountId: CASH,
+      returnTo: "/cuentas",
+      cutoff: { date: CUTOFF, note: "Entraría en el siguiente corte." },
+    } satisfies OtherState["start"];
+    await act(() => router.navigate("/registrar/otro", { state: { start } }));
+    await button("Volver");
+    return router;
+  };
+
+  test("abre con el tipo, el monto y la cuenta, y al guardar regresa con «Deshacer»", async () => {
+    const router = await openFrom();
+    expect(figure()).toBe("$180");
+    await button(/Efectivo/);
+    await tap("Categoría");
+    await tap("Comida");
+    await tap("Guardar");
+    await screen.findByText("Comida, $180 guardado");
+    expect(router.state.location.pathname).toBe("/cuentas");
+    expect(sent).toEqual([
+      expect.objectContaining({ type: "expense", cents: 18000, accountId: CASH, date: TODAY }),
+    ]);
+    await tap("Deshacer");
+    await waitFor(() => expect(requests).toContainEqual(expect.stringMatching(/^DELETE \/movements/)));
+  });
+
+  test("avisa mientras la fecha cae después del límite", async () => {
+    await openFrom();
+    await screen.findByText("Entraría en el siguiente corte.");
+    await tap("Hoy");
+    fireEvent.change(await screen.findByLabelText("Otra fecha"), { target: { value: CUTOFF } });
+    await tap("Listo");
+    await waitFor(() => expect(screen.queryByText("Entraría en el siguiente corte.")).toBeNull());
+  });
+
+  test("volver sin guardar regresa a esa pantalla", async () => {
+    const router = await openFrom();
+    await tap("Volver");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/cuentas"));
   });
 });

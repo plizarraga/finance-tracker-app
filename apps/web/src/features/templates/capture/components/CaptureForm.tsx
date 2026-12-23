@@ -24,12 +24,14 @@ import { cn } from "@/shared/utils/cn";
 import { briefDate } from "@/shared/utils/dates";
 import { keypadCents } from "@/shared/utils/keypad";
 import { type CaptureValues, captureContent, missingChoice } from "../capture-values.ts";
+import type { OtherState } from "../../template-paths.ts";
 import { NameSheet } from "./NameSheet.tsx";
 
 export type Saved = SavedMovement & { values: CaptureValues };
 
 type Props = {
   template?: Template | undefined;
+  start?: OtherState["start"] | undefined;
   initial: CaptureValues;
   accounts: AccountName[];
   categories: Category[];
@@ -48,7 +50,8 @@ const ACCOUNT_QUESTIONS = {
 };
 
 /** El teclado, las píldoras con lo demás y Guardar. Con plantilla es Capturar; sin ella, Otro. */
-export function CaptureForm({ template, initial, accounts, categories, onSaved }: Props) {
+export function CaptureForm(props: Props) {
+  const { template, start, initial, accounts, categories, onSaved } = props;
   const today = useToday();
   const { sheet, open, close } = useSheet();
   const form = useForm<CaptureValues>({ defaultValues: initial });
@@ -78,7 +81,9 @@ export function CaptureForm({ template, initial, accounts, categories, onSaved }
     form,
     onDone: () => {
       const saved = movement.latest();
-      if (saved) onSaved({ ...saved, values: { ...values, date: typed.date } });
+      if (!saved) return;
+      if (start) movement.announce(saved);
+      onSaved({ ...saved, values: { ...values, date: typed.date } });
     },
   });
 
@@ -101,7 +106,9 @@ export function CaptureForm({ template, initial, accounts, categories, onSaved }
   ]);
   const accountOptions = (excluded?: string) =>
     active.filter(({ id }) => id !== excluded).map(({ id, name }) => ({ value: id, label: name }));
-  const archived = template ? archivedNotes(template, values, accounts, categories) : [];
+  const notes = template ? archivedNotes(template, values, accounts, categories) : [];
+  const cutoff = start?.cutoff;
+  if (cutoff && values.date > cutoff.date) notes.push(cutoff.note);
   const serverError = form.formState.errors.root?.server?.message;
   const error = isUnsaved ? "No se guardó. Revisa tu internet." : serverError;
 
@@ -109,7 +116,7 @@ export function CaptureForm({ template, initial, accounts, categories, onSaved }
     <>
       <title>{`${template ? values.name : MOVEMENT_TYPE_LABELS[kind]} · Finanzas`}</title>
       <header className="-mx-3 flex min-h-12 items-center">
-        <BackButton fallback={REGISTER_PATH} />
+        <BackButton fallback={start?.returnTo ?? REGISTER_PATH} />
         <h1 className="flex min-w-0 flex-1 justify-center font-semibold">
           <button
             type="button"
@@ -177,7 +184,7 @@ export function CaptureForm({ template, initial, accounts, categories, onSaved }
             </Pill>
           )}
         </div>
-        {archived.map((note) => (
+        {notes.map((note) => (
           <p key={note} className="-mt-2 text-center text-sm text-secondary-foreground">
             {note}
           </p>
