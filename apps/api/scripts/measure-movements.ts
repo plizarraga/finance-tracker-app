@@ -2,10 +2,8 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { addDays, type MovementListQuery, type MovementTotalsQuery, normalizeText } from "contract";
 import { findAccounts } from "../src/features/accounts/accounts.repository.ts";
 import { findMovements, sumMovements } from "../src/features/movements/movements.repository.ts";
-import {
-  type ImportedMovement,
-  importMovements,
-} from "../src/features/movements/test/import-movements.ts";
+import { importMovements } from "../src/features/movements/test/import-movements.ts";
+import type { ImportedMovement } from "../src/features/movements/test/imported-movement.factory.ts";
 import { explain, recordQueries } from "../src/test/record-queries.ts";
 import { withMemoryD1 } from "./memory-d1.ts";
 

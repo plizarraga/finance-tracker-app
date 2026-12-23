@@ -1,58 +1,58 @@
 import { env } from "cloudflare:workers";
 import {
-  type Account,
-  type Card,
-  cardSchema,
-  type CardStatement,
   cardStatementSchema,
-  type CreditLimit,
   type Movement,
+  type PurchaseMove,
+  type StatementCapture,
   statementDateOf,
 } from "contract";
+import { type AccountBody, buildStatementCapture, type ExpenseBody } from "contract/test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
+import { createAccounts } from "../accounts/test/accounts.ts";
+import { createClosings } from "../closings/test/closings.ts";
 import { createLedger, type Ledger } from "../movements/test/ledger.ts";
 import { statementDateSql } from "./statement-date.ts";
+import { createCards } from "./test/cards.ts";
 
 const TODAY = "2026-04-02";
 const CUT = "2026-03-15";
 
 let my: Ledger;
+let cards: ReturnType<typeof createCards>;
+let accounts: ReturnType<typeof createAccounts>;
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T18:00:00Z`) });
   my = await createLedger(await signedInClient("ana"));
-  await my.client.call("PATCH", `/accounts/${my.card}`, { statementDay: 15 });
+  cards = createCards(my.client);
+  accounts = createAccounts(my.client);
+  await accounts.edit(my.card, { statementDay: 15 });
 });
 afterEach(() => {
   vi.useRealTimers();
 });
 
 /** Una compra con la tarjeta. */
-const buy = async (date: string, cents: number, change: object = {}) =>
+const buy = async (date: string, cents: number, change: Partial<ExpenseBody> = {}) =>
   (await my.create(my.expense({ date, cents, accountId: my.card, ...change }))).body.id;
 const pay = async (date: string, cents: number) =>
   (await my.create(my.transfer({ date, cents, toAccountId: my.card }))).body.id;
-const card = async (today = TODAY) =>
-  cardSchema.parse((await my.client.call<Card>("GET", `/cards/${my.card}?today=${today}`)).body);
+const card = (today = TODAY) => cards.get(my.card, today);
 async function current() {
   const { currentStatement } = await card();
   if (!currentStatement) throw new Error("sin corte");
   return currentStatement;
 }
 const setLimit = (fromDate: string, cents: number, id = my.card) =>
-  my.client.call<{ limits: CreditLimit[] }>("PUT", `/cards/${id}/limits/${fromDate}`, { cents });
-const capture = (bankCents: number, change: object = {}, date = CUT) =>
-  my.client.call<CardStatement>("PUT", `/cards/${my.card}/statements/${date}`, {
-    today: TODAY,
-    bankCents,
-    dueDate: "2026-03-31",
-    ...change,
-  });
-const move = (movementIds: string[], to = "next", date = CUT) =>
-  my.client.call<CardStatement>("POST", `/cards/${my.card}/statements/${date}/purchases`, {
-    movementIds,
-    to,
-  });
+  cards.setLimit(id, fromDate, cents);
+const capture = (bankCents: number, change: Partial<StatementCapture> = {}, date = CUT) =>
+  cards.capture(
+    my.card,
+    date,
+    buildStatementCapture({ today: TODAY, bankCents, dueDate: "2026-03-31", ...change }),
+  );
+const move = (movementIds: string[], to: PurchaseMove["to"] = "next", date = CUT) =>
+  cards.movePurchases(my.card, date, { movementIds, to });
 const movementOf = async (id: string) =>
   (await my.page()).movements.find((m) => m.id === id) as Movement;
 
@@ -256,7 +256,7 @@ describe("pasar compras de corte", () => {
 
   test("cambiar la fecha o la cuenta la regresa a su corte; cambiar otra cosa no", async () => {
     const id = await buy("2026-03-14", 400);
-    const edit = (change: object) =>
+    const edit = (change: Partial<ExpenseBody>) =>
       my.edit(id, my.expense({ date: "2026-03-14", cents: 500, accountId: my.card, ...change }));
     await move([id]);
     expect((await edit({ note: "x" })).body.statementDate).toBe("2026-04-15");
@@ -269,10 +269,8 @@ describe("pasar compras de corte", () => {
 });
 
 describe("la fecha para pagar en la lista de cuentas", () => {
-  const dueDates = async () => {
-    const { body } = await my.client.call<{ accounts: Account[] }>("GET", "/accounts");
-    return body.accounts.flatMap(({ paymentDueDate }) => paymentDueDate ?? []);
-  };
+  const dueDates = async () =>
+    (await accounts.list()).flatMap(({ paymentDueDate }) => paymentDueDate ?? []);
 
   test("sale al comparar el corte y se quita al terminar de pagarlo", async () => {
     await buy("2026-03-18", 5_000);
@@ -324,8 +322,7 @@ describe("la fecha para pagar en la lista de cuentas", () => {
 });
 
 describe("la apertura de la tarjeta", () => {
-  const openOn = (openingDate: string) =>
-    my.client.call("PATCH", `/accounts/${my.card}`, { openingDate });
+  const openOn = (openingDate: string) => accounts.edit(my.card, { openingDate });
 
   test("un corte anterior no se compara: se dice cuál será el primero", async () => {
     await openOn("2026-03-16");
@@ -357,20 +354,27 @@ describe("la apertura de la tarjeta", () => {
   test("al moverla después de un corte ya comparado, Cuentas tampoco pide pagarlo", async () => {
     await capture(30_000);
     await openOn("2026-03-16");
-    const { body } = await my.client.call<{ accounts: Account[] }>("GET", "/accounts");
-    expect(body.accounts.find(({ id }) => id === my.card)?.paymentDueDate).toBeNull();
+    const reopened = (await accounts.list()).find(({ id }) => id === my.card);
+    expect(reopened?.paymentDueDate).toBeNull();
   });
 });
 
+/** Cierra marzo con las tres cuentas cuadradas; la de crédito se contesta con su disponible. */
+async function closeMarch() {
+  const closings = createClosings(my.client);
+  const limit = 100_000;
+  await setLimit("2026-01-01", limit);
+  const { Débito = 0, Efectivo = 0, Tarjeta = 0 } = await my.balances();
+  await closings.check("2026-03", my.bank, { today: TODAY, answeredCents: Débito });
+  await closings.check("2026-03", my.cash, { today: TODAY, answeredCents: Efectivo });
+  await closings.check("2026-03", my.card, { today: TODAY, answeredCents: limit + Tarjeta });
+  const { status } = await closings.close("2026-03", TODAY);
+  if (status !== 200) throw new Error(`No se cerró el mes de prueba: ${status}`);
+}
+
 test("con el mes cerrado se compara y se pasan compras: ninguna mueve un saldo", async () => {
   const id = await buy("2026-03-14", 400);
-  // Cerrarlo de verdad pide cuadrar todas las cuentas; aquí solo importa que ya lo esté.
-  await env.DB.prepare(
-    `INSERT INTO month_closings (user_id, month, closed_at, created_at, updated_at)
-     SELECT user_id, '2026-03', 1, 1, 1 FROM accounts WHERE id = ?1`,
-  )
-    .bind(my.card)
-    .run();
+  await closeMarch();
   expect((await my.create(my.expense({ date: "2026-03-14" }))).body).toMatchObject({
     error: { code: "month_closed" },
   });
@@ -382,7 +386,7 @@ test("con el mes cerrado se compara y se pasan compras: ninguna mueve un saldo",
 });
 
 describe("restaurar una compra pasada de corte", () => {
-  const purchase = (change: object = {}) =>
+  const purchase = (change: Partial<ExpenseBody> = {}) =>
     my.expense({ date: "2026-03-14", cents: 400, accountId: my.card, ...change });
 
   test("vuelve en el corte en que estaba", async () => {
@@ -416,7 +420,7 @@ describe("restaurar una compra pasada de corte", () => {
     const id = await buy("2026-03-14", 400);
     await move([id]);
     await my.remove(id);
-    await my.client.call("PATCH", `/accounts/${my.card}`, { statementDay: 20 });
+    await accounts.edit(my.card, { statementDay: 20 });
     const back = await my.create(purchase({ id, restore: true, statementDate: "2026-04-15" }));
     expect(back).toMatchObject({ status: 201, body: { statementDate: null } });
   });
@@ -432,16 +436,20 @@ describe("restaurar una compra pasada de corte", () => {
 
 describe("solo tarjetas propias", () => {
   test("el día de corte es de crédito y del 1 al 28", async () => {
-    const patch = (id: string, body: object) => my.client.call("PATCH", `/accounts/${id}`, body);
+    const { create, edit } = createAccounts(my.client);
     const code = "statement_day_not_credit";
-    expect(await patch(my.bank, { statementDay: 5 })).toMatchObject({ body: { error: { code } } });
-    const body = { name: "X", kind: "cash", openingCents: 0, openingDate: CUT, statementDay: 5 };
-    expect(await my.client.call("POST", "/accounts", body)).toMatchObject({
-      body: { error: { code } },
-    });
-    expect((await patch(my.card, { statementDay: 29 })).status).toBe(400);
-    expect((await patch(my.card, { name: "Otra" })).body).toMatchObject({ statementDay: 15 });
-    expect((await patch(my.card, { kind: "checking" })).body).toMatchObject({ statementDay: null });
+    expect(await edit(my.bank, { statementDay: 5 })).toMatchObject({ body: { error: { code } } });
+    const cash: AccountBody = {
+      name: "X",
+      kind: "cash",
+      openingCents: 0,
+      openingDate: CUT,
+      statementDay: 5,
+    };
+    expect(await create(cash)).toMatchObject({ body: { error: { code } } });
+    expect((await edit(my.card, { statementDay: 29 })).status).toBe(400);
+    expect((await edit(my.card, { name: "Otra" })).body).toMatchObject({ statementDay: 15 });
+    expect((await edit(my.card, { kind: "checking" })).body).toMatchObject({ statementDay: null });
   });
 
   test("sin día de corte no hay cortes", async () => {
@@ -457,7 +465,7 @@ describe("solo tarjetas propias", () => {
   test("una cuenta que no es de crédito responde 422 y una ajena, 404", async () => {
     const id = await buy("2026-03-14", 400);
     const beto = await createLedger(await signedInClient("beto"));
-    const calls = (account: string): [string, string, object?][] => [
+    const calls = (account: string): [string, string, unknown?][] => [
       ["GET", `/cards/${account}?today=${TODAY}`],
       ["PUT", `/cards/${account}/limits/${CUT}`, { cents: 1 }],
       ["DELETE", `/cards/${account}/limits/${CUT}`],

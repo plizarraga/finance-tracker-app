@@ -1,18 +1,24 @@
-import { type Account, accountListSchema, accountSchema } from "contract";
+import { type Account, accountSchema } from "contract";
+import type { AccountBody } from "contract/test";
 import { beforeEach, describe, expect, test } from "vite-plus/test";
 import { signedInClient, type TestClient } from "../../test/client.ts";
+import { createAccounts } from "./test/accounts.ts";
 
-const CASH = { name: "Efectivo", kind: "cash", openingCents: 50_000, openingDate: "2026-01-01" };
+const CASH = {
+  name: "Efectivo",
+  kind: "cash",
+  openingCents: 50_000,
+  openingDate: "2026-01-01",
+} satisfies AccountBody;
 
 let ana: TestClient;
 beforeEach(async () => {
   ana = await signedInClient("ana");
 });
 
-const create = (change: object = {}, client = ana) =>
-  client.call<Account>("POST", "/accounts", { ...CASH, ...change });
-const list = async (client = ana) =>
-  accountListSchema.parse((await client.call("GET", "/accounts")).body).accounts;
+const create = (change: Partial<AccountBody> = {}, client = ana) =>
+  createAccounts(client).create({ ...CASH, ...change });
+const list = (client = ana) => createAccounts(client).list();
 
 describe("cuentas", () => {
   test("crea una cuenta y la lista con su saldo de apertura", async () => {
@@ -88,10 +94,10 @@ describe("cuentas", () => {
 
   test.each([
     { name: " " },
-    { kind: "otra" },
+    { kind: "otra" } as unknown as Partial<AccountBody>,
     { openingCents: 1.5 },
     { openingDate: "2026-02-30" },
-    { extra: 1 },
+    { extra: 1 } as unknown as Partial<AccountBody>,
   ])("rechaza %o", async (change) => {
     expect((await create(change)).status).toBe(400);
   });

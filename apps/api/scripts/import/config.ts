@@ -69,6 +69,8 @@ const configSchema = z.strictObject({
   }),
 });
 export type ImportConfig = z.infer<typeof configSchema>;
+/** `config.json` como se escribe, con lo opcional sin llenar. */
+export type ImportConfigInput = z.input<typeof configSchema>;
 
 const templatesSchema = z.array(
   z.strictObject({

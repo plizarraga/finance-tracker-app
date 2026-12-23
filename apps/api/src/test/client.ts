@@ -9,7 +9,11 @@ const PASSWORD = "una-clave-de-prueba";
 // Calcularla es lento a propósito: una vez alcanza para todos los usuarios de un archivo.
 let passwordHash: Promise<string> | undefined;
 
-type Reply<T> = { status: number; body: T };
+/** Una respuesta de error de la API. */
+type Failure = { error: { code: string; message: string } };
+
+/** Lo que se espera leer; si la API lo rechazó, trae `error`. */
+type Reply<T> = { status: number; body: T & Partial<Failure> };
 
 /** Crea un usuario inventado, abre su sesión y devuelve cómo llamar a la API en su nombre. */
 export async function signedInClient(name: string, db: D1Database = env.DB) {
@@ -43,15 +47,15 @@ export async function signedInClient(name: string, db: D1Database = env.DB) {
     .map((c) => c.split(";")[0])
     .join("; ");
 
-  /** `T` es lo que la prueba espera leer; los errores se leen como `{ error }`. */
-  async function call<T = { error: { code: string; message: string } }>(
+  /** `T` es lo que la prueba espera leer. */
+  async function call<T = Failure>(
     method: string,
     path: string,
     body?: unknown,
   ): Promise<Reply<T>> {
     const res = await fetchApi(method, path, body, cookie);
     const text = await res.text();
-    return { status: res.status, body: (text ? JSON.parse(text) : null) as T };
+    return { status: res.status, body: (text ? JSON.parse(text) : null) as T & Partial<Failure> };
   }
   return { userId: id, call };
 }

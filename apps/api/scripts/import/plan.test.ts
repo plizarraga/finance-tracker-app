@@ -1,28 +1,14 @@
 import { idSchema } from "contract";
 import { expect, test } from "vite-plus/test";
-import { buildPlan, type ImportSource } from "./plan.ts";
+import type { ImportConfigInput, TemplateEntry } from "./config.ts";
+import type { ImportSource } from "./plan.ts";
 import {
-  account,
-  baseConfig,
-  baseRows,
-  byText,
-  category,
-  csv,
-  source,
-  url,
-} from "./test-source.ts";
-
-function planOf(input: ImportSource) {
-  const { plan, errors } = buildPlan(input);
-  expect(errors).toEqual([]);
-  if (!plan) throw new Error("sin plan");
-  return plan;
-}
-const errorsOf = (input: ImportSource) => {
-  const { plan, errors } = buildPlan(input);
-  expect(plan).toBeUndefined();
-  return errors.join("\n");
-};
+  buildAccountEntry,
+  buildCategoryEntry,
+  buildTemplateEntry,
+} from "./import-config.factory.ts";
+import { planOf, resultOf } from "./plan-of.ts";
+import { baseConfig, baseRows, byText, csv, source, url } from "./test-source.ts";
 
 const row = (
   name: string,
@@ -71,7 +57,10 @@ test("el medio centavo baja en uno y sube en el siguiente: la suma del grupo es 
 
 test("un medio centavo sin pareja no se puede cuadrar", () => {
   const alone = withExpenses(row("a", "$10.005"), row("b", "$10.005", { account: "Cartera" }));
-  expect(errorsOf(alone)).toMatch(/2026\/expenses2026\.csv, fila 2: .*medio centavo/);
+  expect(resultOf(alone)).toEqual({
+    plan: undefined,
+    errors: expect.stringMatching(/2026\/expenses2026\.csv, fila 2: .*medio centavo/),
+  });
 });
 
 test("un gasto en $0 entra y se lista; un ajuste en $0 se omite y se lista", () => {
@@ -183,26 +172,11 @@ test("los movimientos extra entran con sus cuentas y categoría finales", () => 
   expect(extras["2025"]?.transfer).toEqual({ count: 1, cents: 700 });
 });
 
-const template = (change: object = {}) => ({
-  key: "renta",
-  type: "expense",
-  name: "RENTA",
-  cents: null,
-  account: "Nómina",
-  toAccount: null,
-  category: "Casa",
-  note: "",
-  pinned: true,
-  repeatMonths: 1,
-  nextDate: "2027-01-31",
-  ...change,
-});
-
 test("una plantilla toma su último uso del movimiento con su nombre, y su día de la fecha", () => {
   const { data } = planOf(
     source(baseRows(), baseConfig(), [
-      template(),
-      template({ key: "otra", name: "Otra", repeatMonths: null, nextDate: null }),
+      buildTemplateEntry(),
+      buildTemplateEntry({ key: "otra", name: "Otra", repeatMonths: null, nextDate: null }),
     ]),
   );
   expect(data.templates[0]).toMatchObject({
@@ -214,7 +188,7 @@ test("una plantilla toma su último uso del movimiento con su nombre, y su día 
 });
 
 test("junta todos los errores de los archivos, con archivo, fila y motivo", () => {
-  const errors = errorsOf(
+  const { plan, errors } = resultOf(
     withExpenses(
       row("a", "12.00"),
       row("b", "$1.00", { date: "2026-01-05" }),
@@ -226,6 +200,7 @@ test("junta todos los errores de los archivos, con archivo, fila y motivo", () =
       ["h", "Casa"],
     ),
   );
+  expect(plan).toBeUndefined();
   for (const [line, reason] of [
     [2, /«12.00»/],
     [3, /«2026-01-05»/],
@@ -244,12 +219,13 @@ test("junta todos los errores de los archivos, con archivo, fila y motivo", () =
 });
 
 test("los nombres sin asignar se listan con su conteo", () => {
-  const errors = errorsOf(
+  const { plan, errors } = resultOf(
     withExpenses(
       row("a", "$1.00", { category: "Nueva" }),
       row("b", "$1.00", { category: "Nueva", account: "Otra" }),
     ),
   );
+  expect(plan).toBeUndefined();
   expect(errors).toContain("«Nueva» (2)");
   expect(errors).toContain("«Otra» (1)");
 });
@@ -260,10 +236,14 @@ test("detiene por un archivo o una columna que falta", () => {
     if (year.year === "2025") year.files.income = undefined;
     else year.files.expense = csv("Name,Category,Amount,Date,Created time", []);
   }
-  const errors = errorsOf(input);
+  const { plan, errors } = resultOf(input);
+  expect(plan).toBeUndefined();
   expect(errors).toContain("2025/incomes2025.csv: falta el archivo");
   expect(errors).toMatch(/2026\/expenses2026\.csv: falta la columna «Account»/);
-  expect(errorsOf({ ...input, years: [] })).toMatch(/año/);
+  expect(resultOf({ ...input, years: [] })).toEqual({
+    plan: undefined,
+    errors: expect.stringMatching(/año/),
+  });
 });
 
 test("dos filas pegadas en el archivo no pasan como una, y se dicen todos los daños", () => {
@@ -273,19 +253,19 @@ test("dos filas pegadas en el archivo no pasan como una, y se dicen todos los da
   const [header, ...rest] = year.files.income.trimEnd().split("\n");
   const [first = "", second = ""] = rest;
   year.files.income = [header, `${first}ro"to${second}`, second.slice(0, 12), ...rest].join("\n");
-  const errors = errorsOf(input);
+  const { plan, errors } = resultOf(input);
+  expect(plan).toBeUndefined();
   expect(errors).toMatch(/2026\/incomes2026\.csv, fila 2: .*comilla/);
   expect(errors).toMatch(/2026\/incomes2026\.csv, fila 2: .*columnas/);
   expect(errors).toMatch(/2026\/incomes2026\.csv, fila 3: .*columnas/);
 });
 
-type Config = ReturnType<typeof baseConfig>;
-test.each<[string, (config: Config) => unknown, RegExp]>([
+test.each<[string, (config: ImportConfigInput) => unknown, RegExp]>([
   ["un campo de más", (c) => Object.assign(c, { otro: 1 }), /otro/],
   ["una zona horaria inventada", (c) => (c.timeZone = "Marte/Uno"), /timeZone/],
   [
     "un nombre de los CSV en dos cuentas",
-    (c) => c.accounts.push(account("Otra", { from: ["Cartera"] })),
+    (c) => c.accounts.push(buildAccountEntry({ name: "Otra", from: ["Cartera"] })),
     /«Cartera».*dos/,
   ],
   [
@@ -293,13 +273,21 @@ test.each<[string, (config: Config) => unknown, RegExp]>([
     (c) => c.adjustmentCategories.expense.push("Casa"),
     /«Casa».*dos/,
   ],
-  ["dos cuentas con el mismo nombre", (c) => c.accounts.push(account("Nómina")), /«Nómina»/],
+  [
+    "dos cuentas con el mismo nombre",
+    (c) => c.accounts.push(buildAccountEntry({ name: "Nómina" })),
+    /«Nómina»/,
+  ],
   [
     "dos cuentas que solo cambian en acentos",
-    (c) => c.accounts.push(account("nomina")),
+    (c) => c.accounts.push(buildAccountEntry({ name: "nomina" })),
     /«nomina»/,
   ],
-  ["dos categorías iguales", (c) => c.categories.push(category("Casa")), /«Casa»/],
+  [
+    "dos categorías iguales",
+    (c) => c.categories.push(buildCategoryEntry({ name: "Casa" })),
+    /«Casa»/,
+  ],
   ["un saldo esperado de otra cuenta", (c) => (c.expected.balances.Nadie = 1), /«Nadie»/],
   [
     "un extra con una cuenta que no existe",
@@ -345,12 +333,15 @@ test.each<[string, (config: Config) => unknown, RegExp]>([
 ])("la configuración no admite %s", (_, change, message) => {
   const config = baseConfig();
   change(config);
-  expect(errorsOf(source(baseRows(), config))).toMatch(message);
+  expect(resultOf(source(baseRows(), config))).toEqual({
+    plan: undefined,
+    errors: expect.stringMatching(message),
+  });
 });
 
 test("un nombre puede ser gasto e ingreso a la vez", () => {
   const config = baseConfig();
-  config.categories.push(category("Casa", { kind: "income", from: ["Casa"] }));
+  config.categories.push(buildCategoryEntry({ name: "Casa", kind: "income", from: ["Casa"] }));
   expect(planOf(source(baseRows(), config)).data.categories).toHaveLength(4);
 });
 
@@ -358,23 +349,29 @@ test("una transferencia a la misma cuenta final es un error", () => {
   const config = baseConfig();
   config.accounts[0]?.from.push("Cartera");
   if (config.accounts[1]) config.accounts[1].from = [];
-  expect(errorsOf(source(baseRows(), config))).toMatch(
-    /transfers2025\.csv, fila 2: .*misma cuenta/,
-  );
+  expect(resultOf(source(baseRows(), config))).toEqual({
+    plan: undefined,
+    errors: expect.stringMatching(/transfers2025\.csv, fila 2: .*misma cuenta/),
+  });
 });
 
 test.each([
-  [template({ account: "Nadie" }), /«Nadie»/],
-  [template({ category: "Sueldo" }), /«Sueldo»/],
-  [template({ repeatMonths: null }), /repeatMonths/],
-  [template({ cents: 0 }), /cents/],
-  [template({ extra: 1 }), /extra/],
+  [buildTemplateEntry({ account: "Nadie" }), /«Nadie»/],
+  [buildTemplateEntry({ category: "Sueldo" }), /«Sueldo»/],
+  [buildTemplateEntry({ repeatMonths: null }), /repeatMonths/],
+  [buildTemplateEntry({ cents: 0 }), /cents/],
+  [buildTemplateEntry({ extra: 1 } as unknown as Partial<TemplateEntry>), /extra/],
 ])("una plantilla mal escrita detiene (%#)", (bad, message) => {
-  const errors = errorsOf(source(baseRows(), baseConfig(), [bad]));
+  const { plan, errors } = resultOf(source(baseRows(), baseConfig(), [bad]));
+  expect(plan).toBeUndefined();
   expect(errors).toMatch(message);
   expect(errors).toMatch(/plantillas\.json/);
 });
 
 test("dos plantillas no comparten clave", () => {
-  expect(errorsOf(source(baseRows(), baseConfig(), [template(), template()]))).toMatch(/«renta»/);
+  const twice = [buildTemplateEntry(), buildTemplateEntry()];
+  expect(resultOf(source(baseRows(), baseConfig(), twice))).toEqual({
+    plan: undefined,
+    errors: expect.stringMatching(/«renta»/),
+  });
 });
