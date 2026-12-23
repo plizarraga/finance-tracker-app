@@ -3,7 +3,7 @@ import { expect, test } from "vite-plus/test";
 import { signedInClient } from "../../src/test/client.ts";
 import { differences, measure } from "./measure.ts";
 import { renderReport, reviewPlan } from "./report.ts";
-import { planOf } from "./test-plan.ts";
+import { planOf } from "./plan-of.ts";
 import { baseConfig, baseRows, source } from "./test-source.ts";
 import { importData } from "./write.ts";
 

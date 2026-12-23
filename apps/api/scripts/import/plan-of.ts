@@ -7,9 +7,8 @@ export function planOf(input: ImportSource) {
   return plan;
 }
 
-/** Los errores de una exportación que no debe pasar. */
-export function errorsOf(input: ImportSource) {
+/** Lo que sale de una exportación, buena o mala, con los errores en un solo texto. */
+export function resultOf(input: ImportSource) {
   const { plan, errors } = buildPlan(input);
-  if (plan) throw new Error("La exportación de prueba pasó sin errores");
-  return errors.join("\n");
+  return { plan, errors: errors.join("\n") };
 }

@@ -1,4 +1,5 @@
-import type { ImportConfig, TemplateEntry } from "./config.ts";
+import type { ImportConfigInput, TemplateEntry } from "./config.ts";
+import { buildAccountEntry, buildCategoryEntry } from "./import-config.factory.ts";
 import type { CsvType, ImportSource } from "./plan.ts";
 
 /** Una exportación inventada: cada prueba cambia solo lo que le interesa. */
@@ -13,20 +14,29 @@ export const TRANSFERS = "Name,Transfer From,Transfer To,Amount,Date,Created tim
 
 const count = (n: number, cents: number) => ({ count: n, cents });
 
-type AccountEntry = ImportConfig["accounts"][number];
-type CategoryEntry = ImportConfig["categories"][number];
-
-export const baseConfig = (): ImportConfig => ({
+export const baseConfig = (): ImportConfigInput => ({
   timeZone: "America/Tijuana",
   accounts: [
-    account("Nómina", { openingCents: 100_000, from: ["Banco Uno"] }),
-    account("Cartera", { kind: "cash", openingCents: 20_000, sortOrder: 1, from: ["Cartera"] }),
-    account("Plástico", { kind: "credit", openingCents: -5_000, sortOrder: 2, from: ["Plástico"] }),
+    buildAccountEntry({ name: "Nómina", openingCents: 100_000, from: ["Banco Uno"] }),
+    buildAccountEntry({
+      name: "Cartera",
+      kind: "cash",
+      openingCents: 20_000,
+      sortOrder: 1,
+      from: ["Cartera"],
+    }),
+    buildAccountEntry({
+      name: "Plástico",
+      kind: "credit",
+      openingCents: -5_000,
+      sortOrder: 2,
+      from: ["Plástico"],
+    }),
   ],
   categories: [
-    category("Comer fuera", { from: ["Fonda, Antojo", "Fonda"] }),
-    category("Casa", { essential: true, from: ["Casa"] }),
-    category("Sueldo", { kind: "income", from: ["Sueldo"] }),
+    buildCategoryEntry({ name: "Comer fuera", from: ["Fonda, Antojo", "Fonda"] }),
+    buildCategoryEntry({ name: "Casa", essential: true, from: ["Casa"] }),
+    buildCategoryEntry({ name: "Sueldo", kind: "income", from: ["Sueldo"] }),
   ],
   adjustmentCategories: { expense: ["Ajuste (gasto)"], income: ["Ajuste (ingreso)"] },
   extra: [],
@@ -37,44 +47,6 @@ export const baseConfig = (): ImportConfig => ({
     },
     balances: { Nómina: 137_000, Cartera: 34_300, Plástico: -5_200 },
   },
-});
-
-export const account = (name: string, change: Partial<AccountEntry> = {}): AccountEntry => ({
-  name,
-  kind: "checking",
-  openingCents: 0,
-  openingDate: "2026-01-01",
-  earnsYield: false,
-  sortOrder: 0,
-  limits: [],
-  archived: false,
-  from: [],
-  ...change,
-});
-
-export const category = (name: string, change: Partial<CategoryEntry> = {}): CategoryEntry => ({
-  name,
-  kind: "expense",
-  essential: false,
-  archived: false,
-  from: [],
-  ...change,
-});
-
-/** Una plantilla de `plantillas.json`. */
-export const templateEntry = (change: Partial<TemplateEntry> = {}): TemplateEntry => ({
-  key: "renta",
-  type: "expense",
-  name: "RENTA",
-  cents: null,
-  account: "Nómina",
-  toAccount: null,
-  category: "Casa",
-  note: "",
-  pinned: true,
-  repeatMonths: 1,
-  nextDate: "2027-01-31",
-  ...change,
 });
 
 export const url = (name: string, id = "a1") => `${name} (https://www.notion.so/x-${id}?pvs=21)`;
