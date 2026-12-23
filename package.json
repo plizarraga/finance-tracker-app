@@ -17,6 +17,7 @@
     "db:migrate:local": "vp run api#db:migrate:local",
     "issue": "node scripts/issue.mjs",
     "user:create": "pnpm --filter api user:create",
+    "vapid:keys": "pnpm --filter api vapid:keys",
     "demo:seed": "pnpm --filter api demo:seed",
     "import:check": "pnpm --filter api import:check",
     "import:apply": "pnpm --filter api import:apply",
