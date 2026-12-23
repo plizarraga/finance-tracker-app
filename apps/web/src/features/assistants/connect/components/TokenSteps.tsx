@@ -57,11 +57,9 @@ export function TokenSteps({ token }: { token: string }) {
       <p role="status" className="sr-only">
         {copied}
       </p>
-      <FormError
-        message={
-          failed ? "No se pudo copiar. Mantén presionado el texto para copiarlo." : undefined
-        }
-      />
+      {failed && (
+        <FormError message="No se pudo copiar. Mantén presionado el texto para copiarlo." />
+      )}
       <Section title="En Claude">
         <Card>
           <ol className="list-decimal space-y-2 py-4 pl-5 text-secondary-foreground">
@@ -69,7 +67,7 @@ export function TokenSteps({ token }: { token: string }) {
             <li>Pega la dirección.</li>
             <li>
               Agrega la cabecera <code className="font-mono text-[15px]">Authorization</code> y pega
-              este valor, que ya lleva «Bearer » antes del token.
+              este valor, que ya lleva «Bearer» y el token.
               <Button
                 className="mt-2 mb-1 flex bg-icon"
                 aria-label={
@@ -127,7 +125,8 @@ function Copyable(props: CopyableProps) {
         </p>
       </div>
       <Button
-        className="bg-icon"
+        // El ancho de «Copiado», para que el texto no se acomode de nuevo al tocarlo.
+        className="min-w-26 bg-icon"
         aria-label={isCopied ? `Copiado: ${action}` : `Copiar ${action}`}
         onClick={onCopy}
       >
