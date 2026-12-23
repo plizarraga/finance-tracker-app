@@ -1,0 +1,64 @@
+import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { AmountFigure } from "@/shared/components/AmountFigure";
+import { Keypad } from "@/shared/components/Keypad";
+import { cn } from "@/shared/utils/cn";
+
+type Props = {
+  /** Tal como se teclea: «845.». */
+  amount: string;
+  isNegative?: boolean;
+  onChange: (amount: string) => void;
+  /** Lo que acompaña al monto, como su fecha. */
+  children?: ReactNode;
+  notes?: string[];
+  /** Lo que no es de un solo campo. */
+  error: string | undefined;
+  isPending: boolean;
+  /** Todavía no hay un monto que guardar. */
+  isEmpty: boolean;
+  /** Ya hay monto y falta elegir algo: es lo que dice el botón, y tocarlo lo abre. */
+  missingLabel?: string | undefined;
+  submitLabel?: string;
+  onSubmit: () => void;
+};
+
+/** Un monto con su teclado y Guardar abajo. */
+export function AmountEntry(props: Props) {
+  const { amount, isNegative, onChange, children, notes = [], error, onSubmit } = props;
+  const { isPending, isEmpty, missingLabel, submitLabel = "Guardar" } = props;
+  return (
+    <>
+      <div className="flex flex-1 flex-col items-center justify-center gap-6 py-4">
+        <AmountFigure text={amount} isNegative={isNegative} />
+        {children && (
+          <div className="flex max-w-full flex-wrap justify-center gap-2">{children}</div>
+        )}
+        {notes.map((note) => (
+          <p key={note} className="-mt-2 text-center text-sm text-secondary-foreground">
+            {note}
+          </p>
+        ))}
+      </div>
+      <Keypad amount={amount} onChange={onChange} onEnter={onSubmit} isDisabled={isPending} />
+      <div className="mt-4">
+        {error && (
+          <p role="alert" className="pb-3 text-center text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <Button
+          variant="primary"
+          disabled={isPending}
+          aria-disabled={isEmpty || undefined}
+          onClick={onSubmit}
+          className={cn(
+            (isEmpty || missingLabel) && "border-border bg-segment text-secondary-foreground",
+          )}
+        >
+          {isPending ? "Guardando…" : (missingLabel ?? submitLabel)}
+        </Button>
+      </div>
+    </>
+  );
+}

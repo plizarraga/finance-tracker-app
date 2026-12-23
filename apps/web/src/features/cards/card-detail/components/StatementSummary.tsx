@@ -1,0 +1,172 @@
+import type { CardStatement } from "contract";
+import { Link, type LinkProps } from "react-router";
+import { Button } from "@/components/ui/button";
+import { type OtherState, OTHER_PATH } from "@/features/templates/template-paths";
+import { fullDate } from "@/shared/utils/dates";
+import { formatMoney } from "@/shared/utils/money";
+import type { CardView } from "../../api/useCard.ts";
+import {
+  cardPath,
+  cardPaymentPath,
+  cardPurchasesPath,
+  cardStatementPath,
+} from "../../card-paths.ts";
+import { statementStatus } from "../../statement-status.ts";
+import { CardAmount } from "./CardAmount.tsx";
+
+type Props = { view: CardView; statement: CardStatement };
+
+/** Cuánto es el corte y lo único que toca hacer con él. */
+export function StatementSummary({ view, statement }: Props) {
+  const { account, isConfirmed, today } = view;
+  const status = statementStatus(statement);
+  const { captured, remainingCents } = statement;
+  const date = fullDate(statement.date, today);
+  const nothingToPay = `No hay nada que pagar del corte del ${date}`;
+  const paid = `Ya pagaste el corte del ${date}`;
+
+  /** Lo que se paga, o por qué no hay qué pagar, mientras el corte no cuadra. */
+  const unbalancedText = () => {
+    if (remainingCents > 0) return dueText(statement, today);
+    return captured && captured.bankCents > 0 ? paid : nothingToPay;
+  };
+  const pay = (variant: "primary" | "text") =>
+    remainingCents > 0 && (
+      <ConfirmedLink
+        isConfirmed={isConfirmed}
+        variant={variant}
+        className="w-full text-[17px]"
+        to={cardPaymentPath(account.id)}
+      >
+        Ya la pagué
+      </ConfirmedLink>
+    );
+
+  switch (status.kind) {
+    case "uncompared":
+      return (
+        <CardAmount
+          cents={statement.askedCents}
+          text={`Es lo que registraste hasta el corte del ${date}`}
+        >
+          <Button asChild variant="primary">
+            <Link to={cardStatementPath(account.id)}>
+              <span className="truncate">Comparar con {account.name}</span>
+            </Link>
+          </Button>
+        </CardAmount>
+      );
+
+    case "asksLess": {
+      const hasCandidates = (captured?.candidates.length ?? 0) > 0;
+      return (
+        <CardAmount
+          cents={remainingCents}
+          text={unbalancedText()}
+          notice={
+            <>
+              <p>{`Pide ${formatMoney(status.cents)} menos de lo que registraste hasta el corte del ${date}`}</p>
+              {!hasCandidates && (
+                <p className="mt-1 text-secondary-foreground">
+                  No hay compras cerca del corte que pudieran seguir en proceso. Revisa los montos
+                  en Movimientos.
+                </p>
+              )}
+            </>
+          }
+        >
+          {hasCandidates ? (
+            <>
+              <Button asChild variant="primary">
+                <Link to={cardPurchasesPath(account.id)}>Buscar la compra en proceso</Link>
+              </Button>
+              {pay("text")}
+            </>
+          ) : (
+            pay("primary")
+          )}
+        </CardAmount>
+      );
+    }
+
+    case "asksMore": {
+      const start: OtherState["start"] = {
+        type: "expense",
+        cents: status.cents,
+        accountId: account.id,
+        returnTo: cardPath(account.id),
+        cutoff: {
+          date: statement.date,
+          note: `El corte fue el ${date}: con esta fecha entra en el siguiente.`,
+        },
+      };
+      return (
+        <CardAmount
+          cents={remainingCents}
+          text={unbalancedText()}
+          notice={
+            <p>{`Pide ${formatMoney(status.cents)} más de lo que registraste hasta el corte del ${date}`}</p>
+          }
+        >
+          <ConfirmedLink
+            isConfirmed={isConfirmed}
+            variant="primary"
+            to={OTHER_PATH}
+            state={{ start } satisfies OtherState}
+          >
+            Agregar la que falta
+          </ConfirmedLink>
+          {pay("text")}
+        </CardAmount>
+      );
+    }
+
+    case "toPay":
+      return (
+        <CardAmount cents={remainingCents} text={dueText(statement, today)}>
+          {pay("primary")}
+        </CardAmount>
+      );
+    case "overpaid":
+      return (
+        <CardAmount
+          cents={0}
+          text={`Pagaste ${formatMoney(status.cents)} de más. Cuentan para el siguiente corte.`}
+        />
+      );
+    case "paid":
+      return <CardAmount cents={0} text={paid} />;
+    case "nothingDue":
+      return <CardAmount cents={0} text={nothingToPay} />;
+  }
+}
+
+type ConfirmedLinkProps = Pick<LinkProps, "to" | "state"> & {
+  isConfirmed: boolean;
+  variant: "primary" | "text";
+  className?: string;
+  children: string;
+};
+
+/** Lleva a registrar un monto que se propone: espera a que ya cuente lo último que se registró. */
+function ConfirmedLink(props: ConfirmedLinkProps) {
+  const { isConfirmed, variant, className, children, ...link } = props;
+  return isConfirmed ? (
+    <Button asChild variant={variant} className={className}>
+      <Link {...link}>{children}</Link>
+    </Button>
+  ) : (
+    <Button disabled variant={variant} className={className}>
+      {children}
+    </Button>
+  );
+}
+
+function dueText({ captured, suggestedDueDate }: CardStatement, today: string): string {
+  const dueDate = captured?.dueDate ?? suggestedDueDate;
+  if (dueDate === today) return "Hoy es el último día para pagar sin generar intereses";
+  const day = fullDate(dueDate, today);
+  return dueDate < today
+    ? `La fecha para pagar era el ${day}`
+    : `Paga antes del ${day} para no generar intereses`;
+}

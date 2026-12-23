@@ -12,6 +12,9 @@ const account = (name: string, balanceCents: number, change: Partial<Account> = 
   sortOrder: 0,
   archived: false,
   balanceCents,
+  statementDay: null,
+  lastReconciledDate: null,
+  paymentDueDate: null,
   ...change,
 });
 

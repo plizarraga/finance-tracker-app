@@ -3,7 +3,7 @@ import type { AccountName } from "@/features/accounts/api/account-names";
 import { type MovementContent, movementInput } from "@/features/movements/api/movement-writes";
 import { activeId } from "@/shared/utils/active-options";
 import { movementFrom } from "../utils/template-content.ts";
-import { keypadCents, keypadText } from "./keypad.ts";
+import { keypadCents, keypadText } from "@/shared/utils/keypad";
 
 /** Lo que se captura. */
 export type CaptureValues = {
@@ -21,15 +21,18 @@ export type CaptureValues = {
 
 type Lists = { accounts: AccountName[]; categories: Category[] };
 
+/** Lo que ya se sabe del movimiento: lo de su plantilla, o lo que pide la pantalla de la que se viene. */
+type Known = Pick<Template, "type" | "cents" | "accountId"> & Partial<Template>;
+
 /** Con qué abre. Lo archivado queda vacío: hay que elegir otro. */
-export function initialValues(template: Template | undefined, lists: Lists): CaptureValues {
+export function initialValues(known: Known | undefined, lists: Lists): CaptureValues {
   return {
-    kind: template?.type ?? "expense",
-    name: template?.name ?? "",
-    amount: keypadText(template?.cents ?? null),
-    accountId: activeId(lists.accounts, template?.accountId),
-    toAccountId: activeId(lists.accounts, template?.toAccountId),
-    categoryId: activeId(lists.categories, template?.categoryId),
+    kind: known?.type ?? "expense",
+    name: known?.name ?? "",
+    amount: keypadText(known?.cents ?? null),
+    accountId: activeId(lists.accounts, known?.accountId),
+    toAccountId: activeId(lists.accounts, known?.toAccountId),
+    categoryId: activeId(lists.categories, known?.categoryId),
     date: "",
   };
 }

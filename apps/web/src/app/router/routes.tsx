@@ -1,7 +1,14 @@
 import { Navigate, type RouteObject } from "react-router";
 import { REGISTER_PATH } from "@/core/config/paths";
 import { AppLayout, FormLayout } from "@/core/layout/AppLayout";
-import { accountPath, NEW_ACCOUNT_PATH } from "@/features/accounts/account-paths";
+import { ACCOUNTS_PATH, accountPath, NEW_ACCOUNT_PATH } from "@/features/accounts/account-paths";
+import {
+  cardLimitPath,
+  cardPath,
+  cardPaymentPath,
+  cardPurchasesPath,
+  cardStatementPath,
+} from "@/features/cards/card-paths";
 import { SessionLayout } from "@/core/layout/SessionLayout";
 import { PublicOnly, RequireSession } from "@/features/auth/components/SessionGate";
 import { categoryPath, NEW_CATEGORY_PATH } from "@/features/categories/category-paths";
@@ -76,10 +83,16 @@ export const routes: RouteObject[] = [
                     }),
                   },
                   {
-                    path: "cuentas",
+                    path: ACCOUNTS_PATH,
                     lazy: async () => ({
                       Component: (await import("@/features/accounts/account-list/AccountListPage"))
                         .AccountListPage,
+                    }),
+                  },
+                  {
+                    path: cardPath(":id"),
+                    lazy: async () => ({
+                      Component: (await import("@/features/cards/card-detail/CardPage")).CardPage,
                     }),
                   },
                   {
@@ -132,6 +145,33 @@ export const routes: RouteObject[] = [
                     lazy: async () => ({
                       Component: (await import("@/features/movements/movement-detail/MovementPage"))
                         .MovementPage,
+                    }),
+                  },
+                  {
+                    path: cardStatementPath(":id"),
+                    lazy: async () => ({
+                      Component: (
+                        await import("@/features/cards/statement-capture/StatementCapturePage")
+                      ).StatementCapturePage,
+                    }),
+                  },
+                  {
+                    path: cardPurchasesPath(":id"),
+                    lazy: async () => ({
+                      Component: (await import("@/features/cards/purchases/PurchasesPage"))
+                        .PurchasesPage,
+                    }),
+                  },
+                  {
+                    path: cardPaymentPath(":id"),
+                    lazy: async () => ({
+                      Component: (await import("@/features/cards/payment/PaymentPage")).PaymentPage,
+                    }),
+                  },
+                  {
+                    path: cardLimitPath(":id"),
+                    lazy: async () => ({
+                      Component: (await import("@/features/cards/limit/LimitPage")).LimitPage,
                     }),
                   },
                   ...[NEW_ACCOUNT_PATH, accountPath(":id")].map((path) => ({

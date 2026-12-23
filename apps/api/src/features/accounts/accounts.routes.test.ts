@@ -33,6 +33,7 @@ describe("cuentas", () => {
       balanceCents: 50_000,
       statementDay: null,
       lastReconciledDate: null,
+      paymentDueDate: null,
     });
     expect(await list()).toEqual([res.body]);
   });

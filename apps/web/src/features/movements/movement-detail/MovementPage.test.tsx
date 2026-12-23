@@ -156,6 +156,15 @@ test("se borra, y «Deshacer» en la lista lo deja igual, aunque su cuenta ya es
   });
 });
 
+test("al deshacer, una compra que pasó a otro corte vuelve a ese corte", async () => {
+  movements = [{ ...GROCERIES, statementDate: "2026-12-12" }];
+  await openFirst();
+  await tap("Borrar");
+  await tap("Deshacer");
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent[1]?.body).toMatchObject({ restore: true, statementDate: "2026-12-12" });
+});
+
 test("de ahí sale una plantilla nueva, sin fecha", async () => {
   const router = await openFirst();
   await tap("Guardar como plantilla");

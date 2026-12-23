@@ -10,6 +10,7 @@ import {
   shiftStatementDate,
   type StatementCapture,
   statementDateOf,
+  statementPendingCents,
   suggestPurchases,
 } from "contract";
 import { changedMeanwhile } from "../../core/errors/api-error.ts";
@@ -41,7 +42,9 @@ async function requireCard(db: D1Database, userId: string, id: string): Promise<
 
 async function requireStatement(db: D1Database, userId: string, id: string, date: string) {
   const card = await requireCard(db, userId, id);
-  if (card.statementDay !== Number(date.slice(8))) throw statementNotFound(card, date);
+  if (card.statementDay !== Number(date.slice(8)) || date < card.openingDate) {
+    throw statementNotFound(card, date);
+  }
   return card;
 }
 
@@ -58,9 +61,13 @@ export async function getCard(
     findCreditLimits(db, userId, id),
     findCurrentLimit(db, userId, id, today),
   ]);
-  const statementDay = card.statementDay ?? null;
+  const statementDay = card.statementDay;
   const owedCents = 0 - card.balanceCents;
-  const nextDate = statementDay && statementDateOf(today, statementDay);
+  const lastDate = statementDay === null ? null : lastStatementDate(today, statementDay);
+  // Antes de la apertura no hay nada registrado: ese corte no se puede comparar.
+  const hasStatement = lastDate !== null && lastDate >= card.openingDate;
+  const from = today > card.openingDate ? today : card.openingDate;
+  const nextDate = statementDay && statementDateOf(from, statementDay);
   return {
     accountId: id,
     statementDay,
@@ -68,10 +75,7 @@ export async function getCard(
     limits,
     availableCents: limitCents === null ? null : limitCents - owedCents,
     owedCents,
-    currentStatement:
-      statementDay === null
-        ? null
-        : await statementOf(db, userId, card, lastStatementDate(today, statementDay)),
+    currentStatement: hasStatement ? await statementOf(db, userId, card, lastDate) : null,
     nextStatement: nextDate
       ? { date: nextDate, suggestedDueDate: suggestedDueDate(nextDate) }
       : null,
@@ -86,13 +90,15 @@ async function statementOf(
 ): Promise<CardStatement> {
   const { figures, near, moved, captured } = await readStatement(db, userId, card.id, date);
   const askedCents = figures.outUntil - figures.inUntil - card.openingCents;
-  const pendingCents = askedCents - figures.inAfter;
-  const differenceCents = (captured?.bankCents ?? 0) - askedCents;
+  const paidCents = figures.inAfter;
+  const bankCents = captured?.bankCents ?? null;
+  const pendingCents = statementPendingCents({ bankCents, askedCents, paidCents });
+  const differenceCents = (bankCents ?? 0) - askedCents;
   const candidates = differenceCents < 0 ? near : [];
   return {
     date,
     askedCents,
-    paidCents: figures.inAfter,
+    paidCents,
     remainingCents: Math.max(0, pendingCents),
     overpaidCents: Math.max(0, 0 - pendingCents),
     afterCents: figures.outAfter,

@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { expect, test } from "vite-plus/test";
 import { findAccounts } from "../src/features/accounts/accounts.repository.ts";
+import { getCard } from "../src/features/cards/cards.service.ts";
 import { findMovements, sumMovements } from "../src/features/movements/movements.repository.ts";
 import { findTemplates } from "../src/features/templates/templates.repository.ts";
 import { runSql } from "../src/test/run-sql.ts";
@@ -50,6 +51,23 @@ test("hay una cuenta archivada en ceros y una de crédito con deuda", async () =
   // Las demás nunca deberían quedar en rojo: serían datos que no se parecen a los de verdad.
   expect(accounts.filter((a) => a.kind !== "credit" && a.balanceCents < 0)).toEqual([]);
 });
+
+// El día 20 se paga lo del mes anterior: en cualquier día queda algo de este corte por pagar.
+test.each(["2026-12-12", "2026-12-13", "2026-12-22", "2027-01-05"])(
+  "el %s la tarjeta tiene límite y un corte por pagar, con compras a los dos lados",
+  async (today) => {
+    const userId = await withUser();
+    await runSql(buildDemoSql(today));
+    const accounts = await findAccounts(env.DB, userId);
+    const id = accounts.find((a) => a.kind === "credit")?.id ?? "";
+    const card = await getCard(env.DB, userId, id, today);
+    const cut = card.currentStatement?.date ?? "";
+    expect(card.limitCents).toBe(50_000_00);
+    expect(card.currentStatement?.remainingCents).toBeGreaterThan(0);
+    expect(card.currentStatement?.afterCents).toBeGreaterThan(0);
+    expect(await count(`date = '${cut}' AND name = 'Taxi de regreso'`)).toBe(1);
+  },
+);
 
 test("se encuentran por nombre, categoría y cuenta, como los de la API", async () => {
   const userId = await withUser();
