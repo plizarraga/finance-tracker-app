@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 import { cn } from "@/shared/utils/cn";
 
-type Props = ComponentProps<"div"> & { as?: "div" | "ul" | "li" | "dl" | "fieldset" };
+type Props = ComponentProps<"div"> & { as?: "div" | "ul" | "li" | "dl" };
 
 /** Lo que va junto, sobre el fondo gris. Cada hijo es una fila; la línea entre ellas la pone la card. */
 export function Card({ as = "div", className, ...props }: Props) {
