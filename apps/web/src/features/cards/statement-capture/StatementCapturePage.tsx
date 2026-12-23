@@ -40,11 +40,12 @@ function CaptureStatement({ view, statement }: { view: CardView; statement: Card
   const navigate = useNavigate();
   const goBack = useGoBack(cardPath(account.id));
   const { sheet, open, close } = useSheet();
-  const knownCents = captured?.bankCents ?? askedCents;
+  // Solo se pregunta de quién es el saldo si puede ser a favor. Nunca se da por hecho.
+  const canBeInFavor = askedCents < 0 || (captured?.bankCents ?? 0) < 0;
   const form = useForm({
     defaultValues: {
       amount: captured ? keypadText(Math.abs(captured.bankCents)) : "",
-      isInFavor: knownCents < 0,
+      isInFavor: (captured?.bankCents ?? 0) < 0,
       dueDate: captured?.dueDate ?? suggestedDueDate,
     },
   });
@@ -53,7 +54,12 @@ function CaptureStatement({ view, statement }: { view: CardView; statement: Card
     control,
     name: ["amount", "isInFavor", "dueDate"],
   });
-  const { isPending, run } = useFormAction({ form });
+  const { isPending, run } = useFormAction({
+    form,
+    fieldOf: { due_date_before_statement: "dueDate" },
+  });
+
+  const { errors } = form.formState;
 
   const save = form.handleSubmit((values) => {
     if (values.amount === "") return;
@@ -77,14 +83,22 @@ function CaptureStatement({ view, statement }: { view: CardView; statement: Card
       </TaskTitle>
       <AmountEntry
         amount={amount}
+        isNegative={isInFavor}
         onChange={(next) => setValue("amount", next)}
-        error={form.formState.errors.root?.server?.message}
+        error={errors.root?.server?.message}
         isPending={isPending}
-        isIncomplete={amount === ""}
-        onSubmit={() => void save()}
+        isEmpty={amount === ""}
+        onSubmit={() => {
+          // Un error de la API no es de un campo registrado: sin quitarlo, `handleSubmit` no manda.
+          form.clearErrors();
+          void save();
+        }}
       >
-        <Pill onClick={() => open("dueDate")}>{`Paga antes del ${shortDate(dueDate)}`}</Pill>
-        {knownCents < 0 && (
+        <Pill
+          error={errors.dueDate?.message}
+          onClick={() => open("dueDate")}
+        >{`Paga antes del ${shortDate(dueDate)}`}</Pill>
+        {canBeInFavor && (
           <Button
             aria-pressed={isInFavor}
             onClick={() => setValue("isInFavor", !isInFavor)}
@@ -99,7 +113,10 @@ function CaptureStatement({ view, statement }: { view: CardView; statement: Card
           value={dueDate}
           statementDate={date}
           today={today}
-          onSelect={(next) => setValue("dueDate", next)}
+          onSelect={(next) => {
+            setValue("dueDate", next);
+            form.clearErrors();
+          }}
           onClose={close}
         />
       )}

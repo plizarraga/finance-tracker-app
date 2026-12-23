@@ -24,8 +24,8 @@ export function PaymentPage() {
 }
 
 function Payment({ view }: { view: CardView }) {
-  const { account: card, accounts, statement, today } = view;
-  const goBack = useGoBack(cardPath(card.id));
+  const { account, accounts, statement, today } = view;
+  const goBack = useGoBack(cardPath(account.id));
   const { sheet, open, close } = useSheet();
   const form = useForm({
     defaultValues: {
@@ -41,15 +41,21 @@ function Payment({ view }: { view: CardView }) {
     control,
     name: ["amount", "accountId", "date"],
   });
-  const lastPayer = useLastPayer(card.id).data;
+  const lastPayer = useLastPayer(account.id).data;
   const sources = accounts.filter(({ kind, archived }) => kind !== "credit" && !archived);
   const source = sources.find(({ id }) => id === (chosenId || lastPayer));
   const date = chosenDate || today;
   const cents = keypadCents(amount);
 
-  const movement = useNewMovement(() => `Pago de ${card.name}`);
+  const movement = useNewMovement(() => `Pago de ${account.name}`);
   const { isPending, run } = useFormAction({
     form,
+    fieldOf: {
+      account_archived: "accountId",
+      date_before_opening: "date",
+      date_in_future: "date",
+      month_closed: "date",
+    },
     onDone: () => {
       const saved = movement.latest();
       if (saved) movement.announce(saved);
@@ -70,7 +76,7 @@ function Payment({ view }: { view: CardView }) {
           date,
           cents,
           accountId: source.id,
-          toAccountId: card.id,
+          toAccountId: account.id,
           categoryId: null,
           name: "",
           note: "",
@@ -79,28 +85,39 @@ function Payment({ view }: { view: CardView }) {
     );
   });
 
-  const serverError = form.formState.errors.root?.server?.message;
-  const label = movement.isUnsaved ? "Reintentar" : "Guardar";
+  /** Lo que se elige de nuevo ya no tiene el error de antes. */
+  const choose = (field: "accountId" | "date", value: string) => {
+    setValue(field, value);
+    form.clearErrors();
+  };
+  const { errors } = form.formState;
+  const serverError = errors.root?.server?.message;
   return (
     <>
-      <TaskTitle title="¿Cuánto pagaste?">{`Se registra como transferencia a ${card.name}`}</TaskTitle>
+      <TaskTitle title="¿Cuánto pagaste?">{`Se registra como transferencia a ${account.name}`}</TaskTitle>
       <AmountEntry
         amount={amount}
         onChange={(next) => setValue("amount", next)}
         error={movement.isUnsaved ? "No se guardó. Revisa tu internet." : serverError}
         isPending={isPending}
-        isIncomplete={cents === 0 || !source}
-        submitLabel={cents > 0 && !source ? "Elige de dónde sale" : label}
-        onSubmit={() => void save()}
+        isEmpty={cents === 0}
+        missingLabel={cents > 0 && !source ? "Elige de dónde sale" : undefined}
+        submitLabel={movement.isUnsaved ? "Reintentar" : "Guardar"}
+        onSubmit={() => {
+          // Un error de la API no es de un campo registrado: sin quitarlo, `handleSubmit` no manda.
+          form.clearErrors();
+          void save();
+        }}
       >
         <Pill
           {...(source && { label: "Sale de" })}
           isMissing={cents > 0 && !source}
+          error={errors.accountId?.message}
           onClick={() => open("account")}
         >
           {source?.name ?? "De dónde sale"}
         </Pill>
-        <Pill label="Fecha" onClick={() => open("date")}>
+        <Pill label="Fecha" error={errors.date?.message} onClick={() => open("date")}>
           {briefDate(date, today)}
         </Pill>
       </AmountEntry>
@@ -109,7 +126,7 @@ function Payment({ view }: { view: CardView }) {
           title="¿De dónde sale?"
           options={sources.map(({ id, name }) => ({ value: id, label: name }))}
           selected={source?.id ?? ""}
-          onSelect={(id) => setValue("accountId", id)}
+          onSelect={(id) => choose("accountId", id)}
           onClose={close}
         >
           {sources.length === 0 && (
@@ -123,8 +140,8 @@ function Payment({ view }: { view: CardView }) {
         <DateSheet
           today={today}
           value={chosenDate}
-          min={latestAccount(accounts, [card.id, source?.id ?? null])?.openingDate}
-          onSelect={(next) => setValue("date", next)}
+          min={latestAccount(accounts, [account.id, source?.id ?? null])?.openingDate}
+          onSelect={(next) => choose("date", next)}
           onClose={close}
         />
       )}

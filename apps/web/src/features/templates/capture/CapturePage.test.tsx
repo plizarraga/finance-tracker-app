@@ -295,6 +295,13 @@ describe("con una plantilla", () => {
     await button("Guardar");
   });
 
+  test("si su categoría se archivó mientras tanto, aparece con el error para cambiarla", async () => {
+    answer = () => fail(422, "Está archivada.", "category_archived");
+    capture(PHONE.id);
+    await tap("Guardar");
+    await screen.findByRole("button", { name: /^Categoría/, description: "Está archivada." });
+  });
+
   test("una plantilla que ya no existe lo dice", async () => {
     capture(testId(999));
     await screen.findByText("Esta plantilla ya no existe");
@@ -486,3 +493,25 @@ describe("Otro desde una pantalla que sabe qué falta", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/cuentas"));
   });
 });
+
+test.each([
+  ["month_closed", /Hoy$/],
+  ["date_before_opening", /Hoy$/],
+  ["account_archived", /^Cuenta/],
+  ["category_archived", /^Categoría/],
+])(
+  "si la API responde %s, el error sale junto a su campo y se puede repetir",
+  async (code, name) => {
+    openApp("/registrar/otro");
+    await type("5");
+    await tap("Categoría");
+    await tap("Comida");
+    answer = () => fail(422, "No se puede.", code);
+    await tap("Guardar");
+    await screen.findByRole("button", { name, description: "No se puede." });
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    answer = (movement) => ({ movement });
+    await tap("Guardar");
+    await button("Listo");
+  },
+);

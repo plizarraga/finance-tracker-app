@@ -1,9 +1,15 @@
 import { cn } from "@/shared/utils/cn";
 import { keypadLabel } from "@/shared/utils/keypad";
 
+type Props = {
+  text: string;
+  /** Con el signo a la vista: es a favor, no lo que se debe. */
+  isNegative?: boolean | undefined;
+};
+
 /** El monto que se va tecleando. Entre más largo, más chico: cabe en un renglón a 320 px. */
-export function AmountFigure({ text }: { text: string }) {
-  const label = keypadLabel(text);
+export function AmountFigure({ text, isNegative = false }: Props) {
+  const label = `${isNegative ? "−" : ""}${keypadLabel(text)}`;
   return (
     <output
       aria-label="Monto"

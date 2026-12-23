@@ -5,28 +5,40 @@ import { Keypad } from "@/shared/components/Keypad";
 import { cn } from "@/shared/utils/cn";
 
 type Props = {
+  /** Tal como se teclea: «845.». */
   amount: string;
+  isNegative?: boolean;
   onChange: (amount: string) => void;
   /** Lo que acompaña al monto, como su fecha. */
   children?: ReactNode;
+  notes?: string[];
+  /** Lo que no es de un solo campo. */
   error: string | undefined;
   isPending: boolean;
-  /** Falta algo: el botón se ve apagado, pero se puede tocar para saber qué. */
-  isIncomplete: boolean;
+  /** Todavía no hay un monto que guardar. */
+  isEmpty: boolean;
+  /** Ya hay monto y falta elegir algo: es lo que dice el botón, y tocarlo lo abre. */
+  missingLabel?: string | undefined;
   submitLabel?: string;
   onSubmit: () => void;
 };
 
 /** Un monto con su teclado y Guardar abajo. */
 export function AmountEntry(props: Props) {
-  const { amount, onChange, children, error, isPending, isIncomplete, onSubmit } = props;
+  const { amount, isNegative, onChange, children, notes = [], error, onSubmit } = props;
+  const { isPending, isEmpty, missingLabel, submitLabel = "Guardar" } = props;
   return (
     <>
       <div className="flex flex-1 flex-col items-center justify-center gap-6 py-4">
-        <AmountFigure text={amount} />
+        <AmountFigure text={amount} isNegative={isNegative} />
         {children && (
           <div className="flex max-w-full flex-wrap justify-center gap-2">{children}</div>
         )}
+        {notes.map((note) => (
+          <p key={note} className="-mt-2 text-center text-sm text-secondary-foreground">
+            {note}
+          </p>
+        ))}
       </div>
       <Keypad amount={amount} onChange={onChange} onEnter={onSubmit} isDisabled={isPending} />
       <div className="mt-4">
@@ -38,11 +50,13 @@ export function AmountEntry(props: Props) {
         <Button
           variant="primary"
           disabled={isPending}
-          aria-disabled={isIncomplete || undefined}
+          aria-disabled={isEmpty || undefined}
           onClick={onSubmit}
-          className={cn(isIncomplete && "border-border bg-segment text-secondary-foreground")}
+          className={cn(
+            (isEmpty || missingLabel) && "border-border bg-segment text-secondary-foreground",
+          )}
         >
-          {isPending ? "Guardando…" : (props.submitLabel ?? "Guardar")}
+          {isPending ? "Guardando…" : (missingLabel ?? submitLabel)}
         </Button>
       </div>
     </>

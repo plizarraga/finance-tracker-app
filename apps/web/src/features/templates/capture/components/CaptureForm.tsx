@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { type Category, MOVEMENT_TYPE_LABELS, type Template, TEMPLATE_TYPES } from "contract";
 import { ChevronDown, Pencil } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
-import { Button } from "@/components/ui/button";
 import { REGISTER_PATH } from "@/core/config/paths";
 import type { AccountName } from "@/features/accounts/api/account-names";
 import { accountsQuery } from "@/features/accounts/api/accounts.queries";
@@ -11,16 +10,14 @@ import { type SavedMovement, useNewMovement } from "@/features/movements/api/use
 import { CategorySheet } from "@/features/movements/components/CategorySheet";
 import { useProposedAccounts } from "@/features/movements/api/useProposedAccounts";
 import { namesOf } from "@/features/movements/utils/describe-movement";
-import { AmountFigure } from "@/shared/components/AmountFigure";
+import { AmountEntry } from "@/shared/components/AmountEntry";
 import { BackButton } from "@/shared/components/BackButton";
 import { DateSheet } from "@/shared/components/DateSheet";
-import { Keypad } from "@/shared/components/Keypad";
 import { OptionSheet } from "@/shared/components/OptionSheet";
 import { Pill } from "@/shared/components/Pill";
 import { useFormAction } from "@/shared/hooks/useFormAction";
 import { useSheet } from "@/shared/hooks/useSheet";
 import { useToday } from "@/shared/hooks/useToday";
-import { cn } from "@/shared/utils/cn";
 import { briefDate } from "@/shared/utils/dates";
 import { keypadCents } from "@/shared/utils/keypad";
 import { type CaptureValues, captureContent, missingChoice } from "../capture-values.ts";
@@ -79,6 +76,15 @@ export function CaptureForm(props: Props) {
   const { isUnsaved } = movement;
   const { isPending, run } = useFormAction({
     form,
+    fieldOf: {
+      account_archived: "accountId",
+      category_archived: "categoryId",
+      category_kind_mismatch: "categoryId",
+      same_account: "toAccountId",
+      date_before_opening: "date",
+      date_in_future: "date",
+      month_closed: "date",
+    },
     onDone: () => {
       const saved = movement.latest();
       if (!saved) return;
@@ -86,6 +92,12 @@ export function CaptureForm(props: Props) {
       onSaved({ ...saved, values: { ...values, date: typed.date } });
     },
   });
+
+  /** Lo que se elige de nuevo ya no tiene el error de antes. */
+  function choose(field: "categoryId" | "accountId" | "toAccountId" | "date", value: string) {
+    setValue(field, value);
+    form.clearErrors();
+  }
 
   async function save() {
     // Desde aquí la fecha es esta, aunque cambie el día antes de reintentar.
@@ -95,6 +107,8 @@ export function CaptureForm(props: Props) {
 
   function submit() {
     if (cents === 0) return;
+    // Un error de la API no es de un campo registrado: sin quitarlo, `handleSubmit` no manda.
+    form.clearErrors();
     if (missing) open(missing);
     else void form.handleSubmit(() => run(save))();
   }
@@ -109,8 +123,11 @@ export function CaptureForm(props: Props) {
   const notes = template ? archivedNotes(template, values, accounts, categories) : [];
   const cutoff = start?.cutoff;
   if (cutoff && values.date > cutoff.date) notes.push(cutoff.note);
-  const serverError = form.formState.errors.root?.server?.message;
-  const error = isUnsaved ? "No se guardó. Revisa tu internet." : serverError;
+  const { errors } = form.formState;
+  // La de la plantilla no se enseña, salvo que ya no sirva.
+  const showsCategory =
+    kind !== "transfer" &&
+    (values.categoryId !== template?.categoryId || errors.categoryId !== undefined);
 
   return (
     <>
@@ -150,77 +167,53 @@ export function CaptureForm(props: Props) {
         <span className="w-12 shrink-0" />
       </header>
 
-      <div className="flex flex-1 flex-col items-center justify-center gap-6 py-4">
-        <AmountFigure text={values.amount} />
-        <div className="flex max-w-full flex-wrap justify-center gap-2">
-          {kind !== "transfer" && values.categoryId !== template?.categoryId && (
-            <Pill
-              label={values.categoryId && "Categoría"}
-              isMissing={cents > 0 && missing === "category"}
-              onClick={() => open("category")}
-            >
-              {names.get(values.categoryId) ?? "Categoría"}
-            </Pill>
-          )}
-          <Pill
-            label={values.accountId && (kind === "transfer" ? "Sale de" : "Cuenta")}
-            isMissing={cents > 0 && missing === "account"}
-            onClick={() => open("account")}
-          >
-            {names.get(values.accountId) ?? (kind === "transfer" ? "De dónde sale" : "Cuenta")}
-          </Pill>
-          {kind === "transfer" && (
-            <Pill
-              isMissing={cents > 0 && missing === "destination"}
-              onClick={() => open("destination")}
-            >
-              {values.toAccountId ? `A ${names.get(values.toAccountId)}` : "A dónde va"}
-            </Pill>
-          )}
-          <Pill onClick={() => open("date")}>{briefDate(values.date, today)}</Pill>
-          {!template && (
-            <Pill label={values.name && "Nombre"} onClick={() => open("name")}>
-              {values.name || "Nombre"}
-            </Pill>
-          )}
-        </div>
-        {notes.map((note) => (
-          <p key={note} className="-mt-2 text-center text-sm text-secondary-foreground">
-            {note}
-          </p>
-        ))}
-      </div>
-
-      <Keypad
+      <AmountEntry
         amount={values.amount}
         onChange={(amount) => setValue("amount", amount)}
-        onEnter={submit}
-        isDisabled={isPending}
-      />
-      <div className="mt-4">
-        {error && (
-          <p role="alert" className="pb-3 text-center text-sm text-destructive">
-            {error}
-          </p>
+        notes={notes}
+        error={isUnsaved ? "No se guardó. Revisa tu internet." : errors.root?.server?.message}
+        isPending={isPending}
+        isEmpty={cents === 0}
+        missingLabel={cents > 0 && missing ? MISSING_LABELS[missing] : undefined}
+        submitLabel={isUnsaved ? "Reintentar" : "Guardar"}
+        onSubmit={submit}
+      >
+        {showsCategory && (
+          <Pill
+            label={values.categoryId && "Categoría"}
+            isMissing={cents > 0 && missing === "category"}
+            error={errors.categoryId?.message}
+            onClick={() => open("category")}
+          >
+            {names.get(values.categoryId) ?? "Categoría"}
+          </Pill>
         )}
-        <Button
-          variant="primary"
-          disabled={isPending}
-          aria-disabled={cents === 0 || undefined}
-          onClick={submit}
-          className={cn(
-            (cents === 0 || missing) && "border-border bg-segment text-secondary-foreground",
-          )}
+        <Pill
+          label={values.accountId && (kind === "transfer" ? "Sale de" : "Cuenta")}
+          isMissing={cents > 0 && missing === "account"}
+          error={errors.accountId?.message}
+          onClick={() => open("account")}
         >
-          {isPending
-            ? "Guardando…"
-            : cents > 0 && missing
-              ? MISSING_LABELS[missing]
-              : isUnsaved
-                ? "Reintentar"
-                : "Guardar"}
-        </Button>
-      </div>
+          {names.get(values.accountId) ?? (kind === "transfer" ? "De dónde sale" : "Cuenta")}
+        </Pill>
+        {kind === "transfer" && (
+          <Pill
+            isMissing={cents > 0 && missing === "destination"}
+            error={errors.toAccountId?.message}
+            onClick={() => open("destination")}
+          >
+            {values.toAccountId ? `A ${names.get(values.toAccountId)}` : "A dónde va"}
+          </Pill>
+        )}
+        <Pill error={errors.date?.message} onClick={() => open("date")}>
+          {briefDate(values.date, today)}
+        </Pill>
+        {!template && (
+          <Pill label={values.name && "Nombre"} onClick={() => open("name")}>
+            {values.name || "Nombre"}
+          </Pill>
+        )}
+      </AmountEntry>
 
       {sheet === "kind" && (
         <OptionSheet
@@ -244,7 +237,7 @@ export function CaptureForm(props: Props) {
           categories={categories}
           today={today}
           selected={values.categoryId}
-          onSelect={(id) => setValue("categoryId", id)}
+          onSelect={(id) => choose("categoryId", id)}
           onClose={close}
         />
       )}
@@ -254,7 +247,7 @@ export function CaptureForm(props: Props) {
           options={accountOptions()}
           selected={values.accountId}
           onSelect={(id) => {
-            setValue("accountId", id);
+            choose("accountId", id);
           }}
           onClose={close}
         >
@@ -272,7 +265,7 @@ export function CaptureForm(props: Props) {
           selected={values.toAccountId}
           onSelect={(id) => {
             setValue("accountId", values.accountId);
-            setValue("toAccountId", id);
+            choose("toAccountId", id);
           }}
           onClose={close}
         />
@@ -282,7 +275,7 @@ export function CaptureForm(props: Props) {
           today={today}
           value={typed.date}
           min={opening?.openingDate}
-          onSelect={(date) => setValue("date", date)}
+          onSelect={(date) => choose("date", date)}
           onClose={close}
         />
       )}

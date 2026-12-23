@@ -43,7 +43,7 @@ function Limit({ view: { account, card, today } }: { view: CardView }) {
         onChange={(next) => form.setValue("amount", next)}
         error={form.formState.errors.root?.server?.message}
         isPending={isPending}
-        isIncomplete={keypadCents(amount) === 0}
+        isEmpty={keypadCents(amount) === 0}
         onSubmit={() => void save()}
       />
     </>
