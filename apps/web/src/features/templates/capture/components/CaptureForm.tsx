@@ -13,7 +13,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { REGISTER_PATH } from "@/core/config/paths";
 import { isUnresolved } from "@/core/http/client";
-import { reserveId } from "@/core/http/create-once";
+import { reserveAttempt } from "@/core/http/create-once";
 import { useActionNotice } from "@/core/notice/ActionNoticeProvider";
 import type { AccountName } from "@/features/accounts/api/account-names";
 import { accountsQuery } from "@/features/accounts/api/accounts.queries";
@@ -108,7 +108,9 @@ export function CaptureForm({ template, initial, accounts, categories, onSaved }
     const key = JSON.stringify(values);
     if (attempt.current?.key !== key) {
       const content = captureContent(values, template, today);
-      attempt.current = { key, content, id: reserveId(queryClient, content, newId) };
+      // Con el `id` del intento de antes, si hubo: corregirlo no crea otro.
+      const id = attempt.current?.id ?? newId;
+      attempt.current = { key, ...reserveAttempt(queryClient, content, id) };
     }
     const { id, content } = attempt.current;
     setIsUnsaved(false);

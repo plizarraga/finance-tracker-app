@@ -133,6 +133,28 @@ test("sin red dice que no se guardó, y «Reintentar» manda exactamente lo mism
   expect(sent[1]).toEqual(sent[0]);
 });
 
+test("sin respuesta, volver a tocarla manda lo mismo aunque la app se haya cerrado y la fecha avanzado", async () => {
+  api["POST /movements"] = (_query, body) => {
+    sent.push(body as Record<string, unknown>);
+    // Sí llegó: la plantilla ya pasó al mes que sigue.
+    templates = [{ ...PHONE, nextDate: addDays(TODAY, 30) }, COFFEE];
+    if (sent.length === 1) throw new TypeError("Failed to fetch");
+    return { movement: body };
+  };
+  stubApi(api);
+  const { unmount } = openApp("/registrar");
+  await userEvent.click(await row(/^Celular/));
+  await says("No se guardó Celular.");
+  unmount();
+
+  openApp("/registrar");
+  await waitFor(async () => expect((await row(/^Celular/)).textContent).not.toContain("Toca hoy"));
+  await userEvent.click(await row(/^Celular/));
+  await says("Celular, $300 guardado");
+  expect(sent).toHaveLength(2);
+  expect(sent[1]).toEqual(sent[0]);
+});
+
 test("si la API no deja deshacer, dice por qué", async () => {
   api["DELETE /movements/:id"] = () => fail(409, "La plantilla cambió mientras tanto.");
   stubApi(api);

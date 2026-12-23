@@ -5,6 +5,7 @@ import { accountsQuery } from "@/features/accounts/api/accounts.queries";
 import { restoredQuery, sessionQuery } from "@/features/auth/api/session.queries";
 import { categoriesQuery } from "@/features/categories/api/categories.queries";
 import { templatesQuery } from "@/features/templates/api/templates.queries";
+import { tryStorage } from "@/shared/utils/try-storage";
 
 /*
  * Lo que Registrar necesita para pintarse, guardado en el teléfono: la app abre con eso y lo confirma en
@@ -69,15 +70,6 @@ function read(): SavedData | undefined {
       : undefined;
   } catch {
     return undefined;
-  }
-}
-
-/** Sin permiso o sin espacio la app sigue igual, solo que la próxima vez abre esperando a la API. */
-function tryStorage(action: () => void) {
-  try {
-    action();
-  } catch {
-    // No hay nada que decirle a la persona.
   }
 }
 

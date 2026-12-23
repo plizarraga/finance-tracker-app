@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SkippedTemplate, Template } from "contract";
 import { useNavigate } from "react-router";
-import { reserveId } from "@/core/http/create-once";
+import { reserveAttempt } from "@/core/http/create-once";
 import { useActionNotice } from "@/core/notice/ActionNoticeProvider";
 import { useAccountNames } from "@/features/accounts/api/account-names";
 import { categoriesQuery } from "@/features/categories/api/categories.queries";
@@ -33,8 +33,7 @@ export function useTemplateActions(today: string) {
         return void navigate(capturePath(template.id));
       }
       // El contenido y el `id` se fijan aquí: reintentar manda exactamente lo mismo.
-      const content = movementFrom(template, today);
-      const id = reserveId(queryClient, content);
+      const { id, content } = reserveAttempt(queryClient, movementFrom(template, today));
       notice.start({
         key: `register:${template.id}`,
         running: "Guardando…",

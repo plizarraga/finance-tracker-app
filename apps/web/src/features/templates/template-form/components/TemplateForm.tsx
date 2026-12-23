@@ -12,7 +12,7 @@ import {
 } from "contract";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { reserveId } from "@/core/http/create-once";
+import { reserveAttempt } from "@/core/http/create-once";
 import type { AccountName } from "@/features/accounts/api/account-names";
 import { DateRow } from "@/shared/components/DateRow";
 import { FieldRow } from "@/shared/components/FieldRow";
@@ -102,8 +102,9 @@ export function TemplateForm({ template, draft, accounts, categories }: Props) {
     });
 
   const create = (values: TemplateValues) => {
-    const content = templateInput({ ...contentOf(values), pinned: false });
-    return createTemplate(queryClient, reserveId(queryClient, content, newId), content);
+    const input = templateInput({ ...contentOf(values), pinned: false });
+    const { id, content } = reserveAttempt(queryClient, input, newId);
+    return createTemplate(queryClient, id, content);
   };
 
   const submit = form.handleSubmit((values) =>
