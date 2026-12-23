@@ -1,6 +1,6 @@
-import { type MovementFilters, searchWords } from "contract";
+import { monthLabel, type MovementFilters, searchWords } from "contract";
 import { SEARCH_PATH } from "../movement-paths.ts";
-import { daysOf, readMonth } from "../utils/history.ts";
+import { daysOf, FIRST_YEAR, readMonth } from "../utils/history.ts";
 
 /** Lo más largo que acepta la API en `q`. */
 export const MAX_TEXT = 100;
@@ -61,6 +61,12 @@ export function withYear(search: Search, year: number, today: string): Search {
   return { ...search, month: month > current ? current : month, view: "year" };
 }
 
+/** Los años de junto. Falta el que cae fuera del histórico o todavía no llega. */
+export const yearsBeside = (year: number, today: string) => ({
+  previous: year > FIRST_YEAR ? year - 1 : undefined,
+  next: year < Number(today.slice(0, 4)) ? year + 1 : undefined,
+});
+
 export function filtersOf(search: Search): MovementFilters {
   const { text, categoryId, accountId, month, view } = search;
   const year = yearOf(search);
@@ -68,4 +74,22 @@ export function filtersOf(search: Search): MovementFilters {
   if (categoryId) return { categoryId, ...period };
   if (accountId) return { accountId, ...period };
   return hasQuery(search) ? { q: text, ...period } : period;
+}
+
+/** Una descarga: lo que dice su botón y cómo se llama el archivo. */
+export type ExportFile = { label: string; fileName: string };
+
+/** `label` es lo buscado, como se lee. */
+export function exportOf(search: Search, label: string | undefined): ExportFile {
+  const isYear = search.view === "year";
+  const period = isYear ? String(yearOf(search)) : monthLabel(search.month).toLowerCase();
+  const parts = ["movimientos", isYear ? period : search.month];
+  if (!hasQuery(search)) {
+    return { label: `Descargar ${period}`, fileName: `${parts.join("-")}.csv` };
+  }
+  const slug = searchWords(label ?? "").join("-") || "busqueda";
+  return {
+    label: `Descargar ${label ? `«${label}»` : "lo encontrado"} en ${period}`,
+    fileName: `${[...parts, slug].join("-")}.csv`,
+  };
 }

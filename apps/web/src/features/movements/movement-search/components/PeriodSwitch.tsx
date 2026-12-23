@@ -1,10 +1,11 @@
+import { cn } from "@/shared/utils/cn";
 import { monthName } from "@/shared/utils/dates";
 import { type Search, yearOf } from "../search-state.ts";
 
-type Props = { search: Search; onChange: (view: Search["view"]) => void };
+type Props = { search: Search; onChange: (view: Search["view"]) => void; className?: string };
 
 /** `[Diciembre | 2026]`: el mes elegido o su año completo. */
-export function PeriodSwitch({ search, onChange }: Props) {
+export function PeriodSwitch({ search, onChange, className = "mt-5" }: Props) {
   const options = [
     { view: "month", label: monthName(search.month) },
     { view: "year", label: yearOf(search) },
@@ -12,7 +13,7 @@ export function PeriodSwitch({ search, onChange }: Props) {
   return (
     <fieldset
       aria-label="Periodo"
-      className="mt-5 grid grid-cols-2 gap-1 rounded-full bg-segment p-1"
+      className={cn("grid grid-cols-2 gap-1 rounded-full bg-segment p-1", className)}
     >
       {options.map(({ view, label }) => (
         <button

@@ -11,17 +11,22 @@ export const namesOf = (accounts: Named[], categories: Named[]): Names =>
 /** Lo que se necesita para describir un movimiento, o cómo era antes de que alguien lo cambiara. */
 type Described = Pick<Movement, "type" | "name" | "categoryId" | "accountId" | "toAccountId">;
 
-/** Lo que se lee en la fila de un movimiento: qué fue y, debajo, su categoría y su cuenta. */
+/** Lo que se lee de un movimiento: qué fue, su categoría y su cuenta. `detail` junta las dos para un renglón. */
 export function describeMovement(
   movement: Described,
   names: Names,
-): { title: string; detail: string } {
+): { title: string; detail: string; category: string; accounts: string } {
   const nameOf = (id: string | null) => (id && names.get(id)) || "";
   const category = nameOf(movement.categoryId);
-  const accounts = [movement.accountId, movement.toAccountId].map(nameOf).filter(Boolean);
+  const accounts = [movement.accountId, movement.toAccountId]
+    .map(nameOf)
+    .filter(Boolean)
+    .join(" a ");
   return {
     title: movement.name || category || MOVEMENT_TYPE_LABELS[movement.type],
     // Sin nombre, la categoría ya es el título. El punto no puede quedar solo al empezar un renglón.
-    detail: [movement.name && category, accounts.join(" a ")].filter(Boolean).join("\u00a0· "),
+    detail: [movement.name && category, accounts].filter(Boolean).join("\u00a0· "),
+    category,
+    accounts,
   };
 }

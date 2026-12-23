@@ -1,4 +1,5 @@
 import { monthLabel } from "contract";
+import type { ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ClosableMonth } from "@/features/closings/components/ClosingEntry";
@@ -89,7 +90,7 @@ function MonthSummary({ month, today }: { month: string; today: string }) {
   );
 }
 
-const Figure = ({ label, children }: { label: string; children: React.ReactNode }) => (
+const Figure = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="flex min-h-14 items-center justify-between gap-4">
     <dt>{label}</dt>
     <dd className="font-medium whitespace-nowrap">{children}</dd>

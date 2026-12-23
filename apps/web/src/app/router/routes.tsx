@@ -20,6 +20,7 @@ import {
 import { SessionLayout } from "@/core/layout/SessionLayout";
 import { PublicOnly, RequireSession } from "@/features/auth/components/SessionGate";
 import { categoryPath, NEW_CATEGORY_PATH } from "@/features/categories/category-paths";
+import { withDesktopTable } from "@/features/movements/movement-search/desktop-table";
 import { MOVEMENT_ROUTE, MOVEMENTS_PATH, SEARCH_PATH } from "@/features/movements/movement-paths";
 import {
   CATALOG_PATH,
@@ -88,17 +89,19 @@ export const routes: RouteObject[] = [
                   {
                     path: MOVEMENTS_PATH,
                     lazy: async () => ({
-                      Component: (
-                        await import("@/features/movements/movement-list/MovementListPage")
-                      ).MovementListPage,
+                      Component: withDesktopTable(
+                        (await import("@/features/movements/movement-list/MovementListPage"))
+                          .MovementListPage,
+                      ),
                     }),
                   },
                   {
                     path: SEARCH_PATH,
                     lazy: async () => ({
-                      Component: (
-                        await import("@/features/movements/movement-search/MovementSearchPage")
-                      ).MovementSearchPage,
+                      Component: withDesktopTable(
+                        (await import("@/features/movements/movement-search/MovementSearchPage"))
+                          .MovementSearchPage,
+                      ),
                     }),
                   },
                   {
