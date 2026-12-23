@@ -29,6 +29,10 @@ export function recordQueries(db: D1Database) {
   return { db: recording, queries };
 }
 
+/** Las sentencias grabadas que nombran alguna de `tables`; las de la sesión, que son de Better Auth, quedan fuera. */
+export const queriesOn = (queries: Map<string, unknown[]>, tables: string[]) =>
+  new Map([...queries].filter(([sql]) => new RegExp(`\\b(${tables.join("|")})\\b`).test(sql)));
+
 /** Los pasos que SQLite piensa dar para una sentencia; no la ejecuta. */
 export async function explain(
   db: D1Database,

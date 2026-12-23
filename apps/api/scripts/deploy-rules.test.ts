@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vite-plus/test";
+import { expect, test } from "vite-plus/test";
 import {
   checkProblem,
   isServing,
@@ -7,56 +7,70 @@ import {
   type CheckRun,
 } from "./deploy-rules.ts";
 
-describe("qué error de Wrangler se reintenta", () => {
-  test("solo el 7403", () => {
-    const output = (code: number) =>
-      `✘ [ERROR] A request to the Cloudflare API (/accounts/abc/d1/database) failed.\n\n  Not authorized [code: ${code}]\n`;
-    expect(isTransientFailure(output(7403))).toBe(true);
-    expect(isTransientFailure(output(10000))).toBe(false);
-    expect(isTransientFailure("Se aplicaron 7403 renglones")).toBe(false);
-  });
+const wranglerError = (code: number) =>
+  `✘ [ERROR] A request to the Cloudflare API (/accounts/abc/d1/database) failed.\n\n  Not authorized [code: ${code}]\n`;
+
+test.each([
+  ["sí se reintenta el 7403", wranglerError(7403), true],
+  ["no se reintenta otro error", wranglerError(10000), false],
+  ["no se reintenta un 7403 que no es un código", "Se aplicaron 7403 renglones", false],
+])("de lo que responde Wrangler, %s", (_, output, expected) => {
+  const retry = isTransientFailure(output);
+
+  expect(retry).toBe(expected);
 });
 
-describe("qué dice el check del commit", () => {
-  const done = (conclusion: string): CheckRun => ({ status: "completed", conclusion });
-  const running: CheckRun = { status: "in_progress", conclusion: null };
+const done = (conclusion: string): CheckRun => ({ status: "completed", conclusion });
+const running: CheckRun = { status: "in_progress", conclusion: null };
 
-  test("en success se puede desplegar", () => {
-    expect(checkProblem([done("success")])).toBeUndefined();
-  });
+test("con el check en success se puede desplegar", () => {
+  const problem = checkProblem([done("success")]);
 
-  test("distingue que no exista, que siga corriendo y que no haya pasado", () => {
-    expect(checkProblem([])).toContain("todavía no existe");
-    expect(checkProblem([running])).toContain("sigue corriendo");
-    expect(checkProblem([done("failure")])).toContain("terminó en «failure»");
-    expect(checkProblem([done("cancelled")])).toContain("terminó en «cancelled»");
-  });
-
-  test("con varias corridas, tienen que pasar todas", () => {
-    expect(checkProblem([done("success"), running])).toContain("sigue corriendo");
-    expect(checkProblem([done("success"), done("failure")])).toContain("«failure»");
-  });
+  expect(problem).toBeUndefined();
 });
 
-describe("dónde quedó publicado", () => {
-  const session = '{"type":"wrangler-session","version":1}';
+test.each<[string, CheckRun[], string]>([
+  ["no existe", [], "todavía no existe"],
+  ["sigue corriendo", [running], "sigue corriendo"],
+  ["falló", [done("failure")], "terminó en «failure»"],
+  ["se canceló", [done("cancelled")], "terminó en «cancelled»"],
+  ["pasó en una corrida y en otra sigue", [done("success"), running], "sigue corriendo"],
+  ["pasó en una corrida y en otra falló", [done("success"), done("failure")], "«failure»"],
+])("no se puede desplegar si el check %s, y dice por qué", (_, runs, reason) => {
+  const problem = checkProblem(runs);
 
-  test("sale de lo que Wrangler anota al publicar", () => {
-    const deploy =
-      '{"type":"deploy","version":1,"targets":["schedule: 0 0 * * *","https://app.ejemplo.workers.dev"]}';
-    expect(publishedOrigin(`${session}\n${deploy}\n`)).toBe("https://app.ejemplo.workers.dev");
-  });
-
-  test("sin publicación no hay dirección", () => {
-    expect(publishedOrigin(`${session}\n`)).toBeUndefined();
-    expect(publishedOrigin("")).toBeUndefined();
-  });
+  expect(problem).toContain(reason);
 });
 
-test("/health coincide solo con el mismo ambiente y el mismo commit", () => {
-  const expected = { environment: "staging", commit: "abc1234" };
-  expect(isServing({ status: "ok", ...expected }, expected)).toBe(true);
-  expect(isServing({ ...expected, commit: "0000000" }, expected)).toBe(false);
-  expect(isServing({ ...expected, environment: "production" }, expected)).toBe(false);
-  expect(isServing(null, expected)).toBe(false);
+const SESSION = '{"type":"wrangler-session","version":1}';
+
+test("la dirección publicada sale de lo que Wrangler anota al publicar", () => {
+  const deploy =
+    '{"type":"deploy","version":1,"targets":["schedule: 0 0 * * *","https://app.ejemplo.workers.dev"]}';
+
+  const origin = publishedOrigin(`${SESSION}\n${deploy}\n`);
+
+  expect(origin).toBe("https://app.ejemplo.workers.dev");
+});
+
+test.each([
+  ["solo hay una sesión", `${SESSION}\n`],
+  ["no hay nada anotado", ""],
+])("sin publicación no hay dirección: %s", (_, notes) => {
+  const origin = publishedOrigin(notes);
+
+  expect(origin).toBeUndefined();
+});
+
+const EXPECTED = { environment: "staging", commit: "abc1234" };
+
+test.each([
+  ["coincide con el mismo ambiente y commit", { status: "ok", ...EXPECTED }, true],
+  ["no coincide con otro commit", { ...EXPECTED, commit: "0000000" }, false],
+  ["no coincide con otro ambiente", { ...EXPECTED, environment: "production" }, false],
+  ["no coincide sin respuesta", null, false],
+])("/health %s", (_, health, expected) => {
+  const serving = isServing(health, EXPECTED);
+
+  expect(serving).toBe(expected);
 });
