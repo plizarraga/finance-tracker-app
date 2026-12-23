@@ -42,15 +42,22 @@ export const ACCOUNT_BALANCE = `(a.opening_cents
       WHERE m.user_id = ?1 AND m.to_account_id = a.id AND m.date >= a.opening_date), 0))`;
 
 /** Lo que se ha pagado del corte `cs` de la tarjeta `a`: lo que entró después, sea pago, devolución o ajuste. */
-const STATEMENT_PAID = `(COALESCE((
+export const STATEMENT_PAID = `(COALESCE((
       SELECT SUM(m.cents) FROM movements m
-      WHERE m.user_id = ?1 AND m.account_id = a.id AND m.date > cs.statement_date
+      WHERE m.user_id = a.user_id AND m.account_id = a.id AND m.date > cs.statement_date
         AND m.type IN ('income', 'adjustment') AND m.cents > 0), 0)
   + COALESCE((
       SELECT SUM(m.cents) FROM movements m
-      WHERE m.user_id = ?1 AND m.to_account_id = a.id AND m.date > cs.statement_date), 0))`;
+      WHERE m.user_id = a.user_id AND m.to_account_id = a.id AND m.date > cs.statement_date), 0))`;
 
-/** `cs` es el último corte comparado, de los que la tarjeta todavía tiene con su día de corte y su apertura. */
+/** Une a la tarjeta `a` su último corte comparado `cs`, de los que todavía tiene con su día de corte y su apertura. */
+export const LAST_STATEMENT = `card_statements cs ON cs.user_id = a.user_id AND cs.account_id = a.id
+    AND cs.statement_date = (
+      SELECT MAX(last.statement_date) FROM card_statements last
+      WHERE last.user_id = a.user_id AND last.account_id = a.id
+        AND last.statement_date >= a.opening_date
+        AND CAST(substr(last.statement_date, 9) AS INTEGER) = a.statement_day)`;
+
 const SELECT_ACCOUNTS = `
   SELECT a.id, a.name, a.kind, a.opening_cents AS openingCents, a.opening_date AS openingDate,
     a.earns_yield AS earnsYield, a.sort_order AS sortOrder, a.archived_at IS NOT NULL AS archived,
@@ -59,11 +66,7 @@ const SELECT_ACCOUNTS = `
      WHERE ca.user_id = ?1 AND ca.account_id = a.id) AS lastReconciledDate,
     cs.due_date AS dueDate, cs.bank_cents AS bankCents, ${STATEMENT_PAID} AS paidCents
   FROM accounts a
-  LEFT JOIN card_statements cs ON cs.user_id = ?1 AND cs.account_id = a.id
-    AND cs.statement_date = (
-      SELECT MAX(last.statement_date) FROM card_statements last
-      WHERE last.user_id = ?1 AND last.account_id = a.id AND last.statement_date >= a.opening_date
-        AND CAST(substr(last.statement_date, 9) AS INTEGER) = a.statement_day)
+  LEFT JOIN ${LAST_STATEMENT}
   WHERE a.user_id = ?1`;
 
 const selectOne = (db: D1Database, userId: string, id: string) =>

@@ -456,3 +456,51 @@ export const assistantChanges = sqliteTable(
     check("assistant_changes_after", sql`json_valid(after_state)`),
   ],
 );
+
+/**
+ * El dispositivo que recibe avisos en una sesión. La sesión es la llave y se lleva la fila al borrarse: cerrar
+ * sesión o cambiar la contraseña apaga los avisos sin que nadie lo recuerde (ADR 0013).
+ */
+export const pushDevices = sqliteTable(
+  "push_devices",
+  {
+    sessionId: text("session_id")
+      .primaryKey()
+      .references(() => session.id, { onDelete: "cascade" }),
+    userId: userId(),
+    /** La dirección que dio el servicio push. Es de un navegador: si otra persona entra ahí, pasa a ser suya. */
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    timeZone: text("time_zone").notNull(),
+    ...timestamps,
+  },
+  (t) => [index("push_devices_user_id_idx").on(t.userId)],
+);
+
+/** Qué avisos quiere cada quien. Sin fila, todos. */
+export const notificationPreferences = sqliteTable("notification_preferences", {
+  userId: userId().primaryKey(),
+  templates: integer("templates", { mode: "boolean" }).notNull().default(true),
+  cardPayments: integer("card_payments", { mode: "boolean" }).notNull().default(true),
+  monthClosing: integer("month_closing", { mode: "boolean" }).notNull().default(true),
+  assistants: integer("assistants", { mode: "boolean" }).notNull().default(true),
+});
+
+/** Los avisos del día que ya salieron, o están saliendo, en cada dispositivo. */
+export const dailyNoticesSent = sqliteTable(
+  "daily_notices_sent",
+  {
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => pushDevices.sessionId, { onDelete: "cascade" }),
+    /** El día en la zona del dispositivo. */
+    localDate: text("local_date").notNull(),
+    /** El `tag` del aviso: dice cuál es, también entre dos tarjetas. */
+    notice: text("notice").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.sessionId, t.localDate, t.notice] }),
+    check("daily_notices_sent_local_date", isLocalDate("local_date")),
+  ],
+);
