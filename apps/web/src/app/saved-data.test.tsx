@@ -1,12 +1,13 @@
 import { screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { buildAccount } from "@/features/accounts/test/account.factory";
+import { signIn } from "@/features/auth/test/login-form";
 import { buildCategory } from "@/features/categories/test/category.factory";
 import { buildTemplate } from "@/features/templates/test/template.factory";
+import { tap, title } from "@/test/actions";
 import { openApp } from "@/test/open-app";
 import { USER, signedInApi } from "@/test/signed-in-api";
-import { fail, type Handler, stubApi } from "@/test/stub-api";
+import { fail, type Handler, offline, stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
 import { SAVED_DATA_KEY } from "./saved-data.ts";
 
@@ -20,77 +21,95 @@ const API: Record<string, Handler> = {
   "/templates": () => ({ templates: [buildTemplate({ name: "Celular" })] }),
 };
 const never = () => new Promise(() => {});
-const saved = () => localStorage.getItem(SAVED_DATA_KEY);
+const NOTHING_ARRIVES = { "/accounts": never, "/categories": never, "/templates": never };
+
+const saved = () => localStorage.getItem(SAVED_DATA_KEY) ?? "";
+/** Todo lo que hay en el teléfono, también lo que quedó sin guardar. */
+const phone = () => JSON.stringify(localStorage);
 
 /** Abre la app con conexión, para que guarde, y la cierra. */
 async function openOnce() {
+  stubApi(API);
   const { unmount } = openApp("/registrar");
   await screen.findByText("Celular");
-  await waitFor(() => expect(saved()).toContain("Celular"));
+  await waitFor(() => {
+    if (!saved().includes("Celular")) throw new Error("Todavía no guarda lo que se ve");
+  });
   unmount();
+}
+
+/** La sesión vence con un gasto sin guardar a la vista. */
+async function expireWithUnsaved() {
+  stubApi({ ...API, "POST /movements": offline });
+  openApp("/registrar");
+  await tap(/^Celular/);
+  await screen.findByText(/No se guardó Celular/);
+  const before = phone();
+  stubApi({ ...API, "/templates": () => fail(401), "POST /movements": offline });
+  await tap("Reintentar");
+  await title("Inicia sesión");
+  return before;
 }
 
 beforeEach(() => void stubApi(API));
 
 test("la segunda vez se ve sin esperar a la API", async () => {
   await openOnce();
-  stubApi({ "/session": never, "/accounts": never, "/categories": never, "/templates": never });
+  stubApi({ ...NOTHING_ARRIVES, "/session": never });
+
   openApp("/registrar");
-  await screen.findByText("Celular");
+
+  expect(await screen.findByText("Celular")).toBeTruthy();
   expect(screen.getByText("Nómina")).toBeTruthy();
 });
 
 test("en el teléfono no queda ningún saldo ni el correo", async () => {
   await openOnce();
-  expect(saved()).not.toContain("987654");
-  expect(saved()).not.toContain(USER.email);
+
+  const text = saved();
+
+  expect(text).toContain("Celular");
+  expect(text).not.toContain("987654");
+  expect(text).not.toContain(USER.email);
 });
 
 test("si la sesión ya no vale, pide iniciarla y borra lo guardado", async () => {
   await openOnce();
   stubApi({ ...API, "/session": () => fail(401), "/templates": () => fail(401) });
+
   openApp("/registrar");
-  await screen.findByRole("heading", { level: 1, name: "Inicia sesión" });
-  expect(saved()).toBeNull();
+
+  expect(await title("Inicia sesión")).toBeTruthy();
+  expect(saved()).toBe("");
 });
 
 test("se borra al cerrar sesión", async () => {
   await openOnce();
   stubApi({ ...API, "POST /auth/sign-out": () => undefined });
   openApp("/cuentas/ajustes");
-  await userEvent.click(await screen.findByRole("button", { name: "Cerrar sesión" }));
-  await screen.findByRole("heading", { level: 1, name: "Inicia sesión" });
-  expect(saved()).toBeNull();
+
+  await tap("Cerrar sesión");
+
+  expect(await title("Inicia sesión")).toBeTruthy();
+  expect(saved()).toBe("");
+});
+
+test("si la sesión vence, en el teléfono no queda nada de quien estaba", async () => {
+  const before = await expireWithUnsaved();
+
+  const after = phone();
+
+  expect(before).toContain("Celular");
+  expect(after).not.toContain("Celular");
 });
 
 test("si la sesión vence, quien entra después no ve ni reenvía nada de quien estaba", async () => {
-  const signedIn = {
-    ...API,
-    "POST /movements": () => {
-      throw new TypeError("Failed to fetch");
-    },
-  };
-  stubApi(signedIn);
-  openApp("/registrar");
-  await userEvent.click(await screen.findByRole("button", { name: /^Celular/ }));
-  await screen.findByText(/No se guardó Celular/);
-  expect(JSON.stringify(localStorage)).toContain("Celular");
+  await expireWithUnsaved();
+  stubApi({ ...API, ...NOTHING_ARRIVES, "POST /auth/sign-in/email": () => ({}) });
 
-  stubApi({ ...signedIn, "/templates": () => fail(401) });
-  await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-  await screen.findByRole("heading", { level: 1, name: "Inicia sesión" });
-  expect(JSON.stringify(localStorage)).not.toContain("Celular");
+  await signIn("otra@example.com");
 
-  stubApi({
-    ...API,
-    "POST /auth/sign-in/email": () => ({}),
-    "/accounts": never,
-    "/categories": never,
-    "/templates": never,
-  });
-  await userEvent.type(screen.getByLabelText("Correo"), "otra@example.com");
-  await userEvent.type(screen.getByLabelText("Contraseña"), "una-clave-inventada{Enter}");
-  await screen.findByRole("heading", { level: 1, name: "¿Qué registras?" });
+  expect(await title("¿Qué registras?")).toBeTruthy();
   expect(screen.queryByText("Celular")).toBeNull();
   expect(screen.queryByText(/No se guardó/)).toBeNull();
 });
@@ -102,11 +121,14 @@ test.each([
   ["un campo cambió de tipo", (text: string) => text.replace('"cents":30000', '"cents":"300"')],
 ])("un dato guardado que %s se descarta, y la app abre igual", async (_case, damage) => {
   await openOnce();
-  const damaged = damage(saved() ?? "");
-  expect(damaged).not.toBe(saved());
-  localStorage.setItem(SAVED_DATA_KEY, damaged);
+  const whole = saved();
+  localStorage.setItem(SAVED_DATA_KEY, damage(whole));
+  const damaged = saved();
   stubApi({ ...API, "/templates": () => ({ templates: [buildTemplate({ name: "Internet" })] }) });
+
   openApp("/registrar");
-  await screen.findByText("Internet");
+
+  expect(await screen.findByText("Internet")).toBeTruthy();
   expect(screen.queryByText("Celular")).toBeNull();
+  expect(damaged).not.toBe(whole);
 });

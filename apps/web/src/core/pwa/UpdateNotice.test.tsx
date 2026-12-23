@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { tap } from "@/test/actions";
 import { UpdateNotice } from "./UpdateNotice.tsx";
 
 type Registration = { update?: () => void; waiting?: Worker | null; active?: Worker | null };
@@ -40,12 +40,21 @@ class Worker extends EventTarget {
 
 const reload = vi.fn();
 
-function open(registration: Registration) {
+const open = (registration: Registration) => {
   render(<UpdateNotice />);
   act(() => sw.options.onRegisteredSW?.("/sw.js", registration));
+};
+/** Una versión nueva que espera a que la acepten, junto a la que está en uso. */
+function openWithWaiting() {
+  const next = new Worker("installed");
+  open({ waiting: next, active: new Worker("activated") });
+  return next;
 }
-
-const accept = () => userEvent.click(screen.getByRole("button", { name: "Actualizar" }));
+/** `vite-plugin-pwa` recarga por su cuenta si no se le pasa `onNeedReload`: que falte es un error. */
+function announceReload() {
+  if (!sw.options.onNeedReload) throw new Error("Falta `onNeedReload`");
+  sw.options.onNeedReload();
+}
 
 beforeEach(() => {
   sw.needRefresh = true;
@@ -53,52 +62,77 @@ beforeEach(() => {
   vi.stubGlobal("location", { reload });
 });
 
-test("al aceptar activa la versión que espera y recarga una sola vez, cuando ya está activa", async () => {
-  const next = new Worker("installed");
-  open({ waiting: next, active: new Worker("activated") });
-  expect(screen.getByRole("status").textContent).toContain("Hay una versión nueva");
-  expect(sw.updateServiceWorker).not.toHaveBeenCalled();
+test("dice que hay una versión nueva, sin activarla", () => {
+  openWithWaiting();
 
-  await accept();
-  await accept();
-  expect(sw.updateServiceWorker).toHaveBeenCalled();
+  const notice = screen.getByRole("status");
+
+  expect(notice.textContent).toContain("Hay una versión nueva");
+  expect(sw.updateServiceWorker).not.toHaveBeenCalled();
+});
+
+test("al aceptar pide activarla, y no recarga mientras no esté activa", async () => {
+  const next = openWithWaiting();
+
+  await tap("Actualizar");
   next.become("activating");
+
+  expect(sw.updateServiceWorker).toHaveBeenCalled();
   expect(reload).not.toHaveBeenCalled();
+});
+
+test("cuando ya está activa recarga una sola vez, aunque se acepte dos veces", async () => {
+  const next = openWithWaiting();
+  await tap("Actualizar");
+  await tap("Actualizar");
+
+  next.become("activating");
   next.become("activated");
-  sw.options.onNeedReload?.();
+  announceReload();
+
   expect(reload).toHaveBeenCalledOnce();
 });
 
-test("si la versión nueva ya se activó sola, como en la primera visita, recarga al aceptar", async () => {
+test("si la versión nueva ya se activó sola, como en la primera visita, no recarga sin preguntar", () => {
   open({ waiting: null, active: new Worker("activated") });
+
+  expect(screen.getByRole("status").textContent).toContain("Hay una versión nueva");
   expect(reload).not.toHaveBeenCalled();
-  await accept();
+});
+
+test("si la versión nueva ya se activó sola, recarga al aceptar", async () => {
+  open({ waiting: null, active: new Worker("activated") });
+
+  await tap("Actualizar");
+
   expect(reload).toHaveBeenCalledOnce();
 });
 
 test("no recarga si la versión nueva se aceptó en otra pestaña", () => {
-  const next = new Worker("installed");
-  open({ waiting: next, active: new Worker("activated") });
+  const next = openWithWaiting();
+
   next.become("activating");
   next.become("activated");
-  // `vite-plugin-pwa` recarga por su cuenta si no se le pasa `onNeedReload`.
-  expect(sw.options.onNeedReload).toBeDefined();
-  sw.options.onNeedReload?.();
+  announceReload();
+
   expect(reload).not.toHaveBeenCalled();
 });
 
 test("«Después» quita el aviso sin actualizar", async () => {
   render(<UpdateNotice />);
-  await userEvent.click(screen.getByRole("button", { name: "Después" }));
+
+  await tap("Después");
+
   expect(sw.setNeedRefresh).toHaveBeenCalledWith(false);
   expect(sw.updateServiceWorker).not.toHaveBeenCalled();
 });
 
 test("busca versión nueva cada vez que la app vuelve a la vista", () => {
   sw.needRefresh = false;
-  render(<UpdateNotice />);
   const update = vi.fn(async () => {});
-  act(() => sw.options.onRegisteredSW?.("/sw.js", { update }));
+  open({ update });
+
   document.dispatchEvent(new Event("visibilitychange"));
+
   expect(update).toHaveBeenCalledOnce();
 });
