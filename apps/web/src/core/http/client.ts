@@ -2,9 +2,15 @@ import type { AppType } from "api";
 import type { ApiErrorBody } from "contract";
 import { hc } from "hono/client";
 
+/** Una escritura sin respuesta se da por no guardada, para poder reintentarla. */
+const WRITE_TIMEOUT_MS = 15_000;
+
 // `fetch` se busca en cada llamada, no al cargar el módulo.
 export const api = hc<AppType>(window.location.origin, {
-  fetch: (...args: Parameters<typeof fetch>) => fetch(...args),
+  fetch: (input: RequestInfo | URL, init?: RequestInit) =>
+    init?.method === undefined || init.method === "GET"
+      ? fetch(input, init)
+      : fetch(input, { ...init, signal: AbortSignal.timeout(WRITE_TIMEOUT_MS) }),
 }).api.v1;
 
 export class ApiError extends Error {
@@ -38,7 +44,11 @@ export async function send<R extends { ok: boolean; status: number; json(): Prom
   throw new ApiError(res.status, isErrorBody(body) ? body : UNEXPECTED);
 }
 
-/** `fetch` solo lanza cuando la petición no llegó al servidor. */
+/** No se sabe si el servidor lo hizo: no respondió o falló a medias. Se puede repetir igual. */
+export const isUnresolved = (error: unknown): boolean =>
+  !(error instanceof ApiError) || error.status >= 500;
+
+/** `fetch` solo lanza cuando no hubo respuesta del servidor. */
 export function errorMessage(error: unknown): string {
   return error instanceof ApiError
     ? error.message

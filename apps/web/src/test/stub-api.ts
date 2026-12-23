@@ -1,10 +1,10 @@
 import { vi } from "vite-plus/test";
 
-type Handler = (query: Record<string, string>, body?: unknown) => unknown;
+type Handler = (query: Record<string, string>, body: unknown, id: string) => unknown;
 
 /**
- * Una API de mentira: por ruta, lo que responde a cada `GET`; lo demás lleva su método («POST /accounts») y
- * recibe también el cuerpo. Lo que falla se responde con `fail()`.
+ * Una API de mentira: por ruta (`"/movements"`) o por método y ruta (`"DELETE /movements/:id"`), lo que
+ * responde. Lo que falla se responde con `fail()`. Devuelve las peticiones, con método si no son `GET`.
  */
 export function stubApi(handlers: Record<string, Handler>) {
   const requests: string[] = [];
@@ -14,14 +14,17 @@ export function stubApi(handlers: Record<string, Handler>) {
     const path = pathname.replace("/api/v1", "");
     const method = request.method === "GET" ? "" : `${request.method} `;
     requests.push(method + path + search);
-    const handler = handlers[method + path];
+    const [id = ""] = /[0-9a-f-]{36}/.exec(path) ?? [];
+    const handler = handlers[method + path] ?? handlers[method + path.replace(id, ":id")];
     if (!handler) throw new Error(`La prueba no esperaba ${method}${path}`);
     const sent = method ? await request.text() : "";
     const body = await handler(
       Object.fromEntries(searchParams),
       sent ? JSON.parse(sent) : undefined,
+      id,
     );
-    return body instanceof Response ? body : Response.json(body);
+    if (body instanceof Response) return body;
+    return body === undefined ? new Response(null, { status: 204 }) : Response.json(body);
   });
   return requests;
 }
