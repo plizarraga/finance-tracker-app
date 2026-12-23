@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { makeAccount } from "@/features/movements/test/movement.factory";
 import { openApp } from "@/test/open-app";
 import { fail, stubApi } from "@/test/stub-api";
@@ -13,6 +13,7 @@ let accounts: () => unknown;
 let paymentDueDate: string | null;
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T12:00:00") });
   paymentDueDate = null;
   accounts = () => ({
     accounts: [
@@ -26,6 +27,8 @@ beforeEach(() => {
     "/accounts": () => accounts(),
   });
 });
+
+afterEach(() => void vi.useRealTimers());
 
 test("muestra el total y una fila por cuenta, con la de crédito al final", async () => {
   openApp("/cuentas");
@@ -44,6 +47,16 @@ test("la tarjeta se abre, y dice hasta cuándo pagar solo si su corte tiene algo
   expect(card.textContent).toBe("TarjetaPaga antes del 31 dic −$8,430.00");
   expect(card.getAttribute("href")).toBe("/cuentas/tarjetas/1");
   expect(screen.queryByRole("link", { name: /Nómina/ })).toBeNull();
+});
+
+test("si la fecha para pagar ya pasó, no pide pagar antes de ella; el último día todavía sí", async () => {
+  paymentDueDate = "2026-12-21";
+  const { unmount } = openApp("/cuentas");
+  await screen.findByRole("link", { name: /La fecha para pagar era el 21 dic/ });
+  unmount();
+  paymentDueDate = "2026-12-22";
+  openApp("/cuentas");
+  await screen.findByRole("link", { name: /Paga antes del 22 dic/ });
 });
 
 test("si falla, lo dice y al reintentar aparece", async () => {

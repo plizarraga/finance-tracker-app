@@ -13,6 +13,7 @@ import { LoadError } from "@/shared/components/LoadError";
 import { RowText } from "@/shared/components/RowText";
 import { Screen } from "@/shared/components/Screen";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
+import { useToday } from "@/shared/hooks/useToday";
 import { combineQueries } from "@/shared/utils/combine-queries";
 import { shortDate } from "@/shared/utils/dates";
 import { formatMoney } from "@/shared/utils/money";
@@ -55,7 +56,7 @@ function Balances() {
       <ul>
         {accounts.map((account) =>
           account.kind === "credit" ? (
-            <CardRow key={account.id} account={account} />
+            <CreditCardRow key={account.id} account={account} />
           ) : (
             <li
               key={account.id}
@@ -72,8 +73,10 @@ function Balances() {
 }
 
 /** La tarjeta se abre: ahí se compara y se paga su corte. */
-function CardRow({ account }: { account: Account }) {
+function CreditCardRow({ account }: { account: Account }) {
   const { id, name, balanceCents, paymentDueDate } = account;
+  const isOverdue = paymentDueDate !== null && paymentDueDate < useToday();
+  const dueText = isOverdue ? "La fecha para pagar era el" : "Paga antes del";
   return (
     <li className="border-b last:border-0">
       <Link
@@ -82,7 +85,7 @@ function CardRow({ account }: { account: Account }) {
       >
         <RowText
           title={name}
-          detail={paymentDueDate ? `Paga antes del ${shortDate(paymentDueDate)}` : undefined}
+          detail={paymentDueDate ? `${dueText} ${shortDate(paymentDueDate)}` : undefined}
         />{" "}
         <span className="flex shrink-0 items-center gap-1.5 font-medium">
           {formatMoney(balanceCents)}
