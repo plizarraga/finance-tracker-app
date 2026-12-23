@@ -1,5 +1,5 @@
 import type { Credentials, SessionUser } from "contract";
-import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, skipToken, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api, send } from "@/core/http/client";
 
 /** `null` es «sin sesión»; un error es que no se pudo saber. */
@@ -16,6 +16,9 @@ export const sessionQuery = queryOptions({
   },
   staleTime: 60_000,
 });
+
+/** Al abrir había datos guardados de una sesión: se pueden enseñar mientras se confirma que sigue valiendo. */
+export const restoredQuery = queryOptions<boolean>({ queryKey: ["restored"], queryFn: skipToken });
 
 export function useSignIn() {
   const queryClient = useQueryClient();

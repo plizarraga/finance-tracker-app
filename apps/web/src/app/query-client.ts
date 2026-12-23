@@ -2,6 +2,7 @@ import { QueryCache, QueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/core/http/client";
 import { UNSAVED_KEY } from "@/core/http/create-once";
 import { sessionQuery } from "@/features/auth/api/session.queries";
+import { keepSavedData } from "./saved-data.ts";
 
 export function createQueryClient() {
   const queryClient = new QueryClient({
@@ -26,5 +27,6 @@ export function createQueryClient() {
   });
   // Mientras la app siga abierta se recuerda qué alta quedó sin respuesta.
   queryClient.setQueryDefaults(UNSAVED_KEY, { gcTime: Infinity });
+  keepSavedData(queryClient);
   return queryClient;
 }
