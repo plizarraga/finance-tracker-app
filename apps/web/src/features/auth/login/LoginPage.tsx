@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { errorMessage } from "@/core/http/client";
 import { FormError } from "@/shared/components/FormError";
+import { PageContainer } from "@/shared/components/PageContainer";
 import { Screen } from "@/shared/components/Screen";
 import { useSignIn } from "../api/session.queries.ts";
 
@@ -17,7 +18,7 @@ export function LoginPage() {
   }
 
   return (
-    <main className="mx-auto min-h-dvh max-w-[480px] px-6 pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
+    <PageContainer className="pb-[max(24px,env(safe-area-inset-bottom))]">
       <Screen title="Inicia sesión">
         <form onSubmit={submit} className="mt-8">
           <Label htmlFor="email">Correo</Label>
@@ -46,6 +47,6 @@ export function LoginPage() {
           </Button>
         </form>
       </Screen>
-    </main>
+    </PageContainer>
   );
 }

@@ -1,4 +1,5 @@
 import { Navigate, type RouteObject } from "react-router";
+import { REGISTER_PATH } from "@/core/config/paths";
 import { AppLayout } from "@/core/layout/AppLayout";
 import { PublicOnly, RequireSession } from "@/features/auth/components/SessionGate";
 import { SETTINGS_PATH } from "@/features/settings/settings-path";
@@ -28,9 +29,9 @@ export const routes: RouteObject[] = [
           {
             Component: AppLayout,
             children: [
-              { index: true, element: <Navigate to="/registrar" replace /> },
+              { index: true, element: <Navigate to={REGISTER_PATH} replace /> },
               {
-                path: "registrar",
+                path: REGISTER_PATH,
                 lazy: async () => ({
                   Component: (await import("@/features/movements/register/RegisterPage"))
                     .RegisterPage,

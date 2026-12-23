@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { NavLink } from "react-router";
+import { REGISTER_PATH } from "@/core/config/paths";
 
 const TABS: { to: string; label: string; icon: ReactNode }[] = [
-  { to: "/registrar", label: "Registrar", icon: <path d="M12 5v14M5 12h14" /> },
+  { to: REGISTER_PATH, label: "Registrar", icon: <path d="M12 5v14M5 12h14" /> },
   { to: "/movimientos", label: "Movimientos", icon: <path d="M5 7h14M5 12h14M5 17h9" /> },
   {
     to: "/cuentas",
