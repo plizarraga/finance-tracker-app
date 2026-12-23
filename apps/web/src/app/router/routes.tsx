@@ -5,6 +5,7 @@ import { ACCOUNTS_PATH, accountPath, NEW_ACCOUNT_PATH } from "@/features/account
 import {
   assistantChangesPath,
   assistantPath,
+  assistantTokenPath,
   ASSISTANTS_PATH,
   CHANGES_PATH,
   CONNECT_PATH,
@@ -230,6 +231,14 @@ export const routes: RouteObject[] = [
                     lazy: async () => ({
                       Component: (await import("@/features/assistants/connect/ConnectPage"))
                         .ConnectPage,
+                    }),
+                  },
+                  {
+                    path: assistantTokenPath(":id"),
+                    lazy: async () => ({
+                      Component: (
+                        await import("@/features/assistants/change-token/ChangeTokenPage")
+                      ).ChangeTokenPage,
                     }),
                   },
                   {

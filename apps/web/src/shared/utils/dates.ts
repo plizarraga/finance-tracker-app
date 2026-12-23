@@ -36,3 +36,13 @@ export function briefDate(date: string, today: string): string {
   const day = shortDate(date);
   return date.slice(0, 4) === today.slice(0, 4) ? day : `${day} ${date.slice(0, 4)}`;
 }
+
+/** «hoy», «ayer», «mañana» o «el 22 dic», para seguir una frase. */
+export function onDay(date: string, today: string): string {
+  const day = briefDate(date, today);
+  return /^\d/.test(day) ? `el ${day}` : day.toLowerCase();
+}
+
+/** Días de calendario entre dos días `YYYY-MM-DD`. */
+export const daysBetween = (from: string, to: string): number =>
+  (Date.parse(to) - Date.parse(from)) / 86_400_000;

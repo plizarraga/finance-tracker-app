@@ -2,8 +2,8 @@ import { useState } from "react";
 import { BackButton } from "@/shared/components/BackButton";
 import { Screen } from "@/shared/components/Screen";
 import { ASSISTANTS_PATH } from "../assistant-paths.ts";
+import { TokenSteps } from "../components/TokenSteps.tsx";
 import { ConnectForm } from "./components/ConnectForm.tsx";
-import { TokenSteps } from "./components/TokenSteps.tsx";
 
 /**
  * Da de alta un asistente y enseña su token una sola vez. El token vive en este estado y en ningún otro lado: ni en la
@@ -16,7 +16,15 @@ export function ConnectPage() {
       title={token ? "Conecta tu asistente" : "Conectar asistente"}
       back={<BackButton fallback={ASSISTANTS_PATH} isClose />}
     >
-      {token ? <TokenSteps token={token} /> : <ConnectForm onToken={setToken} />}
+      {/* Ya está antes de que llegue el token: así el lector de pantalla dice que llegó. */}
+      <p role="status" className="sr-only">
+        {token && "Asistente conectado. Copia el token."}
+      </p>
+      {token ? (
+        <TokenSteps token={token} fallback={ASSISTANTS_PATH} />
+      ) : (
+        <ConnectForm onToken={setToken} />
+      )}
     </Screen>
   );
 }

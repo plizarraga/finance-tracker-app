@@ -15,3 +15,9 @@ function subscribe(check: () => void) {
 
 /** El día local, que se corrige solo si la app se queda abierta de un día a otro. */
 export const useToday = (): string => useSyncExternalStore(subscribe, () => localDate(new Date()));
+
+const MINUTE_MS = 60_000;
+
+/** La hora, al minuto, que avanza sola mientras la pantalla está abierta. */
+export const useNow = (): number =>
+  useSyncExternalStore(subscribe, () => Math.floor(Date.now() / MINUTE_MS) * MINUTE_MS);

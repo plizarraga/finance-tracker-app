@@ -14,8 +14,9 @@ import { combineQueries } from "@/shared/utils/combine-queries";
 import { assistantsQuery } from "../api/assistants.queries.ts";
 import { CHANGES_PATH, CONNECT_PATH } from "../assistant-paths.ts";
 import { AssistantRows } from "./components/AssistantRows.tsx";
+import { DisconnectedRows } from "./components/DisconnectedRows.tsx";
 
-/** Los asistentes conectados y si cada uno puede registrar. */
+/** Los asistentes conectados, si cada uno puede registrar y, aparte, los desconectados. */
 export function AssistantListPage() {
   return (
     <Screen title="Asistentes" back={<BackButton fallback={SETTINGS_PATH} />}>
@@ -37,7 +38,6 @@ function Assistants() {
     );
   }
   const isAnyConnected = query.data.some(({ revokedAt }) => revokedAt === null);
-  const hasHistory = query.data.length > 0;
   return (
     <>
       {isAnyConnected ? (
@@ -45,7 +45,7 @@ function Assistants() {
           Los conectados pueden consultar. Enciende a los que también pueden registrar.
         </p>
       ) : (
-        <EmptyState title={hasHistory ? "No hay asistentes conectados" : "Aún no hay asistentes"}>
+        <EmptyState title="No hay asistentes conectados">
           Conecta Claude, n8n u otro asistente para preguntarle por tus cuentas y, si se lo
           permites, registrar con él.
         </EmptyState>
@@ -54,11 +54,11 @@ function Assistants() {
       <Button asChild variant="primary" className="mt-4">
         <Link to={CONNECT_PATH}>{isAnyConnected ? "Conectar otro" : "Conectar un asistente"}</Link>
       </Button>
-      {hasHistory && (
-        <Card as="ul" className="mt-6">
-          <NavRow to={CHANGES_PATH} title="Lo que han hecho" />
-        </Card>
-      )}
+      <DisconnectedRows assistants={query.data} />
+      {/* También sin asistentes en la lista: lo que hicieron los eliminados se sigue viendo. */}
+      <Card as="ul" className="mt-6">
+        <NavRow to={CHANGES_PATH} title="Lo que han hecho" />
+      </Card>
     </>
   );
 }

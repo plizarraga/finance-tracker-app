@@ -6,3 +6,4 @@ export const CONNECT_PATH = `${ASSISTANTS_PATH}/conectar`;
 export const CHANGES_PATH = `${ASSISTANTS_PATH}/historial`;
 export const assistantPath = (id: string) => `${ASSISTANTS_PATH}/${id}`;
 export const assistantChangesPath = (id: string) => `${assistantPath(id)}/historial`;
+export const assistantTokenPath = (id: string) => `${assistantPath(id)}/token`;

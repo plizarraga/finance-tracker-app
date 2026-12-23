@@ -9,12 +9,16 @@ import { FormError } from "@/shared/components/FormError";
 import { RowText } from "@/shared/components/RowText";
 import { Switch } from "@/shared/components/Switch";
 import { useSheet } from "@/shared/hooks/useSheet";
+import { useNow } from "@/shared/hooks/useToday";
 import { useAssistantActions } from "../../api/useAssistantActions.ts";
 import { assistantPath } from "../../assistant-paths.ts";
+import { ExpiryNotice } from "../../components/ExpiryNotice.tsx";
+import { describeExpiry } from "../../utils/expiry.ts";
 
 /** Una fila por asistente conectado: su nombre abre su pantalla y el interruptor le da permiso de registrar. */
 export function AssistantRows({ assistants }: { assistants: Assistant[] }) {
   const { setCanRecord } = useAssistantActions();
+  const now = useNow();
   const { sheet, open, close } = useSheet();
   const takeAway = useMutation({ mutationFn: ({ id }: Assistant) => setCanRecord(id, false) });
   const saving = takeAway.isPending ? takeAway.variables.id : undefined;
@@ -27,7 +31,8 @@ export function AssistantRows({ assistants }: { assistants: Assistant[] }) {
       {connected.length > 0 && (
         <Card as="ul" className="mt-4">
           {connected.map((assistant) => {
-            const { id, name, canRecord } = assistant;
+            const { id, name, canRecord, expiresAt } = assistant;
+            const expiry = describeExpiry(expiresAt, now);
             return (
               <li key={id} className="flex items-center gap-3">
                 <Link
@@ -37,11 +42,19 @@ export function AssistantRows({ assistants }: { assistants: Assistant[] }) {
                   <RowText
                     title={name}
                     detail={
-                      saving === id
-                        ? "Guardando…"
-                        : canRecord
-                          ? "Consulta y registra"
-                          : "Solo consulta"
+                      <>
+                        {saving === id
+                          ? "Guardando…"
+                          : canRecord
+                            ? "Consulta y registra"
+                            : "Solo consulta"}
+                        {expiry.state !== "never" && " · "}
+                        {expiry.state === "later" && (
+                          <span className="whitespace-nowrap">{expiry.text}</span>
+                        )}
+                        {expiry.state === "soon" && <ExpiryNotice text={expiry.text} />}
+                        {expiry.state === "expired" && <ExpiryNotice text="Token caducado" />}
+                      </>
                     }
                   />
                   <ChevronRight
