@@ -27,45 +27,63 @@ describe("siguiente fecha", () => {
     ["2028-02-29", 12, 29, "2029-02-28"],
     ["2031-02-28", 12, 29, "2032-02-29"],
   ])("después de %s, cada %i meses el día %i, toca %s", (due, months, anchor, expected) => {
-    expect(nextDueDate(due, months, anchor)).toBe(expected);
+    const next = nextDueDate(due, months, anchor);
+
+    expect(next).toBe(expected);
   });
 
-  test("repetirla muchas veces nunca se corre del día elegido ni de mes", () => {
-    for (let anchor = 1; anchor <= 31; anchor++) {
-      for (const months of [1, 2, 3, 5, 6, 12]) {
-        let date = `2027-01-${String(anchor).padStart(2, "0")}`;
-        for (let step = 1; step <= 60; step++) {
-          date = nextDueDate(date, months, anchor);
-          const [year = 0, month = 0, day = 0] = date.split("-").map(Number);
-          expect((year - 2027) * 12 + month - 1).toBe(step * months);
-          // Es el día elegido o, si el mes no lo tiene, el último.
-          const isLastDay = addDays(date, 1).endsWith("-01");
-          expect(day === anchor || (day < anchor && isLastDay)).toBe(true);
-        }
-      }
-    }
-  });
+  const ANCHORS = Array.from({ length: 31 }, (_, i) => i + 1);
+  const STEPS = 60;
+  /** Las siguientes 60 fechas desde enero de 2027, cada una sacada de la anterior. */
+  const repeat = (months: number, anchor: number) => {
+    let date = `2027-01-${String(anchor).padStart(2, "0")}`;
+    return Array.from({ length: STEPS }, (_, i) => {
+      date = nextDueDate(date, months, anchor);
+      return { anchor, date, monthsLater: (i + 1) * months };
+    });
+  };
+  /** Si cae en el mes que toca y en el día elegido o, si el mes no lo tiene, en el último. */
+  const isInPlace = ({ anchor, date, monthsLater }: ReturnType<typeof repeat>[number]) => {
+    const [year = 0, month = 0, day = 0] = date.split("-").map(Number);
+    const isLastDay = addDays(date, 1).endsWith("-01");
+    const isInMonth = (year - 2027) * 12 + month - 1 === monthsLater;
+    return isInMonth && (day === anchor || (day < anchor && isLastDay));
+  };
+
+  test.each([1, 2, 3, 5, 6, 12])(
+    "repetirla muchas veces cada %i meses nunca se corre del día elegido ni de mes",
+    (months) => {
+      const dates = ANCHORS.flatMap((anchor) => repeat(months, anchor));
+
+      const misplaced = dates.filter((due) => !isInPlace(due));
+
+      expect(dates).toHaveLength(ANCHORS.length * STEPS);
+      expect(misplaced).toEqual([]);
+    },
+  );
 });
 
 describe("orden", () => {
+  const TODAY = "2027-01-05";
   const template = (name: string, change: Partial<Template> = {}) =>
     buildTemplate({ name, ...change });
   const due = (nextDate: string) => ({ nextDate, repeatMonths: 1, anchorDay: 5 });
+  const templates = [
+    template("Zapatos"),
+    template("Árbol"),
+    template("Usada antes", { lastUsedAt: 1 }),
+    template("Usada después", { lastUsedAt: 2 }),
+    template("Fijada", { pinned: true }),
+    template("Fijada y usada", { pinned: true, lastUsedAt: 1 }),
+    template("Mañana", due("2027-01-06")),
+    template("Hoy", due(TODAY)),
+    template("Atrasada", due("2026-12-05")),
+  ];
 
   test("lo que toca, lo fijado, lo más reciente y el nombre", () => {
-    const templates = [
-      template("Zapatos"),
-      template("Árbol"),
-      template("Usada antes", { lastUsedAt: 1 }),
-      template("Usada después", { lastUsedAt: 2 }),
-      template("Fijada", { pinned: true }),
-      template("Fijada y usada", { pinned: true, lastUsedAt: 1 }),
-      template("Mañana", due("2027-01-06")),
-      template("Hoy", due("2027-01-05")),
-      template("Atrasada", due("2026-12-05")),
-    ];
-    const before = [...templates];
-    expect(sortTemplates(templates, "2027-01-05").map((t) => t.name)).toEqual([
+    const sorted = sortTemplates(templates, TODAY);
+
+    expect(sorted.map(({ name }) => name)).toEqual([
       "Atrasada",
       "Hoy",
       "Fijada y usada",
@@ -76,17 +94,25 @@ describe("orden", () => {
       "Mañana",
       "Zapatos",
     ]);
-    expect(templates).toEqual(before);
+  });
+
+  test("no cambia la lista que recibe", () => {
+    const list = [...templates];
+
+    const sorted = sortTemplates(list, TODAY);
+
+    expect(sorted).not.toEqual(templates);
+    expect(list).toEqual(templates);
   });
 });
 
-describe("esquemas", () => {
+describe("esquema de la plantilla", () => {
   const base = { type: "expense", name: "Celular", accountId, categoryId };
-  const accepts = (change: Record<string, unknown>) =>
-    createTemplateSchema.safeParse({ ...base, ...change }).success;
 
   test("solo pide lo indispensable", () => {
-    expect(createTemplateSchema.parse(base)).toEqual({
+    const parsed = createTemplateSchema.parse(base);
+
+    expect(parsed).toEqual({
       ...base,
       cents: null,
       note: "",
@@ -111,11 +137,17 @@ describe("esquemas", () => {
     { lastUsedAt: 1 },
     { toAccountId: accountId },
   ])("no acepta %o", (change) => {
-    expect(accepts(change)).toBe(false);
+    const { success } = createTemplateSchema.safeParse({ ...base, ...change });
+
+    expect(success).toBe(false);
   });
 
   test("la fecha y la repetición van juntas", () => {
-    expect(accepts({ repeatMonths: 12, nextDate: "2027-01-22" })).toBe(true);
+    const change = { repeatMonths: 12, nextDate: "2027-01-22" };
+
+    const { success } = createTemplateSchema.safeParse({ ...base, ...change });
+
+    expect(success).toBe(true);
   });
 
   test.each([
@@ -125,25 +157,43 @@ describe("esquemas", () => {
     ["2027-04-30", 31],
     ["2027-01-05", 5],
   ])("el %s puede venir del día %i", (nextDate, anchorDay) => {
-    expect(accepts({ repeatMonths: 1, nextDate, anchorDay })).toBe(true);
+    const change = { repeatMonths: 1, nextDate, anchorDay };
+
+    const { success } = createTemplateSchema.safeParse({ ...base, ...change });
+
+    expect(success).toBe(true);
   });
 
   test("el último uso solo viene al restaurar", () => {
-    expect(accepts({ restore: true, lastUsedAt: 1 })).toBe(true);
+    const change = { restore: true, lastUsedAt: 1 };
+
+    const { success } = createTemplateSchema.safeParse({ ...base, ...change });
+
+    expect(success).toBe(true);
+  });
+});
+
+describe("la plantilla de un movimiento", () => {
+  const date = "2027-01-05";
+  const expense = { type: "expense", accountId, categoryId, date, cents: 1 };
+  const adjustment = { type: "adjustment", accountId, date, cents: 1, note: "Conteo" };
+
+  test.each<[string, unknown]>([
+    ["un gasto con plantilla", { ...expense, templateId: accountId }],
+    ["y la fecha que tocaba", { ...expense, templateId: accountId, templateDueDate: date }],
+    ["un ajuste sin ella", adjustment],
+  ])("acepta %s", (_, movement) => {
+    const { success } = createMovementSchema.safeParse(movement);
+
+    expect(success).toBe(true);
   });
 
-  test("un movimiento acepta plantilla, pero no una fecha sin ella ni en un ajuste", () => {
-    const { name: _, ...content } = base;
-    const movement = { ...content, date: "2027-01-05", cents: 1 };
-    const valid = (change: Record<string, unknown>) =>
-      createMovementSchema.safeParse({ ...movement, ...change }).success;
-    expect(valid({ templateId: accountId })).toBe(true);
-    expect(valid({ templateId: accountId, templateDueDate: "2027-01-05" })).toBe(true);
-    expect(valid({ templateDueDate: "2027-01-05" })).toBe(false);
-    const { categoryId: _category, ...rest } = movement;
-    const adjustment = { ...rest, type: "adjustment", note: "Conteo" };
-    const validAdjustment = (value: unknown) => createMovementSchema.safeParse(value).success;
-    expect(validAdjustment(adjustment)).toBe(true);
-    expect(validAdjustment({ ...adjustment, templateId: accountId })).toBe(false);
+  test.each<[string, unknown]>([
+    ["una fecha sin plantilla", { ...expense, templateDueDate: date }],
+    ["un ajuste con plantilla", { ...adjustment, templateId: accountId }],
+  ])("no acepta %s", (_, movement) => {
+    const { success } = createMovementSchema.safeParse(movement);
+
+    expect(success).toBe(false);
   });
 });
