@@ -24,6 +24,7 @@ test("ninguna consulta recorre la tabla completa de movimientos", async () => {
   await my.create(my.expense({ date: "2025-01-01" }));
   await my.create(my.expense({ categoryId: my.salary }));
   await client.call("PATCH", `/accounts/${my.bank}`, { name: "Otra" });
+  await client.call("PATCH", `/accounts/${my.bank}`, { openingDate: "2026-02-01" });
   await client.call("PATCH", `/categories/${my.food}`, { name: "Otra" });
   await my.balances();
   await my.remove(body.id);
@@ -52,6 +53,7 @@ test("ninguna consulta recorre la tabla completa de movimientos", async () => {
   const own = [...queries].filter(([sql]) => /\bmovements\b/.test(sql));
   // 64 combinaciones × (2 listas + 4 sumatorias), y además las escrituras y los saldos.
   expect(own.length).toBeGreaterThan(64 * 6);
+  expect(own.some(([sql]) => sql.startsWith("UPDATE OR IGNORE accounts"))).toBe(true);
   const scans: string[] = [];
   for (const [sql, values] of own) {
     const plan = await explain(env.DB, sql, values);

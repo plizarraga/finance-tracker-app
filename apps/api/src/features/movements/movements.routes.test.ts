@@ -268,6 +268,75 @@ describe("id en la URL", () => {
   });
 });
 
+describe("cambiar la fecha de apertura", () => {
+  const FROM = "2026-03-01";
+  const change = (id: string, body: object) => my.client.call("PATCH", `/accounts/${id}`, body);
+  const rejected = failsWith(422, "opening_date_has_movements");
+
+  beforeEach(async () => {
+    await change(my.bank, { openingDate: FROM });
+  });
+
+  test("no pasa a una fecha posterior si deja fuera movimientos vigentes", async () => {
+    await my.create(my.expense({ date: "2026-03-10" }));
+    expect(await change(my.bank, { openingDate: "2026-03-11" })).toMatchObject(rejected);
+    expect((await my.balances()).Débito).toBe(99_000);
+  });
+
+  test("no pasa a una fecha anterior si mete movimientos del histórico", async () => {
+    const { bank: accountId, food: categoryId } = my;
+    await importMovements(env.DB, my.client.userId, [
+      { type: "expense", date: "2026-02-10", cents: 700, accountId, categoryId },
+    ]);
+    expect(await change(my.bank, { openingDate: "2026-02-10" })).toMatchObject(rejected);
+    expect((await my.balances()).Débito).toBe(100_000);
+  });
+
+  test("cuentan también las transferencias que recibe", async () => {
+    await my.create(my.transfer({ date: "2026-03-10" }));
+    expect(await change(my.cash, { openingDate: "2026-03-11" })).toMatchObject(rejected);
+    expect((await my.balances()).Efectivo).toBe(22_000);
+  });
+
+  test("sin movimientos en medio sí se mueve, hasta el mismo día del primero", async () => {
+    await my.create(my.expense({ date: "2026-03-10" }));
+    for (const openingDate of ["2026-03-10", "2026-01-15", FROM]) {
+      const res = await change(my.bank, { openingDate });
+      expect(res).toMatchObject({ status: 200, body: { openingDate, balanceCents: 99_000 } });
+    }
+    await my.create(my.expense({ date: "2026-05-01", accountId: my.card }));
+    expect((await change(my.bank, { openingDate: "2026-02-01" })).status).toBe(200);
+  });
+
+  test("el monto de apertura se puede corregir aunque haya movimientos", async () => {
+    await my.create(my.expense());
+    const res = await change(my.bank, { openingCents: 50_000, openingDate: FROM });
+    expect(res).toMatchObject({ status: 200, body: { balanceCents: 49_000 } });
+  });
+
+  test("rechazado no aplica nada de lo que venía, y dice qué hacer", async () => {
+    await my.create(my.expense({ name: "Compra" }));
+    const before = await my.balances();
+    const res = await change(my.bank, {
+      name: "Nómina",
+      openingCents: 1,
+      openingDate: "2026-04-01",
+    });
+    expect(res).toMatchObject(rejected);
+    expect(res.body.error.message).toBe(
+      "La cuenta «Débito» tiene movimientos desde el 2026-03-01 y antes del 2026-04-01: cambiar su apertura alteraría el saldo. Elige una fecha que no deje movimientos en medio.",
+    );
+    expect(await my.balances()).toEqual(before);
+    expect((await my.page({ q: "nomina" })).movements).toEqual([]);
+    expect((await my.page({ q: "debito" })).movements).toHaveLength(1);
+  });
+
+  test("un nombre repetido se sigue distinguiendo", async () => {
+    const res = await change(my.bank, { name: "Efectivo", openingDate: "2026-02-01" });
+    expect(res).toMatchObject(failsWith(409, "account_name_taken"));
+  });
+});
+
 describe("lista", () => {
   test("va de lo más nuevo a lo más viejo, por páginas, sin repetir ni saltar", async () => {
     const { bank: accountId, food: categoryId } = my;

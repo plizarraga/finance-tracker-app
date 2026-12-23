@@ -75,31 +75,62 @@ export async function insertAccount(
   return result(inserted, found);
 }
 
-/** Cambia solo lo que venga en `change`. No escribe si el nombre ya es de otra cuenta. */
+/**
+ * Hay un movimiento de la cuenta entre la apertura guardada y la nueva (`?3`): al mover la fecha entraría
+ * al saldo o saldría de él. Sin fecha nueva no se cumple nunca, porque comparar con `NULL` no es cierto.
+ * Una condición por columna, para que cada una use su índice.
+ */
+const HAS_MOVEMENTS_BETWEEN = ["account_id", "to_account_id"]
+  .map(
+    (column) => `EXISTS (
+         SELECT 1 FROM movements m
+         WHERE m.user_id = ?1 AND m.${column} = ?2
+           AND m.date >= min(accounts.opening_date, ?3) AND m.date < max(accounts.opening_date, ?3))`,
+  )
+  .join(" OR ");
+
+/** Trae la cuenta solo si la fecha nueva no se puede. Va en el mismo `batch`, para saber qué frenó el cambio. */
+const selectOpeningBlocked = (
+  db: D1Database,
+  userId: string,
+  id: string,
+  openingDate: string | null,
+) =>
+  db
+    .prepare(
+      `SELECT id FROM accounts WHERE user_id = ?1 AND id = ?2 AND (${HAS_MOVEMENTS_BETWEEN})`,
+    )
+    .bind(userId, id, openingDate);
+
+/**
+ * Cambia solo lo que venga en `change`. No escribe nada si el nombre ya es de otra cuenta o si la nueva
+ * fecha de apertura dejaría movimientos del otro lado.
+ */
 export async function updateAccount(
   db: D1Database,
   userId: string,
   id: string,
   change: AccountChange,
-): Promise<WriteResult> {
+): Promise<WriteResult & { openingBlocked: boolean }> {
   const { name, kind, openingCents, openingDate, earnsYield, sortOrder } = change;
   const update = db
     .prepare(
       `UPDATE OR IGNORE accounts SET
-         name = COALESCE(?3, name), name_search = COALESCE(?4, name_search),
-         kind = COALESCE(?5, kind), opening_cents = COALESCE(?6, opening_cents),
-         opening_date = COALESCE(?7, opening_date), earns_yield = COALESCE(?8, earns_yield),
+         opening_date = COALESCE(?3, opening_date), name = COALESCE(?4, name),
+         name_search = COALESCE(?5, name_search), kind = COALESCE(?6, kind),
+         opening_cents = COALESCE(?7, opening_cents), earns_yield = COALESCE(?8, earns_yield),
          sort_order = COALESCE(?9, sort_order), updated_at = ?10
-       WHERE user_id = ?1 AND id = ?2 RETURNING id`,
+       WHERE user_id = ?1 AND id = ?2 AND NOT (${HAS_MOVEMENTS_BETWEEN})
+       RETURNING id`,
     )
     .bind(
       userId,
       id,
+      openingDate ?? null,
       name ?? null,
       name === undefined ? null : normalizeText(name),
       kind ?? null,
       openingCents ?? null,
-      openingDate ?? null,
       earnsYield === undefined ? null : Number(earnsYield),
       sortOrder ?? null,
       Date.now(),
@@ -111,8 +142,16 @@ export async function updateAccount(
           relabelMovements(db, userId, "account_id", id),
           relabelMovements(db, userId, "to_account_id", id),
         ];
-  const results = await db.batch<AccountRow>([update, selectOne(db, userId, id), ...relabel]);
-  return result(results[0], results[1]);
+  const results = await db.batch<AccountRow>([
+    update,
+    selectOne(db, userId, id),
+    selectOpeningBlocked(db, userId, id, openingDate ?? null),
+    ...relabel,
+  ]);
+  return {
+    ...result(results[0], results[1]),
+    openingBlocked: Boolean(results[2]?.results.length),
+  };
 }
 
 export async function updateAccountArchived(
