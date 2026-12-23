@@ -4,7 +4,7 @@ import { type P256Keys, toJwk } from "./p256.ts";
 
 /** Con qué se identifica la app ante los servicios push (RFC 8292). */
 export type Vapid = P256Keys & {
-  /** La dirección `https` de la app: es a quién acude el servicio si algo va mal. */
+  /** La dirección `https` de la app: a quién acude el servicio si algo va mal, y con la que se completa cada aviso. */
   subject: string;
 };
 

@@ -1,5 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { localDateIn, monthToClose, type NotificationKind, type PushMessage } from "contract";
+import { localDateIn, monthToClose, type NotificationKind } from "contract";
 import type { Vapid } from "../../core/web-push/vapid.ts";
 import {
   countDueTemplates,
@@ -13,7 +13,12 @@ import {
   takeNotices,
 } from "./daily-notices.repository.ts";
 import { deliver } from "./deliver.ts";
-import { cardPaymentNotice, monthClosingNotice, templatesNotice } from "./notices.ts";
+import {
+  cardPaymentNotice,
+  monthClosingNotice,
+  type NoticeContent,
+  templatesNotice,
+} from "./notices.ts";
 
 const MINUTES_PER_DAY = 24 * 60;
 /** A las 9:00 del dispositivo. */
@@ -27,8 +32,8 @@ const CLOSING_REMINDER_DAY = "05";
 const BATCH_SIZE = 6;
 
 type DeviceToday = { device: ScheduledDevice; today: string; minute: number };
-type DeviceMessage = DeviceToday & { message: PushMessage };
-type PersonMessage = PersonDay & { message: PushMessage };
+type DeviceMessage = DeviceToday & { message: NoticeContent };
+type PersonMessage = PersonDay & { message: NoticeContent };
 
 /** Qué minuto del día es en esa zona. */
 function minuteIn(at: Date, timeZone: string): number {

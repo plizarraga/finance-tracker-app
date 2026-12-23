@@ -30,12 +30,22 @@ test("llega cifrado solo a este dispositivo", async () => {
 
   expect(res).toEqual({ status: 204, body: null });
   expect(push.urls()).toEqual([phone.device.endpoint]);
-  expect(await push.inbox(phone)).toEqual([
+  expect(await push.inbox(phone)).toMatchObject([{ title: "Avisos activados" }]);
+});
+
+test("es declarativo y lleva la dirección completa, para que el navegador lo abra sin el service worker", async () => {
+  await notifications.sendTest();
+
+  expect(await push.messages(phone)).toEqual([
     {
-      title: "Avisos activados",
-      body: "Así te van a llegar en este dispositivo.",
-      url: "/cuentas/ajustes",
-      tag: "test",
+      web_push: 8030,
+      notification: {
+        title: "Avisos activados",
+        body: "Así te van a llegar en este dispositivo.",
+        navigate: "https://app.example.com/cuentas/ajustes",
+        tag: "test",
+        lang: "es",
+      },
     },
   ]);
 });
