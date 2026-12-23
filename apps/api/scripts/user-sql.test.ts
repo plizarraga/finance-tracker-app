@@ -13,21 +13,27 @@ const users = async () =>
   (await env.DB.prepare("SELECT name, email FROM user").all<{ name: string; email: string }>())
     .results;
 
+const countAccounts = () => env.DB.prepare("SELECT COUNT(*) AS n FROM account").first("n");
+
 test("crea el usuario con el correo normalizado y el nombre tal cual", async () => {
   await runSql(await buildCreateUserSql(valid));
+
   expect(await users()).toEqual([{ name: valid.name, email: "prueba@example.com" }]);
 });
 
 test("no hace nada si ya hay un usuario, aunque el correo sea otro", async () => {
   await runSql(await buildCreateUserSql(valid));
+
   await runSql(await buildCreateUserSql({ ...valid, email: "otra@example.com" }));
-  expect(await users()).toHaveLength(1);
-  const accounts = await env.DB.prepare("SELECT COUNT(*) AS n FROM account").first("n");
-  expect(accounts).toBe(1);
+
+  expect(await users()).toMatchObject([{ email: "prueba@example.com" }]);
+  expect(await countAccounts()).toBe(1);
 });
 
 test("el SQL nunca lleva la contraseña en claro", async () => {
-  expect(await buildCreateUserSql(valid)).not.toContain(valid.password);
+  const sql = await buildCreateUserSql(valid);
+
+  expect(sql).not.toContain(valid.password);
 });
 
 test.each([
@@ -35,5 +41,7 @@ test.each([
   ["correo inválido", { email: "no-es-correo" }, "correo"],
   ["nombre vacío", { name: "  " }, "nombre"],
 ])("rechaza %s", async (_, change, message) => {
-  await expect(buildCreateUserSql({ ...valid, ...change })).rejects.toThrow(message);
+  const sql = buildCreateUserSql({ ...valid, ...change });
+
+  await expect(sql).rejects.toThrow(message);
 });
