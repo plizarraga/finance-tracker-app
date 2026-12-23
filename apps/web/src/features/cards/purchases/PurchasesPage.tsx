@@ -13,13 +13,13 @@ import { useGoBack } from "@/shared/hooks/useGoBack";
 import { cn } from "@/shared/utils/cn";
 import { fullDate, monthName } from "@/shared/utils/dates";
 import { formatMoney } from "@/shared/utils/money";
-import { movePurchases } from "./api/card-writes.ts";
-import type { CardView } from "./api/useCard.ts";
-import { cardPath } from "./card-paths.ts";
-import { CardTask } from "./components/CardTask.tsx";
-import { TaskTitle } from "./components/TaskTitle.tsx";
+import { movePurchases } from "../api/card-writes.ts";
+import type { CardView } from "../api/useCard.ts";
+import { cardPath } from "../card-paths.ts";
+import { CardTask } from "../components/CardTask.tsx";
+import { TaskTitle } from "../components/TaskTitle.tsx";
 import { selectionStatus, type SelectionStatus } from "./purchase-selection.ts";
-import { statementStatus } from "./statement-status.ts";
+import { statementStatus } from "../statement-status.ts";
 
 /** El banco pide menos: qué compras seguían en proceso el día del corte. */
 export function PurchasesPage() {

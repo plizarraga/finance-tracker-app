@@ -4,12 +4,12 @@ import { useFormAction } from "@/shared/hooks/useFormAction";
 import { useGoBack } from "@/shared/hooks/useGoBack";
 import { keypadCents } from "@/shared/utils/keypad";
 import { formatMoney } from "@/shared/utils/money";
-import { setLimit } from "./api/card-writes.ts";
-import type { CardView } from "./api/useCard.ts";
-import { cardPath } from "./card-paths.ts";
-import { AmountEntry } from "./components/AmountEntry.tsx";
-import { CardTask } from "./components/CardTask.tsx";
-import { TaskTitle } from "./components/TaskTitle.tsx";
+import { setLimit } from "../api/card-writes.ts";
+import type { CardView } from "../api/useCard.ts";
+import { cardPath } from "../card-paths.ts";
+import { AmountEntry } from "@/shared/components/AmountEntry";
+import { CardTask } from "../components/CardTask.tsx";
+import { TaskTitle } from "../components/TaskTitle.tsx";
 
 /** El límite que el banco acaba de dar. Aplica desde hoy. */
 export function LimitPage() {

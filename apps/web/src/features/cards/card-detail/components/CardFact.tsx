@@ -4,7 +4,7 @@ import { Link } from "react-router";
 type Props = { label: string; value: string; to?: string };
 
 /** Un dato de la tarjeta. Con `to`, se toca para cambiarlo. */
-export function CardRow({ label, value, to }: Props) {
+export function CardFact({ label, value, to }: Props) {
   const content = (
     <>
       <span className="min-w-0 py-2 wrap-anywhere text-secondary-foreground">{label}</span>{" "}

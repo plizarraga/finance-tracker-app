@@ -4,9 +4,14 @@ import { Button } from "@/components/ui/button";
 import { type OtherState, OTHER_PATH } from "@/features/templates/template-paths";
 import { fullDate } from "@/shared/utils/dates";
 import { formatMoney } from "@/shared/utils/money";
-import type { CardView } from "../api/useCard.ts";
-import { cardPath, cardPaymentPath, cardPurchasesPath, cardStatementPath } from "../card-paths.ts";
-import { payableCents, statementStatus } from "../statement-status.ts";
+import type { CardView } from "../../api/useCard.ts";
+import {
+  cardPath,
+  cardPaymentPath,
+  cardPurchasesPath,
+  cardStatementPath,
+} from "../../card-paths.ts";
+import { payableCents, statementStatus } from "../../statement-status.ts";
 import { CardAmount } from "./CardAmount.tsx";
 
 type Props = { view: CardView; statement: CardStatement };

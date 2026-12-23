@@ -92,7 +92,7 @@ export const routes: RouteObject[] = [
                   {
                     path: cardPath(":id"),
                     lazy: async () => ({
-                      Component: (await import("@/features/cards/CardPage")).CardPage,
+                      Component: (await import("@/features/cards/card-detail/CardPage")).CardPage,
                     }),
                   },
                   {
@@ -150,26 +150,28 @@ export const routes: RouteObject[] = [
                   {
                     path: cardStatementPath(":id"),
                     lazy: async () => ({
-                      Component: (await import("@/features/cards/StatementCapturePage"))
-                        .StatementCapturePage,
+                      Component: (
+                        await import("@/features/cards/statement-capture/StatementCapturePage")
+                      ).StatementCapturePage,
                     }),
                   },
                   {
                     path: cardPurchasesPath(":id"),
                     lazy: async () => ({
-                      Component: (await import("@/features/cards/PurchasesPage")).PurchasesPage,
+                      Component: (await import("@/features/cards/purchases/PurchasesPage"))
+                        .PurchasesPage,
                     }),
                   },
                   {
                     path: cardPaymentPath(":id"),
                     lazy: async () => ({
-                      Component: (await import("@/features/cards/PaymentPage")).PaymentPage,
+                      Component: (await import("@/features/cards/payment/PaymentPage")).PaymentPage,
                     }),
                   },
                   {
                     path: cardLimitPath(":id"),
                     lazy: async () => ({
-                      Component: (await import("@/features/cards/LimitPage")).LimitPage,
+                      Component: (await import("@/features/cards/limit/LimitPage")).LimitPage,
                     }),
                   },
                   ...[NEW_ACCOUNT_PATH, accountPath(":id")].map((path) => ({

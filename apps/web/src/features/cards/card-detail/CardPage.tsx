@@ -10,10 +10,10 @@ import { Screen } from "@/shared/components/Screen";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
 import { fullDate, monthName } from "@/shared/utils/dates";
 import { formatMoney, shortMoney } from "@/shared/utils/money";
-import { type CardView, useCard } from "./api/useCard.ts";
-import { cardLimitPath, cardStatementPath } from "./card-paths.ts";
+import { type CardView, useCard } from "../api/useCard.ts";
+import { cardLimitPath, cardStatementPath } from "../card-paths.ts";
 import { CardAmount } from "./components/CardAmount.tsx";
-import { CardRow } from "./components/CardRow.tsx";
+import { CardFact } from "./components/CardFact.tsx";
 import { MovedPurchases } from "./components/MovedPurchases.tsx";
 import { StatementSummary } from "./components/StatementSummary.tsx";
 
@@ -67,20 +67,20 @@ function CardDetail({ view }: { view: CardView }) {
       )}
       <ul className="mt-8">
         {captured && (
-          <CardRow
+          <CardFact
             label="Lo que pide el banco"
             value={formatMoney(captured.bankCents)}
             {...(!isClosed && { to: cardStatementPath(account.id) })}
           />
         )}
         {statement && statement.paidCents > 0 && (
-          <CardRow label="Ya pagaste" value={formatMoney(statement.paidCents)} />
+          <CardFact label="Ya pagaste" value={formatMoney(statement.paidCents)} />
         )}
         {statement && (
-          <CardRow label="Compras después del corte" value={formatMoney(statement.afterCents)} />
+          <CardFact label="Compras después del corte" value={formatMoney(statement.afterCents)} />
         )}
-        <CardRow {...debt} />
-        <CardRow
+        <CardFact {...debt} />
+        <CardFact
           label={limitCents === null ? "Disponible" : `Disponible de ${shortMoney(limitCents)}`}
           value={availableCents === null ? "Captura tu límite" : formatMoney(availableCents)}
           to={cardLimitPath(account.id)}

@@ -10,13 +10,13 @@ import { useSheet } from "@/shared/hooks/useSheet";
 import { cn } from "@/shared/utils/cn";
 import { fullDate, shortDate } from "@/shared/utils/dates";
 import { keypadCents, keypadText } from "@/shared/utils/keypad";
-import { captureStatement } from "./api/card-writes.ts";
-import type { CardView } from "./api/useCard.ts";
-import { cardPath, cardPurchasesPath } from "./card-paths.ts";
-import { AmountEntry } from "./components/AmountEntry.tsx";
-import { CardTask } from "./components/CardTask.tsx";
+import { captureStatement } from "../api/card-writes.ts";
+import type { CardView } from "../api/useCard.ts";
+import { cardPath, cardPurchasesPath } from "../card-paths.ts";
+import { AmountEntry } from "@/shared/components/AmountEntry";
+import { CardTask } from "../components/CardTask.tsx";
 import { DueDateSheet } from "./components/DueDateSheet.tsx";
-import { TaskTitle } from "./components/TaskTitle.tsx";
+import { TaskTitle } from "../components/TaskTitle.tsx";
 
 /** Lo que pide el banco en el último corte: capturarlo o corregirlo. */
 export function StatementCapturePage() {

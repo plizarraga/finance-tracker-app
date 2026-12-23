@@ -10,13 +10,13 @@ import { useGoBack } from "@/shared/hooks/useGoBack";
 import { useSheet } from "@/shared/hooks/useSheet";
 import { briefDate } from "@/shared/utils/dates";
 import { keypadCents, keypadText } from "@/shared/utils/keypad";
-import type { CardView } from "./api/useCard.ts";
-import { useLastPayer } from "./api/useLastPayer.ts";
-import { cardPath } from "./card-paths.ts";
-import { AmountEntry } from "./components/AmountEntry.tsx";
-import { CardTask } from "./components/CardTask.tsx";
-import { TaskTitle } from "./components/TaskTitle.tsx";
-import { payableCents } from "./statement-status.ts";
+import type { CardView } from "../api/useCard.ts";
+import { useLastPayer } from "../api/useLastPayer.ts";
+import { cardPath } from "../card-paths.ts";
+import { AmountEntry } from "@/shared/components/AmountEntry";
+import { CardTask } from "../components/CardTask.tsx";
+import { TaskTitle } from "../components/TaskTitle.tsx";
+import { payableCents } from "../statement-status.ts";
 
 /** Registra que la tarjeta ya se pagó: una transferencia hacia ella. */
 export function PaymentPage() {

@@ -3,8 +3,8 @@ import { Button } from "@/components/ui/button";
 import { RowText } from "@/shared/components/RowText";
 import { fullDate } from "@/shared/utils/dates";
 import { formatMoney } from "@/shared/utils/money";
-import type { CardView } from "../api/useCard.ts";
-import { useReturnPurchase } from "../api/useReturnPurchase.ts";
+import type { CardView } from "../../api/useCard.ts";
+import { useReturnPurchase } from "../../api/useReturnPurchase.ts";
 
 type Props = { view: CardView; statement: CardStatement };
 

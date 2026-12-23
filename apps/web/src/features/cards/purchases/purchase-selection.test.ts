@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { selectionStatus } from "./purchase-selection.ts";
-import { makePurchase } from "./test/card.factory.ts";
+import { makePurchase } from "../test/card.factory.ts";
 
 const TAXI = makePurchase(1, { cents: 18_000 });
 const LUNCH = makePurchase(2, { cents: 9_050 });
