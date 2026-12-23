@@ -44,8 +44,8 @@ const saved = (kind: "cuenta" | "categoría", name: string, isArchived = false) 
   },
 });
 
-/** Manda el formulario sin llenar, para ver sus errores. */
-const submitEmpty = (submit: string, errors: string[]) => async (page: Page) => {
+/** Manda el formulario como está y espera sus errores. */
+const submitWithErrors = (submit: string, errors: string[]) => async (page: Page) => {
   await page.getByRole("button", { name: submit, exact: true }).click();
   for (const error of errors) await expect(page.getByText(error)).toBeVisible();
 };
@@ -209,7 +209,7 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       await page.getByLabel("Saldo inicial").fill("mil");
       await page.getByLabel("En esta fecha").fill("");
-      await submitEmpty("Guardar", [
+      await submitWithErrors("Guardar", [
         "Escribe un nombre.",
         "Escribe una cantidad",
         "Elige una fecha.",
@@ -237,7 +237,7 @@ const SCREENS: Screen[] = [
     name: "Categoría nueva con errores",
     path: `${NEW_CATEGORY}?kind=expense`,
     ready: heading("Nueva categoría de gasto"),
-    open: submitEmpty("Guardar", ["Escribe un nombre."]),
+    open: submitWithErrors("Guardar", ["Escribe un nombre."]),
   },
   {
     name: "Categoría de ingreso nueva",
@@ -257,7 +257,7 @@ const SIGNED_OUT_SCREENS: Screen[] = [
   {
     name: "Iniciar sesión con errores",
     ...LOGIN,
-    open: submitEmpty("Entrar", ["Escribe tu correo.", "Escribe tu contraseña."]),
+    open: submitWithErrors("Entrar", ["Escribe tu correo.", "Escribe tu contraseña."]),
   },
 ];
 
