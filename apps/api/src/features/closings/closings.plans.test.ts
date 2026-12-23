@@ -1,78 +1,95 @@
 import { env } from "cloudflare:workers";
-import { expect, test } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
-import { findScans, recordQueries } from "../../test/record-queries.ts";
-import { createLedger } from "../movements/test/ledger.ts";
+import { findScans, queriesOn, recordQueries } from "../../test/record-queries.ts";
+import { createLedger, type Ledger } from "../movements/test/ledger.ts";
+import { createMarchClosing, type MarchClosing, TODAY } from "./test/march-closing.ts";
 
-/** Con los alias que usan sus consultas. */
-const TABLES = [
-  "accounts",
+/** Las tablas de las consultas del cierre, que las distinguen de las de la sesión. */
+const TABLES = ["accounts", "movements", "month_closings", "closing_accounts"];
+/** Las que ninguna debe recorrer completas, con los alias que usan sus consultas. */
+const TABLES_AND_ALIASES = [
+  ...TABLES,
   "a",
-  "movements",
   "m",
   "credit_limits",
   "l",
   "categories",
-  "month_closings",
   "mc",
   "c",
-  "closing_accounts",
   "ca",
 ];
 
-test("la comprobación reconoce una consulta que recorre toda la tabla", async () => {
-  const queries = new Map([["SELECT * FROM month_closings mc WHERE mc.closed_at = 1", []]]);
-  expect(await findScans(env.DB, queries, TABLES)).toHaveLength(1);
+const { db, queries } = recordQueries(env.DB);
+let my: Ledger;
+let march: MarchClosing;
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T18:00:00Z`) });
+  my = await createLedger(await signedInClient("ana", db));
+  march = await createMarchClosing(my, 100_000);
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
-test("ninguna consulta del cierre recorre una tabla completa, ni las que revisan si el mes está cerrado", async () => {
-  const { db, queries } = recordQueries(env.DB);
-  const my = await createLedger(await signedInClient("ana", db));
-  const { call } = my.client;
-  const purchase = my.expense({ date: "2026-02-10" });
-  const { id } = (await my.create(purchase)).body;
-  await call("PUT", `/cards/${my.card}/limits/2026-01-01`, { cents: 100_000 });
-  const today = new Date().toISOString().slice(0, 10);
+const startsWith = (sql: string) => expect.stringMatching(new RegExp(`^${sql}\\b`));
+
+test("la comprobación reconoce una consulta que recorre toda la tabla", async () => {
+  const scan = new Map([["SELECT * FROM month_closings mc WHERE mc.closed_at = 1", []]]);
+
+  const scans = await findScans(env.DB, scan, TABLES_AND_ALIASES);
+
+  expect(scans).toHaveLength(1);
+});
+
+/** Comprueba, cierra, consulta y reabre. La primera respuesta no cuadra, para que busque pistas. */
+const goThroughClosing = async () => [
+  await march.check(my.bank, 1),
+  await march.check(my.bank, 99_000),
+  await march.check(my.cash, 20_000),
+  await march.check(my.card, 70_000),
+  await march.close(),
+  await my.client.call("GET", "/closings/2026-03"),
+  await my.client.call("GET", "/closings"),
+  await my.client.call("GET", "/accounts"),
+  await march.reopen(),
+];
+
+test("ninguna consulta del cierre recorre una tabla completa", async () => {
+  await my.create(my.expense({ cents: 1_000 }));
   queries.clear();
 
-  const closing = "/closings/2026-02";
-  const check = (accountId: string, answeredCents: number) =>
-    call("PUT", `${closing}/accounts/${accountId}`, { today, answeredCents });
-  const replies = [
-    // Primero sin cuadrar, para que busque pistas.
-    await check(my.bank, 1),
-    await check(my.bank, 99_000),
-    await check(my.cash, 20_000),
-    await check(my.card, 70_000),
-    await call("POST", `${closing}/close`, { today }),
-    await call("GET", closing),
-    await call("GET", "/closings"),
-    await call("GET", "/accounts"),
-  ];
-  // Las escrituras frenadas por el mes cerrado, y lo que consultan para decir por qué.
-  const blocked = [
-    await my.create(my.expense({ date: "2026-02-11" })),
-    await my.edit(id, { ...purchase, note: "x" }),
-    await my.remove(id),
-    await call("PATCH", `/accounts/${my.bank}`, { openingCents: 1 }),
-    await call("POST", "/closings/2026-01/reopen"),
-  ];
-  replies.push(await call("POST", `${closing}/reopen`));
-  expect(replies.map(({ status }) => status)).toEqual(replies.map(() => 200));
-  expect(blocked.map(({ status }) => status)).toEqual(blocked.map(() => 422));
+  const replies = await goThroughClosing();
+  const own = queriesOn(queries, TABLES);
 
-  // Sin las de la sesión, que son de Better Auth.
-  const own = new Map(
-    [...queries].filter(([sql]) =>
-      /\b(accounts|movements|month_closings|closing_accounts)\b/.test(sql),
-    ),
+  expect(replies.map(({ status }) => status)).toEqual(replies.map(() => 200));
+  expect([...own.keys()]).toEqual(
+    expect.arrayContaining([
+      startsWith("UPDATE closing_accounts"),
+      startsWith("UPDATE month_closings"),
+    ]),
   );
-  for (const write of [
-    "UPDATE closing_accounts",
-    "UPDATE month_closings",
-    "DELETE FROM movements",
-  ]) {
-    expect([...own.keys()].some((sql) => sql.startsWith(write))).toBe(true);
-  }
-  expect(await findScans(env.DB, own, TABLES)).toEqual([]);
+  expect(await findScans(env.DB, own, TABLES_AND_ALIASES)).toEqual([]);
+});
+
+/** Las escrituras que frena el mes cerrado, y lo que consultan para decir por qué. */
+const writeInClosedMonth = async (id: string) => [
+  await my.create(my.expense()),
+  await my.edit(id, my.expense({ note: "x" })),
+  await my.remove(id),
+  await my.accounts.edit(my.bank, { openingCents: 1 }),
+  await march.reopen("2026-02"),
+];
+
+test("las que revisan si el mes está cerrado tampoco", async () => {
+  const { body } = await my.create(my.expense());
+  await march.closeAll();
+  queries.clear();
+
+  const blocked = await writeInClosedMonth(body.id);
+  const own = queriesOn(queries, TABLES);
+
+  expect(blocked.map(({ status }) => status)).toEqual(blocked.map(() => 422));
+  expect([...own.keys()]).toEqual(expect.arrayContaining([startsWith("DELETE FROM movements")]));
+  expect(await findScans(env.DB, own, TABLES_AND_ALIASES)).toEqual([]);
 });
