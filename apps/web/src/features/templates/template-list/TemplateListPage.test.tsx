@@ -95,6 +95,17 @@ test.each([
   expect(await sheetOptions(name)).toEqual(options);
 });
 
+test("al cerrar la hoja de una se puede abrir la de otra", async () => {
+  openList();
+  await tap("Opciones de Café");
+
+  await tap("Cerrar");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await tap("Opciones de Teléfono");
+
+  expect(await screen.findByRole("dialog", { name: "Teléfono" })).toBeTruthy();
+});
+
 test("fijar arriba la pone primero", async () => {
   openList();
   await tap("Opciones de Teléfono");

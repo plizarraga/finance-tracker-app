@@ -1,6 +1,6 @@
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { button, tap, typedAmount } from "@/test/actions";
+import { button, tap, typeAmount, typedAmount } from "@/test/actions";
 import { openCapture } from "../test/capture-page.ts";
 import { GROCERIES, NOON, PHONE } from "../test/december-templates.ts";
 
@@ -33,6 +33,14 @@ test("Enter guarda el monto corregido", async () => {
 
   expect(await button("Listo")).toBeTruthy();
   expect(bodies("record")).toEqual([expect.objectContaining({ cents: 30_500 })]);
+});
+
+test("con el teclado de la app se lee a medio teclear, con su punto", async () => {
+  await openCapture(GROCERIES);
+
+  await typeAmount("845.5");
+
+  expect(await typedAmount()).toBe("$845.5");
 });
 
 test("en el teclado físico la coma de los miles se ignora", async () => {
