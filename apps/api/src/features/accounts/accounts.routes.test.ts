@@ -13,7 +13,7 @@ beforeEach(async () => {
   accounts = createAccounts(await signedInClient("ana"));
 });
 
-test("al crear devuelve la cuenta completa, con su saldo de apertura, y la lista", async () => {
+test("al crear una cuenta la devuelve completa, con su saldo de apertura, y la lista", async () => {
   const account = buildNewAccount({ name: "Efectivo", openingCents: 50_000 });
 
   const { status, body } = await accounts.create(account);
@@ -33,7 +33,7 @@ test("al crear devuelve la cuenta completa, con su saldo de apertura, y la lista
   expect(await accounts.list()).toEqual([body]);
 });
 
-test("las lista en el orden elegido y luego por nombre", async () => {
+test("las cuentas se listan en el orden elegido y luego por nombre", async () => {
   await accounts.create(buildNewAccount({ name: "Zeta", sortOrder: 1 }));
   await accounts.create(buildNewAccount({ name: "Beta", sortOrder: 2 }));
   await accounts.create(buildNewAccount({ name: "Alfa", sortOrder: 2 }));
@@ -65,7 +65,7 @@ describe("repetir el alta con el mismo id", () => {
   });
 });
 
-describe("no repite nombre", () => {
+describe("una cuenta no repite nombre", () => {
   const TAKEN = failsWith(409, "account_name_taken");
   beforeEach(async () => {
     await accounts.create(buildNewAccount({ name: "Efectivo" }));
@@ -88,7 +88,7 @@ describe("no repite nombre", () => {
   });
 });
 
-describe("editar cambia solo lo que se manda", () => {
+describe("editar una cuenta cambia solo lo que se manda", () => {
   test("el nombre y la apertura, que mueve el saldo", async () => {
     const { body } = await accounts.create(buildNewAccount({ earnsYield: true }));
     const change = { name: "Cartera", openingCents: -100 };
@@ -107,7 +107,7 @@ describe("editar cambia solo lo que se manda", () => {
   });
 });
 
-test("archivarla dos veces no es error", async () => {
+test("archivar una cuenta dos veces no es error", async () => {
   const { body } = await accounts.create(buildNewAccount());
 
   const first = await accounts.archive(body.id);
@@ -117,7 +117,7 @@ test("archivarla dos veces no es error", async () => {
   expect(second).toEqual(first);
 });
 
-test("restaurarla dos veces no es error", async () => {
+test("restaurar una cuenta dos veces no es error", async () => {
   const { body } = await accounts.create(buildNewAccount());
   const archived = await accounts.archive(body.id);
 
@@ -135,7 +135,7 @@ test.each<[string, Partial<AccountBody>]>([
   ["con centavos con decimales", { openingCents: 1.5 }],
   ["con una fecha que no existe", { openingDate: "2026-02-30" }],
   ["con un campo de más", { extra: 1 } as unknown as Partial<AccountBody>],
-])("no crea una %s", async (_, change) => {
+])("no crea una cuenta %s", async (_, change) => {
   const res = await accounts.create(buildNewAccount(change));
 
   expect(res).toMatchObject(failsWith(400, "invalid_request"));
@@ -148,7 +148,7 @@ const CHANGES: [string, Change, Partial<Account>][] = [
   ["restaurar", (their, id) => their.restore(id), { archived: false }],
 ];
 
-describe("la de otra persona", () => {
+describe("la cuenta de otra persona", () => {
   let beto: Accounts;
   beforeEach(async () => {
     beto = createAccounts(await signedInClient("beto"));
