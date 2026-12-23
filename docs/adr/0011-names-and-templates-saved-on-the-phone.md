@@ -22,6 +22,7 @@ Al cerrar la sesión a propósito se borra todo, y si falta algo por enviar se a
 ## Consecuencias
 
 - Lo guardado cuenta como viejo: se enseña y se vuelve a pedir. Si cambia su forma, se sube `VERSION` en `saved-data.ts` y lo anterior se ignora. Con lo que falta por enviar no se puede: un cambio de forma tiene que saber leer la anterior, porque el teléfono es la única copia.
+- Al cerrar la sesión o al vencer se borra todo, también lo que estaba en memoria: puede entrar otra persona. Queda lo que falta por enviar, si la sesión venció, y lo que eligió sobre los avisos la última persona que los encendió o apagó en ese dispositivo, con una huella de su correo: un seudónimo, no un dato anónimo (ADR 0013).
 - Los saldos no incluyen lo que falta por enviar. Las pantallas que enseñan saldos o movimientos lo dicen, en vez de sumarlo.
 - Si el teléfono no deja guardar, se manda directo y un fallo se dice como error: no se promete enviarlo después. Si lo que no cabe es un cambio de algo que ya estaba guardado, vale en memoria mientras la app siga abierta. Deshacer siempre cabe, porque la marca va escrita desde el principio; el motivo de un rechazo puede no caber, y entonces se vuelve a preguntar al abrir la app, una vez.
 - Límite conocido: si la respuesta se perdió y el movimiento se borra desde otro teléfono o por un asistente antes del reintento, este teléfono no se entera y lo vuelve a crear.

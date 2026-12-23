@@ -10,6 +10,10 @@ export function addDays(date: string, days: number): string {
   return at.toISOString().slice(0, 10);
 }
 
+/** Días de calendario de `from` a `to`: negativo si `to` es antes. */
+export const daysBetween = (from: string, to: string): number =>
+  (Date.parse(to) - Date.parse(from)) / 86_400_000;
+
 /** «12 de diciembre de 2026», para decirla dentro de una frase. */
 export const longDate = (date: string): string =>
   new Intl.DateTimeFormat("es-MX", { dateStyle: "long", timeZone: "UTC" }).format(

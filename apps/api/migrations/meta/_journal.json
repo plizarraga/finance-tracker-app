@@ -43,6 +43,13 @@
       "when": 1798056284661,
       "tag": "0005_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798059858867,
+      "tag": "0006_assistant_token_lifecycle",
+      "breakpoints": true
     }
   ]
 }

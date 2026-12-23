@@ -11,6 +11,7 @@ import { Switch } from "@/shared/components/Switch";
 import { useSheet } from "@/shared/hooks/useSheet";
 import { useAssistantActions } from "../../api/useAssistantActions.ts";
 import { assistantPath } from "../../assistant-paths.ts";
+import { RowExpiry } from "./RowExpiry.tsx";
 
 /** Una fila por asistente conectado: su nombre abre su pantalla y el interruptor le da permiso de registrar. */
 export function AssistantRows({ assistants }: { assistants: Assistant[] }) {
@@ -27,7 +28,8 @@ export function AssistantRows({ assistants }: { assistants: Assistant[] }) {
       {connected.length > 0 && (
         <Card as="ul" className="mt-4">
           {connected.map((assistant) => {
-            const { id, name, canRecord } = assistant;
+            const { id, name, canRecord, expiresAt } = assistant;
+            const permission = canRecord ? "Consulta y registra" : "Solo consulta";
             return (
               <li key={id} className="flex items-center gap-3">
                 <Link
@@ -37,11 +39,10 @@ export function AssistantRows({ assistants }: { assistants: Assistant[] }) {
                   <RowText
                     title={name}
                     detail={
-                      saving === id
-                        ? "Guardando…"
-                        : canRecord
-                          ? "Consulta y registra"
-                          : "Solo consulta"
+                      <>
+                        {saving === id ? "Guardando…" : permission}
+                        <RowExpiry expiresAt={expiresAt} />
+                      </>
                     }
                   />
                   <ChevronRight

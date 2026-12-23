@@ -126,12 +126,24 @@ _Avoid_: favorita
 ### Asistentes
 
 **Asistente**:
-Un programa al que la persona deja consultar sus cuentas y, si se lo permite, registrar por ella. Cada uno entra con su propio token, que se ve solo al conectarlo.
+Un programa al que la persona deja consultar sus cuentas y, si se lo permite, registrar por ella. Cada uno entra con su propio token, que se ve solo al conectarlo o al cambiarlo.
 _Avoid_: bot, agente, integración
 
 **Desconectar** (un asistente):
-Dejar de aceptar su token. Lo que registró se queda.
-_Avoid_: revocar, borrar, eliminar
+Dejar de aceptar su token para siempre. Sigue en la lista, aparte, y lo que registró se queda.
+_Avoid_: revocar, borrar
+
+**Cambiar token** (de un asistente):
+Darle uno nuevo; el anterior deja de servir en ese momento. Conserva su nombre, su permiso y lo que ha hecho.
+_Avoid_: rotar, renovar, regenerar
+
+**Caducar** (un token):
+Dejar de servir al cumplirse el plazo elegido: 90 días, 1 año o nunca. El asistente sigue conectado y vuelve a entrar con un token nuevo.
+_Avoid_: expirar, vencer
+
+**Eliminar** (un asistente):
+Quitar de la lista uno ya desconectado, sin poder recuperarlo. Lo que registró conserva su nombre y se puede deshacer.
+_Avoid_: borrar, archivar
 
 **Deshacer** (un cambio de un asistente):
 Revertir algo que un asistente registró o corrigió, si el movimiento sigue como lo dejó. Lo hace la persona, con cualquiera, o el asistente, solo con lo suyo.
@@ -140,7 +152,7 @@ _Avoid_: borrar
 ### Avisos
 
 **Aviso**:
-Un mensaje corto que llega a un dispositivo con la app cerrada. Nunca lleva montos ni notas, y no registra nada.
+Un mensaje corto que llega a un dispositivo con la app cerrada. Nunca lleva montos ni notas, y no registra nada. «Notificaciones» es solo el nombre de la pantalla donde se eligen.
 _Avoid_: notificación, alerta, recordatorio
 
 **Dispositivo**:

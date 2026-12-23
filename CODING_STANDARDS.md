@@ -26,7 +26,7 @@ Lo que `code-review` comprueba en un diff y las pruebas, los tipos o el lint no 
 ### Base de datos
 
 - Lo que siempre debe cumplirse en una fila va como `CHECK`, sin nombrar la tabla en la condición: con ella dejaría de valer cuando Drizzle rehaga la tabla.
-- Agregar un `CHECK` a una tabla que existe obliga a rehacerla: revisa el `INSERT ... SELECT` generado y prueba la migración con filas guardadas antes (`migrations.test.ts`).
+- Agregar un `CHECK` a una tabla que existe la rehace: si puede ir en una columna nueva, escribe a mano el `ADD COLUMN … CHECK` y conserva el snapshot generado (como en `0006`). Si no, revisa el `INSERT ... SELECT` generado. En los dos casos, prueba la migración con filas guardadas antes (`migrations.test.ts`).
 - Una migración ya publicada no se edita; se agrega otra.
 
 ## Web

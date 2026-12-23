@@ -4,6 +4,7 @@ import {
   precacheAndRoute,
 } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
+import { addressOf, openNotice, readNotice } from "./notices.ts";
 import { SERVER_ROUTES } from "./server-routes.ts";
 
 declare const self: ServiceWorkerGlobalScope & {
@@ -20,4 +21,15 @@ registerRoute(
 // La versión nueva espera hasta que la persona acepta el aviso, que manda este mensaje.
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") void self.skipWaiting();
+});
+
+self.addEventListener("push", (event) => {
+  const { title, options } = readNotice(event.data?.text());
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const address = addressOf(event.notification.data?.url, self.location.origin);
+  event.waitUntil(openNotice(self.clients, address));
 });

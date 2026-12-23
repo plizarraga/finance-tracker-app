@@ -8,5 +8,6 @@ export type AssistantBody = z.input<typeof createAssistantSchema>;
 export const buildNewAssistant = (change: Partial<AssistantBody> = {}): AssistantBody => ({
   name: uniqueName(),
   timeZone: "America/Hermosillo",
+  expiresInDays: null,
   ...change,
 });

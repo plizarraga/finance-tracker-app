@@ -3,6 +3,7 @@ import {
   type AssistantChange,
   assistantChangePageSchema,
   assistantListSchema,
+  type ChangeToken,
   type CreatedAssistant,
 } from "contract";
 import { type AssistantBody, buildNewAssistant } from "contract/test";
@@ -17,6 +18,9 @@ export function createAssistants({ call }: TestClient) {
   return {
     create,
     edit,
+    changeToken: (id: string, change: ChangeToken) =>
+      call<CreatedAssistant>("POST", `/assistants/${id}/token`, change),
+    remove: (id: string) => call("DELETE", `/assistants/${id}`),
     revoke: (id: string) => call<Assistant>("POST", `/assistants/${id}/revoke`),
     undo: (id: string, changeId: string) =>
       call<{ alreadyUndone: boolean }>("POST", `/assistants/${id}/changes/${changeId}/undo`),

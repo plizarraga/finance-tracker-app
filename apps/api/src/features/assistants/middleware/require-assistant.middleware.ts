@@ -7,8 +7,10 @@ import { type AssistantIdentity, identifyAssistant } from "../assistants.reposit
 export type AssistantEnv = { Bindings: Env; Variables: { assistant: AssistantIdentity } };
 
 const REALM = 'Bearer realm="mcp"';
+/** El mismo para todos los casos: no dice cuál es, ni si ese token existió. */
 const NOT_VALID = {
-  message: "El token no es válido o el asistente está desconectado. Conecta otro en la app.",
+  message:
+    "El token no sirve: no es válido, caducó, se cambió o el asistente está desconectado. Revísalo en la app.",
 };
 
 /** Exige el token de un asistente vigente y lo deja en `c.var.assistant`. */

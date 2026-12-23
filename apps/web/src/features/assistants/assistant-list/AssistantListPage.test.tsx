@@ -1,6 +1,6 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test, vi } from "vite-plus/test";
+import { afterEach, expect, test, vi } from "vite-plus/test";
 import { SETTINGS_PATH } from "@/features/settings/settings-path";
 import { alerts, follow, link, tap, tapInSheet, title } from "@/test/actions";
 import { openApp } from "@/test/open-app";
@@ -8,9 +8,11 @@ import { fail, held, offline } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
 import { ASSISTANTS_PATH } from "../assistant-paths.ts";
 import { assistantApi, CLAUDE } from "../test/assistant-api.ts";
+import { buildAssistantChange } from "../test/assistant-change.factory.ts";
 import { buildAssistant } from "../test/assistant.factory.ts";
 
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
+afterEach(() => vi.useRealTimers());
 
 const N8N = buildAssistant({ id: testId(2), name: "n8n", canRecord: true });
 const GRANT = "¿Dejar que Claude registre?";
@@ -117,7 +119,7 @@ test("si se desconectó en otra pestaña lo dice y sale de la lista", async () =
   ]);
 });
 
-test("sin asistentes explica para qué sirven y ofrece conectar uno", async () => {
+test("si nunca hubo asistentes explica para qué sirven y ofrece conectar uno", async () => {
   assistantApi({ assistants: [] });
   openApp(ASSISTANTS_PATH);
   await screen.findByText("Aún no hay asistentes");
@@ -127,13 +129,69 @@ test("sin asistentes explica para qué sirven y ofrece conectar uno", async () =
   expect(await title("Conectar asistente")).toBeTruthy();
 });
 
-test("los desconectados no salen en la lista, pero lo que hicieron se puede ver", async () => {
-  assistantApi({ assistants: [{ ...N8N, revokedAt: 1 }] });
+test("los desconectados salen aparte, sin interruptor y con la fecha en que se desconectaron", async () => {
+  const revokedAt = new Date(2020, 2, 10, 12).getTime();
+  assistantApi({ assistants: [CLAUDE, { ...N8N, revokedAt }] });
+
+  openApp(ASSISTANTS_PATH);
+
+  const section = await screen.findByRole("region", { name: "Desconectados" });
+  expect(
+    within(section).getByRole("link", { name: /^n8n.*Desconectado el 10 mar 2020/ }),
+  ).toBeTruthy();
+  expect(screen.getAllByRole("switch")).toHaveLength(1);
+});
+
+test("si nunca hubo asistentes no ofrece ver lo que han hecho", async () => {
+  assistantApi({ assistants: [] });
+
+  openApp(ASSISTANTS_PATH);
+
+  expect(await screen.findByText("Aún no hay asistentes")).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Lo que han hecho" })).toBeNull();
+});
+
+test("con asistentes, aunque estén desconectados, ofrece el historial sin consultarlo antes", async () => {
+  const { requests } = assistantApi({ assistants: [{ ...CLAUDE, revokedAt: 1 }] });
+
+  openApp(ASSISTANTS_PATH);
+
+  expect(await screen.findByText("No hay asistentes conectados")).toBeTruthy();
+  expect(await link("Lo que han hecho")).toBeTruthy();
+  expect(requests.filter((path) => path.startsWith("/assistants/changes"))).toEqual([]);
+});
+
+test("si no se pudo saber si hay historial, lo ofrece y se puede conectar uno", async () => {
+  const { answers } = assistantApi({ assistants: [] });
+  answers.changes = offline;
 
   openApp(ASSISTANTS_PATH);
 
   expect(await link("Lo que han hecho")).toBeTruthy();
-  expect(screen.queryByText("n8n")).toBeNull();
+  expect(await link("Conectar un asistente")).toBeTruthy();
+});
+
+test("aunque ya no quede ninguno, lo que hicieron se puede ver", async () => {
+  assistantApi({ assistants: [], changes: [buildAssistantChange()] });
+  openApp(ASSISTANTS_PATH);
+  await screen.findByText("No hay asistentes conectados");
+
+  await follow("Lo que han hecho");
+
+  expect(await screen.findByText("Despensa")).toBeTruthy();
+});
+
+test.each([
+  ["caduca en 3 días", new Date(2026, 2, 13, 9), "Solo consulta · Caduca en 3 días"],
+  ["ya caducó", new Date(2026, 2, 9, 9), "Solo consulta · Token caducado"],
+  ["caduca en meses", new Date(2026, 5, 8, 9), "Solo consulta · Caduca el 8 jun"],
+])("si el token %s, su fila lo dice", async (_case, expiresAt, detail) => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 2, 10, 12) });
+  assistantApi({ assistants: [{ ...CLAUDE, expiresAt: expiresAt.getTime() }] });
+
+  openApp(ASSISTANTS_PATH);
+
+  expect((await link(/^Claude/)).textContent).toBe(`Claude${detail}`);
 });
 
 test("si no carga lo dice, y al reintentar aparecen", async () => {

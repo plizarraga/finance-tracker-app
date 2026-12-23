@@ -3,17 +3,19 @@ import { queryOptions, skipToken, useMutation, useQueryClient } from "@tanstack/
 import { ApiError, api, send } from "@/core/http/client";
 
 /** `null` es «sin sesión»; un error es que no se pudo saber. */
+export async function fetchSession(): Promise<SessionUser | null> {
+  try {
+    const res = await send(api.session.$get());
+    return (await res.json()).user;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return null;
+    throw error;
+  }
+}
+
 export const sessionQuery = queryOptions({
   queryKey: ["session"],
-  queryFn: async (): Promise<SessionUser | null> => {
-    try {
-      const res = await send(api.session.$get());
-      return (await res.json()).user;
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) return null;
-      throw error;
-    }
-  },
+  queryFn: fetchSession,
   staleTime: 60_000,
 });
 
