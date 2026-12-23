@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { addDays, localDate } from "contract";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { makeAccount, makeCategory } from "@/features/movements/test/movement.factory";
+import { briefDate } from "@/shared/utils/dates";
 import { openApp } from "@/test/open-app";
 import { fail, stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
@@ -77,15 +78,38 @@ test("arriba van todas las que tocan y debajo solo seis más, cada una con su cu
 });
 
 test("buscar encuentra cualquier plantilla y quita los círculos; al borrar, regresan", async () => {
+  const others = Array.from({ length: 6 }, (_, i) =>
+    makeTemplate({ id: testId(400 + i), name: `Otra ${i}`, lastUsedAt: 10 }),
+  );
+  templates = [...others, COFFEE];
   stubApi(api);
   openApp("/registrar");
-  await userEvent.type(await screen.findByRole("searchbox", { name: "Buscar plantilla" }), "cafe");
+  await row(/^Otra 0/);
+  expect(screen.queryByRole("button", { name: /^Café/ })).toBeNull();
+  await userEvent.type(screen.getByRole("searchbox", { name: "Buscar plantilla" }), "cafe");
   expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
     "CaféNóminaGasto, −$57.50",
   ]);
   expect(screen.queryByRole("link", { name: "Gasto" })).toBeNull();
   await userEvent.click(await button("Borrar búsqueda"));
   await screen.findByRole("link", { name: "Gasto" });
+});
+
+test("sin monto también dice su tipo", async () => {
+  templates = [GROCERIES, { ...COFFEE, type: "income", cents: null, nextDate: TODAY }];
+  stubApi(api);
+  openApp("/registrar");
+  expect(await rowsIn("Te toca")).toEqual(["CaféNóminaIngresoHoy"]);
+  expect(await rowsIn("Plantillas")).toEqual(["DespensaNóminaGasto"]);
+});
+
+test("sin plantillas lo dice, y deja los círculos pero no el buscador", async () => {
+  templates = [];
+  stubApi(api);
+  openApp("/registrar");
+  await screen.findByText("Aún no hay plantillas");
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  expect(screen.getByRole("link", { name: "Plantilla" })).toBeTruthy();
 });
 
 test.each([
@@ -131,7 +155,8 @@ test("«Deshacer» borra lo que se registró y vuelve a pedir plantillas", async
   requests.length = 0;
   await userEvent.click(await button("Deshacer"));
   await waitFor(() => expect(requests).toContain(`DELETE /movements/${String(sent[0]?.id)}`));
-  await screen.findByRole("link", { name: "Ver todas" });
+  await waitFor(() => expect(notice()).toBe(""));
+  expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
   expect(requests).toContain("/templates");
 });
 
@@ -193,8 +218,10 @@ test("sin respuesta, volver a tocarla manda lo mismo aunque la app se haya cerra
   unmount();
 
   openApp("/registrar");
-  await waitFor(() => expect(screen.queryByRole("region", { name: "Te toca" })).toBeNull());
-  await userEvent.click(await row(/^Celular/));
+  const phone = await row(/^Celular/);
+  expect(phone.textContent).toContain(briefDate(addDays(TODAY, 30), TODAY));
+  expect(screen.queryByRole("region", { name: "Te toca" })).toBeNull();
+  await userEvent.click(phone);
   await says("Celular, $300 guardado");
   expect(sent).toHaveLength(2);
   expect(sent[1]).toEqual(sent[0]);

@@ -4,7 +4,6 @@ import { REGISTER_PATH } from "@/core/config/paths";
 import { ActionCircle, ActionCircles } from "@/shared/components/ActionCircles";
 import { BackButton } from "@/shared/components/BackButton";
 import { Card } from "@/shared/components/Card";
-import { EmptyState } from "@/shared/components/EmptyState";
 import { Loading } from "@/shared/components/Loading";
 import { LoadError } from "@/shared/components/LoadError";
 import { Screen } from "@/shared/components/Screen";
@@ -12,9 +11,10 @@ import { SearchField } from "@/shared/components/SearchField";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
 import { useSheet } from "@/shared/hooks/useSheet";
 import { useToday } from "@/shared/hooks/useToday";
-import { matchesSearch } from "@/shared/utils/matches-search";
 import { useTemplateActions } from "../api/useTemplateActions.ts";
 import { useTemplates } from "../api/useTemplates.ts";
+import { FoundTemplates } from "../components/FoundTemplates.tsx";
+import { NoTemplates } from "../components/NoTemplates.tsx";
 import { TemplateRow } from "../components/TemplateRow.tsx";
 import { TemplateSheet } from "../components/TemplateSheet.tsx";
 import { NEW_TEMPLATE_PATH } from "../template-paths.ts";
@@ -51,36 +51,26 @@ function Templates({ text }: { text: string }) {
       </Loading>
     );
   }
-  if (templates.length === 0) {
-    return (
-      <EmptyState title="Aún no hay plantillas">
-        Crea una con «Plantilla» y regístrala con un toque.
-      </EmptyState>
-    );
-  }
-  const found = templates.filter((template) => matchesSearch(template.name, text));
-  if (found.length === 0) {
-    return (
-      <p role="status" className="mt-6 px-2 text-secondary-foreground">
-        No tienes una plantilla con ese nombre.
-      </p>
-    );
-  }
+  if (templates.length === 0) return <NoTemplates />;
   const chosen = templates.find(({ id }) => id === sheet);
   return (
     <>
-      <Card as="ul" className="mt-6">
-        {found.map((template) => (
-          <TemplateRow
-            key={template.id}
-            template={template}
-            details={[repeatLabel(template), placeOf(template)]}
-            today={today}
-            onUse={() => actions.register(template)}
-            onOptions={() => open(template.id)}
-          />
-        ))}
-      </Card>
+      <FoundTemplates templates={templates} search={text}>
+        {(found) => (
+          <Card as="ul" className="mt-6">
+            {found.map((template) => (
+              <TemplateRow
+                key={template.id}
+                template={template}
+                details={[repeatLabel(template), placeOf(template)]}
+                today={today}
+                onUse={() => actions.register(template)}
+                onOptions={() => open(template.id)}
+              />
+            ))}
+          </Card>
+        )}
+      </FoundTemplates>
       {chosen && <TemplateSheet template={chosen} actions={actions} onClose={close} canPin />}
     </>
   );

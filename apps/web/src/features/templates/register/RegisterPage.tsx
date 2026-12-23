@@ -12,10 +12,11 @@ import { Section } from "@/shared/components/Section";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
 import { useSheet } from "@/shared/hooks/useSheet";
 import { useToday } from "@/shared/hooks/useToday";
-import { matchesSearch } from "@/shared/utils/matches-search";
 import { useTemplateActions } from "../api/useTemplateActions.ts";
 import { useTemplates } from "../api/useTemplates.ts";
 import { CaptureCircle } from "../components/CaptureCircle.tsx";
+import { FoundTemplates } from "../components/FoundTemplates.tsx";
+import { NoTemplates } from "../components/NoTemplates.tsx";
 import { TemplateRow } from "../components/TemplateRow.tsx";
 import { TemplateSheet } from "../components/TemplateSheet.tsx";
 import { NEW_TEMPLATE_PATH, TEMPLATES_PATH } from "../template-paths.ts";
@@ -26,12 +27,17 @@ const MORE = 6;
 
 export function RegisterPage() {
   const [text, setText] = useState("");
-  const isSearching = text.trim() !== "";
+  const today = useToday();
+  const list = useTemplates(today);
+  const isEmpty = list.templates?.length === 0;
+  const isSearching = !isEmpty && text.trim() !== "";
   return (
     <Screen title="¿Qué registras?">
-      <div className="mt-4">
-        <SearchField label="Buscar plantilla" value={text} onChange={setText} />
-      </div>
+      {!isEmpty && (
+        <div className="mt-4">
+          <SearchField label="Buscar plantilla" value={text} onChange={setText} />
+        </div>
+      )}
       {!isSearching && (
         <ActionCircles>
           <CaptureCircle type="expense" isPrimary />
@@ -40,14 +46,19 @@ export function RegisterPage() {
           <ActionCircle to={NEW_TEMPLATE_PATH} icon={BookmarkPlus} label="Plantilla" />
         </ActionCircles>
       )}
-      <Templates search={isSearching ? text : undefined} />
+      <Templates list={list} today={today} search={isSearching ? text : undefined} />
     </Screen>
   );
 }
 
-function Templates({ search }: { search: string | undefined }) {
-  const today = useToday();
-  const { templates, placeOf, error, ...retry } = useTemplates(today);
+type TemplatesProps = {
+  list: ReturnType<typeof useTemplates>;
+  today: string;
+  search: string | undefined;
+};
+
+function Templates({ list, today, search }: TemplatesProps) {
+  const { templates, placeOf, error, ...retry } = list;
   const actions = useTemplateActions(today);
   const { sheet, open, close } = useSheet();
 
@@ -59,9 +70,10 @@ function Templates({ search }: { search: string | undefined }) {
       </Loading>
     );
   }
-  const rows = (list: Template[]) => (
+  if (templates.length === 0) return <NoTemplates />;
+  const rows = (shown: Template[]) => (
     <Card as="ul">
-      {list.map((template) => (
+      {shown.map((template) => (
         <TemplateRow
           key={template.id}
           template={template}
@@ -79,21 +91,26 @@ function Templates({ search }: { search: string | undefined }) {
       {search === undefined ? (
         <Suggested templates={templates} today={today} rows={rows} />
       ) : (
-        <Found templates={templates} search={search} rows={rows} />
+        <FoundTemplates templates={templates} search={search}>
+          {(found) => <div className="mt-5">{rows(found)}</div>}
+        </FoundTemplates>
       )}
       {chosen && <TemplateSheet template={chosen} actions={actions} onClose={close} />}
     </>
   );
 }
 
-type ListProps = { templates: Template[]; rows: (list: Template[]) => ReactNode };
+type SuggestedProps = {
+  templates: Template[];
+  today: string;
+  rows: (shown: Template[]) => ReactNode;
+};
 
 /** Todas las que tocan y unas cuantas más. */
-function Suggested({ templates, today, rows }: ListProps & { today: string }) {
+function Suggested({ templates, today, rows }: SuggestedProps) {
   // Las que tocan van primero en `sortTemplates`.
   const dueCount = templates.filter((template) => dueDateOf(template, today)).length;
   const more = templates.slice(dueCount, dueCount + MORE);
-  if (templates.length === 0) return null;
   const seeAll = (
     <Link
       to={TEMPLATES_PATH}
@@ -115,15 +132,5 @@ function Suggested({ templates, today, rows }: ListProps & { today: string }) {
         </Section>
       )}
     </>
-  );
-}
-
-function Found({ templates, search, rows }: ListProps & { search: string }) {
-  const found = templates.filter(({ name }) => matchesSearch(name, search));
-  if (found.length > 0) return <div className="mt-5">{rows(found)}</div>;
-  return (
-    <p role="status" className="mt-6 px-2 text-secondary-foreground">
-      No tienes una plantilla con ese nombre.
-    </p>
   );
 }
