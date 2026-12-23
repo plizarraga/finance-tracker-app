@@ -24,7 +24,7 @@ import { useCorrections } from "../../api/useCorrections.ts";
 import { closingPath } from "../../closing-paths.ts";
 import { lastClosedMonth } from "../../utils/closing-month.ts";
 import { missingMovement } from "../../utils/difference.ts";
-import { hintQuestion, pendingHint } from "../../utils/hint-question.ts";
+import { hintQuestion, nextHint } from "../../utils/hint-question.ts";
 import type { SheetProps } from "./AccountCheck.tsx";
 import { ConfirmSheet } from "./ConfirmSheet.tsx";
 import { MovementsToTick } from "./MovementsToTick.tsx";
@@ -63,7 +63,7 @@ export function Difference({ view, row, sheet, onOpenSheet, onCloseSheet }: Prop
   const isSearching = hints.isFetching || !names;
   const pending =
     isConfirmed && !isSearching
-      ? pendingHint(hints.data ?? [], notes.discarded, account)
+      ? nextHint(hints.data ?? [], notes.discarded, account)
       : undefined;
   const question = pending && names && hintQuestion(pending.hint, { account, names, today });
 

@@ -12,7 +12,7 @@ const hintId = ({ kind, action }: ClosingHint): string =>
   `${kind}:${"movementId" in action ? action.movementId : action.cents}`;
 
 /** La primera que no se ha descartado. */
-export function pendingHint(
+export function nextHint(
   hints: ClosingHint[],
   discarded: string[],
   account: Pick<Account, "kind">,

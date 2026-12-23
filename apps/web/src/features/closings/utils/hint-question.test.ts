@@ -7,7 +7,7 @@ import {
   otherAccountHint,
   yieldHint,
 } from "../test/closing.factory.ts";
-import { hintQuestion, pendingHint } from "./hint-question.ts";
+import { hintQuestion, nextHint } from "./hint-question.ts";
 
 const BANK = makeAccount(testId(101), "Nómina");
 const CASH = makeAccount(testId(102), "Efectivo", { kind: "cash" });
@@ -89,13 +89,13 @@ test.each([
 
 test("«No es ese» pasa a la siguiente pista y, después de la última, a ninguna", () => {
   const hints = [duplicateHint(TAXI, TAXI_AGAIN), inTransitHint(TAXI)];
-  const first = pendingHint(hints, [], BANK);
-  const second = pendingHint(hints, [first?.id ?? ""], BANK);
+  const first = nextHint(hints, [], BANK);
+  const second = nextHint(hints, [first?.id ?? ""], BANK);
   expect(first?.hint).toBe(hints[0]);
   expect(second?.hint).toBe(hints[1]);
-  expect(pendingHint(hints, [first?.id ?? "", second?.id ?? ""], BANK)).toBeUndefined();
+  expect(nextHint(hints, [first?.id ?? "", second?.id ?? ""], BANK)).toBeUndefined();
 });
 
 test("el efectivo no tiene nada en camino", () => {
-  expect(pendingHint([inTransitHint(TACOS)], [], CASH)).toBeUndefined();
+  expect(nextHint([inTransitHint(TACOS)], [], CASH)).toBeUndefined();
 });

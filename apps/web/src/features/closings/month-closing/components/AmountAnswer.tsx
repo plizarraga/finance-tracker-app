@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { errorMessage } from "@/core/http/client";
 import { AmountEntry } from "@/shared/components/AmountEntry";
 import { FormError } from "@/shared/components/FormError";
-import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
+import { useMediaQuery } from "../hooks/useMediaQuery.ts";
 import { cn } from "@/shared/utils/cn";
 import { keypadCents } from "@/shared/utils/keypad";
 import { amountText, formatMoney } from "@/shared/utils/money";

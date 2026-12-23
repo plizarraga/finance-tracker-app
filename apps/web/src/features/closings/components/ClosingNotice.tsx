@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import type { Account } from "contract";
+import { type Account, monthLabel } from "contract";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { NavRow } from "@/shared/components/NavRow";
@@ -34,10 +34,7 @@ export function ClosedMonthLink() {
   if (!month) return null;
   return (
     <ul className="mt-6">
-      <NavRow
-        to={closingPath(month)}
-        title={`${monthName(month)} de ${month.slice(0, 4)} está cerrado`}
-      />
+      <NavRow to={closingPath(month)} title={`${monthLabel(month)} está cerrado`} />
     </ul>
   );
 }
