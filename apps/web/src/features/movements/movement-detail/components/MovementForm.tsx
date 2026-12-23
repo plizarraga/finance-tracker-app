@@ -14,6 +14,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { useActionNotice } from "@/core/notice/ActionNoticeProvider";
 import { latestAccount } from "@/features/accounts/latest-account";
+import { deleteArrived } from "@/features/templates/outbox/outbox";
 import { NEW_TEMPLATE_PATH, type NewTemplateState } from "@/features/templates/template-paths";
 import { Card } from "@/shared/components/Card";
 import { DateRow } from "@/shared/components/DateRow";
@@ -26,12 +27,7 @@ import { useToday } from "@/shared/hooks/useToday";
 import { activeOptions } from "@/shared/utils/active-options";
 import { fullDate } from "@/shared/utils/dates";
 import { amountText, isAmount } from "@/shared/utils/money";
-import {
-  deleteMovement,
-  editMovement,
-  movementInput,
-  restoreMovement,
-} from "../../api/movement-writes.ts";
+import { editMovement, movementInput, restoreMovement } from "../../api/movement-writes.ts";
 import { CategoryField } from "../../components/CategoryField.tsx";
 import { MOVEMENTS_PATH } from "../../movement-paths.ts";
 
@@ -128,7 +124,7 @@ export function MovementForm({ movement, title, accounts, categories }: Props) {
       running: "Borrando…",
       done: `Se borró ${title}`,
       failed: `No se borró ${title}.`,
-      run: () => deleteMovement(queryClient, movement.id),
+      run: () => deleteArrived(queryClient, movement.id),
       undo: () => restoreMovement(queryClient, movement),
       showOnNext: true,
     });

@@ -5,6 +5,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { useAccountNames } from "@/features/accounts/api/account-names";
 import { categoriesQuery } from "@/features/categories/api/categories.queries";
+import { UnsentNote } from "@/features/templates/outbox/components/UnsentNote";
 import { useGoBack } from "@/shared/hooks/useGoBack";
 import { useToday } from "@/shared/hooks/useToday";
 import { MOVEMENTS_PATH } from "../movement-paths.ts";
@@ -49,6 +50,7 @@ export function MovementSearchPage() {
           onSearch={(text) => change({ text, categoryId: undefined, accountId: undefined })}
         />
       </div>
+      <UnsentNote />
       {isSearching ? (
         <>
           <PeriodSwitch search={search} onChange={(view) => change({ view })} />

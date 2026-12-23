@@ -1,11 +1,10 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { button, follow, link, tap, title } from "@/test/actions";
-import { openApp } from "@/test/open-app";
+import { fillStorage } from "@/test/full-storage";
 import { fail, offline } from "@/test/stub-api";
 import {
   ARCHIVED_ACCOUNT,
-  COFFEE,
   GROCERIES,
   NOON,
   PHONE,
@@ -17,7 +16,7 @@ import { openRegister } from "../test/register-page.ts";
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
 beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: NOON }));
-afterEach(() => void vi.useRealTimers());
+afterEach(() => void vi.useRealTimers().restoreAllMocks());
 
 /** Lo que el lector de pantalla anuncia sin mover el foco. */
 const announced = () => screen.getAllByRole("status").map(({ textContent }) => textContent);
@@ -133,8 +132,9 @@ test("si la API no deja deshacer, dice por qué", async () => {
   expect(await screen.findByText("La plantilla cambió mientras tanto.")).toBeTruthy();
 });
 
-test("sin red dice que no se guardó", async () => {
+test("si tampoco cabe en el teléfono, sin red dice que no se guardó", async () => {
   const { answerNext } = openRegister();
+  fillStorage();
   answerNext("record", offline);
 
   await tap(/^Café/);
@@ -144,12 +144,13 @@ test("sin red dice que no se guardó", async () => {
 
 test("«Reintentar» manda exactamente lo mismo", async () => {
   const { bodies, answerNext } = openRegister();
+  fillStorage();
   answerNext("record", offline);
   await tap(/^Café/);
 
   await tap("Reintentar");
+  await screen.findByText("Café, $57.50 guardado");
 
-  expect(await screen.findByText("Café, $57.50 guardado")).toBeTruthy();
   const [first] = bodies("record");
   expect(bodies("record")).toEqual([first, first]);
 });
@@ -178,35 +179,4 @@ test("al volver a la pantalla las listas se piden otra vez", async () => {
 
   expect(await link("Ver todas")).toBeTruthy();
   expect(requests.filter((request) => request === "/accounts").length).toBeGreaterThan(1);
-});
-
-/** Celular llegó a la API y pasó a enero, pero el teléfono no recibió la respuesta y se cerró la app. */
-async function reopenAfterLostAnswer() {
-  const api = openRegister();
-  api.answerNext("record", () => {
-    api.changeTemplates([{ ...PHONE_DUE, nextDate: "2027-01-22" }, COFFEE]);
-    return offline();
-  });
-  await tap(/^Celular/);
-  await screen.findByText(/^No se guardó Celular\./);
-  api.router.unmount();
-  openApp("/registrar");
-  return api;
-}
-
-test("sin respuesta, al abrir otra vez la app la plantilla ya pasó a la fecha que sigue", async () => {
-  await reopenAfterLostAnswer();
-
-  expect((await button(/^Celular/)).textContent).toContain("22 ene 2027");
-  expect(screen.queryByRole("region", { name: "Te toca" })).toBeNull();
-});
-
-test("sin respuesta, volver a tocarla manda lo mismo aunque la fecha haya avanzado", async () => {
-  const { bodies } = await reopenAfterLostAnswer();
-
-  await tap(/^Celular/);
-
-  expect(await screen.findByText("Celular, $300 guardado")).toBeTruthy();
-  const [first] = bodies("record");
-  expect(bodies("record")).toEqual([first, first]);
 });

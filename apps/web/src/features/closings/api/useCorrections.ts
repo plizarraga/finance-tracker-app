@@ -12,6 +12,7 @@ import {
   movementInput,
   restoreMovement,
 } from "@/features/movements/api/movement-writes";
+import { deleteArrived } from "@/features/templates/outbox/outbox";
 import { monthName } from "@/shared/utils/dates";
 import { formatMoney } from "@/shared/utils/money";
 import { type CheckKey, setPending } from "./closing-writes.ts";
@@ -60,7 +61,7 @@ export function useCorrections(key: CheckKey, { account, differenceCents }: Clos
         running: "Borrando…",
         done: `Se borró ${title}`,
         failed: `No se borró ${title}.`,
-        run: () => deleteMovement(queryClient, movement.id),
+        run: () => deleteArrived(queryClient, movement.id),
         undo: () => restoreMovement(queryClient, movement),
       }),
 
@@ -135,7 +136,7 @@ async function putBack(queryClient: QueryClient, movement: Movement) {
     return editMovement(queryClient, movement.id, movementInput(movement));
   }
   try {
-    await deleteMovement(queryClient, movement.id);
+    await deleteArrived(queryClient, movement.id);
   } catch (error) {
     // Ya se había borrado en un intento anterior.
     if (!(error instanceof ApiError) || error.status !== 404) throw error;

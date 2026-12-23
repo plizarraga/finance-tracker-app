@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/core/http/client";
 import { ACCOUNTS_PATH, accountPath } from "@/features/accounts/account-paths";
+import { UnsentNote } from "@/features/templates/outbox/components/UnsentNote";
 import { BackButton } from "@/shared/components/BackButton";
 import { Card } from "@/shared/components/Card";
 import { EmptyState } from "@/shared/components/EmptyState";
@@ -41,6 +42,7 @@ export function CardPage() {
 
   return (
     <Screen title={account?.name ?? "Tarjeta"} back={<BackButton fallback={ACCOUNTS_PATH} />}>
+      <UnsentNote />
       {content()}
     </Screen>
   );

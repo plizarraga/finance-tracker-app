@@ -60,7 +60,7 @@ function Payment({ view }: { view: CardView }) {
   const date = chosenDate || today;
   const cents = keypadCents(amount);
 
-  const movement = useNewMovement(() => `Pago de ${account.name}`);
+  const movement = useNewMovement({ titleOf: () => `Pago de ${account.name}` });
   const { isPending, run } = useFormAction({
     form,
     fieldOf: {

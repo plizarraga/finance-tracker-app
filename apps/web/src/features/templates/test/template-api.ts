@@ -9,13 +9,15 @@ import {
   type Template,
   updateTemplateSchema,
 } from "contract";
+import { fireEvent } from "@testing-library/react";
+import { buildMovement } from "@/features/movements/test/movement.factory";
 import { signedInApi } from "@/test/signed-in-api";
-import { fail, stubApi } from "@/test/stub-api";
+import { fail, type Handler, offline, stubApi } from "@/test/stub-api";
 import { ACCOUNTS, CATEGORIES } from "./december-templates.ts";
 import { buildTemplate } from "./template.factory.ts";
 
-/** Lo que se escribe: registrar un movimiento o borrarlo, y lo que se hace con una plantilla. */
-type WriteRoute = "record" | "unrecord" | "create" | "update" | "remove" | "skip";
+/** Lo que se escribe: registrar un movimiento, editarlo o borrarlo, y lo que se hace con una plantilla. */
+type WriteRoute = "record" | "edit" | "unrecord" | "create" | "update" | "remove" | "skip";
 type Body = Record<string, unknown>;
 export type TemplateApiOptions = {
   templates?: Template[];
@@ -27,14 +29,32 @@ export type TemplateApiOptions = {
   totals?: () => unknown;
 };
 
+/** Como sale en la lista: con todos sus campos. */
+const asMovement = (body: Body) =>
+  buildMovement({ categoryId: null, templateId: null, templateDueDate: null, ...body });
+
 /** Las plantillas de mentira: guarda lo que se le manda, y se puede caer, tardar o rechazar algo. */
 export function templateApi(options: TemplateApiOptions = {}) {
   let { templates = [] } = options;
   const { accounts = ACCOUNTS, categories = CATEGORIES, last = {} } = options;
   const { totals = () => ({ totals: [] }) } = options;
   let isDown = false;
+  let isOnline = true;
+  /** Los movimientos en la base: uno por `id`, como en la API. */
+  const stored = new Map<string, Body>();
   const sent: { route: WriteRoute; body: Body }[] = [];
   const nextAnswers: Partial<Record<WriteRoute, (body: unknown) => unknown>> = {};
+
+  /** Como la API: repetir el mismo no lo duplica, y con otro contenido no pisa el que está. */
+  function record(body: unknown) {
+    const movement = body as Body & { id: string };
+    const old = stored.get(movement.id);
+    if (old && JSON.stringify(old) !== JSON.stringify(movement)) {
+      return fail(409, "Ese id ya se usó.", "id_already_used");
+    }
+    stored.set(movement.id, movement);
+    return { movement };
+  }
 
   /** Guarda lo que llegó tal cual: el esquema solo comprueba que la API lo aceptaría. */
   function write(route: WriteRoute, body: unknown, respond: () => unknown) {
@@ -48,19 +68,30 @@ export function templateApi(options: TemplateApiOptions = {}) {
     return templates.find((template) => template.id === id);
   };
 
-  const requests = stubApi({
+  const handlers: Record<string, Handler> = {
     ...signedInApi({ accounts: () => accounts, categories: () => categories }),
     "/templates": () => (isDown ? fail(400, "No se pudo leer.") : { templates }),
     "/movements": ({ type = "" }) => ({
-      movements: last[type] ? [last[type]] : [],
+      movements: type ? [last[type]].filter(Boolean) : [...stored.values()].map(asMovement),
       nextCursor: null,
     }),
     "/movements/totals": totals,
     "POST /movements": (_, body) => {
       createMovementSchema.parse(body);
-      return write("record", body, () => ({ movement: body }));
+      return write("record", body, () => record(body));
     },
-    "DELETE /movements/:id": (_, __, id) => write("unrecord", { id }, () => undefined),
+    "PUT /movements/:id": (_, body, id) =>
+      write("edit", body, () => {
+        const edited = { ...stored.get(id), ...(body as Body) };
+        stored.set(id, edited);
+        return asMovement(edited);
+      }),
+    "DELETE /movements/:id": (_, __, id) =>
+      write("unrecord", { id }, () => {
+        stored.delete(id);
+        return undefined;
+      }),
+    "POST /auth/sign-out": () => undefined,
     "POST /templates": (_, body) => {
       createTemplateSchema.parse(body);
       return write("create", body, () => {
@@ -88,10 +119,36 @@ export function templateApi(options: TemplateApiOptions = {}) {
         })),
       }));
     },
-  });
+  };
+  const requests = stubApi(
+    Object.fromEntries(
+      Object.entries(handlers).map(([path, handler]) => [
+        path,
+        (...request: Parameters<Handler>) => (isOnline ? handler(...request) : offline()),
+      ]),
+    ),
+  );
 
   return {
     requests,
+    /** Los movimientos que quedaron en la base. */
+    stored: () => [...stored.values()],
+    /** El movimiento llega a la base, pero no la respuesta al teléfono. */
+    loseNextAnswer: () => {
+      nextAnswers.record = (body) => {
+        record(body);
+        return offline();
+      };
+    },
+    /** Se corta la red: ninguna petición llega. */
+    disconnect: () => {
+      isOnline = false;
+    },
+    /** Vuelve la red, y el teléfono lo avisa. */
+    reconnect: () => {
+      isOnline = true;
+      fireEvent(window, new Event("online"));
+    },
     /** Lo que se mandó a esa ruta, en orden. */
     bodies: (route: WriteRoute) =>
       sent.filter((one) => one.route === route).map(({ body }) => body),
@@ -107,7 +164,7 @@ export function templateApi(options: TemplateApiOptions = {}) {
       });
       nextAnswers.record = async (body) => {
         await held;
-        return { movement: body };
+        return record(body);
       };
       return () => release();
     },

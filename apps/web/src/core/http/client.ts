@@ -48,6 +48,16 @@ export async function send<R extends { ok: boolean; status: number; json(): Prom
 export const isUnresolved = (error: unknown): boolean =>
   !(error instanceof ApiError) || error.status >= 500;
 
+/** Los que se arreglan solos: sin sesión, el servidor tardó o hubo demasiados intentos. */
+const TEMPORARY = [401, 408, 429];
+
+/** El servidor lo leyó y no lo acepta: repetirlo igual da lo mismo. */
+export const isRejection = (error: unknown): error is ApiError =>
+  error instanceof ApiError &&
+  error.status < 500 &&
+  !TEMPORARY.includes(error.status) &&
+  error.code !== UNEXPECTED.error.code;
+
 /** `fetch` solo lanza cuando no hubo respuesta del servidor. */
 export function errorMessage(error: unknown): string {
   return error instanceof ApiError

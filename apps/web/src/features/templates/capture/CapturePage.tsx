@@ -9,13 +9,13 @@ import { FormSkeleton } from "@/shared/components/FormSkeleton";
 import { LoadError } from "@/shared/components/LoadError";
 import { Screen } from "@/shared/components/Screen";
 import { combineQueries } from "@/shared/utils/combine-queries";
-import { templatesQuery } from "../api/templates.queries.ts";
+import { useTemplateList } from "../api/useTemplateList.ts";
 import { CaptureFlow } from "./components/CaptureFlow.tsx";
 
 /** Registra con una plantilla eligiendo el monto, la cuenta, la fecha o el nombre de esta vez. */
 export function CapturePage() {
   const { id } = useParams();
-  const templates = useQuery(templatesQuery);
+  const templates = useTemplateList();
   const accounts = useAccountNames();
   const categories = useQuery(categoriesQuery);
   const { error, ...retry } = combineQueries([templates, accounts, categories]);
