@@ -5,9 +5,12 @@ import { buildCaptured, buildPurchase, buildStatement } from "./card.factory.ts"
 export const TODAY = "2026-12-22";
 export const NOON = new Date(`${TODAY}T12:00:00`);
 
+export const TOMORROW = "2026-12-23";
+
 export const CARD = testId(101);
 export const CHECKING = testId(102);
 export const CASH = testId(103);
+export const OTHER_CARD = testId(104);
 export const PAGE = `/cuentas/tarjetas/${CARD}`;
 
 export const TAXI = buildPurchase({

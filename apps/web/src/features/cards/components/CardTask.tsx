@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { BackButton } from "@/shared/components/BackButton";
 import { EmptyState } from "@/shared/components/EmptyState";
 import { FormSkeleton } from "@/shared/components/FormSkeleton";
@@ -11,7 +11,8 @@ export function CardTask({ children }: { children: (view: CardView) => ReactNode
   const { id, view, isMissing, error, retry } = useCard();
 
   function content() {
-    if (view) return children(view);
+    // Cada tarjeta con su formulario: lo tecleado para una no pasa a otra.
+    if (view) return <Fragment key={id}>{children(view)}</Fragment>;
     if (isMissing) {
       return (
         <EmptyState title="Esta tarjeta no existe">Vuelve a Cuentas para elegir otra.</EmptyState>

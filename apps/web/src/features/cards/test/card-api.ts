@@ -14,7 +14,7 @@ import { signedInApi } from "@/test/signed-in-api";
 import { fail, stubApi } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
 import { buildCard } from "./card.factory.ts";
-import { BALANCED, CARD, CASH, CHECKING, TODAY } from "./december-card.ts";
+import { BALANCED, CARD, CASH, CHECKING, OTHER_CARD, TODAY, TOMORROW } from "./december-card.ts";
 
 type WriteRoute = "capture" | "move" | "limit" | "movement" | "delete";
 export type CardApiOptions = {
@@ -23,12 +23,14 @@ export type CardApiOptions = {
   transfers?: Movement[];
   /** Cómo queda el corte al capturarlo o al mover una compra. */
   statementAfter?: CardStatement;
+  /** Hay otra tarjeta, Verde, con los mismos datos. */
+  hasOtherCard?: boolean;
 };
 
 /** La tarjeta Azul de mentira: guarda lo que se le manda, y se puede caer, tardar o rechazar algo. */
 export function cardApi(options: CardApiOptions = {}) {
   let { card = buildCard(), statementAfter = BALANCED } = options;
-  const { transfers = [] } = options;
+  const { transfers = [], hasOtherCard = false } = options;
   let isDown = false;
   let cardAnswers = 0;
   let failure: (() => Response) | undefined;
@@ -46,10 +48,14 @@ export function cardApi(options: CardApiOptions = {}) {
     return statementAfter;
   };
 
+  const saveLimit = (_: unknown, body: unknown) =>
+    write("limit", setCreditLimitSchema.parse(body), () => ({ limits: [] }));
+
   const requests = stubApi({
     ...signedInApi({
       accounts: () => [
         buildAccount({ id: CARD, name: "Azul", kind: "credit", statementDay: card.statementDay }),
+        ...(hasOtherCard ? [buildAccount({ id: OTHER_CARD, name: "Verde", kind: "credit" })] : []),
         buildAccount({ id: CHECKING, name: "Nómina" }),
         buildAccount({ id: CASH, name: "Efectivo" }),
       ],
@@ -60,17 +66,17 @@ export function cardApi(options: CardApiOptions = {}) {
       nextCursor: null,
     }),
     "/movements/totals": () => ({ totals: [] }),
-    "/cards/:id": async () => {
+    "/cards/:id": async (_, __, id) => {
       await held.card;
       cardAnswers += 1;
-      return isDown ? fail() : card;
+      return isDown ? fail() : { ...card, accountId: id };
     },
     "PUT /cards/:id/statements/2026-12-12": (_, body) =>
       write("capture", captureStatementSchema.parse(body), saveStatement),
     "POST /cards/:id/statements/2026-12-12/purchases": (_, body) =>
       write("move", movePurchasesSchema.parse(body), saveStatement),
-    [`PUT /cards/:id/limits/${TODAY}`]: (_, body) =>
-      write("limit", setCreditLimitSchema.parse(body), () => ({ limits: [] })),
+    [`PUT /cards/:id/limits/${TODAY}`]: saveLimit,
+    [`PUT /cards/:id/limits/${TOMORROW}`]: saveLimit,
     "POST /movements": async (_, body) => {
       await held.movement;
       return write("movement", createMovementSchema.parse(body), () => ({ movement: body }));

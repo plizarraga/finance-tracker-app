@@ -19,7 +19,11 @@ const changeStatement = (
       const statement = await (await request).json();
       queryClient.setQueryData(
         cardQuery(id, today).queryKey,
-        (card) => card && { ...card, currentStatement: statement },
+        // Si el día cambió con la pantalla abierta, el que se guardó puede ya no ser el vigente.
+        (card) =>
+          card?.currentStatement?.date === statement.date
+            ? { ...card, currentStatement: statement }
+            : card,
       );
       return statement;
     })(),
