@@ -1,38 +1,12 @@
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
+import { executeFile, queryNumbers, TARGETS } from "./d1.ts";
 import { buildCreateUserSql } from "./user-sql.ts";
 
 // Se abre desde el principio: con la terminal ya cerrada, abrirla dejaría el proceso colgado en macOS.
 const { stderr: terminal } = process;
 
-const TARGETS: Record<string, string[]> = {
-  local: ["--local"],
-  staging: ["--env", "staging", "--remote"],
-  production: ["--env", "production", "--remote"],
-};
-
-function execute(args: string[]): string {
-  const { status, stdout, stderr } = spawnSync(
-    "wrangler",
-    ["d1", "execute", "DB", ...args, "--json", "--yes"],
-    { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
-  );
-  if (status === 0) return stdout;
-  // La consulta que se muestra al fallar es la de contar; la que lleva los datos nunca se imprime.
-  if (args.includes("--command")) console.error(stdout, stderr);
-  throw new Error("Wrangler no pudo consultar la base. ¿Ya aplicaste las migraciones?");
-}
-
-function countUsers(target: string[]): number {
-  const out = execute([...target, "--command", "SELECT COUNT(*) AS n FROM user"]);
-  const [result] = JSON.parse(out) as { results: { n: number }[] }[];
-  const n = result?.results[0]?.n;
-  if (typeof n !== "number") throw new Error("Wrangler respondió algo que no se esperaba.");
-  return n;
-}
+const countUsers = (target: string[]) =>
+  queryNumbers(target, "SELECT COUNT(*) AS n FROM user", ["n"]).n;
 
 async function ask(question: string): Promise<string> {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -87,20 +61,7 @@ async function main() {
   if ((await askHidden("Repite la contraseña: ")) !== password) {
     throw new Error("Las contraseñas no coinciden.");
   }
-  const sql = await buildCreateUserSql({ email, name: fullName, password });
-
-  // Con estos oyentes Node no muere a media escritura: termina Wrangler y se llega al `finally`.
-  const ignore = () => {};
-  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, ignore);
-  // `mkdtemp` crea la carpeta solo para esta cuenta del sistema.
-  const dir = mkdtempSync(join(tmpdir(), "user-"));
-  try {
-    const file = join(dir, "user.sql");
-    writeFileSync(file, sql, { mode: 0o600 });
-    execute([...target, "--file", file]);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  executeFile(target, await buildCreateUserSql({ email, name: fullName, password }));
   if (countUsers(target) !== 1) throw new Error("El usuario no quedó creado.");
   console.log(`Usuario creado en ${name}.`);
 }

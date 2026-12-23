@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "contract";
 import { z } from "zod";
+import { quote } from "./quote.ts";
 
 const newUserSchema = z.object({
   email: z.email("El correo no es válido.").max(254, "El correo es demasiado largo."),
@@ -13,8 +14,6 @@ const newUserSchema = z.object({
 });
 
 export type NewUser = z.infer<typeof newUserSchema>;
-
-const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
 
 /**
  * Arma el SQL que crea al único usuario. Las dos sentencias dependen de que no haya ninguno: si ya
