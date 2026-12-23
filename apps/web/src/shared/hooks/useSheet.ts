@@ -42,3 +42,6 @@ export function useSheet() {
     closeThen,
   };
 }
+
+/** Para pasar la hoja de una pantalla a sus partes. */
+export type Sheets = ReturnType<typeof useSheet>;

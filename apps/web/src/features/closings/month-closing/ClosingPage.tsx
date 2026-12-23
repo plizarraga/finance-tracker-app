@@ -1,5 +1,4 @@
 import { useQueryClient, useQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,10 +39,10 @@ function MonthClosing({ month }: { month: string }) {
   return (
     <main className="mx-auto flex min-h-dvh flex-col pt-[env(safe-area-inset-top)] pb-[calc(var(--bottom-bar)+max(24px,env(safe-area-inset-bottom)))]">
       <title>{`${title} · Finanzas`}</title>
-      <header className="flex min-h-16 items-center justify-between gap-4 border-b px-6 sm:min-h-20 min-[1101px]:px-10">
-        <h1 className="min-w-0 font-semibold text-heading">{title}</h1>
+      <header className="mx-auto flex min-h-16 w-full max-w-[1040px] items-center justify-between gap-4 px-4">
+        <h1 className="min-w-0 px-2 font-semibold text-heading">{title}</h1>
         {!isClosed && (
-          <Button variant="text" className="-mr-4" onClick={goBack}>
+          <Button variant="text" className="-mr-2" onClick={goBack}>
             Seguir después
           </Button>
         )}
@@ -51,7 +50,7 @@ function MonthClosing({ month }: { month: string }) {
       {view ? (
         <MonthContent view={view} onDone={goBack} />
       ) : (
-        <div className="w-full max-w-[1040px] px-6 min-[1101px]:mx-auto min-[1101px]:px-10">
+        <div className="mx-auto w-full max-w-[1040px] px-4">
           {error ? <LoadError error={error} {...retry} /> : <ClosingSkeleton />}
         </div>
       )}
@@ -89,7 +88,7 @@ function MonthContent({ view, onDone }: { view: ClosingView; onDone: () => void 
   }
   if (rows.length === 0) {
     return (
-      <div className="px-6">
+      <div className="mx-auto w-full max-w-[1040px] px-4">
         <EmptyState title="No hay cuentas que cuadrar">
           Agrega o restaura una en Preferencias.
         </EmptyState>
@@ -102,46 +101,29 @@ function MonthContent({ view, onDone }: { view: ClosingView; onDone: () => void 
 /** Qué cuenta se está cuadrando. Se fija en la dirección: al cuadrar no salta sola a la siguiente. */
 function SelectedAccount({ view }: { view: ClosingView }) {
   const [params, setParams] = useSearchParams();
-  const { sheet, open, close } = useSheet();
-  const picked = useRef<string>(undefined);
+  const sheets = useSheet();
   const accountId = params.get(ACCOUNT_PARAM) ?? undefined;
   const missing = nextToReconcile(view.rows);
 
   function select(id: string) {
+    const go = () => setParams({ [ACCOUNT_PARAM]: id }, { replace: true });
     // Con la hoja abierta primero se cierra: la dirección se cambia en la entrada de esta pantalla.
-    if (sheet) {
-      picked.current = id;
-      close();
-    } else setParams({ [ACCOUNT_PARAM]: id }, { replace: true });
+    if (sheets.sheet) sheets.closeThen(go);
+    else go();
   }
-  useEffect(() => {
-    const id = picked.current;
-    if (!id || sheet) return;
-    picked.current = undefined;
-    setParams({ [ACCOUNT_PARAM]: id }, { replace: true });
-  }, [sheet, setParams]);
 
   if (!accountId && missing) {
     return <Navigate to={closingPath(view.month, missing.accountId)} replace />;
   }
-  return (
-    <OpenMonth
-      view={view}
-      accountId={accountId}
-      onSelect={select}
-      sheet={sheet}
-      onOpenSheet={open}
-      onCloseSheet={close}
-    />
-  );
+  return <OpenMonth view={view} accountId={accountId} onSelect={select} sheets={sheets} />;
 }
 
 function ClosingSkeleton() {
   return (
     <Loading label="Cargando el cierre">
-      <div className="pt-10">
+      <div className="pt-6">
         <Skeleton className="h-8 w-80 max-w-full" />
-        <Skeleton className="mt-5 h-20 w-full max-w-[720px] rounded-2xl" />
+        <Skeleton className="mt-5 h-20 w-full max-w-[720px] rounded-card" />
       </div>
     </Loading>
   );

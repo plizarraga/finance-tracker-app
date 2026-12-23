@@ -168,14 +168,32 @@ test("borrar un duplicado se confirma, vuelve a comprobar sin preguntar otra vez
   openApp(PAGE);
   await answer("¿Cuánto hay hoy en Nómina?", "9820");
   await tap("Sí, borrar uno");
-  await screen.findByRole("dialog", { name: "¿Borrar Taxi?" });
+  await screen.findByRole("dialog", { name: "¿Borrar «Taxi»?" });
   expect(api.bodies("delete")).toEqual([]);
-  await tap("Borrar");
+  await tap("Borrar gasto");
   await screen.findByText("Cuadra al centavo");
   expect(api.bodies("delete")).toEqual([twin.id]);
   expect(screen.queryByRole("dialog")).toBeNull();
   await tap("Deshacer");
   await screen.findByText(/^Cuadraba con \$9,820\.00/);
+});
+
+test("si el duplicado no se borra, el aviso ofrece reintentar", async () => {
+  const twin = { ...TAXI, id: testId(3) };
+  const api = closingApi({
+    accounts: [NOMINA],
+    movements: [TAXI, twin],
+    hints: { [NOMINA.id]: [duplicateHint(TAXI, twin)] },
+  });
+  api.failNext("delete", () => fail(503));
+  openApp(PAGE);
+  await answer("¿Cuánto hay hoy en Nómina?", "9820");
+  await tap("Sí, borrar uno");
+  await tap("Borrar gasto");
+  await screen.findByText("No se borró Taxi.");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await tap("Reintentar");
+  await screen.findByText("Cuadra al centavo");
 });
 
 test("cambiar un movimiento de cuenta se confirma antes", async () => {
@@ -257,10 +275,10 @@ test("marcar en la lista solo ayuda a buscar: no manda nada", async () => {
   const api = closingApi({ accounts: [NOMINA], movements: [LUNCH, TAXI] });
   openApp(PAGE);
   await answer("¿Cuánto hay hoy en Nómina?", "9000");
-  await tap(/Comida corrida/);
+  await tap(/^Comida corrida/);
   const checks = api.bodies("check").length;
   await tap("Ver los que no marqué");
-  expect(screen.queryByRole("button", { name: /12 .*Comida corrida/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Comida corrida/ })).toBeNull();
   expect(await button("Aún no aparece: Taxi")).toBeTruthy();
   expect(api.bodies("check")).toHaveLength(checks);
 });
@@ -381,7 +399,7 @@ test("lo que cuadra por una corrección queda registrado, y se guarda una sola v
   openApp(PAGE);
   await answer("¿Cuánto hay hoy en Nómina?", "9820");
   await tap("Sí, borrar uno");
-  await tap("Borrar");
+  await tap("Borrar gasto");
   await waitFor(() => expect(api.bodies("check")).toHaveLength(2));
   await tap("Cerrar diciembre");
   await screen.findByRole("heading", { name: "Diciembre quedó cerrado" });

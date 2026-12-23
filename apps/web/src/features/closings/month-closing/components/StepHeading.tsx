@@ -9,7 +9,7 @@ export function StepHeading({ children, id, ref }: Props) {
       ref={ref}
       id={id}
       tabIndex={-1}
-      className="text-[28px] leading-tight font-semibold tracking-[-0.5px] text-heading outline-none wrap-anywhere"
+      className="px-2 text-[28px] leading-tight font-semibold tracking-[-0.5px] text-heading outline-none wrap-anywhere"
     >
       {children}
     </h2>

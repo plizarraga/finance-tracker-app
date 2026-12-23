@@ -1,12 +1,12 @@
 import { monthName } from "@/shared/utils/dates";
-import { ConfirmSheet } from "./ConfirmSheet.tsx";
+import { ActionSheet } from "./ActionSheet.tsx";
 
 type Props = { month: string; onReopen: () => Promise<unknown>; onClose: () => void };
 
 export function ReopenSheet({ month, onReopen, onClose }: Props) {
   const name = monthName(month).toLowerCase();
   return (
-    <ConfirmSheet
+    <ActionSheet
       title={`¿Reabrir ${name}?`}
       message="Vas a poder corregir sus movimientos y los de los meses de antes. Lo que respondiste se queda; para cerrarlo otra vez, todas las cuentas tienen que cuadrar."
       confirm={`Reabrir ${name}`}

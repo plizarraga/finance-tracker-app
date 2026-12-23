@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ClosingHint, Movement } from "contract";
-import { monthEnd } from "contract";
+import { type ClosingHint, type Movement, MOVEMENT_TYPE_LABELS, monthEnd } from "contract";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -10,6 +9,8 @@ import { useNames } from "@/features/movements/api/useNames";
 import { CategorySheet } from "@/features/movements/components/CategorySheet";
 import { describeMovement } from "@/features/movements/utils/describe-movement";
 import { BLANK_CAPTURE_PATH, type BlankCaptureState } from "@/features/templates/template-paths";
+import { Card } from "@/shared/components/Card";
+import { ConfirmSheet } from "@/shared/components/ConfirmSheet";
 import { LoadError } from "@/shared/components/LoadError";
 import { Loading } from "@/shared/components/Loading";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
@@ -25,18 +26,19 @@ import { closingPath } from "../../closing-paths.ts";
 import { lastClosedMonth, lastFinishedMonth } from "../../utils/closing-month.ts";
 import { missingMovement } from "../../utils/difference.ts";
 import { hintQuestion, nextHint } from "../../utils/hint-question.ts";
-import type { SheetProps } from "./AccountCheck.tsx";
-import { ConfirmSheet } from "./ConfirmSheet.tsx";
+import type { Sheets } from "@/shared/hooks/useSheet";
+import { ActionSheet } from "./ActionSheet.tsx";
 import { MovementsToTick } from "./MovementsToTick.tsx";
 import { PendingMovements } from "./PendingMovements.tsx";
 import { RetryLine } from "./RetryLine.tsx";
 
-type Props = SheetProps & { view: ClosingView; row: ClosingRow };
+type Props = { view: ClosingView; row: ClosingRow; sheets: Sheets };
 
 /** De dónde puede venir la diferencia: primero una pista, y siempre la lista de la cuenta. */
-export function Difference({ view, row, sheet, onOpenSheet, onCloseSheet }: Props) {
+export function Difference({ view, row, sheets }: Props) {
   const { month, today, isConfirmed } = view;
   const { account } = row;
+  const { sheet, open, close, closeThen } = sheets;
   const differenceCents = row.differenceCents ?? 0;
   const key = checkKey(view, row);
   const queryClient = useQueryClient();
@@ -71,7 +73,7 @@ export function Difference({ view, row, sheet, onOpenSheet, onCloseSheet }: Prop
   function apply(hint: ClosingHint) {
     if (hint.kind === "yield") {
       if (hint.action.categoryId) corrections.addYield(hint.action, hint.action.categoryId);
-      else onOpenSheet("yield");
+      else open("yield");
       return;
     }
     const { action } = hint;
@@ -80,7 +82,7 @@ export function Difference({ view, row, sheet, onOpenSheet, onCloseSheet }: Prop
     const { title } = describeMovement(movement, names);
     if (action.type === "delete") {
       setToDelete({ movement, title });
-      onOpenSheet("delete");
+      open("delete");
     } else if (action.type === "move") corrections.move(movement, action.field, title);
     else corrections.markPending(movement, title);
   }
@@ -104,7 +106,7 @@ export function Difference({ view, row, sheet, onOpenSheet, onCloseSheet }: Prop
     if (!movements.data || !names) {
       return (
         <Loading label="Cargando movimientos">
-          <SkeletonRows count={5} />
+          <SkeletonRows count={5} detail />
         </Loading>
       );
     }
@@ -115,13 +117,14 @@ export function Difference({ view, row, sheet, onOpenSheet, onCloseSheet }: Prop
           account={account}
           movements={movements.data.filter((one) => one.date <= today && !isPending(one))}
           names={names}
+          today={today}
           seen={notes.seen}
           onToggle={notes.toggleSeen}
           onPending={account.kind === "cash" ? undefined : corrections.markPending}
           isDisabled={!isConfirmed}
         />
         {canSeePrevious && (
-          <Button variant="text" className="mt-2 -ml-4" onClick={() => setHasPrevious(true)}>
+          <Button variant="text" className="mt-2 self-start" onClick={() => setHasPrevious(true)}>
             Ver también {monthName(previous).toLowerCase()}
           </Button>
         )}
@@ -132,7 +135,7 @@ export function Difference({ view, row, sheet, onOpenSheet, onCloseSheet }: Prop
   return (
     <>
       {isConfirmed && isSearching && (
-        <p role="status" className="mt-5 text-secondary-foreground">
+        <p role="status" className="mt-5 px-2 text-secondary-foreground">
           Buscando qué puede ser…
         </p>
       )}
@@ -145,31 +148,31 @@ export function Difference({ view, row, sheet, onOpenSheet, onCloseSheet }: Prop
         />
       )}
       {offered && question && (
-        <section aria-label="Una pista" className="mt-6">
-          <p className="font-semibold text-heading wrap-anywhere">{question.title}</p>
-          {question.detail && (
-            <p className="mt-1 leading-[1.4] text-secondary-foreground wrap-anywhere">
-              {question.detail}
-            </p>
-          )}
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Button
-              variant="primary"
-              className="h-auto min-h-14 w-auto max-w-full px-7 py-2 whitespace-normal"
-              onClick={() => apply(offered.hint)}
-            >
-              {question.confirm}
-            </Button>
-            <Button variant="text" className="h-14" onClick={() => notes.discard(offered.id)}>
-              {offered.hint.kind === "yield" ? "No fue eso" : "No es ese"}
-            </Button>
+        <Card role="region" aria-label="Una pista" className="mt-6 py-5">
+          <div>
+            <p className="font-semibold text-heading wrap-anywhere">{question.title}</p>
+            {question.detail && (
+              <p className="mt-1 leading-[1.4] text-secondary-foreground wrap-anywhere">
+                {question.detail}
+              </p>
+            )}
+            <div className="mt-5 flex flex-wrap gap-3">
+              <Button
+                variant="primary"
+                className="h-auto min-h-14 w-auto max-w-full px-7 py-2 whitespace-normal"
+                onClick={() => apply(offered.hint)}
+              >
+                {question.confirm}
+              </Button>
+              <Button variant="text" className="h-14" onClick={() => notes.discard(offered.id)}>
+                {offered.hint.kind === "yield" ? "No fue eso" : "No es ese"}
+              </Button>
+            </div>
           </div>
-        </section>
+        </Card>
       )}
-      <div className="mt-10">
-        <PendingMovements view={view} row={row} />
-        {list()}
-      </div>
+      <PendingMovements view={view} row={row} />
+      {list()}
       <div className="mt-8 flex flex-col items-start gap-2">
         <Button
           variant={offered ? "outline" : "primary"}
@@ -181,32 +184,31 @@ export function Difference({ view, row, sheet, onOpenSheet, onCloseSheet }: Prop
         </Button>
         <Button
           variant="text"
-          className="-ml-4 h-auto min-h-12 py-2 text-left whitespace-normal"
+          className="h-auto min-h-12 py-2 text-left whitespace-normal"
           disabled={!isConfirmed}
-          onClick={() => onOpenSheet("adjustment")}
+          onClick={() => open("adjustment")}
         >
           No lo encuentro: registrar un ajuste de {formatMoney(Math.abs(differenceCents))}
         </Button>
       </div>
       {sheet === "delete" && toDelete && (
         <ConfirmSheet
-          title={`¿Borrar ${toDelete.title}?`}
-          message={`Se borra el de ${formatMoney(toDelete.movement.cents)} del ${fullDate(toDelete.movement.date, today)}. El otro se queda.`}
-          confirm="Borrar"
-          running="Borrando…"
-          onConfirm={() => corrections.remove(toDelete.movement, toDelete.title)}
-          onClose={onCloseSheet}
+          title={`¿Borrar «${toDelete.title}»?`}
+          consequence={`Se borra el de ${formatMoney(toDelete.movement.cents)} del ${fullDate(toDelete.movement.date, today)}. El otro se queda.`}
+          action={`Borrar ${MOVEMENT_TYPE_LABELS[toDelete.movement.type].toLowerCase()}`}
+          onConfirm={() => closeThen(() => corrections.remove(toDelete.movement, toDelete.title))}
+          onClose={close}
         />
       )}
       {sheet === "adjustment" && (
-        <ConfirmSheet
+        <ActionSheet
           title={`¿Registrar un ajuste de ${formatMoney(Math.abs(differenceCents))}?`}
           message={`La app quedará igual que ${account.kind === "cash" ? "tu efectivo" : account.name}. No cuenta como gasto ni ingreso: si después encuentras lo que era, borra el ajuste y regístralo.`}
           confirm="Registrar ajuste"
           running="Registrando…"
           isDisabled={!isConfirmed}
           onConfirm={corrections.addAdjustment}
-          onClose={onCloseSheet}
+          onClose={close}
         />
       )}
       {sheet === "yield" && offered?.hint.kind === "yield" && categories.data && (
@@ -218,7 +220,7 @@ export function Difference({ view, row, sheet, onOpenSheet, onCloseSheet }: Prop
           onSelect={(id) => {
             if (offered.hint.kind === "yield") corrections.addYield(offered.hint.action, id);
           }}
-          onClose={onCloseSheet}
+          onClose={close}
         />
       )}
     </>

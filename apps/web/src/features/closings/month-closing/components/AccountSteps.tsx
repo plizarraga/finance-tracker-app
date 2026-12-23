@@ -1,4 +1,6 @@
 import { Check } from "lucide-react";
+import { accountLook } from "@/features/accounts/account-look";
+import { IconCircle } from "@/shared/components/IconCircle";
 import { cn } from "@/shared/utils/cn";
 import type { ClosingRow } from "../../api/useClosing.ts";
 import { isReconciled } from "../../utils/progress.ts";
@@ -12,7 +14,7 @@ type Props = {
 /** Las cuentas del cierre, con palomita las que cuadran ahora. Se puede ir a cualquiera. */
 export function AccountSteps({ rows, currentId, onSelect }: Props) {
   return (
-    <ul>
+    <ul className="divide-y">
       {rows.map((row) => {
         const isCurrent = row.accountId === currentId;
         return (
@@ -22,11 +24,12 @@ export function AccountSteps({ rows, currentId, onSelect }: Props) {
               aria-current={isCurrent ? "step" : undefined}
               onClick={() => onSelect(row.accountId)}
               className={cn(
-                "flex min-h-13 w-full items-center justify-between gap-3 py-2 text-left leading-[1.35] wrap-anywhere text-secondary-foreground transition-opacity active:opacity-55",
-                isCurrent && "font-semibold text-heading",
+                "flex min-h-16 w-full items-center gap-3.5 py-2 text-left leading-[1.35] font-medium wrap-anywhere transition-opacity active:opacity-55",
+                isCurrent && "font-semibold text-primary",
               )}
             >
-              <span>
+              <IconCircle icon={accountLook(row.account).icon} />
+              <span className="min-w-0 flex-1">
                 {row.account.name}
                 {isReconciled(row) && <span className="sr-only">, cuadra</span>}
               </span>

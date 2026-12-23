@@ -110,11 +110,11 @@ export function AmountAnswer(props: Props) {
               inputMode="decimal"
               autoComplete="off"
               placeholder="0.00"
-              className="h-20 rounded-2xl border-primary pr-6 pl-[54px] text-[40px] font-semibold tracking-[-0.03em] text-heading placeholder:text-muted-foreground"
+              className="h-20 rounded-card border-primary pr-6 pl-[54px] text-[40px] font-semibold tracking-[-0.03em] text-heading placeholder:text-muted-foreground"
             />
           </div>
           {error && (
-            <p id={errorId} role="alert" className="mt-2 text-sm text-destructive">
+            <p id={errorId} role="alert" className="mt-2 px-2 text-sm text-destructive">
               {error}
             </p>
           )}
@@ -158,8 +158,8 @@ export function AmountAnswer(props: Props) {
       );
     }
     return (
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4">
-        <p className="text-[min(40px,10vw)] font-semibold tracking-[-0.03em] text-heading">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 px-2">
+        <p className="text-[min(34px,8.5vw)] font-semibold tracking-[-0.03em] text-heading">
           {formatMoney(answeredCents)}
         </p>
         <Button onClick={askAgain}>{isOld ? "Actualizar" : "Cambiar"}</Button>
@@ -173,7 +173,7 @@ export function AmountAnswer(props: Props) {
         {question}
       </StepHeading>
       {note && (
-        <p id={noteId} className="mt-1.5 leading-[1.4] text-secondary-foreground">
+        <p id={noteId} className="mt-1.5 px-2 leading-[1.4] text-secondary-foreground">
           {note}
         </p>
       )}

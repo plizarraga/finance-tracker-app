@@ -12,6 +12,7 @@ import { formatMoney } from "@/shared/utils/money";
 import { checkAccount } from "../../api/closing-writes.ts";
 import { type ClosingRow, type ClosingView, checkKey } from "../../api/useClosing.ts";
 import { amountQuestion } from "../../utils/account-texts.ts";
+import type { Sheets } from "@/shared/hooks/useSheet";
 import { differenceText } from "../../utils/difference.ts";
 import { isReconciled } from "../../utils/progress.ts";
 import { AmountAnswer } from "./AmountAnswer.tsx";
@@ -19,21 +20,16 @@ import { Difference } from "./Difference.tsx";
 import { PendingMovements } from "./PendingMovements.tsx";
 import { StepHeading } from "./StepHeading.tsx";
 
-export type SheetProps = {
-  sheet: string | undefined;
-  onOpenSheet: (name: string) => void;
-  onCloseSheet: () => void;
-};
-
-type Props = SheetProps & {
+type Props = {
   view: ClosingView;
   row: ClosingRow;
+  sheets: Sheets;
   /** Qué sigue cuando esta cuenta cuadra. */
   goOn: ReactNode;
 };
 
 /** Cuánto hay hoy en una cuenta y si coincide con lo registrado. */
-export function AccountCheck({ view, row, goOn, ...sheets }: Props) {
+export function AccountCheck({ view, row, goOn, sheets }: Props) {
   const { today, isConfirmed, refresh } = view;
   const { account, answeredCents, answeredDate, pendingIds, differenceCents, answerReconciled } =
     row;
@@ -54,7 +50,7 @@ export function AccountCheck({ view, row, goOn, ...sheets }: Props) {
     ) : (
       <Loading label={`Cargando ${account.name}`}>
         <Skeleton className="h-8 w-80 max-w-full" />
-        <Skeleton className="mt-5 h-20 w-full rounded-2xl" />
+        <Skeleton className="mt-5 h-20 w-full rounded-card" />
       </Loading>
     );
   }
@@ -111,7 +107,7 @@ export function AccountCheck({ view, row, goOn, ...sheets }: Props) {
           {!isOld && <PendingMovements view={view} row={row} />}
         </>
       ) : (
-        <Difference view={view} row={row} {...sheets} />
+        <Difference view={view} row={row} sheets={sheets} />
       )}
     </AmountAnswer>
   );
@@ -119,7 +115,7 @@ export function AccountCheck({ view, row, goOn, ...sheets }: Props) {
 
 function Verdict({ title, detail }: { title: string; detail?: string | undefined }) {
   return (
-    <div className="mt-8">
+    <div className="mt-6 px-2">
       <p className="text-[22px] leading-tight font-semibold tracking-[-0.3px] text-heading">
         {title}
       </p>
@@ -136,7 +132,7 @@ function MissingLimit({ account }: { account: ClosingRow["account"] }) {
   return (
     <>
       <StepHeading ref={heading}>{`Falta el límite de ${account.name}`}</StepHeading>
-      <p className="mt-1.5 mb-8 leading-[1.4] text-secondary-foreground">
+      <p className="mt-1.5 mb-8 px-2 leading-[1.4] text-secondary-foreground">
         Con el límite y tu crédito disponible se sabe cuánto debes.
       </p>
       <Button

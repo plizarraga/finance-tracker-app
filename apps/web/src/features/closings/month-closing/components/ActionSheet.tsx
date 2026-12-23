@@ -14,23 +14,23 @@ type Props = {
   onClose: () => void;
 };
 
-/** Qué va a pasar, antes de hacerlo. Si falla se dice aquí mismo y se puede repetir. */
-export function ConfirmSheet(props: Props) {
+/** Pregunta antes de algo que no borra nada: por eso no va en rojo, como `ConfirmSheet`. Si falla se dice aquí mismo y se puede repetir. */
+export function ActionSheet(props: Props) {
   const { title, message, confirm, running, isDisabled, onConfirm, onClose } = props;
   const action = useMutation({
     mutationFn: onConfirm,
     onSuccess: (done) => done !== false && onClose(),
   });
   return (
-    <Sheet title={title} onClose={onClose}>
-      <p className="mb-6 leading-[1.45] text-secondary-foreground">{message}</p>
+    <Sheet title={title} subtitle={message} onClose={onClose}>
       {action.error && (
-        <p role="alert" className="mb-4 text-sm text-destructive">
+        <p role="alert" className="mt-3 text-sm text-destructive">
           {errorMessage(action.error)}
         </p>
       )}
       <Button
         variant="primary"
+        className="mt-4"
         disabled={isDisabled || action.isPending}
         onClick={() => action.mutate()}
       >

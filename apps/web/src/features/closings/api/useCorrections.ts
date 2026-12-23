@@ -56,7 +56,7 @@ export function useCorrections(key: CheckKey, { account, differenceCents }: Clos
 
   return {
     remove: (movement: Movement, title: string) =>
-      startConfirmed(`remove:${movement.id}`, {
+      start(`remove:${movement.id}`, {
         running: "Borrando…",
         done: `Se borró ${title}`,
         failed: `No se borró ${title}.`,

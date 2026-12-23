@@ -2,7 +2,9 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { useNames } from "@/features/movements/api/useNames";
 import { describeMovement } from "@/features/movements/utils/describe-movement";
+import { Card } from "@/shared/components/Card";
 import { RowText } from "@/shared/components/RowText";
+import { Section } from "@/shared/components/Section";
 import { combineQueries } from "@/shared/utils/combine-queries";
 import { fullDate } from "@/shared/utils/dates";
 import { formatMoney } from "@/shared/utils/money";
@@ -40,19 +42,21 @@ export function PendingMovements({ view, row }: Props) {
   }
 
   return (
-    <section aria-label="Aún no aparecen en tu banco" className="mt-10 mb-10">
-      <h3 className="font-semibold text-heading">Aún no aparecen en tu banco</h3>
-      <p className="mt-1 text-sm text-secondary-foreground">No cuentan en la comparación.</p>
+    <Section title="Aún no aparecen en tu banco">
+      <p className="-mt-1 mb-3 px-2 text-[15px] text-secondary-foreground">
+        No cuentan en la comparación.
+      </p>
       {Boolean(error) && (
-        <RetryLine className="mt-3" message="No se pudo cargar cuáles son." {...retry} />
+        <RetryLine className="mb-3" message="No se pudo cargar cuáles son." {...retry} />
       )}
-      <ul className="mt-2">
+      <Card as="ul">
         {pendingIds.map((id) => {
           const { title, detail } = describe(id);
           return (
-            <li key={id} className="flex min-h-16 items-center justify-between gap-4 border-b">
+            <li key={id} className="flex min-h-18 items-center gap-4">
               <RowText title={title} detail={detail} />
               <Button
+                className="bg-icon"
                 aria-label={`Ya aparece: ${title}`}
                 disabled={!isConfirmed}
                 onClick={() => unmarkPending(id, title)}
@@ -62,7 +66,7 @@ export function PendingMovements({ view, row }: Props) {
             </li>
           );
         })}
-      </ul>
-    </section>
+      </Card>
+    </Section>
   );
 }

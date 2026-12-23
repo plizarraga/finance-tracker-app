@@ -4,23 +4,27 @@ import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { errorMessage } from "@/core/http/client";
+import { Card } from "@/shared/components/Card";
 import { monthName } from "@/shared/utils/dates";
 import { closeMonth } from "../../api/closing-writes.ts";
 import type { ClosingView } from "../../api/useClosing.ts";
 import { useRecordReconciled } from "../../api/useRecordReconciled.ts";
 import { isReconciled, nextToReconcile } from "../../utils/progress.ts";
-import { AccountCheck, type SheetProps } from "./AccountCheck.tsx";
+import type { Sheets } from "@/shared/hooks/useSheet";
+import { AccountCheck } from "./AccountCheck.tsx";
 import { AccountSteps } from "./AccountSteps.tsx";
+import { StepHeading } from "./StepHeading.tsx";
 
-type Props = SheetProps & {
+type Props = {
   view: ClosingView;
   accountId: string | undefined;
   onSelect: (accountId: string) => void;
+  sheets: Sheets;
 };
 
 /** A la izquierda, las cuentas; a la derecha, una sola pregunta. En el teléfono las cuentas van en una hoja. */
 export function OpenMonth(props: Props) {
-  const { view, accountId, onSelect, sheet, onOpenSheet, onCloseSheet } = props;
+  const { view, accountId, onSelect, sheets } = props;
   const { month, rows, today, isConfirmed } = view;
   const queryClient = useQueryClient();
   useRecordReconciled(view);
@@ -67,18 +71,16 @@ export function OpenMonth(props: Props) {
           view={view}
           row={row}
           goOn={goOn}
-          sheet={sheet}
-          onOpenSheet={onOpenSheet}
-          onCloseSheet={onCloseSheet}
+          sheets={sheets}
         />
       );
     }
     return (
       <>
-        <h2 className="text-[28px] leading-tight font-semibold tracking-[-0.5px] text-heading">
+        <StepHeading>
           {accountId ? "Esta cuenta ya no entra en el cierre" : "Todas las cuentas cuadran"}
-        </h2>
-        <p className="mt-1.5 mb-8 text-secondary-foreground">
+        </StepHeading>
+        <p className="mt-1.5 mb-8 px-2 text-secondary-foreground">
           {accountId
             ? "Se archivó. Restáurala en Preferencias si quieres cuadrarla."
             : "Ya puedes cerrar el mes."}
@@ -89,29 +91,28 @@ export function OpenMonth(props: Props) {
   }
 
   return (
-    <div className="flex w-full max-w-[1040px] flex-1 flex-col px-6 pt-3 min-[1101px]:mx-auto min-[1101px]:grid min-[1101px]:grid-cols-[240px_minmax(0,720px)] min-[1101px]:items-start min-[1101px]:gap-20 min-[1101px]:px-0 min-[1101px]:pt-10">
+    <div className="flex w-full max-w-[1040px] flex-1 flex-col px-4 pt-1 min-[1101px]:mx-auto min-[1101px]:grid min-[1101px]:grid-cols-[280px_minmax(0,1fr)] min-[1101px]:items-start min-[1101px]:gap-12 min-[1101px]:pt-6">
       <nav aria-label="Cuentas del cierre" className="hidden min-[1101px]:block">
-        {steps}
+        <Card>{steps}</Card>
       </nav>
       <Button
-        variant="text"
         aria-haspopup="dialog"
-        onClick={() => onOpenSheet("accounts")}
-        className="-ml-4 self-start min-[1101px]:hidden"
+        onClick={() => sheets.open("accounts")}
+        className="self-start min-[1101px]:hidden"
       >
         {reconciled} de {rows.length} cuentas cuadran
         <ChevronDown aria-hidden className="size-[18px]" strokeWidth={1.8} />
       </Button>
-      <section className="flex w-full max-w-[720px] flex-1 flex-col pt-2 min-[1101px]:pt-0">
+      <section className="flex w-full max-w-[720px] flex-1 flex-col pt-5 min-[1101px]:pt-0">
         {close.error && (
-          <p role="alert" className="mb-6 text-destructive">
+          <p role="alert" className="mb-6 px-2 text-destructive">
             {errorMessage(close.error)}
           </p>
         )}
         {content()}
       </section>
-      {sheet === "accounts" && (
-        <Sheet title="Cuentas" onClose={onCloseSheet}>
+      {sheets.sheet === "accounts" && (
+        <Sheet title="Cuentas" onClose={sheets.close}>
           {steps}
         </Sheet>
       )}
