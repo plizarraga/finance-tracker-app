@@ -1,4 +1,4 @@
-import type { Closing, ClosingAccount, ClosingHint, Movement } from "contract";
+import type { ClosingAccount, ClosingHint, Movement } from "contract";
 
 /** Una cuenta sin responder. */
 export const makeClosingAccount = (
@@ -10,16 +10,12 @@ export const makeClosingAccount = (
   answeredDate: null,
   pendingIds: [],
   reconciledDate: null,
+  answerReconciled: false,
   bankCents: null,
   expectedCents: 0,
   differenceCents: null,
   ...change,
 });
-
-export const makeClosing = (
-  accounts: ClosingAccount[],
-  change: Partial<Closing> = {},
-): Closing => ({ month: "2026-12", closedAt: null, accounts, ...change });
 
 export const duplicateHint = (first: Movement, second: Movement): ClosingHint => ({
   kind: "duplicate",

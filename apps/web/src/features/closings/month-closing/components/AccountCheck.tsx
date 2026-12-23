@@ -1,14 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cardQuery } from "@/features/cards/api/cards.queries";
 import { cardLimitPath } from "@/features/cards/card-paths";
 import { LoadError } from "@/shared/components/LoadError";
+import { Loading } from "@/shared/components/Loading";
 import { fullDate } from "@/shared/utils/dates";
 import { formatMoney } from "@/shared/utils/money";
 import { checkAccount } from "../../api/closing-writes.ts";
-import type { ClosingRow, ClosingView } from "../../api/useClosing.ts";
+import { type ClosingRow, type ClosingView, checkKey } from "../../api/useClosing.ts";
 import { amountQuestion } from "../../utils/account-texts.ts";
 import { differenceText } from "../../utils/difference.ts";
 import { isReconciled } from "../../utils/progress.ts";
@@ -32,19 +34,46 @@ type Props = SheetProps & {
 
 /** Cuánto hay hoy en una cuenta y si coincide con lo registrado. */
 export function AccountCheck({ view, row, goOn, ...sheets }: Props) {
-  const { month, today, isConfirmed, refresh } = view;
-  const { account, answeredCents, answeredDate, pendingIds, differenceCents } = row;
+  const { today, isConfirmed, refresh } = view;
+  const { account, answeredCents, answeredDate, pendingIds, differenceCents, answerReconciled } =
+    row;
   const queryClient = useQueryClient();
   const isCredit = account.kind === "credit";
   const card = useQuery({ ...cardQuery(account.id, today), enabled: isCredit });
-  const key = { month, accountId: account.id, today };
 
+  if (isCredit && !card.data) {
+    return card.error ? (
+      <>
+        <StepHeading>{account.name}</StepHeading>
+        <LoadError
+          error={card.error}
+          isRetrying={card.isFetching}
+          onRetry={() => void card.refetch()}
+        />
+      </>
+    ) : (
+      <Loading label={`Cargando ${account.name}`}>
+        <Skeleton className="h-8 w-80 max-w-full" />
+        <Skeleton className="mt-5 h-20 w-full rounded-2xl" />
+      </Loading>
+    );
+  }
   if (isCredit && card.data?.limitCents === null) return <MissingLimit account={account} />;
 
-  // Con días de por medio, una diferencia ya no dice qué falta: hay que volver a ver el banco.
+  // Con días de por medio, o si cuadraba y algo cambió, la diferencia no dice qué falta: hay que volver a ver el banco.
   const isOld = answeredDate !== null && answeredDate < today;
-  const mustAskAgain = isOld && !isReconciled(row);
+  const mustAskAgain = answeredCents !== null && !isReconciled(row) && (isOld || answerReconciled);
   const answeredDay = answeredDate && fullDate(answeredDate, today);
+
+  function whyAgain() {
+    if (!mustAskAgain) return undefined;
+    const amount = formatMoney(answeredCents ?? 0);
+    if (!answerReconciled) {
+      return `El ${answeredDay} respondiste ${amount} y no cuadró. Escribe cuánto hay hoy.`;
+    }
+    const when = isOld ? `El ${answeredDay} cuadraba` : "Cuadraba";
+    return `${when} con ${amount}, pero después hubo cambios. Escribe cuánto hay hoy.`;
+  }
 
   function verdict() {
     if (!isConfirmed) return <Verdict title="Volviendo a comprobar…" />;
@@ -62,16 +91,16 @@ export function AccountCheck({ view, row, goOn, ...sheets }: Props) {
 
   return (
     <AmountAnswer
+      // Volver a preguntar empieza en blanco: el monto de antes ya no vale.
+      key={mustAskAgain ? "again" : "answer"}
       question={amountQuestion(account)}
-      note={
-        mustAskAgain && answeredCents !== null
-          ? `El ${answeredDay} respondiste ${formatMoney(answeredCents)} y no cuadró. Escribe cuánto hay hoy.`
-          : undefined
-      }
+      note={whyAgain()}
       answeredCents={mustAskAgain ? null : answeredCents}
       isOld={isOld}
       canBeNegative={account.kind !== "cash"}
-      onAnswer={(cents) => checkAccount(queryClient, key, { answeredCents: cents, pendingIds })}
+      onAnswer={(cents) =>
+        checkAccount(queryClient, checkKey(view, row), { answeredCents: cents, pendingIds })
+      }
       verdict={verdict()}
     >
       {!isConfirmed && refresh.error && !refresh.isRetrying ? (
@@ -79,7 +108,7 @@ export function AccountCheck({ view, row, goOn, ...sheets }: Props) {
       ) : isReconciled(row) ? (
         <>
           <div className="mt-8">{goOn}</div>
-          {!isOld && <PendingMovements view={view} row={row} movements={undefined} />}
+          {!isOld && <PendingMovements view={view} row={row} />}
         </>
       ) : (
         <Difference view={view} row={row} {...sheets} />
@@ -102,9 +131,11 @@ function Verdict({ title, detail }: { title: string; detail?: string | undefined
 /** Sin límite no se sabe cuánto se debe a partir del crédito disponible. */
 function MissingLimit({ account }: { account: ClosingRow["account"] }) {
   const navigate = useNavigate();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   return (
     <>
-      <StepHeading>{`Falta el límite de ${account.name}`}</StepHeading>
+      <StepHeading ref={heading}>{`Falta el límite de ${account.name}`}</StepHeading>
       <p className="mt-1.5 mb-8 leading-[1.4] text-secondary-foreground">
         Con el límite y tu crédito disponible se sabe cuánto debes.
       </p>

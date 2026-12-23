@@ -2,17 +2,16 @@ import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import {
   type AccountCheck,
   type AccountCheckResult,
-  addDays,
   type Closing,
   type ClosingAccount,
 } from "contract";
 import { ApiError, api, send } from "@/core/http/client";
 import { thenRefresh } from "@/features/movements/api/movement-writes";
-import { accountMovementsQuery } from "@/features/movements/api/movements.queries";
 import { closingListQuery, closingQuery } from "./closings.queries.ts";
+import { pendingMovementsQuery } from "./pending-movements.ts";
 
 /** Qué cuenta de qué mes, y qué día es hoy para quien responde. */
-export type CheckKey = { month: string; accountId: string; today: string };
+export type CheckKey = { month: string; accountId: string; openingDate: string; today: string };
 type Answer = Pick<AccountCheck, "answeredCents" | "pendingIds">;
 
 const putCheck = async (
@@ -37,9 +36,8 @@ async function compare(
     return await putCheck(key, answer);
   } catch (error) {
     if (!(error instanceof ApiError) || error.code !== "pending_not_in_account") throw error;
-    const from = addDays(`${key.month}-01`, -31);
     const movements = await queryClient.fetchQuery({
-      ...accountMovementsQuery(key.accountId, from),
+      ...pendingMovementsQuery(key, answer.pendingIds),
       staleTime: 0,
     });
     const known = new Set(movements.map(({ id }) => id));
@@ -50,7 +48,26 @@ async function compare(
   }
 }
 
-const HINTS_KEY = ["closings", "hints"];
+/** Lo que se pide repitiendo la respuesta guardada. */
+const REPEATS_KEY = ["closings", "repeats"];
+
+/** Una repetición en camino lleva la respuesta de antes: si llegara después, la dejaría en lugar de la nueva. */
+async function settleRepeats(queryClient: QueryClient) {
+  const inFlight = queryClient.getQueryCache().findAll({ queryKey: REPEATS_KEY });
+  await Promise.allSettled(inFlight.flatMap((query) => query.promise ?? []));
+}
+
+/** Repite la respuesta de una cuenta. Si ya no es la que se ve, el mes se vuelve a leer. */
+async function repeatAnswer(queryClient: QueryClient, key: CheckKey, row: ClosingAccount) {
+  const { answeredCents, pendingIds, differenceCents } = row;
+  const answer = { answeredCents: answeredCents ?? 0, pendingIds };
+  const result = await compare(queryClient, key, answer);
+  const isSame =
+    result.account.differenceCents === differenceCents &&
+    result.account.pendingIds.length === pendingIds.length;
+  if (!isSame) void queryClient.invalidateQueries({ queryKey: ["closings", "month"] });
+  return { ...result, isSame };
+}
 
 /**
  * Qué puede explicar la diferencia. La API solo lo dice al comparar, así que pedirlo repite la misma respuesta:
@@ -59,21 +76,41 @@ const HINTS_KEY = ["closings", "hints"];
 export const hintsQuery = (queryClient: QueryClient, key: CheckKey, row: ClosingAccount) => {
   const { answeredCents, pendingIds, differenceCents } = row;
   return queryOptions({
-    queryKey: [...HINTS_KEY, key, { answeredCents, pendingIds, differenceCents }],
-    queryFn: async () => {
-      const answer = { answeredCents: answeredCents ?? 0, pendingIds };
-      const { account, hints } = await compare(queryClient, key, answer);
-      // Algo cambió desde otro lado: el mes que se ve ya no es el que se comparó.
-      if (account.differenceCents !== differenceCents) refreshMonth(queryClient);
-      return hints;
-    },
+    queryKey: [...REPEATS_KEY, "hints", key, { answeredCents, pendingIds, differenceCents }],
+    queryFn: async () => (await repeatAnswer(queryClient, key, row)).hints,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
 };
 
-const refreshMonth = (queryClient: QueryClient) =>
-  void queryClient.invalidateQueries({ queryKey: ["closings", "month"] });
+/** Deja registrado que la cuenta cuadró. Si falla no se dice: cerrar vuelve a comparar todo de todas formas. */
+export const recordQuery = (queryClient: QueryClient, key: CheckKey, row: ClosingAccount) =>
+  queryOptions({
+    queryKey: [...REPEATS_KEY, "record", key],
+    queryFn: async () => {
+      const { account, isSame } = await repeatAnswer(queryClient, key, row);
+      const { queryKey } = closingQuery(key.month);
+      // Si el mes se está volviendo a leer, esa lectura es más nueva.
+      if (isSame && !queryClient.getQueryState(queryKey)?.isInvalidated) {
+        showAccount(queryClient, key.month, account);
+      }
+      void queryClient.invalidateQueries({ queryKey: ["accounts"] });
+      return account;
+    },
+  });
+
+/** Deja una cuenta como quedó en el mes ya cargado. */
+const showAccount = (queryClient: QueryClient, month: string, account: ClosingAccount) =>
+  queryClient.setQueryData(
+    closingQuery(month).queryKey,
+    (closing) =>
+      closing && {
+        ...closing,
+        accounts: closing.accounts.map((one) =>
+          one.accountId === account.accountId ? account : one,
+        ),
+      },
+  );
 
 /** Lo que cambia una respuesta: no mueve dinero, solo el cierre y cuándo se cuadró cada cuenta. */
 const CHECK_KEYS = [closingListQuery.queryKey, ["closings", "month"], ["accounts"]];
@@ -83,42 +120,34 @@ export const checkAccount = (queryClient: QueryClient, key: CheckKey, answer: An
   thenRefresh(
     queryClient,
     (async () => {
-      // Una pista en camino lleva la respuesta de antes: si llegara después, la dejaría en lugar de esta.
-      const pending = queryClient.getQueryCache().findAll({ queryKey: HINTS_KEY });
-      await Promise.allSettled(pending.flatMap((query) => query.promise ?? []));
+      await settleRepeats(queryClient);
       const { account, hints } = await compare(queryClient, key, answer);
       queryClient.setQueryData(hintsQuery(queryClient, key, account).queryKey, hints);
-      queryClient.setQueryData(
-        closingQuery(key.month).queryKey,
-        (closing) =>
-          closing && {
-            ...closing,
-            accounts: closing.accounts.map((one) =>
-              one.accountId === key.accountId ? account : one,
-            ),
-          },
-      );
+      showAccount(queryClient, key.month, account);
     })(),
     CHECK_KEYS,
   );
 
-const changeMonth = (queryClient: QueryClient, request: Promise<{ json(): Promise<Closing> }>) =>
+const changeMonth = (
+  queryClient: QueryClient,
+  request: () => Promise<{ json(): Promise<Closing> }>,
+) =>
   thenRefresh(
     queryClient,
     (async () => {
-      const closing = await (await request).json();
+      await settleRepeats(queryClient);
+      const closing = await (await request()).json();
       queryClient.setQueryData(closingQuery(closing.month).queryKey, closing);
     })(),
   );
 
 export const closeMonth = (queryClient: QueryClient, month: string, today: string) =>
-  changeMonth(
-    queryClient,
+  changeMonth(queryClient, () =>
     send(api.closings[":month"].close.$post({ param: { month }, json: { today } })),
   );
 
 export const reopenMonth = (queryClient: QueryClient, month: string) =>
-  changeMonth(queryClient, send(api.closings[":month"].reopen.$post({ param: { month } })));
+  changeMonth(queryClient, () => send(api.closings[":month"].reopen.$post({ param: { month } })));
 
 /** Un movimiento que todavía no aparece en el banco no cuenta en la comparación; al aparecer, vuelve a contar. */
 export const setPending = (

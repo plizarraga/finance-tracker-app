@@ -7,17 +7,15 @@ import { errorMessage } from "@/core/http/client";
 import { monthName } from "@/shared/utils/dates";
 import { closeMonth } from "../../api/closing-writes.ts";
 import type { ClosingView } from "../../api/useClosing.ts";
+import { useRecordReconciled } from "../../api/useRecordReconciled.ts";
 import { isReconciled, nextToReconcile } from "../../utils/progress.ts";
-import { AccountCheck } from "./AccountCheck.tsx";
+import { AccountCheck, type SheetProps } from "./AccountCheck.tsx";
 import { AccountSteps } from "./AccountSteps.tsx";
 
-type Props = {
+type Props = SheetProps & {
   view: ClosingView;
   accountId: string | undefined;
   onSelect: (accountId: string) => void;
-  sheet: string | undefined;
-  onOpenSheet: (name: string) => void;
-  onCloseSheet: () => void;
 };
 
 /** A la izquierda, las cuentas; a la derecha, una sola pregunta. En el teléfono las cuentas van en una hoja. */
@@ -25,6 +23,7 @@ export function OpenMonth(props: Props) {
   const { view, accountId, onSelect, sheet, onOpenSheet, onCloseSheet } = props;
   const { month, rows, today, isConfirmed } = view;
   const queryClient = useQueryClient();
+  useRecordReconciled(view);
   const close = useMutation({ mutationFn: () => closeMonth(queryClient, month, today) });
   const row = rows.find((one) => one.accountId === accountId);
   const next = nextToReconcile(rows, accountId);

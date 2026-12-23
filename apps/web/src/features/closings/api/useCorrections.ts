@@ -27,21 +27,36 @@ export function useCorrections(key: CheckKey, { account, differenceCents }: Clos
   const start = (id: string, task: Omit<ActionTask, "key">) =>
     void notice.start({ key: `closing:${account.id}:${id}`, ...task });
 
-  function create(id: string, content: MovementContent, done: string) {
+  /** Lo que se confirma en una hoja: termina con la acción. `false` si esa misma sigue a medias. */
+  const startConfirmed = (id: string, task: Omit<ActionTask, "key">) =>
+    new Promise<boolean>((resolve, reject) => {
+      const run = async () => {
+        try {
+          await task.run();
+          resolve(true);
+        } catch (error) {
+          reject(error);
+          throw error;
+        }
+      };
+      if (!notice.start({ key: `closing:${account.id}:${id}`, ...task, run })) resolve(false);
+    });
+
+  function creation(content: MovementContent, done: string): Omit<ActionTask, "key"> {
     // El `id` se aparta aquí: repetirlo tras un fallo no lo registra dos veces.
     const attempt = reserveAttempt(queryClient, content);
-    start(id, {
+    return {
       running: "Registrando…",
       done,
       failed: "No se registró.",
       run: () => createMovement(queryClient, attempt.id, attempt.content),
       undo: () => deleteMovement(queryClient, attempt.id),
-    });
+    };
   }
 
   return {
     remove: (movement: Movement, title: string) =>
-      start(`remove:${movement.id}`, {
+      startConfirmed(`remove:${movement.id}`, {
         running: "Borrando…",
         done: `Se borró ${title}`,
         failed: `No se borró ${title}.`,
@@ -82,10 +97,12 @@ export function useCorrections(key: CheckKey, { account, differenceCents }: Clos
       }),
 
     addYield: ({ cents, name, date }: YieldAction, categoryId: string) =>
-      create(
+      start(
         "yield",
-        { type: "income", cents, name, date, accountId: account.id, categoryId, note: "" },
-        `Se registró el rendimiento de ${formatMoney(cents)}`,
+        creation(
+          { type: "income", cents, name, date, accountId: account.id, categoryId, note: "" },
+          `Se registró el rendimiento de ${formatMoney(cents)}`,
+        ),
       ),
 
     addAdjustment: () => {
@@ -94,17 +111,19 @@ export function useCorrections(key: CheckKey, { account, differenceCents }: Clos
       // Cuenta en el mes que se cierra, salvo que la cuenta se haya abierto después.
       const end = monthEnd(key.month);
       const date = end < account.openingDate ? account.openingDate : end;
-      create(
+      return startConfirmed(
         "adjustment",
-        {
-          type: "adjustment",
-          cents,
-          date,
-          accountId: account.id,
-          name: `Ajuste del cierre de ${month}`,
-          note: "No se encontró qué faltaba o sobraba al cuadrar la cuenta.",
-        },
-        `Se registró un ajuste de ${formatMoney(Math.abs(cents))}`,
+        creation(
+          {
+            type: "adjustment",
+            cents,
+            date,
+            accountId: account.id,
+            name: `Ajuste del cierre de ${month}`,
+            note: "No se encontró qué faltaba o sobraba al cuadrar la cuenta.",
+          },
+          `Se registró un ajuste de ${formatMoney(Math.abs(cents))}`,
+        ),
       );
     },
   };

@@ -5,6 +5,7 @@ import {
   type ClosingAccount,
   type ClosingHint,
   checkAccountSchema,
+  closeMonthSchema,
   createMovementSchema,
   type Movement,
   updateMovementSchema,
@@ -51,6 +52,9 @@ export function closingApi(options: Options) {
     return failure?.();
   }
 
+  const movementsOf = (id: string) =>
+    movements.filter((one) => [one.accountId, one.toAccountId].includes(id));
+
   function check(account: Account): ClosingAccount {
     const row = makeClosingAccount(account.id, answers[account.id]);
     const expectedCents = movements
@@ -85,14 +89,13 @@ export function closingApi(options: Options) {
         makeCategory(INCOME_CATEGORY, "Rendimientos", { kind: "income" }),
       ],
     }),
-    "/cards/:id": () => makeCard({ limitCents }),
+    "/cards/:id": () => take("card") ?? makeCard({ limitCents }),
     "/movements/totals": () => ({ totals: [] }),
-    "/movements": ({ accountId = "", from = "" }) => ({
-      movements: movements.filter(
-        (one) => one.date >= from && [one.accountId, one.toAccountId].includes(accountId),
-      ),
-      nextCursor: null,
-    }),
+    "/movements": ({ accountId = "", from = "" }) =>
+      take("movements") ?? {
+        movements: movementsOf(accountId).filter(({ date }) => date >= from),
+        nextCursor: null,
+      },
     "/closings": () => take("list") ?? { closings },
     "/closings/2026-12": () => take("month") ?? closing(),
     "PUT /closings/2026-12/accounts/:id": (_, body, id): AccountCheckResult | Response => {
@@ -101,11 +104,20 @@ export function closingApi(options: Options) {
       if (failure) return failure;
       const account = accounts.find((one) => one.id === id);
       if (!account) return fail(404);
-      answers[id] = { ...answer, answeredDate: today, reconciledDate: null };
+      const known = movementsOf(id).map((one) => one.id);
+      if (!answer.pendingIds.every((pendingId) => known.includes(pendingId))) {
+        return fail(422, "Uno ya no está en la cuenta.", "pending_not_in_account");
+      }
+      const reconciledDate = answers[id]?.reconciledDate ?? null;
+      answers[id] = { ...answer, answeredDate: today, reconciledDate, answerReconciled: false };
+      if (check(account).differenceCents === 0) {
+        answers[id] = { ...answers[id], reconciledDate: today, answerReconciled: true };
+      }
       const row = check(account);
       return { account: row, hints: row.differenceCents ? (hints[id] ?? []) : [] };
     },
-    "POST /closings/2026-12/close": (_, body) => take("close", body) ?? setClosed(1),
+    "POST /closings/2026-12/close": (_, body) =>
+      take("close", closeMonthSchema.parse(body)) ?? setClosed(1),
     "POST /closings/2026-12/reopen": () => take("reopen") ?? setClosed(null),
     "POST /movements": (_, body) => {
       const { restore: _r, ...movement } = createMovementSchema.parse(body) as Movement & {

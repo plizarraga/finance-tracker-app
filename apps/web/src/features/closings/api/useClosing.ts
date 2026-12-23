@@ -5,6 +5,7 @@ import { visibleAccounts } from "@/features/accounts/visible-accounts";
 import { useIsChanging } from "@/features/movements/api/movement-writes";
 import { useToday } from "@/shared/hooks/useToday";
 import { combineQueries } from "@/shared/utils/combine-queries";
+import type { CheckKey } from "./closing-writes.ts";
 import { closingQuery } from "./closings.queries.ts";
 
 /** Una cuenta del cierre: sus datos y cómo va. */
@@ -21,6 +22,11 @@ export type ClosingView = {
   /** Por qué no se pudo volver a leer, con cómo reintentar. */
   refresh: { error: unknown; isRetrying: boolean; onRetry: () => void };
 };
+
+export const checkKey = (
+  { month, today }: Pick<ClosingView, "month" | "today">,
+  { account }: Pick<ClosingRow, "account">,
+): CheckKey => ({ month, accountId: account.id, openingDate: account.openingDate, today });
 
 export function useClosing(month: string) {
   const today = useToday();

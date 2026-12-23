@@ -9,6 +9,7 @@ type Props = {
   confirm: string;
   running: string;
   isDisabled?: boolean;
+  /** Con `false` no se hizo nada y la hoja sigue abierta. */
   onConfirm: () => Promise<unknown>;
   onClose: () => void;
 };
@@ -16,7 +17,10 @@ type Props = {
 /** Qué va a pasar, antes de hacerlo. Si falla se dice aquí mismo y se puede repetir. */
 export function ConfirmSheet(props: Props) {
   const { title, message, confirm, running, isDisabled, onConfirm, onClose } = props;
-  const action = useMutation({ mutationFn: onConfirm, onSuccess: onClose });
+  const action = useMutation({
+    mutationFn: onConfirm,
+    onSuccess: (done) => done !== false && onClose(),
+  });
   return (
     <Sheet title={title} onClose={onClose}>
       <p className="mb-6 leading-[1.45] text-secondary-foreground">{message}</p>

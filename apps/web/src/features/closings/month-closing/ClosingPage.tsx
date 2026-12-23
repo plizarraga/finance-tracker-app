@@ -15,6 +15,7 @@ import { closingListQuery } from "../api/closings.queries.ts";
 import { reopenMonth } from "../api/closing-writes.ts";
 import { type ClosingView, useClosing } from "../api/useClosing.ts";
 import { ACCOUNT_PARAM, closingPath } from "../closing-paths.ts";
+import { nextToReconcile } from "../utils/progress.ts";
 import { isClosable, lastClosedMonth } from "../utils/closing-month.ts";
 import { ClosedMonth } from "./components/ClosedMonth.tsx";
 import { OpenMonth } from "./components/OpenMonth.tsx";
@@ -71,6 +72,7 @@ function MonthContent({ view, onDone }: { view: ClosingView; onDone: () => void 
         <ClosedMonth
           view={view}
           onDone={onDone}
+          failedList={closings.data || !closings.error ? undefined : closings}
           onReopen={
             lastClosedMonth(closings.data ?? []) === month ? () => open("reopen") : undefined
           }
@@ -103,7 +105,7 @@ function SelectedAccount({ view }: { view: ClosingView }) {
   const { sheet, open, close } = useSheet();
   const picked = useRef<string>(undefined);
   const accountId = params.get(ACCOUNT_PARAM) ?? undefined;
-  const missing = view.rows.find(({ differenceCents }) => differenceCents !== 0);
+  const missing = nextToReconcile(view.rows);
 
   function select(id: string) {
     // Con la hoja abierta primero se cierra: la dirección se cambia en la entrada de esta pantalla.

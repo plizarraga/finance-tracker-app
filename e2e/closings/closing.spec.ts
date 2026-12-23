@@ -40,6 +40,8 @@ test("cuadra las cuentas, corrige un duplicado, cierra el mes y lo reabre", asyn
   await answer(page, "¿Cuánto efectivo tienes hoy?", cash + 5_700);
   await expect(page.getByText("¿Registraste dos veces Café de la esquina?")).toBeVisible();
   await button(page, "Sí, borrar uno").click();
+  await expect(page.getByRole("dialog", { name: "¿Borrar Café de la esquina?" })).toBeVisible();
+  await button(page, "Borrar").click();
   await expect(page.getByText("Cuadra al centavo")).toBeVisible();
   await button(page, "Seguir con Vales de despensa").click();
 

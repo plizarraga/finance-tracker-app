@@ -1,16 +1,14 @@
-import { useMutation } from "@tanstack/react-query";
 import { parseCents } from "contract";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { errorMessage } from "@/core/http/client";
 import { AmountEntry } from "@/shared/components/AmountEntry";
-import { FormError } from "@/shared/components/FormError";
-import { useMediaQuery } from "../hooks/useMediaQuery.ts";
+import { useFormAction } from "@/shared/hooks/useFormAction";
 import { cn } from "@/shared/utils/cn";
 import { keypadCents } from "@/shared/utils/keypad";
 import { amountText, formatMoney } from "@/shared/utils/money";
+import { useMediaQuery } from "../hooks/useMediaQuery.ts";
 import { StepHeading } from "./StepHeading.tsx";
 
 type Props = {
@@ -32,16 +30,27 @@ export function AmountAnswer(props: Props) {
   const isWide = useMediaQuery("(min-width: 641px)");
   const [isAskingAgain, setIsAskingAgain] = useState(false);
   const headingId = useId();
+  const noteId = useId();
   const errorId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  const { control, register, handleSubmit, setValue, setError, setFocus, reset, formState } =
-    useForm({ defaultValues: { amount: amountText(answeredCents), typed: "", isNegative: false } });
+  const form = useForm({
+    defaultValues: { amount: amountText(answeredCents), typed: "", isNegative: false },
+  });
+  const { control, register, handleSubmit, setValue, setError, setFocus, reset } = form;
+  const { errors } = form.formState;
   const { amount, typed, isNegative } = useWatch({ control }) as {
     amount: string;
     typed: string;
     isNegative: boolean;
   };
-  const answer = useMutation({ mutationFn: onAnswer });
+  const { isPending, run } = useFormAction({
+    form,
+    isRepeatable: true,
+    onDone: () => {
+      setIsAskingAgain(false);
+      if (!isWide) heading.current?.focus({ preventScroll: true });
+    },
+  });
 
   // Al cambiar de cuenta se sigue en lo que toca: el campo, o la pregunta si se responde con el teclado.
   useEffect(() => {
@@ -49,14 +58,10 @@ export function AmountAnswer(props: Props) {
     else heading.current?.focus({ preventScroll: true });
   }, [isWide, setFocus]);
 
-  // Repetir la misma respuesta no cambia nada: aquí no hace falta cuidar el doble toque.
   const save = (cents: number) =>
-    answer.mutate(cents, {
-      onSuccess: () => {
-        setIsAskingAgain(false);
-        setValue("amount", amountText(cents));
-        if (!isWide) heading.current?.focus({ preventScroll: true });
-      },
+    run(async () => {
+      await onAnswer(cents);
+      setValue("amount", amountText(cents));
     });
 
   const submitField = (values: { amount: string }) => {
@@ -76,11 +81,11 @@ export function AmountAnswer(props: Props) {
     if (isWide) setFocus("amount");
   }
 
-  const isAnswered = answeredCents !== null && !isAskingAgain && !answer.isPending;
+  const isAnswered = answeredCents !== null && !isAskingAgain && !isPending;
   // Con otro monto escrito, el resultado de antes ya no habla de lo que se ve.
   const showsResult = isAnswered && (!isWide || parseCents(amount) === answeredCents);
-  const serverError = answer.error ? errorMessage(answer.error) : undefined;
-  const fieldError = formState.errors.amount?.message;
+  const serverError = errors.root?.server?.message;
+  const error = errors.amount?.message ?? serverError;
 
   function entry() {
     if (isWide) {
@@ -100,24 +105,23 @@ export function AmountAnswer(props: Props) {
             <Input
               {...register("amount")}
               aria-labelledby={headingId}
-              aria-invalid={fieldError ? true : undefined}
-              aria-describedby={fieldError ? errorId : undefined}
+              aria-invalid={errors.amount ? true : undefined}
+              aria-describedby={cn(note && noteId, error && errorId) || undefined}
               inputMode="decimal"
               autoComplete="off"
               placeholder="0.00"
               className="h-20 rounded-2xl border-primary pr-6 pl-[54px] text-[40px] font-semibold tracking-[-0.03em] text-heading placeholder:text-muted-foreground"
             />
           </div>
-          {fieldError && (
+          {error && (
             <p id={errorId} role="alert" className="mt-2 text-sm text-destructive">
-              {fieldError}
+              {error}
             </p>
           )}
           {!showsResult && (
             <div className="mt-6">
-              <FormError message={serverError} />
-              <Button type="submit" variant="primary" disabled={answer.isPending} className="w-80">
-                {answer.isPending ? "Comprobando…" : "Comprobar"}
+              <Button type="submit" variant="primary" disabled={isPending} className="w-80">
+                {isPending ? "Comprobando…" : "Comprobar"}
               </Button>
             </div>
           )}
@@ -136,7 +140,7 @@ export function AmountAnswer(props: Props) {
           isNegative={isNegative}
           onChange={(next) => setValue("typed", next)}
           error={serverError}
-          isPending={answer.isPending}
+          isPending={isPending}
           isEmpty={typed === ""}
           submitLabel="Comprobar"
           onSubmit={submitKeypad}
@@ -168,7 +172,11 @@ export function AmountAnswer(props: Props) {
       <StepHeading id={headingId} ref={heading}>
         {question}
       </StepHeading>
-      {note && <p className="mt-1.5 leading-[1.4] text-secondary-foreground">{note}</p>}
+      {note && (
+        <p id={noteId} className="mt-1.5 leading-[1.4] text-secondary-foreground">
+          {note}
+        </p>
+      )}
       {entry()}
       <div aria-live="polite">{showsResult && props.verdict}</div>
       {showsResult && props.children}

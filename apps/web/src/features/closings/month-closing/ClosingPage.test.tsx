@@ -1,7 +1,8 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { makeAccount, makeMovement } from "@/features/movements/test/movement.factory";
+import { HOLD_MS } from "@/core/notice/action-notice";
 import { openApp } from "@/test/open-app";
 import { fail } from "@/test/stub-api";
 import { testId } from "@/test/test-id";
@@ -69,9 +70,18 @@ const answered = (answeredCents: number, answeredDate = "2027-01-01") => ({
   answeredCents,
   answeredDate,
 });
+const reconciled = (answeredCents: number, date = "2027-01-01") => ({
+  ...answered(answeredCents, date),
+  reconciledDate: date,
+  answerReconciled: true,
+});
+/** Un gasto en efectivo registrado después de cuadrar. */
+const COFFEE = makeMovement({ id: testId(4), name: "Café", cents: 5_700, accountId: CASH.id });
+/** Hasta entonces, repetir una acción es el segundo toque de un doble toque. */
+const waitOutDoubleTap = () => new Promise((resolve) => setTimeout(resolve, HOLD_MS));
 
 test("abre en la primera cuenta que falta y pone el foco en su monto", async () => {
-  closingApi({ accounts: [NOMINA, CASH], answers: { [NOMINA.id]: answered(1_000_000) } });
+  closingApi({ accounts: [NOMINA, CASH], answers: { [NOMINA.id]: reconciled(1_000_000) } });
   openApp(PAGE);
   const field = await screen.findByRole("textbox", { name: "¿Cuánto efectivo tienes hoy?" });
   expect(document.activeElement).toBe(field);
@@ -148,7 +158,7 @@ test("en el teléfono las cuentas se eligen en una hoja", async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("borrar un duplicado vuelve a comprobar sin preguntar otra vez, y se puede deshacer", async () => {
+test("borrar un duplicado se confirma, vuelve a comprobar sin preguntar otra vez y se puede deshacer", async () => {
   const twin = { ...TAXI, id: testId(3) };
   const api = closingApi({
     accounts: [NOMINA],
@@ -158,10 +168,14 @@ test("borrar un duplicado vuelve a comprobar sin preguntar otra vez, y se puede 
   openApp(PAGE);
   await answer("¿Cuánto hay hoy en Nómina?", "9820");
   await tap("Sí, borrar uno");
+  await screen.findByRole("dialog", { name: "¿Borrar Taxi?" });
+  expect(api.bodies("delete")).toEqual([]);
+  await tap("Borrar");
   await screen.findByText("Cuadra al centavo");
   expect(api.bodies("delete")).toEqual([twin.id]);
+  expect(screen.queryByRole("dialog")).toBeNull();
   await tap("Deshacer");
-  await screen.findByText("Hay $180.00 más de lo registrado");
+  await screen.findByText(/^Cuadraba con \$9,820\.00/);
 });
 
 test("cambiar un movimiento de cuenta se confirma antes", async () => {
@@ -303,13 +317,165 @@ test("un ajuste se confirma, queda con nombre y se puede deshacer", async () => 
     },
   ]);
   await tap("Deshacer");
-  await screen.findByText("Faltan $10.00 por registrar");
+  await screen.findByText(/^Cuadraba con \$9,990\.00/);
+});
+
+test("si el ajuste no se registra lo dice la hoja, y repetirlo manda el mismo id", async () => {
+  const api = closingApi({ accounts: [NOMINA] });
+  api.failNext("create", () => fail(503, "El servidor no respondió."));
+  openApp(PAGE);
+  await answer("¿Cuánto hay hoy en Nómina?", "9990");
+  await tap("No lo encuentro: registrar un ajuste de $10.00");
+  await tap("Registrar ajuste");
+  const sheet = await screen.findByRole("dialog");
+  expect((await within(sheet).findByRole("alert")).textContent).toBe("El servidor no respondió.");
+  await waitOutDoubleTap();
+  await tap("Registrar ajuste");
+  await screen.findByText("Cuadra al centavo");
+  const ids = api.bodies("create").map(({ id }) => id);
+  expect(ids).toHaveLength(2);
+  expect(new Set(ids).size).toBe(1);
+});
+
+test.each([
+  ["el mismo día", "2027-01-01", "Cuadraba con $500.00, pero después hubo cambios."],
+  [
+    "otro día",
+    "2026-12-31",
+    "El 31 de diciembre de 2026 cuadraba con $500.00, pero después hubo cambios.",
+  ],
+])(
+  "lo que cuadró y cambió %s vuelve a preguntar, sin ofrecer ajustes",
+  async (_when, date, note) => {
+    const api = closingApi({
+      accounts: [CASH],
+      answers: { [CASH.id]: reconciled(50_000, date) },
+      movements: [COFFEE],
+    });
+    openApp(PAGE);
+    await screen.findByText(`${note} Escribe cuánto hay hoy.`);
+    const field = await screen.findByRole("textbox", { name: "¿Cuánto efectivo tienes hoy?" });
+    expect(field).toHaveProperty("value", "");
+    expect(screen.queryByRole("button", { name: /ajuste/ })).toBeNull();
+    expect(api.bodies("check")).toEqual([]);
+    await answer("¿Cuánto efectivo tienes hoy?", "443");
+    await screen.findByText("Cuadra al centavo");
+  },
+);
+
+test("otro monto el mismo día que ya había cuadrado sí enseña la diferencia", async () => {
+  closingApi({ accounts: [CASH], answers: { [CASH.id]: reconciled(50_000) } });
+  openApp(pageOf(CASH.id));
+  await answer("¿Cuánto efectivo tienes hoy?", "480");
+  await screen.findByText("Faltan $20.00 por registrar");
+  await button("No lo encuentro: registrar un ajuste de $20.00");
+});
+
+test("lo que cuadra por una corrección queda registrado, y se guarda una sola vez", async () => {
+  const twin = { ...TAXI, id: testId(3) };
+  const api = closingApi({
+    accounts: [NOMINA],
+    movements: [TAXI, twin],
+    hints: { [NOMINA.id]: [duplicateHint(TAXI, twin)] },
+  });
+  openApp(PAGE);
+  await answer("¿Cuánto hay hoy en Nómina?", "9820");
+  await tap("Sí, borrar uno");
+  await tap("Borrar");
+  await waitFor(() => expect(api.bodies("check")).toHaveLength(2));
+  await tap("Cerrar diciembre");
+  await screen.findByRole("heading", { name: "Diciembre quedó cerrado" });
+  const same = { accountId: NOMINA.id, answeredCents: 982_000, pendingIds: [] };
+  expect(api.bodies("check")).toEqual([same, same]);
+});
+
+test("un pendiente viejo no se pierde cuando se borra otro, y dice de cuándo es", async () => {
+  const old = { ...LUNCH, name: "Renta", date: "2026-09-15" };
+  const api = closingApi({
+    accounts: [NOMINA],
+    movements: [old],
+    answers: { [NOMINA.id]: { ...answered(900_000), pendingIds: [old.id, testId(9)] } },
+  });
+  openApp(PAGE);
+  await answer("¿Cuánto hay hoy en Nómina?", "10000");
+  await screen.findByText("Cuadra al centavo");
+  expect(api.bodies("check").at(-1)).toMatchObject({ pendingIds: [old.id] });
+  const pending = await screen.findByRole("region", { name: "Aún no aparecen en tu banco" });
+  await within(pending).findByText("Renta");
+  expect(within(pending).getByText("15 de septiembre de 2026 · $90.50")).toBeTruthy();
+});
+
+test("si no se pudo saber cuál es un pendiente, lo dice y se puede reintentar", async () => {
+  const api = closingApi({
+    accounts: [NOMINA],
+    movements: [LUNCH],
+    answers: { [NOMINA.id]: { ...reconciled(1_000_000), pendingIds: [LUNCH.id] } },
+  });
+  api.failNext("movements", () => fail());
+  openApp(pageOf(NOMINA.id));
+  await screen.findByText("No se pudo cargar cuáles son.");
+  expect(screen.queryByText("De un mes anterior")).toBeNull();
+  await tap("Reintentar");
+  await screen.findByText("Comida corrida");
+});
+
+test("si no se pudieron buscar las pistas, lo dice y se puede reintentar", async () => {
+  const api = closingApi({
+    accounts: [NOMINA],
+    movements: [LUNCH],
+    answers: { [NOMINA.id]: answered(1_000_000) },
+    hints: { [NOMINA.id]: [inTransitHint(LUNCH)] },
+  });
+  api.failNext("check", () => fail());
+  openApp(PAGE);
+  await screen.findByText("No se pudo buscar qué puede ser.");
+  await tap("Reintentar");
+  await screen.findByText("¿Comida corrida todavía no aparece en Nómina?");
+});
+
+test("si no se sabe el límite de la tarjeta no pregunta el disponible", async () => {
+  const api = closingApi({ accounts: [CARD], limitCents: null });
+  api.failNext("card", () => fail());
+  openApp(PAGE);
+  await button("Reintentar");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  await tap("Reintentar");
+  await screen.findByRole("heading", { name: "Falta el límite de Azul" });
+});
+
+test("al pasar a una tarjeta sin límite, el foco va a lo que falta", async () => {
+  closingApi({ accounts: [NOMINA, CARD], limitCents: null });
+  openApp(PAGE);
+  await tap("Azul");
+  const heading = await screen.findByRole("heading", { name: "Falta el límite de Azul" });
+  expect(document.activeElement).toBe(heading);
+});
+
+test("lo que rechaza la API queda ligado al campo", async () => {
+  const api = closingApi({ accounts: [NOMINA] });
+  api.failNext("check", () => fail(409, "Diciembre ya está cerrado."));
+  openApp(PAGE);
+  await answer("¿Cuánto hay hoy en Nómina?", "10");
+  const alert = await screen.findByRole("alert");
+  const field = screen.getByRole("textbox", { name: "¿Cuánto hay hoy en Nómina?" });
+  expect(alert.textContent).toBe("Diciembre ya está cerrado.");
+  expect(field.getAttribute("aria-describedby")).toBe(alert.id);
+});
+
+test("un doble toque en Comprobar responde una sola vez", async () => {
+  vi.stubGlobal("matchMedia", undefined);
+  const api = closingApi({ accounts: [CASH] });
+  openApp(PAGE);
+  await tap("5");
+  await userEvent.setup({ delay: null }).dblClick(await button("Comprobar"));
+  await screen.findByText("Faltan $495.00 por registrar");
+  expect(api.bodies("check")).toHaveLength(1);
 });
 
 test("lo que cuadró otro día sigue cuadrando y dice con qué día", async () => {
   const api = closingApi({
     accounts: [NOMINA],
-    answers: { [NOMINA.id]: answered(1_000_000, "2026-12-31") },
+    answers: { [NOMINA.id]: reconciled(1_000_000, "2026-12-31") },
   });
   openApp(pageOf(NOMINA.id));
   await screen.findByText("Con lo que había el 31 de diciembre de 2026.");
@@ -330,7 +496,7 @@ test("una diferencia de otro día vuelve a preguntar cuánto hay hoy", async () 
 test("si al cerrar una cuenta ya no cuadra, lo dice", async () => {
   const api = closingApi({
     accounts: [NOMINA],
-    answers: { [NOMINA.id]: answered(1_000_000) },
+    answers: { [NOMINA.id]: reconciled(1_000_000) },
   });
   api.failNext("close", () => fail(409, "Falta cuadrar Nómina.", "accounts_not_reconciled"));
   openApp(PAGE);
@@ -356,7 +522,7 @@ test("una cuenta archivada a la mitad ya no se pregunta", async () => {
 test("el último mes cerrado se reabre después de confirmar", async () => {
   const api = closingApi({
     accounts: [NOMINA],
-    answers: { [NOMINA.id]: answered(1_000_000) },
+    answers: { [NOMINA.id]: reconciled(1_000_000) },
     closings: [{ month: "2026-12", closedAt: 1 }],
   });
   openApp(PAGE);
@@ -367,17 +533,35 @@ test("el último mes cerrado se reabre después de confirmar", async () => {
   await button("Cerrar diciembre");
 });
 
+test("si no se sabe si se puede reabrir, lo dice, y al reintentar el foco no salta al título", async () => {
+  const api = closingApi({
+    accounts: [NOMINA],
+    answers: { [NOMINA.id]: reconciled(1_000_000) },
+    closings: [{ month: "2026-12", closedAt: 1 }],
+  });
+  api.failNext("list", () => fail());
+  openApp(PAGE);
+  await screen.findByText("No se pudo saber si se puede reabrir.");
+  const title = screen.getByRole("heading", { name: "Diciembre quedó cerrado" });
+  expect(document.activeElement).toBe(title);
+  await tap("Reintentar");
+  await button("Reabrir diciembre");
+  expect(document.activeElement).not.toBe(title);
+});
+
 test("un mes cerrado que no es el último no ofrece reabrirse", async () => {
   vi.setSystemTime(new Date("2027-02-01T12:00:00"));
   closingApi({
     accounts: [NOMINA],
-    answers: { [NOMINA.id]: answered(1_000_000) },
+    answers: { [NOMINA.id]: reconciled(1_000_000) },
     closings: [
       { month: "2027-01", closedAt: 2 },
       { month: "2026-12", closedAt: 1 },
     ],
   });
-  openApp(PAGE);
+  const router = openApp("/cuentas");
+  await screen.findByRole("link", { name: "Enero de 2027 está cerrado" });
+  await act(() => router.navigate(PAGE));
   await button("Listo");
   expect(screen.queryByRole("button", { name: "Reabrir diciembre" })).toBeNull();
 });
