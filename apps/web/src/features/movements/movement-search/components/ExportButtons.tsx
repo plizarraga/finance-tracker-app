@@ -34,8 +34,8 @@ export function ExportButtons({ search, label }: Asked) {
   return (
     <div className="min-w-0 flex-1">
       <div className="flex items-center justify-end">
-        {!isEmpty && button(exportOf(search, label), filtersOf(search), "outline")}
         {button(EVERYTHING, {}, "text")}
+        {!isEmpty && button(exportOf(search, label), filtersOf(search), "outline")}
       </div>
       {error && (
         <p role="alert" className="px-4 pt-2 text-right text-sm text-destructive">
