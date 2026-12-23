@@ -56,20 +56,26 @@ export function readNotice(text: string | undefined): Notice {
   };
 }
 
-/** La ruta de la app a la que lleva `url`. El inicio, si es de otro sitio o si la contesta el servidor. */
-export function pathOf(url: unknown, origin: string): string {
-  if (typeof url !== "string" || !URL.canParse(url, origin)) return REGISTER_PATH;
+/** La dirección completa de la app a la que lleva `url`. El inicio, si es de otro sitio o si la contesta el servidor. */
+export function addressOf(url: unknown, origin: string): string {
+  const address = new URL(REGISTER_PATH, origin);
+  if (typeof url !== "string" || !URL.canParse(url, origin)) return address.href;
   const target = new URL(url, origin);
   const isApp =
     target.origin === origin && !SERVER_ROUTES.some((route) => route.test(target.pathname));
-  return isApp ? target.pathname + target.search : REGISTER_PATH;
+  if (isApp) {
+    // Sobre el origen de la app, y no como ruta suelta: una que empieza con `//` llevaría a otro sitio.
+    address.pathname = target.pathname;
+    address.search = target.search;
+  }
+  return address.href;
 }
 
-/** Enseña esa ruta en una ventana de la app que ya esté abierta o, si no hay, en una nueva. */
-export async function openNotice(windows: AppWindows, path: string): Promise<void> {
-  const pathnameOf = (url: string) => new URL(url, "https://app.invalid").pathname;
+/** Enseña esa dirección en una ventana de la app que ya esté abierta o, si no hay, en una nueva. */
+export async function openNotice(windows: AppWindows, address: string): Promise<void> {
+  const pathnameOf = (url: string) => new URL(url).pathname;
   const all = await windows.matchAll({ type: "window", includeUncontrolled: true });
-  const there = all.find(({ url }) => pathnameOf(url) === pathnameOf(path));
+  const there = all.find(({ url }) => pathnameOf(url) === pathnameOf(address));
   // Navegar recarga la página: en la que ya está ahí se perdería lo que alguien escribe.
   if (there) {
     await there.focus();
@@ -78,10 +84,10 @@ export async function openNotice(windows: AppWindows, path: string): Promise<voi
   // `navigate` falla en una que abrió antes que el service worker.
   const [open] = await windows.matchAll({ type: "window" });
   if (!open) {
-    await windows.openWindow(path);
+    await windows.openWindow(address);
     return;
   }
   // Enfocar va primero, porque el permiso del toque dura poco. Si no se puede, al menos queda en su ruta.
   await open.focus().catch(() => {});
-  await open.navigate(path);
+  await open.navigate(address);
 }

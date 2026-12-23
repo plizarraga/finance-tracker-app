@@ -1,6 +1,6 @@
 import type { PushMessage } from "contract";
 import { describe, expect, test, vi } from "vite-plus/test";
-import { openNotice, pathOf, readNotice } from "./notices.ts";
+import { addressOf, openNotice, readNotice } from "./notices.ts";
 
 const ORIGIN = "https://app.example.com";
 const CLOSING: PushMessage = {
@@ -54,11 +54,14 @@ describe("lo que se muestra al llegar un aviso", () => {
 
 describe("la ruta que abre", () => {
   test.each([
-    ["/cuentas/cierre/2027-03", "/cuentas/cierre/2027-03"],
-    ["/movimientos?texto=renta", "/movimientos?texto=renta"],
-    [`${ORIGIN}/movimientos`, "/movimientos"],
+    ["/cuentas/cierre/2027-03", `${ORIGIN}/cuentas/cierre/2027-03`],
+    ["/movimientos?texto=renta", `${ORIGIN}/movimientos?texto=renta`],
+    [`${ORIGIN}/movimientos`, `${ORIGIN}/movimientos`],
+    // Resueltas empiezan con `//`: abrirlas sin el origen llevaría a otro sitio.
+    ["/.//ejemplo.com/cuentas", `${ORIGIN}//ejemplo.com/cuentas`],
+    [`${ORIGIN}//ejemplo.com/cuentas`, `${ORIGIN}//ejemplo.com/cuentas`],
   ])("%s es de la app y se respeta", (url, expected) => {
-    expect(pathOf(url, ORIGIN)).toBe(expected);
+    expect(addressOf(url, ORIGIN)).toBe(expected);
   });
 
   test.each([
@@ -72,11 +75,13 @@ describe("la ruta que abre", () => {
     undefined,
     5,
   ])("%s no es de la app y abre el inicio", (url) => {
-    expect(pathOf(url, ORIGIN)).toBe("/registrar");
+    expect(addressOf(url, ORIGIN)).toBe(`${ORIGIN}/registrar`);
   });
 });
 
 describe("al tocar el aviso", () => {
+  const ADDRESS = `${ORIGIN}${CLOSING.url}`;
+
   /** Una ventana abierta de la app. */
   const buildWindow = (path: string) => ({
     url: `${ORIGIN}${path}`,
@@ -94,19 +99,19 @@ describe("al tocar el aviso", () => {
   test("sin ventanas abre una en la ruta", async () => {
     const windows = buildWindows([]);
 
-    await openNotice(windows, CLOSING.url);
+    await openNotice(windows, ADDRESS);
 
-    expect(windows.openWindow).toHaveBeenCalledExactlyOnceWith(CLOSING.url);
+    expect(windows.openWindow).toHaveBeenCalledExactlyOnceWith(ADDRESS);
   });
 
   test("con una ventana abierta la enfoca y la lleva a la ruta, sin abrir otra", async () => {
     const open = buildWindow("/registrar");
     const windows = buildWindows([open]);
 
-    await openNotice(windows, CLOSING.url);
+    await openNotice(windows, ADDRESS);
 
     expect(open.focus).toHaveBeenCalledOnce();
-    expect(open.navigate).toHaveBeenCalledExactlyOnceWith(CLOSING.url);
+    expect(open.navigate).toHaveBeenCalledExactlyOnceWith(ADDRESS);
     expect(windows.openWindow).not.toHaveBeenCalled();
   });
 
@@ -114,7 +119,7 @@ describe("al tocar el aviso", () => {
     const other = buildWindow("/registrar");
     const there = buildWindow(`${CLOSING.url}?paso=2`);
 
-    await openNotice(buildWindows([other, there]), CLOSING.url);
+    await openNotice(buildWindows([other, there]), ADDRESS);
 
     expect(there.focus).toHaveBeenCalledOnce();
     expect(there.navigate).not.toHaveBeenCalled();
@@ -125,18 +130,18 @@ describe("al tocar el aviso", () => {
     const open = buildWindow("/registrar");
     open.focus.mockRejectedValue(new DOMException("No", "InvalidAccessError"));
 
-    await openNotice(buildWindows([open]), CLOSING.url);
+    await openNotice(buildWindows([open]), ADDRESS);
 
-    expect(open.navigate).toHaveBeenCalledExactlyOnceWith(CLOSING.url);
+    expect(open.navigate).toHaveBeenCalledExactlyOnceWith(ADDRESS);
   });
 
   test("a una que el service worker todavía no controla no la puede llevar: abre otra", async () => {
     const first = buildWindow("/registrar");
     const windows = buildWindows([], [first]);
 
-    await openNotice(windows, CLOSING.url);
+    await openNotice(windows, ADDRESS);
 
     expect(first.navigate).not.toHaveBeenCalled();
-    expect(windows.openWindow).toHaveBeenCalledExactlyOnceWith(CLOSING.url);
+    expect(windows.openWindow).toHaveBeenCalledExactlyOnceWith(ADDRESS);
   });
 });
