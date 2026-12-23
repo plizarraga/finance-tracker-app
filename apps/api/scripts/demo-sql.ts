@@ -1,9 +1,12 @@
 import { normalizeText } from "contract";
+import { previousStateSql, snapshotSql } from "../src/features/assistants/assistant-changes.ts";
 import { ownSearchText, searchSql } from "../src/features/movements/movement-search.ts";
 import {
   DEMO_ACCOUNTS,
+  DEMO_ASSISTANT,
   DEMO_CATEGORIES,
   DEMO_LIMITS,
+  demoChanges,
   demoMovements,
   demoTemplates,
   OPENING_DATE,
@@ -70,25 +73,58 @@ export function buildDemoSql(today: string): string {
      ${from(demoTemplates(today))}`,
   ];
 
-  const movements = demoMovements(today).map((m) => ({ ...m, text: ownSearchText(m) }));
+  const changes = demoChanges(today);
+  const changeOf = new Map(changes.map((change) => [change.movementId, change]));
+  const movements = demoMovements(today).map((m) => {
+    const change = changeOf.get(m.id);
+    return {
+      ...m,
+      text: ownSearchText(m),
+      assistantId: change?.action === "create" ? DEMO_ASSISTANT.id : null,
+      createdAt: change?.createdAt ?? now,
+    };
+  });
   // `searchSql` espera al usuario en `?1`, y un archivo no lleva parámetros.
   const search = searchSql("n", "n.text").replaceAll("?1", "n.user_id");
   for (let i = 0; i < movements.length; i += ROWS_PER_STATEMENT) {
     const rows = quote(JSON.stringify(movements.slice(i, i + ROWS_PER_STATEMENT)));
     statements.push(
       `INSERT INTO movements (user_id, id, type, date, cents, account_id, to_account_id,
-         category_id, name, note, search, source, created_at, updated_at)
+         category_id, name, note, search, source, assistant_id, created_at, updated_at)
        SELECT n.user_id, n.id, n.type, n.date, n.cents, n.account_id, n.to_account_id,
-         n.category_id, n.name, n.note, ${search}, '${SOURCE}', ${now}, ${now}
+         n.category_id, n.name, n.note, ${search}, '${SOURCE}', n.assistant_id,
+         n.created_at, n.created_at
        FROM (SELECT u.id AS user_id, ${field("id")} AS id, ${field("type")} AS type,
                ${field("date")} AS date, ${field("cents")} AS cents,
                ${field("accountId")} AS account_id, ${field("toAccountId")} AS to_account_id,
                ${field("categoryId")} AS category_id, ${field("name")} AS name,
-               ${field("note")} AS note, ${field("text")} AS text
+               ${field("note")} AS note, ${field("text")} AS text,
+               ${field("assistantId")} AS assistant_id, ${field("createdAt")} AS created_at
              FROM ${OWNER}, json_each(${rows}) AS j) AS n
        WHERE true
        ON CONFLICT DO NOTHING;`,
     );
   }
+  statements.push(
+    // La huella de un token son 64 dígitos hexadecimales: con esta no entra nadie.
+    `INSERT INTO assistants (user_id, id, name, token_hash, can_record, time_zone, last_used_at,
+       created_at, updated_at)
+     SELECT u.id, ${quote(DEMO_ASSISTANT.id)}, ${quote(DEMO_ASSISTANT.name)}, 'sin token', 1,
+       ${quote(DEMO_ASSISTANT.timeZone)}, ${now}, ${now}, ${now}
+     FROM ${OWNER} WHERE true
+     ON CONFLICT DO NOTHING;`,
+    // Un alta solo se deshace si el movimiento lleva a su asistente: los sembrados antes de que hubiera no lo llevan.
+    `INSERT INTO assistant_changes (user_id, id, assistant_id, request_key, request, action,
+       movement_id, before_state, after_state, created_at)
+     SELECT u.id, ${field("id")}, a.id, ${field("id")}, '{}', ${field("action")}, m.id,
+       CASE ${field("action")} WHEN 'edit'
+         THEN json_set(${previousStateSql("m")}, '$.cents', ${field("from")}) END,
+       ${snapshotSql("m")}, max(${field("createdAt")}, m.created_at)
+     FROM ${OWNER}, json_each(${quote(JSON.stringify(changes))}) AS j
+     JOIN assistants a ON a.user_id = u.id AND a.id = ${quote(DEMO_ASSISTANT.id)}
+     JOIN movements m ON m.user_id = u.id AND m.id = ${field("movementId")}
+     WHERE ${field("action")} = 'edit' OR m.assistant_id = a.id
+     ON CONFLICT DO NOTHING;`,
+  );
   return `${statements.join("\n")}\n`;
 }
