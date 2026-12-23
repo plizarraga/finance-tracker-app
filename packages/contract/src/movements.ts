@@ -56,12 +56,21 @@ export const updateMovementSchema = z.discriminatedUnion("type", [
 export type MovementInput = z.infer<typeof updateMovementSchema>;
 
 const id = { id: newIdSchema };
-export const createMovementSchema = z.discriminatedUnion("type", [
-  expense.extend(id),
-  income.extend(id),
-  transfer.extend(id),
-  adjustment.extend(id),
-]);
+const fromTemplate = {
+  ...id,
+  /** Si la plantilla ya no existe, el movimiento se guarda sin ella. */
+  templateId: idSchema.optional(),
+  /** La fecha que tocaba, no la del registro. Cada una se registra una sola vez por plantilla. */
+  templateDueDate: localDateSchema.optional(),
+};
+export const createMovementSchema = z
+  .discriminatedUnion("type", [
+    expense.extend(fromTemplate),
+    income.extend(fromTemplate),
+    transfer.extend(fromTemplate),
+    adjustment.extend(id),
+  ])
+  .refine((m) => m.type === "adjustment" || !m.templateDueDate || Boolean(m.templateId));
 export type NewMovement = z.infer<typeof createMovementSchema>;
 
 export const movementSchema = z.strictObject({
@@ -76,6 +85,9 @@ export const movementSchema = z.strictObject({
   note: z.string(),
   /** De dónde vino: `app` o `import`. Es texto abierto para poder sumar otros orígenes. */
   source: z.string(),
+  /** Puede ser de una plantilla ya borrada. */
+  templateId: idSchema.nullable(),
+  templateDueDate: localDateSchema.nullable(),
   createdAt: z.int(),
   updatedAt: z.int(),
 });

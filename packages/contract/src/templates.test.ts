@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import {
   addDays,
+  createMovementSchema,
   createTemplateSchema,
   nextDueDate,
   sortTemplates,
@@ -124,5 +125,16 @@ describe("esquemas", () => {
 
   test("la fecha y la repetición van juntas", () => {
     expect(accepts({ repeatMonths: 12, nextDate: "2027-01-22" })).toBe(true);
+  });
+
+  test("un movimiento acepta plantilla, pero no una fecha sin ella ni en un ajuste", () => {
+    const { name: _, ...content } = base;
+    const movement = { ...content, date: "2027-01-05", cents: 1 };
+    const valid = (change: object) =>
+      createMovementSchema.safeParse({ ...movement, ...change }).success;
+    expect(valid({ templateId: accountId })).toBe(true);
+    expect(valid({ templateId: accountId, templateDueDate: "2027-01-05" })).toBe(true);
+    expect(valid({ templateDueDate: "2027-01-05" })).toBe(false);
+    expect(valid({ type: "adjustment", categoryId: undefined, templateId: accountId })).toBe(false);
   });
 });

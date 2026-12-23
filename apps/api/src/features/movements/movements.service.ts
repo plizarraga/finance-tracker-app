@@ -1,25 +1,22 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { latestMovementDate, type Movement, type MovementInput, type NewMovement } from "contract";
 import { idAlreadyUsed } from "../../core/errors/api-error.ts";
-import { accountNotFound } from "../accounts/account-errors.ts";
 import { findAccounts } from "../accounts/accounts.repository.ts";
-import { categoryNotFound } from "../categories/category-errors.ts";
-import { findCategories } from "../categories/categories.repository.ts";
+import { templateAlreadyRecorded } from "../templates/template-errors.ts";
 import {
-  accountArchived,
-  categoryArchived,
-  categoryKindMismatch,
   changedMeanwhile,
-  dateBeforeOpening,
   dateInFuture,
   movementNotFound,
   movementReadOnly,
   sameAccount,
 } from "./movement-errors.ts";
+import { accountsOf, referenceRejection } from "./movement-references.ts";
 import {
   deleteMovement,
   insertMovement,
+  isTemplateDateRecorded,
   type MovementContent,
+  type TemplateUse,
   updateMovement,
 } from "./movements.repository.ts";
 
@@ -30,9 +27,15 @@ export async function createMovement(
   { id = crypto.randomUUID(), ...input }: NewMovement,
 ): Promise<{ created: boolean; movement: Movement }> {
   const content = toContent(input);
-  const { written, current } = await insertMovement(db, userId, id, content);
-  if (!current) throw await rejectionOf(db, userId, content);
-  if (!written && !hasContent(current, content)) throw idAlreadyUsed();
+  const use = toTemplateUse(input);
+  const { written, current } = await insertMovement(db, userId, id, content, use);
+  if (!current) {
+    if (await isTemplateDateRecorded(db, userId, use)) throw templateAlreadyRecorded();
+    throw await rejectionOf(db, userId, content);
+  }
+  if (!written && !(hasContent(current, content) && hasTemplateUse(current, use))) {
+    throw idAlreadyUsed();
+  }
   return { created: written, movement: current };
 }
 
@@ -70,8 +73,15 @@ const hasContent = (movement: Movement, content: MovementContent) =>
     (key) => movement[key] === content[key],
   );
 
-const accountsOf = ({ accountId, toAccountId }: MovementContent) =>
-  toAccountId ? [accountId, toAccountId] : [accountId];
+const toTemplateUse = ({
+  templateId = null,
+  templateDueDate = null,
+}: MovementInput & Partial<TemplateUse>): TemplateUse => ({ templateId, templateDueDate });
+
+/** Un movimiento guardado sin plantilla vale como el mismo: pudo no existir ya cuando se registró. */
+const hasTemplateUse = (movement: Movement, use: TemplateUse) =>
+  movement.templateId === null ||
+  (movement.templateId === use.templateId && movement.templateDueDate === use.templateDueDate);
 
 async function readOnlyReason(db: D1Database, userId: string, movement: Movement) {
   const ids = accountsOf(movement);
@@ -91,20 +101,5 @@ async function rejectionOf(
   const readOnly = current && (await readOnlyReason(db, userId, current));
   if (readOnly) return readOnly;
 
-  const accounts = await findAccounts(db, userId);
-  const kept = current ? accountsOf(current) : [];
-  for (const id of accountsOf(content)) {
-    const account = accounts.find((a) => a.id === id);
-    if (!account) return accountNotFound();
-    if (account.archived && !kept.includes(id)) return accountArchived(account);
-    if (account.openingDate > content.date) return dateBeforeOpening(account);
-  }
-  if (content.categoryId) {
-    const categories = await findCategories(db, userId);
-    const category = categories.find((c) => c.id === content.categoryId);
-    if (!category) return categoryNotFound();
-    if (category.kind !== content.type) return categoryKindMismatch(category);
-    if (category.archived && current?.categoryId !== category.id) return categoryArchived(category);
-  }
-  return changedMeanwhile();
+  return (await referenceRejection(db, userId, content, current)) ?? changedMeanwhile();
 }

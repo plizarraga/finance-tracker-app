@@ -9,6 +9,8 @@ import {
   type TotalGroup,
   searchWords,
 } from "contract";
+import { followsDueDateSql, nextDueDateSql } from "../templates/template-schedule.ts";
+import { referencesAllowed } from "./movement-references.ts";
 import { ownSearchText, searchSql, wordStart } from "./movement-search.ts";
 
 /** Lo que la persona decide de un movimiento, con las tres referencias siempre presentes. */
@@ -17,8 +19,12 @@ export type MovementContent = Pick<
   "type" | "date" | "cents" | "accountId" | "toAccountId" | "categoryId" | "name" | "note"
 >;
 
+/** La plantilla con la que se registra y la fecha que tocaba. Solo se deciden al crear. */
+export type TemplateUse = Pick<Movement, "templateId" | "templateDueDate">;
+
 const COLUMNS = `m.id, m.type, m.date, m.cents, m.account_id AS accountId,
   m.to_account_id AS toAccountId, m.category_id AS categoryId, m.name, m.note, m.source,
+  m.template_id AS templateId, m.template_due_date AS templateDueDate,
   m.created_at AS createdAt, m.updated_at AS updatedAt`;
 
 const selectOne = (db: D1Database, userId: string, id: string) =>
@@ -31,8 +37,8 @@ const selectOne = (db: D1Database, userId: string, id: string) =>
  * una fila, y las reglas que dependen de las cuentas y la categoría se cumplen dentro de la sentencia:
  * si algo no se puede, no escribe nada y el servicio averigua por qué.
  */
-const NEW_ROW = `(SELECT ?2 AS id, ?3 AS type, ?4 AS date, ?5 AS cents, ?6 AS account_id,
-  ?7 AS to_account_id, ?8 AS category_id, ?9 AS name, ?10 AS note, ?11 AS text, ?12 AS now) AS n`;
+const NEW_FIELDS = `?2 AS id, ?3 AS type, ?4 AS date, ?5 AS cents, ?6 AS account_id,
+  ?7 AS to_account_id, ?8 AS category_id, ?9 AS name, ?10 AS note, ?11 AS text, ?12 AS now`;
 
 const contentValues = (userId: string, id: string, movement: MovementContent) => [
   userId,
@@ -49,21 +55,6 @@ const contentValues = (userId: string, id: string, movement: MovementContent) =>
   Date.now(),
 ];
 
-/** Lo que ya usaba el movimiento (`m`) se puede conservar aunque esté archivado. */
-const allowed = (editing: boolean) => {
-  const kept = (condition: string) => (editing ? ` OR ${condition}` : "");
-  const accountIsOpen = (column: string) =>
-    `EXISTS (SELECT 1 FROM accounts a
-             WHERE a.user_id = ?1 AND a.id = n.${column} AND a.opening_date <= n.date
-               AND (a.archived_at IS NULL${kept("a.id IN (m.account_id, m.to_account_id)")}))`;
-  return `${accountIsOpen("account_id")}
-    AND (n.to_account_id IS NULL OR ${accountIsOpen("to_account_id")})
-    AND (n.category_id IS NULL OR EXISTS (
-      SELECT 1 FROM categories c
-      WHERE c.user_id = ?1 AND c.id = n.category_id AND c.kind = n.type
-        AND (c.archived_at IS NULL${kept("c.id = m.category_id")})))`;
-};
-
 /** Un movimiento anterior a la apertura de alguna de sus cuentas es de solo lectura. */
 const IS_CURRENT = `NOT EXISTS (
   SELECT 1 FROM accounts o
@@ -71,34 +62,80 @@ const IS_CURRENT = `NOT EXISTS (
 
 type WriteResult = { written: boolean; current: Movement | undefined };
 
-/** `current` es lo que quedó con ese `id`, se haya escrito o no. */
+/** `current` es lo que quedó con ese `id`, se haya escrito o no. `before` va antes, en el mismo `batch`. */
 async function writeAndRead(
   db: D1Database,
   write: D1PreparedStatement,
   read: D1PreparedStatement,
+  before: D1PreparedStatement[] = [],
 ): Promise<WriteResult> {
-  const [written, found] = await db.batch<Movement>([write, read]);
+  const [written, found] = (await db.batch<Movement>([...before, write, read])).slice(-2);
   return { written: Boolean(written?.results.length), current: found?.results[0] };
 }
+
+/** Si la plantilla ya no existe, los dos campos quedan en `NULL`: el movimiento se guarda sin ella. */
+const templateField = (value: string) =>
+  `(SELECT ${value} FROM templates t WHERE t.user_id = ?1 AND t.id = ?13)`;
+
+/**
+ * El movimiento nuevo, solo si se puede guardar. La plantilla avanza y el movimiento se inserta desde esta
+ * misma fuente, así que o pasan las dos cosas o ninguna.
+ */
+const INSERTABLE = `
+  (SELECT ${NEW_FIELDS}, ${templateField("t.id")} AS template_id,
+     ${templateField("?14")} AS template_due_date) AS n
+  WHERE NOT EXISTS (SELECT 1 FROM movements m WHERE m.user_id = ?1 AND m.id = n.id)
+    AND NOT EXISTS (
+      SELECT 1 FROM movements m
+      WHERE m.user_id = ?1 AND m.template_id = n.template_id
+        AND m.template_due_date = n.template_due_date)
+    AND ${referencesAllowed({ dated: true })}`;
 
 export function insertMovement(
   db: D1Database,
   userId: string,
   id: string,
   movement: MovementContent,
+  { templateId, templateDueDate }: TemplateUse,
 ): Promise<WriteResult> {
+  const values = [...contentValues(userId, id, movement), templateId, templateDueDate];
+  // Antes de insertar: después ya no se distinguiría un alta nueva de una repetida.
+  const useTemplate = db
+    .prepare(
+      `UPDATE templates AS t SET last_used_at = n.now, updated_at = n.now,
+         next_date = CASE WHEN t.next_date = n.template_due_date
+           THEN ${nextDueDateSql("t", "t.next_date")} ELSE t.next_date END
+       FROM ${INSERTABLE} AND t.user_id = ?1 AND t.id = n.template_id`,
+    )
+    .bind(...values);
   const insert = db
     .prepare(
       `INSERT INTO movements (user_id, id, type, date, cents, account_id, to_account_id, category_id,
-         name, note, search, source, created_at, updated_at)
+         name, note, search, source, template_id, template_due_date, created_at, updated_at)
        SELECT ?1, n.id, n.type, n.date, n.cents, n.account_id, n.to_account_id, n.category_id,
-         n.name, n.note, ${searchSql("n", "n.text")}, 'app', n.now, n.now
-       FROM ${NEW_ROW}
-       WHERE ${allowed(false)}
-       ON CONFLICT (user_id, id) DO NOTHING RETURNING id`,
+         n.name, n.note, ${searchSql("n", "n.text")}, 'app',
+         n.template_id, n.template_due_date, n.now, n.now
+       FROM ${INSERTABLE}
+       RETURNING id`,
     )
-    .bind(...contentValues(userId, id, movement));
-  return writeAndRead(db, insert, selectOne(db, userId, id));
+    .bind(...values);
+  return writeAndRead(db, insert, selectOne(db, userId, id), templateId ? [useTemplate] : []);
+}
+
+/** Ya hay un movimiento de esa fecha de la plantilla, y la plantilla sigue existiendo. */
+export async function isTemplateDateRecorded(
+  db: D1Database,
+  userId: string,
+  { templateId, templateDueDate }: TemplateUse,
+): Promise<boolean> {
+  const found = await db
+    .prepare(
+      `SELECT 1 FROM movements m JOIN templates t ON t.user_id = m.user_id AND t.id = m.template_id
+       WHERE m.user_id = ?1 AND m.template_id = ?2 AND m.template_due_date = ?3`,
+    )
+    .bind(userId, templateId, templateDueDate)
+    .first();
+  return found !== null;
 }
 
 export function updateMovement(
@@ -112,24 +149,38 @@ export function updateMovement(
       `UPDATE movements AS m SET type = n.type, date = n.date, cents = n.cents,
          account_id = n.account_id, to_account_id = n.to_account_id, category_id = n.category_id,
          name = n.name, note = n.note, search = ${searchSql("n", "n.text")}, updated_at = n.now
-       FROM ${NEW_ROW}
-       WHERE m.user_id = ?1 AND m.id = ?2 AND ${IS_CURRENT} AND ${allowed(true)}
+       FROM (SELECT ${NEW_FIELDS}) AS n
+       WHERE m.user_id = ?1 AND m.id = ?2 AND ${IS_CURRENT}
+         AND ${referencesAllowed({ dated: true, current: "m" })}
        RETURNING id`,
     )
     .bind(...contentValues(userId, id, movement));
   return writeAndRead(db, update, selectOne(db, userId, id));
 }
 
-/** Devuelve el movimiento si sigue ahí porque es de solo lectura. */
+/**
+ * Devuelve el movimiento si sigue ahí porque es de solo lectura. Al borrarlo, su plantilla regresa a la
+ * fecha que se había pagado, solo si nadie la movió después.
+ */
 export async function deleteMovement(
   db: D1Database,
   userId: string,
   id: string,
 ): Promise<Movement | undefined> {
+  const restoreDueDate = db
+    .prepare(
+      `UPDATE templates AS t SET next_date = m.template_due_date, updated_at = ?3
+       FROM movements m
+       WHERE m.user_id = ?1 AND m.id = ?2 AND ${IS_CURRENT}
+         AND t.user_id = ?1 AND t.id = m.template_id
+         AND ${followsDueDateSql("t", "m.template_due_date")}`,
+    )
+    .bind(userId, id, Date.now());
   const remove = db
     .prepare(`DELETE FROM movements AS m WHERE m.user_id = ?1 AND m.id = ?2 AND ${IS_CURRENT}`)
     .bind(userId, id);
-  return (await writeAndRead(db, remove, selectOne(db, userId, id))).current;
+  const read = selectOne(db, userId, id);
+  return (await writeAndRead(db, remove, read, [restoreDueDate])).current;
 }
 
 type Condition = [sql: string, ...values: (string | number)[]];
