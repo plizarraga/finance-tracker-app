@@ -18,6 +18,8 @@ export function createAssistants({ call }: TestClient) {
     create,
     edit,
     revoke: (id: string) => call<Assistant>("POST", `/assistants/${id}/revoke`),
+    undo: (id: string, changeId: string) =>
+      call<{ alreadyUndone: boolean }>("POST", `/assistants/${id}/changes/${changeId}/undo`),
     list: async () => assistantListSchema.parse((await call("GET", "/assistants")).body).assistants,
     changes: async (query: Record<string, string> = {}) =>
       assistantChangePageSchema.parse(

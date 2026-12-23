@@ -55,17 +55,25 @@ export async function findChangeByKey(
   return row ? toChange(row) : undefined;
 }
 
-/** Lo que hicieron todos los asistentes de la persona, del más reciente al más viejo. */
+/** Lo que hicieron los asistentes de la persona, o solo uno, del más reciente al más viejo. */
 export async function findChanges(
   db: D1Database,
   userId: string,
-  { cursor, limit }: AssistantChangesQuery,
+  { assistantId, cursor, limit }: AssistantChangesQuery,
 ): Promise<AssistantChangePage> {
   const [createdAt, id] = cursor?.split(",") ?? [];
-  const after = cursor ? "AND (h.created_at, h.id) < (?3, ?4)" : "";
   const { results } = await db
-    .prepare(`${SELECT_CHANGES} ${after} ORDER BY h.created_at DESC, h.id DESC LIMIT ?2`)
-    .bind(userId, limit + 1, ...(cursor ? [Number(createdAt), id] : []))
+    .prepare(
+      `${SELECT_CHANGES} ${assistantId ? "AND h.assistant_id = ?" : ""}
+       ${cursor ? "AND (h.created_at, h.id) < (?, ?)" : ""}
+       ORDER BY h.created_at DESC, h.id DESC LIMIT ?`,
+    )
+    .bind(
+      userId,
+      ...(assistantId ? [assistantId] : []),
+      ...(cursor ? [Number(createdAt), id] : []),
+      limit + 1,
+    )
     .all<ChangeRow>();
   const page = results.slice(0, limit).map(toChange);
   const last = results.length > limit ? page.at(-1) : undefined;

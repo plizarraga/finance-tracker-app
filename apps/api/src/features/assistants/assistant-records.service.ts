@@ -87,10 +87,13 @@ function isSameRequest({ request, action, after }: StoredChange, asked: Asked, t
 
 type Undone = { change: StoredChange; alreadyUndone: boolean };
 
-/** Revierte un cambio de este asistente, si el movimiento sigue como lo dejó. Repetirlo no hace nada. */
+/**
+ * Revierte un cambio de este asistente, si el movimiento sigue como lo dejó. Repetirlo no hace nada. Lo piden él
+ * mismo o la persona, que también puede con uno desconectado.
+ */
 export async function undoChange(
   db: D1Database,
-  { id: assistantId, userId }: AssistantIdentity,
+  { id: assistantId, userId }: Pick<AssistantIdentity, "id" | "userId">,
   changeId: string,
 ): Promise<Undone> {
   const change = await findChange(db, userId, assistantId, changeId);

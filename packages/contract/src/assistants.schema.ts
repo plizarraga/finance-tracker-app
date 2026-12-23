@@ -42,6 +42,8 @@ export const createdAssistantSchema = z.strictObject({
 export type CreatedAssistant = z.infer<typeof createdAssistantSchema>;
 
 export const listAssistantChangesSchema = z.strictObject({
+  /** Sin él vienen los de todos, también los desconectados. */
+  assistantId: idSchema.optional(),
   /** El `nextCursor` de la página anterior: `createdAt,id`. */
   cursor: z
     .string()
