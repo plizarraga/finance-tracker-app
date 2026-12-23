@@ -16,14 +16,22 @@ export function checkProblem(runs: CheckRun[]): string | undefined {
   return failed && `terminó en «${failed.conclusion}».`;
 }
 
-/** La dirección del Worker, de las líneas JSON que Wrangler deja en `WRANGLER_OUTPUT_FILE_PATH`. */
+/**
+ * La dirección del Worker, de las líneas JSON que Wrangler deja en `WRANGLER_OUTPUT_FILE_PATH`. Un dominio
+ * propio viene sin `https://` y con «(custom domain…)» detrás.
+ */
 export function publishedOrigin(output: string): string | undefined {
-  return output
+  const targets = output
     .split("\n")
     .filter(Boolean)
     .map((line) => JSON.parse(line) as { type: string; targets?: string[] })
-    .findLast((entry) => entry.type === "deploy")
-    ?.targets?.find((target) => target.startsWith("http"));
+    .findLast((entry) => entry.type === "deploy")?.targets;
+  for (const target of targets ?? []) {
+    if (target.startsWith("https://")) return target;
+    const domain = /^(\S+) \(custom domain/.exec(target)?.[1];
+    if (domain) return `https://${domain}`;
+  }
+  return undefined;
 }
 
 /** Si `/health` ya responde con lo que se acaba de publicar. */

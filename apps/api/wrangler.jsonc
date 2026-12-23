@@ -40,6 +40,9 @@
   "env": {
     "staging": {
       "name": "finance-tracker-staging",
+      // Solo su dominio: la sesión, la app instalada y los avisos pertenecen a una dirección.
+      "workers_dev": false,
+      "routes": [{ "pattern": "finanzas-staging.grintalabs.com", "custom_domain": true }],
       "vars": { "ENVIRONMENT": "staging" },
       "secrets": { "required": ["BETTER_AUTH_SECRET"] },
       "d1_databases": [
@@ -53,6 +56,8 @@
     },
     "production": {
       "name": "finance-tracker",
+      "workers_dev": false,
+      "routes": [{ "pattern": "finanzas.grintalabs.com", "custom_domain": true }],
       "vars": { "ENVIRONMENT": "production" },
       "secrets": { "required": ["BETTER_AUTH_SECRET"] },
       "d1_databases": [
