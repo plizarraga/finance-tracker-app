@@ -60,8 +60,8 @@ El estándar de las pruebas unitarias, de componente y de API es el skill `unit-
   - En `packages/contract/src/test/`, y se importan de `contract/test`: lo que se manda a la API (`buildNew…`, `buildStatementCapture`, con los tipos de entrada de los esquemas) y lo que devuelve (`buildTemplate`).
   - En `apps/api`, junto a lo que las usa, las de datos que no pasan por la API: `buildImportedMovement` y las de `scripts/import/import-config.factory.ts`.
 - Una ayuda llama a la API y vive en el `test/` de su función, como `cards/test/cards.ts`; lo compartido entre funciones va en `apps/api/src/test/`.
-- `createLedger` crea las cuentas y categorías de siempre y junta con sus ids los datos y las llamadas de movimientos. Vive en `movements/test/` porque todo eso existe para registrar movimientos. `ledgerTemplates` arma con esos ids los datos de las plantillas.
-- En `scripts/import`, `test-source.ts` arma una exportación completa y `plan-of.ts` la convierte en plan (`planOf`) o en plan y errores (`resultOf`).
+- `createLedger` crea las cuentas y categorías de siempre y junta con sus ids los datos y las llamadas de movimientos. Vive en `movements/test/` porque todo eso existe para registrar movimientos. La prueba que compara saldos le pasa sus aperturas. `templatesOf` suma las plantillas a ese libro, y `createMarchClosing`, el cierre de marzo.
+- En `scripts/import`, `test-source.ts` arma una exportación completa, `plan-of.ts` la convierte en plan (`planOf`) o en plan y errores (`resultOf`), e `imported-db.ts` la importa y lee la base entera (`dump`).
 - Ni las fábricas ni las ayudas tienen `expect`: devuelven lo que la prueba compara, o lanzan un error si no pudieron preparar.
 - Un cuerpo inválido a propósito se escribe en la prueba con `as unknown as Tipo`; al probar un esquema directo, la entrada es `unknown`.
 - El `setup` solo suple el entorno (la base migrada y vacía, la semilla). Un doble que cambia conducta, como el reloj, se declara en el archivo que lo usa.

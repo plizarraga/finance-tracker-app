@@ -1,6 +1,10 @@
 import { env } from "cloudflare:workers";
 import { expect, test } from "vite-plus/test";
+import { buildNewAccount, buildNewAdjustment, buildNewTransfer } from "contract/test";
+import { createAccounts } from "../../src/features/accounts/test/accounts.ts";
+import { createMovements } from "../../src/features/movements/test/movements.ts";
 import { signedInClient } from "../../src/test/client.ts";
+import { buildExtraEntry } from "./import-config.factory.ts";
 import { differences, measure } from "./measure.ts";
 import { renderReport, reviewPlan } from "./report.ts";
 import { planOf } from "./plan-of.ts";
@@ -14,10 +18,25 @@ async function simulate(config = baseConfig(), rows = baseRows()) {
   return { ana, plan, measured: await measure(env.DB, ana.userId, plan.years) };
 }
 
+/** Lo que dice la revisión, con los errores y los avisos cada uno en un solo texto. */
+function reviewText(...args: Parameters<typeof reviewPlan>) {
+  const { errors, warnings } = reviewPlan(...args);
+  return { errors: errors.join("\n"), warnings: warnings.join("\n") };
+}
+
 test("cuadra cuando los CSV, lo esperado y la base dicen lo mismo", async () => {
   const { plan, measured } = await simulate();
-  expect(reviewPlan(plan, measured)).toEqual({ errors: [], warnings: [] });
+
+  const review = reviewPlan(plan, measured);
+
+  expect(review).toEqual({ errors: [], warnings: [] });
+});
+
+test("el reporte de lo que cuadra trae los totales de cada tipo y de cada categoría", async () => {
+  const { plan, measured } = await simulate();
+
   const report = renderReport(plan, measured);
+
   expect(report).toContain("**Cuadra.**");
   expect(report).toMatch(
     /\| 2026 \| Gastos \| 3 \| \$92\.00 \| 3 \| \$92\.00 \| 2 \| \$90\.00 \| 1 \| \$2\.00 \|/,
@@ -28,33 +47,35 @@ test("cuadra cuando los CSV, lo esperado y la base dicen lo mismo", async () => 
 test("los extras no cuentan contra los CSV", async () => {
   const config = baseConfig();
   config.extra = [
-    {
-      type: "income",
-      date: "2024-05-01",
-      cents: 900,
-      account: "Nómina",
-      category: "Sueldo",
-      name: "",
-      note: "",
-    },
-    { type: "adjustment", date: "2025-05-01", cents: -5, account: "Nómina", name: "", note: "" },
+    buildExtraEntry({ type: "income", date: "2024-05-01", cents: 900, category: "Sueldo" }),
+    buildExtraEntry({ type: "adjustment", date: "2025-05-01", cents: -5 }),
   ];
   const { plan, measured } = await simulate(config);
-  expect(reviewPlan(plan, measured).errors).toEqual([]);
+
+  const { errors } = reviewPlan(plan, measured);
+
+  expect(errors).toEqual([]);
 });
 
-test("un total distinto impide importar; un saldo distinto solo avisa", async () => {
+test("un saldo distinto solo avisa", async () => {
   const config = baseConfig();
   config.expected.balances["Nómina"] = 137_001;
-  const other = await simulate(config);
-  const { errors, warnings } = reviewPlan(other.plan, other.measured);
-  expect(errors).toEqual([]);
-  expect(warnings.join()).toMatch(/Nómina.*-\$0\.01/);
+  const { plan, measured } = await simulate(config);
 
+  const review = reviewText(plan, measured);
+
+  expect(review).toEqual({ errors: "", warnings: expect.stringMatching(/Nómina.*-\$0\.01/) });
+});
+
+test("un total distinto impide importar", async () => {
+  const config = baseConfig();
   Object.assign(config.expected.totals["2026"] ?? {}, { income: { count: 2, cents: 60_301 } });
-  const plan = planOf(source(baseRows(), config));
-  expect(reviewPlan(plan, other.measured).errors.join()).toMatch(/2026, ingresos/);
-  expect(renderReport(plan, other.measured)).toContain("**No cuadra.**");
+  const { plan, measured } = await simulate(config);
+
+  const review = reviewText(plan, measured);
+
+  expect(review.errors).toMatch(/2026, ingresos/);
+  expect(renderReport(plan, measured)).toContain("**No cuadra.**");
 });
 
 test("un año sin totales esperados, o esperado y sin carpeta, no cuadra", async () => {
@@ -62,52 +83,69 @@ test("un año sin totales esperados, o esperado y sin carpeta, no cuadra", async
   delete config.expected.totals["2025"];
   Object.assign(config.expected.totals, { "2023": config.expected.totals["2026"] });
   const { plan, measured } = await simulate(config);
-  const errors = reviewPlan(plan, measured).errors.join("\n");
+
+  const { errors } = reviewText(plan, measured);
+
   expect(errors).toMatch(/2025/);
   expect(errors).toMatch(/2023/);
 });
 
-test("nota si a la base le falta o le sobra algo", async () => {
+/** Deja la base distinta de lo importado: falta un ajuste y a los ingresos les sobra un centavo. */
+async function damaged() {
   const { ana, plan, measured } = await simulate();
   await env.DB.prepare("DELETE FROM movements WHERE name = 'Cuadrar' AND cents < 0").run();
   await env.DB.prepare("UPDATE movements SET cents = cents + 1 WHERE name = 'Quincena'").run();
-  const after = await measure(env.DB, ana.userId, plan.years);
-  const { errors } = reviewPlan(plan, after);
-  expect(errors.join("\n")).toMatch(/2026, ajustes/);
-  expect(errors.join("\n")).toMatch(/2025, ingresos/);
+  return { plan, measured, after: await measure(env.DB, ana.userId, plan.years) };
+}
+
+test("la revisión nota si a la base le falta o le sobra algo", async () => {
+  const { plan, after } = await damaged();
+
+  const { errors } = reviewText(plan, after);
+
+  expect(errors).toMatch(/2026, ajustes/);
+  expect(errors).toMatch(/2025, ingresos/);
+});
+
+test("al comparar con la simulación, dice en qué total y en qué cuenta cambió la base", async () => {
+  const { plan, measured, after } = await damaged();
+
   const found = differences(plan.data, measured, after).join("\n");
+
   expect(found).toMatch(/2026.*ajustes/);
   expect(found).toMatch(/Plástico/);
 });
 
-test("al comparar con la simulación, lo registrado en la app no estorba y una cuenta de otra importación sí", async () => {
+/** Lo importado, y cómo se mide después de registrar en la app una cuenta y dos movimientos. */
+async function withAppRecords() {
   const { ana, plan, measured } = await simulate();
-  const { accounts } = plan.data;
-  const own = await ana.call<{ id: string }>("POST", "/accounts", {
-    name: "De la app",
-    kind: "cash",
-    openingCents: 7,
-    openingDate: "2026-01-01",
-  });
-  for (const body of [
-    { type: "transfer", toAccountId: own.body.id, cents: 40 },
-    { type: "adjustment", cents: -30, note: "Conteo" },
-  ]) {
-    const reply = await ana.call("POST", "/movements", {
-      ...body,
-      date: "2026-02-01",
-      accountId: accounts[0]?.id,
-    });
-    expect(reply.status).toBe(201);
-  }
-  const after = await measure(env.DB, ana.userId, plan.years);
-  expect(after.appMovements).toBe(2);
-  expect(differences(plan.data, measured, after)).toEqual([]);
+  const nomina = plan.data.accounts[0]?.id ?? "";
+  const { create } = createMovements(ana);
+  const { body: own } = await createAccounts(ana).create(buildNewAccount({ openingCents: 7 }));
+  await create(buildNewTransfer({ accountId: nomina, toAccountId: own.id }));
+  await create(buildNewAdjustment({ accountId: nomina, cents: -30 }));
+  return { plan, measured, after: await measure(env.DB, ana.userId, plan.years) };
+}
 
-  const smaller = {
-    ...plan.data,
-    accounts: accounts.slice(1),
-    categories: plan.data.categories.slice(1),
-  };
-  expect(differences(smaller, measured, after).join("\n")).toMatch(/Nómina.*\n.*Comer fuera/);
+test("al comparar con la simulación, lo registrado en la app no estorba", async () => {
+  const { plan, measured, after } = await withAppRecords();
+
+  const found = differences(plan.data, measured, after);
+
+  expect(after.appMovements).toBe(2);
+  expect(found).toEqual([]);
+});
+
+test("al comparar con la simulación, una cuenta o categoría de otra importación sí estorba", async () => {
+  const { plan, measured, after } = await withAppRecords();
+  const { accounts, categories } = plan.data;
+  const smaller = { ...plan.data, accounts: accounts.slice(1), categories: categories.slice(1) };
+
+  const found = differences(smaller, measured, after);
+
+  expect(after.appMovements).toBe(2);
+  expect(found).toEqual([
+    expect.stringContaining("Nómina"),
+    expect.stringContaining("Comer fuera"),
+  ]);
 });

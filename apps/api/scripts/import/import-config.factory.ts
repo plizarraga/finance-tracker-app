@@ -1,6 +1,7 @@
 import type { ImportConfigInput, TemplateEntry } from "./config.ts";
 
 type AccountEntry = ImportConfigInput["accounts"][number];
+type ExtraEntry = ImportConfigInput["extra"][number];
 type CategoryEntry = ImportConfigInput["categories"][number];
 
 /** Una cuenta de `config.json`. Como en el archivo, `limits` se puede omitir. */
@@ -25,6 +26,17 @@ export const buildCategoryEntry = (
   essential: false,
   archived: false,
   from: [],
+  ...change,
+});
+
+/** Un movimiento de `extra`, en una cuenta de `baseConfig`. Un gasto o un ingreso necesita además su `category`. */
+export const buildExtraEntry = (change: Partial<ExtraEntry> = {}): ExtraEntry => ({
+  type: "adjustment",
+  date: "2026-01-01",
+  cents: 1,
+  account: "Nómina",
+  name: "",
+  note: "",
   ...change,
 });
 
