@@ -9,6 +9,7 @@ export * from "./assistants.ts";
 export * from "./assistants.schema.ts";
 export * from "./auth.ts";
 export * from "./auth.schema.ts";
+export * from "./averages.ts";
 export * from "./cards.ts";
 export * from "./cards.schema.ts";
 export * from "./categories.ts";
