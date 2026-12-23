@@ -25,8 +25,10 @@ export async function findTargetProblems(page: Page): Promise<string[]> {
         0,
         40,
       );
+    /** Lo fijo y lo que se pega a la orilla. */
     const isFixed = (el: Element | null): boolean =>
-      el !== null && (getComputedStyle(el).position === "fixed" || isFixed(el.parentElement));
+      el !== null &&
+      (["fixed", "sticky"].includes(getComputedStyle(el).position) || isFixed(el.parentElement));
     const problems: string[] = [];
     /** La parte que se ve de algo en una lista que se desplaza: lo que queda fuera no se encima con nada. */
     const visibleY = (el: Element, top: number, bottom: number) => {
