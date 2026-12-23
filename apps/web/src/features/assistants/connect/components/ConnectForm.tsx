@@ -7,6 +7,7 @@ import { FieldRow } from "@/shared/components/FieldRow";
 import { FormError } from "@/shared/components/FormError";
 import { useFormAction } from "@/shared/hooks/useFormAction";
 import { useAssistantActions } from "../../api/useAssistantActions.ts";
+import { LeaveGuard } from "./LeaveGuard.tsx";
 
 export function ConnectForm({ onToken }: { onToken: (token: string) => void }) {
   // Uno por formulario abierto: reintentar no crea otro.
@@ -62,6 +63,13 @@ export function ConnectForm({ onToken }: { onToken: (token: string) => void }) {
           {isPending ? "Conectando…" : lostId ? "Desconectarlo y crear otro" : "Conectar"}
         </Button>
       </div>
+      {isPending && (
+        <LeaveGuard
+          title="¿Salir antes de ver el token?"
+          consequence="El asistente se está creando y su token solo se ve una vez. Si sales ahora, tendrás que desconectarlo y crear otro."
+          action="Salir sin verlo"
+        />
+      )}
     </form>
   );
 }

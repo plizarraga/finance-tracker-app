@@ -1,32 +1,30 @@
-import { type ReactNode, useCallback, useState } from "react";
-import { useBeforeUnload, useBlocker } from "react-router";
+import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/shared/components/Card";
-import { ConfirmSheet } from "@/shared/components/ConfirmSheet";
 import { FormError } from "@/shared/components/FormError";
 import { Section } from "@/shared/components/Section";
 import { useGoBack } from "@/shared/hooks/useGoBack";
 import { ASSISTANTS_PATH } from "../../assistant-paths.ts";
 import { useCopy } from "../useCopy.ts";
+import { LeaveGuard } from "./LeaveGuard.tsx";
+
+type Copied = "address" | "token" | "header";
+
+const ANNOUNCEMENTS: Record<Copied, string> = {
+  address: "Dirección copiada",
+  token: "Token copiado",
+  header: "Valor copiado",
+};
 
 /** Lo que hay que llevar al asistente. El token no se vuelve a ver: salir sin haberlo copiado pregunta antes. */
 export function TokenSteps({ token }: { token: string }) {
   const address = `${window.location.origin}/mcp`;
   const [isSaved, setIsSaved] = useState(false);
-  const { copied, failed, copy } = useCopy();
+  const { copied, failed, copy } = useCopy<Copied>();
   const goBack = useGoBack(ASSISTANTS_PATH);
-  const blocker = useBlocker(!isSaved);
-  useBeforeUnload(
-    useCallback(
-      (event) => {
-        if (!isSaved) event.preventDefault();
-      },
-      [isSaved],
-    ),
-  );
 
-  const copyToken = async (text: string, what: string) => {
-    if (await copy(text, what)) setIsSaved(true);
+  const copyToken = async (what: Copied, text: string) => {
+    if (await copy(what, text)) setIsSaved(true);
   };
 
   return (
@@ -39,23 +37,23 @@ export function TokenSteps({ token }: { token: string }) {
         <Copyable
           label="Dirección"
           action="dirección"
-          isCopied={copied === "Dirección copiada"}
-          onCopy={() => void copy(address, "Dirección copiada")}
+          isCopied={copied === "address"}
+          onCopy={() => void copy("address", address)}
         >
           {address}
         </Copyable>
         <Copyable
           label="Token"
           action="token"
-          isCopied={copied === "Token copiado"}
-          onCopy={() => void copyToken(token, "Token copiado")}
+          isCopied={copied === "token"}
+          onCopy={() => void copyToken("token", token)}
           onManualCopy={() => setIsSaved(true)}
         >
           {token}
         </Copyable>
       </Card>
       <p role="status" className="sr-only">
-        {copied}
+        {copied && ANNOUNCEMENTS[copied]}
       </p>
       {failed && (
         <FormError message="No se pudo copiar. Mantén presionado el texto para copiarlo." />
@@ -66,18 +64,19 @@ export function TokenSteps({ token }: { token: string }) {
             <li>Abre Configuración, Conectores y agrega un conector personalizado.</li>
             <li>Pega la dirección.</li>
             <li>
-              Agrega la cabecera <code className="font-mono text-[15px]">Authorization</code> y pega
-              este valor, que ya lleva «Bearer» y el token.
+              En «Request headers» agrega{" "}
+              <code className="font-mono text-[15px]">Authorization</code> con este valor; si te
+              pide una «API key», pega solo el token y elige «Authorization: Bearer».
               <Button
                 className="mt-2 mb-1 flex bg-icon"
                 aria-label={
-                  copied === "Valor copiado"
+                  copied === "header"
                     ? "Copiado: valor de Authorization"
                     : "Copiar valor de Authorization"
                 }
-                onClick={() => void copyToken(`Bearer ${token}`, "Valor copiado")}
+                onClick={() => void copyToken("header", `Bearer ${token}`)}
               >
-                {copied === "Valor copiado" ? "Copiado" : "Copiar valor"}
+                {copied === "header" ? "Copiado" : "Copiar valor"}
               </Button>
             </li>
           </ol>
@@ -91,13 +90,11 @@ export function TokenSteps({ token }: { token: string }) {
           Listo
         </Button>
       </div>
-      {blocker.state === "blocked" && (
-        <ConfirmSheet
+      {!isSaved && (
+        <LeaveGuard
           title="¿Salir sin copiar el token?"
           consequence="No se vuelve a ver. Si te hace falta, tendrás que desconectar este asistente y crear otro."
           action="Salir sin copiarlo"
-          onConfirm={blocker.proceed}
-          onClose={blocker.reset}
         />
       )}
     </div>

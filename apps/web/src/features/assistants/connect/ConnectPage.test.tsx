@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { alerts, button, follow, link, tap, tapInSheet, tapTwice, title } from "@/test/actions";
@@ -12,6 +12,7 @@ vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 afterEach(() => vi.restoreAllMocks());
 
 const LEAVE = "¿Salir sin copiar el token?";
+const LEAVE_EARLY = "¿Salir antes de ver el token?";
 
 /** Conecta uno con el nombre propuesto y espera su token. */
 async function connect() {
@@ -20,6 +21,29 @@ async function connect() {
   await tap("Conectar");
   await screen.findByText(TOKEN);
   return router;
+}
+
+/** Toca «Conectar» y deja la respuesta en camino. `arrive` la entrega. */
+async function startConnecting() {
+  const { answers } = assistantApi();
+  const { create } = answers;
+  const answer = held();
+  answers.create = async (...args) => {
+    await answer.respond();
+    return create(...args);
+  };
+  const router = openApp(ASSISTANTS_PATH);
+  await follow("Conectar otro");
+  await tap("Conectar");
+  await button("Conectando…");
+  return { router, arrive: answer.release };
+}
+
+/** Si el navegador preguntaría antes de recargar o cerrar la pestaña. */
+function asksBeforeUnload() {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
 }
 
 test("propone el nombre y manda la zona horaria del dispositivo sin preguntarla", async () => {
@@ -124,11 +148,79 @@ test("volver con el gesto del teléfono también pregunta", async () => {
 test("recargar sin haberlo copiado avisa", async () => {
   assistantApi();
   await connect();
-  const event = new Event("beforeunload", { cancelable: true });
 
-  window.dispatchEvent(event);
+  const asks = asksBeforeUnload();
 
-  expect(event.defaultPrevented).toBe(true);
+  expect(asks).toBe(true);
+});
+
+test("«Cerrar» mientras se conecta pregunta antes, y al quedarse se ve el token", async () => {
+  const { arrive } = await startConnecting();
+  await tap("Cerrar");
+  await tapInSheet(LEAVE_EARLY, "Cancelar");
+
+  await arrive();
+
+  expect(await screen.findByText(TOKEN)).toBeTruthy();
+});
+
+test("volver con el gesto del teléfono mientras se conecta también pregunta", async () => {
+  const { router } = await startConnecting();
+
+  await router.navigate(-1);
+
+  expect(await screen.findByRole("dialog", { name: LEAVE_EARLY })).toBeTruthy();
+});
+
+test("recargar mientras se conecta avisa", async () => {
+  await startConnecting();
+
+  const asks = asksBeforeUnload();
+
+  expect(asks).toBe(true);
+});
+
+test("si el token llega con la pregunta abierta, se ve el token", async () => {
+  const { arrive } = await startConnecting();
+  await tap("Cerrar");
+  await screen.findByRole("dialog", { name: LEAVE_EARLY });
+
+  await arrive();
+
+  expect(await screen.findByText(TOKEN)).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("mientras se conecta se puede salir si se confirma", async () => {
+  await startConnecting();
+  await tap("Cerrar");
+
+  await tapInSheet(LEAVE_EARLY, "Salir sin verlo");
+
+  expect(await title("Asistentes")).toBeTruthy();
+});
+
+test("si falla la conexión se sale sin que pregunte", async () => {
+  const { answers } = assistantApi();
+  answers.create = offline;
+  openApp(ASSISTANTS_PATH);
+  await follow("Conectar otro");
+  await tap("Conectar");
+  await screen.findByRole("alert");
+
+  await tap("Cerrar");
+
+  expect(await title("Asistentes")).toBeTruthy();
+});
+
+test("copiar el token a mano cuenta: se sale sin que pregunte", async () => {
+  assistantApi();
+  await connect();
+  fireEvent.copy(screen.getByText(TOKEN));
+
+  await tap("Listo");
+
+  expect(await title("Asistentes")).toBeTruthy();
 });
 
 test("copiar la dirección no cuenta como haber copiado el token", async () => {
