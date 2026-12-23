@@ -1,18 +1,29 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { type Account, type AccountChange, type NewAccount, normalizeText } from "contract";
-import { EFFECTIVE_STATEMENT } from "../cards/statement-date.ts";
+import {
+  type Account,
+  type AccountChange,
+  type NewAccount,
+  normalizeText,
+  statementPendingCents,
+} from "contract";
 import { monthIsOpen } from "../closings/closed-months.ts";
 import { relabelMovements } from "../movements/movement-search.ts";
 
-type AccountRow = Omit<Account, "earnsYield" | "archived"> & {
+type AccountRow = Omit<Account, "earnsYield" | "archived" | "paymentDueDate"> & {
   earnsYield: number;
   archived: number;
+  /** Del último corte comparado de una tarjeta; sin él, `null`. */
+  dueDate: string | null;
+  bankCents: number | null;
+  paidCents: number;
 };
 
-const toAccount = (row: AccountRow): Account => ({
+const toAccount = ({ dueDate, bankCents, paidCents, ...row }: AccountRow): Account => ({
   ...row,
   earnsYield: row.earnsYield === 1,
   archived: row.archived === 1,
+  paymentDueDate:
+    bankCents !== null && statementPendingCents({ bankCents, paidCents }) > 0 ? dueDate : null,
 });
 
 /** Lo que el movimiento `m` le suma a la cuenta `a`, que es su origen o su destino. */
@@ -30,29 +41,29 @@ export const ACCOUNT_BALANCE = `(a.opening_cents
       FROM movements m
       WHERE m.user_id = ?1 AND m.to_account_id = a.id AND m.date >= a.opening_date), 0))`;
 
-/**
- * Cuándo vence el último corte comparado de la tarjeta `a`, si todavía se debe algo de él: todo lo que se
- * debe, menos lo que salió después de ese corte. Los pagos cuentan sin importar su fecha.
- */
-const PAYMENT_DUE_DATE = `(SELECT s.due_date FROM (
-    SELECT cs.statement_date, cs.due_date FROM card_statements cs
-    WHERE cs.user_id = ?1 AND cs.account_id = a.id
-      AND CAST(substr(cs.statement_date, 9) AS INTEGER) = a.statement_day
-    ORDER BY cs.statement_date DESC LIMIT 1) AS s
-  WHERE 0 - ${ACCOUNT_BALANCE} > COALESCE((
-    SELECT SUM(abs(m.cents)) FROM movements m
-    WHERE m.user_id = ?1 AND m.account_id = a.id AND m.date >= a.opening_date
-      AND (m.type IN ('expense', 'transfer') OR m.cents < 0)
-      AND ${EFFECTIVE_STATEMENT} > s.statement_date), 0))`;
+/** Lo que se ha pagado del corte `cs` de la tarjeta `a`: lo que entró después, sea pago, devolución o ajuste. */
+const STATEMENT_PAID = `(COALESCE((
+      SELECT SUM(m.cents) FROM movements m
+      WHERE m.user_id = ?1 AND m.account_id = a.id AND m.date > cs.statement_date
+        AND m.type IN ('income', 'adjustment') AND m.cents > 0), 0)
+  + COALESCE((
+      SELECT SUM(m.cents) FROM movements m
+      WHERE m.user_id = ?1 AND m.to_account_id = a.id AND m.date > cs.statement_date), 0))`;
 
+/** `cs` es el último corte comparado, de los que la tarjeta todavía tiene con su día de corte y su apertura. */
 const SELECT_ACCOUNTS = `
   SELECT a.id, a.name, a.kind, a.opening_cents AS openingCents, a.opening_date AS openingDate,
     a.earns_yield AS earnsYield, a.sort_order AS sortOrder, a.archived_at IS NOT NULL AS archived,
     a.statement_day AS statementDay, ${ACCOUNT_BALANCE} AS balanceCents,
     (SELECT MAX(ca.reconciled_date) FROM closing_accounts ca
      WHERE ca.user_id = ?1 AND ca.account_id = a.id) AS lastReconciledDate,
-    ${PAYMENT_DUE_DATE} AS paymentDueDate
+    cs.due_date AS dueDate, cs.bank_cents AS bankCents, ${STATEMENT_PAID} AS paidCents
   FROM accounts a
+  LEFT JOIN card_statements cs ON cs.user_id = ?1 AND cs.account_id = a.id
+    AND cs.statement_date = (
+      SELECT MAX(last.statement_date) FROM card_statements last
+      WHERE last.user_id = ?1 AND last.account_id = a.id AND last.statement_date >= a.opening_date
+        AND CAST(substr(last.statement_date, 9) AS INTEGER) = a.statement_day)
   WHERE a.user_id = ?1`;
 
 const selectOne = (db: D1Database, userId: string, id: string) =>

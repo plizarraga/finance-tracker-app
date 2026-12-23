@@ -3,6 +3,7 @@ import {
   lastStatementDate,
   shiftStatementDate,
   statementDateOf,
+  statementPendingCents,
   suggestPurchases,
 } from "./cards.ts";
 import { monthEnd, monthLabel } from "./closings.ts";
@@ -72,4 +73,16 @@ test("el mes se nombra completo y termina en su último día", () => {
   expect(monthEnd("2027-02")).toBe("2027-02-28");
   expect(monthEnd("2028-02")).toBe("2028-02-29");
   expect(monthEnd("2026-12")).toBe("2026-12-31");
+});
+
+describe("lo que falta pagar de un corte", () => {
+  test.each([
+    ["sin comparar, lo registrado menos lo pagado", null, 100_000, 40_000, 60_000],
+    ["si el banco pide más, falta la diferencia", 130_000, 100_000, 100_000, 30_000],
+    ["si pide menos, con eso ya está pagado", 100_000, 130_000, 100_000, 0],
+    ["pagado de más es negativo", 100_000, 100_000, 105_000, -5_000],
+    ["en cero no pide nada, aunque haya compras registradas", 0, 20_000, 0, 0],
+  ])("%s", (_, bankCents, askedCents, paidCents, expected) => {
+    expect(statementPendingCents({ bankCents, askedCents, paidCents })).toBe(expected);
+  });
 });

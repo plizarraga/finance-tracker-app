@@ -15,6 +15,7 @@ const TABLES = [
   "l",
   "card_statements",
   "cs",
+  "last",
 ];
 
 test("la comprobación reconoce una consulta que recorre toda la tabla", async () => {
