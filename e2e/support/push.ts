@@ -109,12 +109,18 @@ export const shownNotices = (worker: Worker): Promise<Notice[]> =>
     (globalThis as unknown as NoticeScope).notices.map(({ title, body }) => ({ title, body })),
   );
 
-/** Toca el aviso. El navegador no deja hacerlo desde fuera: se le entrega el toque al service worker. */
+/**
+ * Toca el aviso y espera a que el service worker termine, también de navegar. El navegador no deja hacerlo desde
+ * fuera: se le entrega el toque al service worker.
+ */
 export const tapNotice = (worker: Worker) =>
-  worker.evaluate(() => {
+  worker.evaluate(async () => {
     const scope = globalThis as unknown as NoticeScope;
     const [notification] = scope.notices;
     if (!notification) throw new Error("No hay avisos a la vista");
-    const waitUntil = () => undefined;
+    const pending: Promise<unknown>[] = [];
+    const waitUntil = (work: Promise<unknown>) => void pending.push(work);
     scope.dispatchEvent(Object.assign(new Event("notificationclick"), { notification, waitUntil }));
+    // Un toque simulado no da permiso de enfocar la ventana, así que esa parte sí puede fallar.
+    await Promise.allSettled(pending);
   });

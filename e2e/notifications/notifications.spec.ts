@@ -84,11 +84,12 @@ test("si la app ya está en esa ruta, tocar el aviso no borra lo que se escribe"
   const notice = { title: "Aviso", body: "Uno.", url: "/movimientos/buscar", tag: "test" };
   await deliverPush(page, JSON.stringify(notice));
   await expect.poll(() => shownNotices(worker)).toHaveLength(1);
+  // Se pierde si la página se vuelve a cargar.
+  await page.evaluate(() => Object.assign(window, { sameLoad: true }));
   await tapNotice(worker);
 
-  await expect.poll(() => shownNotices(worker)).toEqual([]);
-  // Si navegara, el campo volvería a nacer vacío.
-  await page.waitForTimeout(500);
+  expect(await shownNotices(worker)).toEqual([]);
+  expect(await page.evaluate(() => "sameLoad" in window)).toBe(true);
   await expect(page.getByRole("searchbox")).toHaveValue("súper");
 });
 
