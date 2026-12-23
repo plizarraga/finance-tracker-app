@@ -57,6 +57,17 @@ test("sin día de corte dice lo que se debe", async () => {
   expect(await screen.findByText("Es lo que debes hoy")).toBeTruthy();
 });
 
+test.each([
+  ["sin día de corte", { statementDay: null, nextStatement: null }, "Saldo a tu favor"],
+  ["antes del primer corte", {}, "Saldo a tu favor. El primer corte es el 12 de enero de 2027."],
+])("%s, lo pagado de más se enseña como saldo a favor, sin signo", async (_case, dates, text) => {
+  openCard({ card: buildCard({ owedCents: -5_000, currentStatement: null, ...dates }) });
+
+  expect(await screen.findByText(text, { selector: "p" })).toBeTruthy();
+  expect(screen.getByText("$50.00", { selector: "p" })).toBeTruthy();
+  expect(screen.queryByText(/Es lo que debes hoy/)).toBeNull();
+});
+
 test("sin día de corte lleva a capturarlo", async () => {
   openCard({
     card: buildCard({ statementDay: null, currentStatement: null, nextStatement: null }),
