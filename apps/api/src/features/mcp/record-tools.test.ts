@@ -94,23 +94,42 @@ test("sin la clave de idempotencia no se registra", async () => {
   expect(reply).toMatchObject({ isError: true, body: { error: "invalid_request" } });
 });
 
-test("sin permiso, las herramientas de registrar no se listan y llamarlas directo no guarda", async () => {
+test("sin permiso, las herramientas de registrar no se listan y llamarlas dice por qué no", async () => {
   const reader = await recorderOf(my, { canRecord: false });
 
   const names = await reader.toolNames();
-  const attempt = reader.record();
+  const reply = await reader.record();
 
-  await expect(attempt).rejects.toThrow("record_expense");
   expect(names.filter((name) => RECORD_TOOLS.includes(name))).toEqual([]);
+  expect(reply).toEqual({
+    isError: true,
+    body: {
+      error: "recording_not_allowed",
+      message:
+        "Este asistente solo puede consultar. La persona le da permiso de registrar en la app.",
+    },
+  });
   expect(await my.names()).toEqual([]);
+});
+
+test("también lo dice a un cliente con el protocolo de 2025", async () => {
+  const reader = await recorderOf(my, { canRecord: false, protocol: "2025" });
+
+  const reply = await reader.record();
+
+  expect(reply).toMatchObject({ isError: true, body: { error: "recording_not_allowed" } });
 });
 
 test("quitar el permiso surte efecto en la siguiente petición", async () => {
   const { change_id } = await mcp.recorded();
   await mcp.edit(mcp.id, { canRecord: false });
 
-  await expect(mcp.record()).rejects.toThrow("record_expense");
-  await expect(mcp.undo(change_id)).rejects.toThrow("undo_change");
+  const replies = [await mcp.record(), await mcp.undo(change_id)];
+
+  expect(replies).toMatchObject([
+    { isError: true, body: { error: "recording_not_allowed" } },
+    { isError: true, body: { error: "recording_not_allowed" } },
+  ]);
   expect(await my.names()).toEqual(["Tacos"]);
 });
 
@@ -214,6 +233,47 @@ test("hoy es el día en la zona horaria del asistente", async () => {
   const there = await inTokyo.recorded();
 
   expect([here.movement.date, there.movement.date]).toEqual(["2026-04-02", "2026-04-03"]);
+});
+
+/** El 3 de abril: mañana para el asistente, aunque la app lo acepte por ir un día adelante de UTC. */
+const TOMORROW = "2026-04-03";
+
+test("no se registra con fecha posterior a hoy en la zona del asistente", async () => {
+  const { id } = await templatesOf(my).createMonthly("2026-04-01");
+
+  const replies = [
+    await mcp.record({ date: TOMORROW }),
+    await mcp.use("record_with_template", {
+      idempotency_key: uniqueId(),
+      template_id: id,
+      date: TOMORROW,
+    }),
+  ];
+
+  expect(replies).toMatchObject([
+    { isError: true, body: { error: "date_in_future" } },
+    { isError: true, body: { error: "date_in_future" } },
+  ]);
+  expect(await my.names()).toEqual([]);
+});
+
+test("no se corrige a una fecha posterior a hoy en la zona del asistente", async () => {
+  const { body: movement } = await my.create(my.expense());
+
+  const reply = await mcp.correct(movement.id, { date: TOMORROW });
+
+  expect(reply).toMatchObject({ isError: true, body: { error: "date_in_future" } });
+});
+
+test.each([
+  ["sin mandar la fecha", {}],
+  ["mandando la que ya tenía", { date: TOMORROW }],
+])("lo que la app registró con fecha de mañana se corrige %s", async (_case, change) => {
+  const { body: movement } = await my.create(my.expense({ date: TOMORROW }));
+
+  const { body } = await mcp.correct(movement.id, { ...change, name: "Cena" });
+
+  expect(body).toMatchObject({ movement: { name: "Cena", date: TOMORROW } });
 });
 
 test("un mes cerrado no recibe altas, correcciones ni se deshace lo suyo", async () => {

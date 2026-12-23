@@ -1,5 +1,12 @@
 import { ApiError } from "../../core/errors/api-error.ts";
 
+export const recordingNotAllowed = () =>
+  new ApiError(
+    403,
+    "recording_not_allowed",
+    "Este asistente solo puede consultar. La persona le da permiso de registrar en la app.",
+  );
+
 export const templateNeedsAmount = (name: string) =>
   new ApiError(
     422,

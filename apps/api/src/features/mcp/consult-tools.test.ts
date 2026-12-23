@@ -1,7 +1,9 @@
+import { formatCents } from "contract";
 import { uniqueId } from "contract/test";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
 import { createCards } from "../cards/test/cards.ts";
+import { createClosings } from "../closings/test/closings.ts";
 import { createMarchClosing } from "../closings/test/march-closing.ts";
 import { createLedger, type Ledger } from "../movements/test/ledger.ts";
 import { templatesOf } from "../templates/test/templates-of.ts";
@@ -172,14 +174,14 @@ test("sin decir el mes, el resumen es del mes en curso", async () => {
   expect(body).toMatchObject({ month: "2026-04", expenses: "42.00" });
 });
 
-test("los pendientes juntan plantillas, la tarjeta por pagar y el mes sin cerrar", async () => {
+test("lo que toca junta plantillas, la tarjeta por pagar y el mes sin cerrar", async () => {
   const templates = templatesOf(my);
   const overdue = await templates.createMonthly("2026-04-01");
   const upcoming = await templates.createMonthly("2026-04-09");
   await templates.createMonthly("2026-04-10");
   await my.accounts.edit(my.card, { statementDay: 20 });
 
-  const { body } = await mcp.use("get_pending");
+  const { body } = await mcp.use("get_upcoming");
 
   expect(body).toMatchObject({
     due_templates: [{ id: overdue.id }],
@@ -196,13 +198,13 @@ test("los pendientes juntan plantillas, la tarjeta por pagar y el mes sin cerrar
   });
 });
 
-test("un mes ya cerrado no queda pendiente y su resumen lo dice", async () => {
+test("un mes ya cerrado no toca cerrarlo y su resumen lo dice", async () => {
   await (await createMarchClosing(my, 500_000)).closeAll();
 
-  const { body: pending } = await mcp.use("get_pending");
+  const { body: upcoming } = await mcp.use("get_upcoming");
   const { body: summary } = await mcp.use("get_month_summary", { month: "2026-03" });
 
-  expect(pending).toMatchObject({ month_to_close: null });
+  expect(upcoming).toMatchObject({ month_to_close: null });
   expect(summary).toMatchObject({ closed: true });
 });
 
@@ -232,6 +234,78 @@ test("cuadrar da la diferencia con sus pistas y no guarda nada", async () => {
     ],
   });
   expect(saved).toEqual([]);
+});
+
+test.each([
+  ["cerca de lo de siempre, no avisa", "43.00", false, "Suele dar $11.00."],
+  [
+    "lejos de lo de siempre, avisa como la app",
+    "63.00",
+    true,
+    "Suele dar $11.00: revisa que no falte algo más antes de registrarlo.",
+  ],
+])("la pista de un rendimiento %s", async (_case, balance, unusual, notice) => {
+  const id = await my.account("Inversión", { earnsYield: true, openingCents: 0 });
+  const earn = (date: string, cents: number) =>
+    my.create(my.income({ accountId: id, name: "Rendimiento", date, cents }));
+  await earn("2026-01-31", 1_000);
+  await earn("2026-02-28", 1_200);
+  await earn("2026-03-31", 1_100);
+
+  const { body } = await mcp.use("reconcile_account", { account_id: id, balance });
+
+  expect(body).toMatchObject({
+    hints: [
+      {
+        kind: "yield",
+        explanation: `Puede ser un rendimiento que falta registrar. ${notice}`,
+        usual_income: "11.00",
+        unusual,
+      },
+    ],
+  });
+});
+
+test("con pocos rendimientos anteriores, la pista no dice cuánto suele dar", async () => {
+  const id = await my.account("Inversión", { earnsYield: true, openingCents: 0 });
+
+  const { body } = await mcp.use("reconcile_account", { account_id: id, balance: "10.00" });
+
+  expect(body).toMatchObject({
+    hints: [
+      {
+        explanation: "Puede ser un rendimiento que falta registrar.",
+        usual_income: null,
+        unusual: false,
+      },
+    ],
+  });
+});
+
+/** Un pendiente de Débito, para que no cuente en ninguno de los dos caminos. */
+const createPending = async () => (await my.create(my.expense({ cents: 2_500 }))).body.id;
+
+test.each([
+  ["débito", async () => ({ id: my.bank, pendingIds: [] })],
+  ["débito con un pendiente", async () => ({ id: my.bank, pendingIds: [await createPending()] })],
+  ["crédito", async () => ({ id: my.card, pendingIds: [] })],
+])("en %s da lo mismo que el cierre de mes", async (_case, prepare) => {
+  await createCards(my.client).setLimit(my.card, "2026-01-01", 500_000);
+  await my.create(my.expense({ accountId: my.card, cents: 7_000 }));
+  const { id, pendingIds } = await prepare();
+  const check = { today: "2026-04-02", answeredCents: 91_234, pendingIds };
+  const inApp = await createClosings(my.client).check("2026-04", id, check);
+  if (inApp.status !== 200) throw new Error(`No se comprobó la cuenta: ${inApp.status}`);
+
+  const { body } = await mcp.use("reconcile_account", { account_id: id, balance: "912.34" });
+
+  const { bankCents, expectedCents, differenceCents } = inApp.body.account;
+  expect(body).toMatchObject({
+    bank_balance: formatCents(bankCents ?? 0).replaceAll(",", ""),
+    app_balance: formatCents(expectedCents).replaceAll(",", ""),
+    difference: formatCents(differenceCents ?? 0).replaceAll(",", ""),
+    excluded_pending_ids: pendingIds,
+  });
 });
 
 test("en la tarjeta se cuadra con el crédito disponible", async () => {
@@ -270,7 +344,7 @@ test("ninguna consulta alcanza lo de otra persona", async () => {
     await theirs.use("search_movements", { account_id: my.bank }),
     await theirs.use("sum_movements", { group_by: "account" }),
     await theirs.use("get_month_summary", { month: "2026-03" }),
-    await theirs.use("get_pending"),
+    await theirs.use("get_upcoming"),
     await theirs.use("reconcile_account", { account_id: my.bank, balance: "1.00" }),
   ]);
 

@@ -4,7 +4,9 @@ import { localDateIn } from "contract";
 import type { AssistantIdentity } from "../assistants/assistants.repository.ts";
 import { consultTools } from "./consult-tools.ts";
 import { INSTRUCTIONS } from "./instructions.ts";
+import { recordingNotAllowed } from "./mcp-errors.ts";
 import { recordTools } from "./record-tools.ts";
+import { failure } from "./tool.ts";
 
 export type Caller = { db: D1Database; assistant: AssistantIdentity };
 
@@ -14,8 +16,18 @@ export function buildServer({ db, assistant }: Caller): McpServer {
     { instructions: INSTRUCTIONS },
   );
   const context = { db, assistant, today: localDateIn(new Date(), assistant.timeZone) };
-  // Sin permiso, las de registrar no existen para él: ni en la lista ni al llamarlas.
   const tools = assistant.canRecord ? [...consultTools, ...recordTools] : consultTools;
   for (const tool of tools) tool.register(server, context);
+  if (!assistant.canRecord) explainRecording(server);
   return server;
+}
+
+/** Sin permiso, las de registrar no están en la lista. Si aun así las llama, sabe por qué no, en vez de «no existe». */
+function explainRecording(server: McpServer) {
+  server.server.use("tools/call", async (request, context, next) => {
+    const name = String(request.params?.name);
+    return recordTools.some((tool) => tool.name === name)
+      ? failure(name, recordingNotAllowed())
+      : next(request, context);
+  });
 }

@@ -86,12 +86,18 @@ export function defineTool<Input extends z.ZodType>({
           try {
             return { content: textOf(await call(context, args)) };
           } catch (error) {
-            return { content: textOf(explain(name, error)), isError: true };
+            return failure(name, error);
           }
         },
       ),
   };
 }
+
+/** La respuesta de una herramienta que falló. */
+export const failure = (tool: string, error: unknown) => ({
+  content: textOf(explain(tool, error)),
+  isError: true,
+});
 
 /** Un error de una regla se explica tal cual; uno inesperado solo queda en el registro. */
 function explain(tool: string, error: unknown): { error: string; message: string } {

@@ -1,5 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { type Account, addDays, monthEnd } from "contract";
+import { type Account, monthToClose } from "contract";
 import { getCard } from "../cards/cards.service.ts";
 import { findLastClosedMonth } from "../closings/closed-months.ts";
 
@@ -37,15 +37,9 @@ export async function findCardsToPay(
   );
 }
 
-/** El último mes terminado, si sigue abierto y alguna cuenta ya existía. */
-export async function findMonthToClose(
+export const findMonthToClose = async (
   db: D1Database,
   userId: string,
   accounts: Account[],
   today: string,
-): Promise<string | null> {
-  const month = addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7);
-  const existed = accounts.some((a) => !a.archived && a.openingDate <= monthEnd(month));
-  const lastClosed = await findLastClosedMonth(db, userId);
-  return existed && (lastClosed === null || lastClosed < month) ? month : null;
-}
+): Promise<string | null> => monthToClose(today, accounts, await findLastClosedMonth(db, userId));

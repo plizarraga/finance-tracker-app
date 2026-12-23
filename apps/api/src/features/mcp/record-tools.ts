@@ -3,7 +3,7 @@ import { z } from "zod";
 import { findAccounts } from "../accounts/accounts.repository.ts";
 import type { AssistantRequest } from "../assistants/assistant-changes.ts";
 import { type Asked, recordOnce, undoChange } from "../assistants/assistant-records.service.ts";
-import { movementNotFound } from "../movements/movement-errors.ts";
+import { dateInFuture, movementNotFound } from "../movements/movement-errors.ts";
 import { accountsOf } from "../movements/movement-references.ts";
 import { findMovement } from "../movements/movements.repository.ts";
 import { createMovement, editMovement } from "../movements/movements.service.ts";
@@ -15,7 +15,7 @@ import {
   onlyTransferHasDestination,
   templateNeedsAmount,
   transferHasNoCategory,
-} from "./record-errors.ts";
+} from "./mcp-errors.ts";
 import { defineTool, type ToolContext } from "./tool.ts";
 import { inWords, readCatalog, titleOf, toPesos, viewMovement } from "./views.ts";
 
@@ -68,6 +68,7 @@ async function save(
   };
 }
 
+/** El servicio acepta un día más, porque no sabe la zona de la persona; aquí sí se sabe. */
 const recordNew = (
   context: ToolContext,
   key: string,
@@ -75,8 +76,10 @@ const recordNew = (
   toMovement: () => NewMovement | Promise<NewMovement>,
 ) =>
   save(context, key, asked, async (request) => {
-    const { db, assistant } = context;
-    return (await createMovement(db, assistant.userId, await toMovement(), request)).movement;
+    const { db, assistant, today } = context;
+    const movement = await toMovement();
+    if (movement.date > today) throw dateInFuture();
+    return (await createMovement(db, assistant.userId, movement, request)).movement;
   });
 
 const newFields = {
@@ -244,7 +247,7 @@ const correctMovement = defineTool({
     .strictObject({
       idempotency_key: keyField,
       movement_id: idField("El movimiento, de search_movements."),
-      date: dateField.optional().describe("Otro día, «YYYY-MM-DD»."),
+      date: dateField.optional().describe("Otro día, «YYYY-MM-DD». No puede ser futuro."),
       ...changeFields,
     })
     .refine(
@@ -254,12 +257,15 @@ const correctMovement = defineTool({
     ),
   run: (context, { idempotency_key, ...input }) =>
     save(context, idempotency_key, { tool: "correct_movement", ...input }, async (request) => {
-      const { db, assistant } = context;
+      const { db, assistant, today } = context;
       const current = await findMovement(db, assistant.userId, input.movement_id);
       if (!current) throw movementNotFound();
       const { type, updatedAt } = current;
       if (type === "adjustment") throw adjustmentOnlyInApp();
-      const content = changed({ ...current, type, date: input.date ?? current.date }, input);
+      const date = input.date ?? current.date;
+      // La fecha futura que ya tenía es de la persona: no estorba para corregir lo demás.
+      if (date !== current.date && date > today) throw dateInFuture();
+      const content = changed({ ...current, type, date }, input);
       return editMovement(db, assistant.userId, current.id, content, {
         ...request,
         readAt: updatedAt,

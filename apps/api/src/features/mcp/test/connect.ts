@@ -43,7 +43,6 @@ export async function connect(
   );
 
   return {
-    instructions: () => client.getInstructions(),
     tools: async () => (await client.listTools()).tools,
     toolNames: async () => (await client.listTools()).tools.map(({ name }) => name).sort(),
     /** Llama una herramienta. `T` es lo que la prueba espera leer; un error trae `error`. */
@@ -55,5 +54,3 @@ export async function connect(
     },
   };
 }
-
-export type McpClient = Awaited<ReturnType<typeof connect>>;

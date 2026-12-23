@@ -21,7 +21,7 @@ import { findMovements, sumMovements } from "../movements/movements.repository.t
 import { findTemplates } from "../templates/templates.repository.ts";
 import { balanceField, dateField, idField } from "./fields.ts";
 import { viewHint } from "./hint-views.ts";
-import { findCardsToPay, findMonthToClose } from "./pending.ts";
+import { findCardsToPay, findMonthToClose } from "./upcoming.ts";
 import { defineTool, type ToolContext } from "./tool.ts";
 import {
   type Catalog,
@@ -265,9 +265,9 @@ const getMonthSummary = defineTool({
 /** Con cuántos días de anticipación se avisa de una plantilla. */
 const UPCOMING_DAYS = 7;
 
-const getPending = defineTool({
-  name: "get_pending",
-  title: "Ver pendientes",
+const getUpcoming = defineTool({
+  name: "get_upcoming",
+  title: "Ver lo que toca",
   description: `Lo que la persona tiene por hacer: plantillas que ya tocaban, las de los próximos ${UPCOMING_DAYS} días, tarjetas por pagar y el mes que falta cerrar. Cerrar el mes solo se hace en la app.`,
   effect: "read",
   input: z.strictObject({}),
@@ -288,7 +288,7 @@ const getPending = defineTool({
         .map((template) => viewTemplate(catalog, template));
     const due = scheduledIn("", today);
     const upcoming = scheduledIn(today, addDays(today, UPCOMING_DAYS));
-    const pending = [
+    const todo = [
       due.length > 0 && `${due.length} por registrar`,
       upcoming.length > 0 && `${upcoming.length} en los próximos ${UPCOMING_DAYS} días`,
       ...cards.map(
@@ -298,7 +298,7 @@ const getPending = defineTool({
       monthToClose && `${monthLabel(monthToClose)} sin cerrar`,
     ].filter(Boolean);
     return {
-      summary: pending.length > 0 ? `${pending.join("; ")}.` : "No hay nada pendiente.",
+      summary: todo.length > 0 ? `${todo.join("; ")}.` : "No hay nada por hacer.",
       due_templates: due,
       upcoming_templates: upcoming,
       cards_to_pay: cards.map(({ account, statementDate, remainingCents, dueDate }) => ({
@@ -354,7 +354,7 @@ export const consultTools = [
   searchMovements,
   sumMovementsTool,
   getMonthSummary,
-  getPending,
+  getUpcoming,
   listAccounts,
   listCategories,
   listTemplates,
