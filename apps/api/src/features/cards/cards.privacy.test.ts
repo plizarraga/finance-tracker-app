@@ -43,20 +43,24 @@ const CALLS: [string, Call][] = [
   ],
 ];
 
+/** La tarjeta de ana como estaba: sin límites, sin comparar y sin compras pasadas de corte. */
+const UNTOUCHED = {
+  limits: [],
+  currentStatement: { movedPurchases: [], captured: null },
+};
+
 test.each(CALLS)("no se puede %s de otra persona", async (_, send) => {
   const res = await send(beto.client, ana.card);
 
   expect(res).toMatchObject(failsWith(404, "account_not_found"));
-  expect(await card.get()).toMatchObject({
-    limits: [],
-    currentStatement: { movedPurchases: [], captured: null },
-  });
+  expect(await card.get()).toMatchObject(UNTOUCHED);
 });
 
 test.each(CALLS)("no se puede %s en una cuenta que no es de crédito", async (_, send) => {
   const res = await send(ana.client, ana.bank);
 
   expect(res).toMatchObject(failsWith(422, "not_a_credit_card"));
+  expect(await card.get()).toMatchObject(UNTOUCHED);
 });
 
 test("con su propia tarjeta tampoco alcanza la compra de otra persona", async () => {

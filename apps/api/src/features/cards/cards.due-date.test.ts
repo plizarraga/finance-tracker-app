@@ -27,7 +27,7 @@ describe("sale al comparar el corte y se quita al terminar de pagarlo", () => {
   });
 
   test("al comparar sale", async () => {
-    await card.capture(30_000);
+    await card.prepareCaptured(30_000);
 
     const dueDates = await card.dueDates();
 
@@ -35,7 +35,7 @@ describe("sale al comparar el corte y se quita al terminar de pagarlo", () => {
   });
 
   test("con un centavo por pagar sigue", async () => {
-    await card.capture(30_000);
+    await card.prepareCaptured(30_000);
     await card.pay("2026-03-20", 29_999);
 
     const dueDates = await card.dueDates();
@@ -44,7 +44,7 @@ describe("sale al comparar el corte y se quita al terminar de pagarlo", () => {
   });
 
   test("con el último centavo se quita", async () => {
-    await card.capture(30_000);
+    await card.prepareCaptured(30_000);
     await card.pay("2026-03-20", 29_999);
     await card.pay("2026-03-21", 1);
 
@@ -68,7 +68,7 @@ test.each([
 ])(
   "lo que falta es lo mismo que en la tarjeta si %s",
   async (_, { bankCents, paidCents }, expected) => {
-    await card.capture(bankCents);
+    await card.prepareCaptured(bankCents);
     await card.pay("2026-03-20", paidCents);
 
     const { remainingCents } = await card.statement();
@@ -85,7 +85,7 @@ test.each([
   "devoluciones y ajustes a favor posteriores al corte cuentan como pagado: %s",
   async (_, cents, expected) => {
     const later = { accountId: my.card, date: "2026-03-17" };
-    await card.capture(30_000);
+    await card.prepareCaptured(30_000);
     await my.create(my.income({ ...later, cents: 20_000 }));
     await my.create(my.adjustment({ ...later, cents }));
     await my.create(my.adjustment({ ...later, cents: -500 }));
@@ -99,7 +99,7 @@ test.each([
 
 test("con lo que pide el banco pagado no hay fecha, aunque la app tenga una compra de más", async () => {
   const id = await card.buy("2026-03-14", 400);
-  await card.capture(30_000);
+  await card.prepareCaptured(30_000);
   await card.pay("2026-03-20", 30_000);
 
   const before = await card.dueDates();
@@ -111,8 +111,8 @@ test("con lo que pide el banco pagado no hay fecha, aunque la app tenga una comp
 });
 
 test("manda el último corte comparado", async () => {
-  await card.capture(30_000, { dueDate: "2026-03-10" }, "2026-02-15");
-  await card.capture(30_000, { dueDate: DUE_DATE });
+  await card.prepareCaptured(30_000, { dueDate: "2026-03-10" }, "2026-02-15");
+  await card.prepareCaptured(30_000, { dueDate: DUE_DATE });
 
   const dueDates = await card.dueDates();
 

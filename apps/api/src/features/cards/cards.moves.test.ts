@@ -25,7 +25,7 @@ afterEach(() => {
 describe("pasar al corte siguiente", () => {
   test("la saca de lo que pide el corte, y repetirlo da lo mismo", async () => {
     const id = await card.buy(BOUGHT, 400);
-    await card.capture(30_000);
+    await card.prepareCaptured(30_000);
 
     const moved = await card.movePurchases([id]);
     const again = await card.movePurchases([id]);

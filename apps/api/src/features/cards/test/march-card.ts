@@ -26,6 +26,12 @@ export async function createMarchCard(my: Ledger) {
     return created.body.id;
   };
   const get = (today = TODAY) => cards.get(my.card, today);
+  const capture = (bankCents: number, change: Partial<StatementCapture> = {}, date = CUT) =>
+    cards.capture(
+      my.card,
+      date,
+      buildStatementCapture({ today: TODAY, bankCents, dueDate: DUE_DATE, ...change }),
+    );
 
   return {
     get,
@@ -44,12 +50,12 @@ export async function createMarchCard(my: Ledger) {
     setLimit: (fromDate: string, cents: number) => cards.setLimit(my.card, fromDate, cents),
     removeLimit: (fromDate: string) => cards.removeLimit(my.card, fromDate),
     /** Guarda lo que pide el banco. */
-    capture: (bankCents: number, change: Partial<StatementCapture> = {}, date = CUT) =>
-      cards.capture(
-        my.card,
-        date,
-        buildStatementCapture({ today: TODAY, bankCents, dueDate: DUE_DATE, ...change }),
-      ),
+    capture,
+    /** Deja un corte ya comparado, cuando lo que se prueba es lo que sigue. */
+    async prepareCaptured(...args: Parameters<typeof capture>) {
+      const { status } = await capture(...args);
+      if (status !== 200) throw new Error(`No se comparó el corte de prueba: ${status}`);
+    },
     movePurchases: (movementIds: string[], to: PurchaseMove["to"] = "next", date = CUT) =>
       cards.movePurchases(my.card, date, { movementIds, to }),
     async movement(id: string) {

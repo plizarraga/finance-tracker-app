@@ -69,7 +69,7 @@ describe("si la app tiene de más", () => {
 
   test("al corregir lo que pide el banco, no propone nada si ninguna combinación lo suma", async () => {
     await buyAround();
-    await card.capture(ASKED - 350);
+    await card.prepareCaptured(ASKED - 350);
 
     const { body } = await card.capture(ASKED - 349);
 

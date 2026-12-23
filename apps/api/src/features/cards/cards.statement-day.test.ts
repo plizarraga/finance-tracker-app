@@ -1,9 +1,8 @@
-import { buildNewAccount } from "contract/test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
 import { failsWith } from "../../test/fails-with.ts";
 import { createLedger, type Ledger, type Openings } from "../movements/test/ledger.ts";
-import { createMarchCard, type MarchCard, TODAY } from "./test/march-card.ts";
+import { createMarchCard, CUT, type MarchCard, TODAY } from "./test/march-card.ts";
 
 const OPENINGS: Openings = { Débito: 100_000, Efectivo: 20_000, Tarjeta: -30_000 };
 let my: Ledger;
@@ -27,7 +26,13 @@ describe("el día de corte es solo de crédito", () => {
   });
 
   test("no se pone al crear otra cuenta", async () => {
-    const res = await my.accounts.create(buildNewAccount({ kind: "cash", statementDay: 5 }));
+    const res = await my.accounts.create({
+      name: "X",
+      kind: "cash",
+      openingCents: 0,
+      openingDate: CUT,
+      statementDay: 5,
+    });
 
     expect(res).toMatchObject(NOT_CREDIT);
   });
