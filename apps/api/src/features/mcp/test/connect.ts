@@ -1,3 +1,4 @@
+import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import type { D1Database } from "@cloudflare/workers-types";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
@@ -37,8 +38,14 @@ export async function connect(
   await client.connect(
     new StreamableHTTPClientTransport(new URL(URL_OF_MCP), {
       requestInit: { headers: { authorization: `Bearer ${token}` } },
-      fetch: async (url, init) =>
-        app.request(new Request(url, init as RequestInit), undefined, { ...env, DB: db }),
+      fetch: async (url, init) => {
+        const ctx = createExecutionContext();
+        const request = new Request(url, init as RequestInit);
+        const response = await app.request(request, undefined, { ...env, DB: db }, ctx);
+        // Lo que queda para después de responder, como un aviso, también termina antes de seguir la prueba.
+        await waitOnExecutionContext(ctx);
+        return response;
+      },
     }),
   );
 
