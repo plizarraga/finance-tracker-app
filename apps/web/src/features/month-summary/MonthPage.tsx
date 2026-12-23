@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ClosableMonth } from "@/features/closings/components/ClosingEntry";
 import { PeriodArrows } from "@/features/movements/components/PeriodArrows";
 import { monthsBeside, readMonth } from "@/features/movements/utils/history";
+import { UnsentNote } from "@/features/templates/outbox/components/UnsentNote";
 import { BigTotal } from "@/shared/components/BigTotal";
 import { Card } from "@/shared/components/Card";
 import { EmptyState } from "@/shared/components/EmptyState";
@@ -40,6 +41,7 @@ export function MonthPage() {
           </div>
         }
       >
+        <UnsentNote />
         <MonthSummary month={month} today={today} />
       </Screen>
     </div>

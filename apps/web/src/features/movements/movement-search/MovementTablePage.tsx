@@ -1,4 +1,5 @@
 import { useLocation } from "react-router";
+import { UnsentNote } from "@/features/templates/outbox/components/UnsentNote";
 import { monthsBeside } from "../utils/history.ts";
 import { PeriodArrows } from "../components/PeriodArrows.tsx";
 import { PeriodSwitch } from "./components/PeriodSwitch.tsx";
@@ -39,6 +40,7 @@ export function MovementTablePage() {
           onNext={(isYear ? toYear(years.next) : toMonth(months.next)) || undefined}
         />
       </div>
+      <UnsentNote className="mt-3" />
       <TableResults search={search} label={label} path={pathname} />
     </div>
   );
