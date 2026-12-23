@@ -16,6 +16,7 @@ describe("texto", () => {
   test("deja solo palabras, sin mayúsculas ni acentos", () => {
     expect(normalizeText("  Café   de\nOLLA, Piñón ")).toBe("cafe de olla pinon");
     expect(normalizeText("(Ida) Uber/Didi_iCloud+ 10%")).toBe("ida uber didi icloud 10");
+    expect(normalizeText("McDonald's, Domino’s")).toBe("mcdonalds dominos");
   });
 
   test("parte la búsqueda en palabras distintas", () => {
