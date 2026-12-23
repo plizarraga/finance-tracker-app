@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { alerts, button, follow, tap, tapInSheet, title } from "@/test/actions";
 import { openApp } from "@/test/open-app";
 import { fail, held } from "@/test/stub-api";
@@ -9,6 +9,9 @@ import { assistantApi, CLAUDE } from "../test/assistant-api.ts";
 import { buildAssistantChange, buildSnapshot } from "../test/assistant-change.factory.ts";
 
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
+// El día siguiente a los cambios de la fábrica.
+beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 23, 12) }));
+afterEach(() => void vi.useRealTimers());
 
 const CREATED = buildAssistantChange();
 const EDITED = buildAssistantChange({
@@ -19,11 +22,13 @@ const EDITED = buildAssistantChange({
 const UNDO_CREATE = "¿Deshacer «Despensa»?";
 
 /** La fila de un cambio, por el nombre de su movimiento. */
-const row = async (name: string) => {
-  const found = (await screen.findByText(name)).closest("li");
-  if (!found) throw new Error(`«${name}» no está en una lista`);
-  return found;
-};
+const row = (name: string) =>
+  waitFor(() => {
+    const rows = screen.getAllByRole("listitem");
+    const found = rows.find((item) => within(item).queryByText(name));
+    if (!found) throw new Error(`«${name}» no está en la lista`);
+    return found;
+  });
 
 test("cada alta dice quién la registró, a qué hora y cuánto fue, bajo su día", async () => {
   assistantApi({ changes: [CREATED] });
@@ -33,7 +38,7 @@ test("cada alta dice quién la registró, a qué hora y cuánto fue, bajo su dí
   const { textContent } = await row("Despensa");
   expect(textContent).toMatch(/Claude registró.*2:05/);
   expect(textContent).toContain("Gasto, −$845.00");
-  expect(screen.getByRole("heading", { level: 2, name: /22 dic|Ayer|Hoy/ })).toBeTruthy();
+  expect(screen.getByRole("heading", { level: 2, name: "Ayer" })).toBeTruthy();
 });
 
 test("una corrección dice qué cambió, de qué a qué", async () => {
@@ -124,7 +129,7 @@ test.each([
   [
     "el movimiento cambió después",
     "movement_changed_later",
-    "Este movimiento cambió después. Para no perder ese cambio, corrígelo desde Movimientos.",
+    "Este movimiento cambió después. Si lo corrigió un asistente, deshaz primero esa corrección; si lo cambiaste tú, corrígelo desde Movimientos.",
   ],
   ["su mes está cerrado", "month_closed", "Diciembre está cerrado."],
 ])("si %s no se deshace y dice por qué", async (_case, code, message) => {

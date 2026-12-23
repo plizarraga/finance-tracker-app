@@ -2,9 +2,8 @@ import { ApiError } from "@/core/http/client";
 
 /** Lo que la API le dice a un asistente, dicho a la persona. */
 const MESSAGES: Record<string, string> = {
-  assistant_revoked: "Ya está desconectado; para volver a usarlo, conecta otro.",
   movement_changed_later:
-    "Este movimiento cambió después. Para no perder ese cambio, corrígelo desde Movimientos.",
+    "Este movimiento cambió después. Si lo corrigió un asistente, deshaz primero esa corrección; si lo cambiaste tú, corrígelo desde Movimientos.",
 };
 
 /** Espera el cambio y, si la API lo rechaza con un mensaje pensado para un asistente, lo cambia por el de la persona. */
