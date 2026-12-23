@@ -63,8 +63,7 @@ export function TableSkeleton() {
         <div className="h-12" />
         {Array.from({ length: ROWS }, (_, row) => (
           <div key={row} className="flex h-16 items-center gap-4">
-            <Skeleton className="h-3 w-12" />
-            <Skeleton className="ml-6 size-[46px] rounded-full" />
+            <Skeleton className="size-[46px] rounded-full" />
             <Skeleton className="h-3.5 w-40" />
             <Skeleton className="ml-auto h-3.5 w-19" />
           </div>

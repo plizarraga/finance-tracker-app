@@ -28,7 +28,7 @@ async function cells(name: string) {
   return rows.map((row) => Array.from(row.cells, (cell) => cell.textContent));
 }
 
-test("cada movimiento dice su fecha, nombre, categoría, cuentas y monto en su columna", async () => {
+test("cada movimiento dice su nombre, categoría y cuentas, y su fecha debajo del monto", async () => {
   const [debit, cash, fun] = [testId(101), testId(102), testId(201)];
   stubApi({
     ...signedInApi({
@@ -64,8 +64,8 @@ test("cada movimiento dice su fecha, nombre, categoría, cuentas y monto en su c
   openApp("/movimientos");
 
   expect(await cells("Movimientos en diciembre")).toEqual([
-    ["20 dic", "Cine", "Salidas", "Débito", "Gasto, −$250.50"],
-    ["3 dic", "Retiro", "", "Débito a Efectivo", "Transferencia, $500.00"],
+    ["Cine", "Salidas", "Débito", "Gasto, −$250.5020 dic"],
+    ["Retiro", "", "Débito a Efectivo", "Transferencia, $500.003 dic"],
   ]);
 });
 

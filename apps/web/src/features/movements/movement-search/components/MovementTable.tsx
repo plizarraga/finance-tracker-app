@@ -1,14 +1,13 @@
 import type { Movement } from "contract";
 import { Link } from "react-router";
-import { shortDate } from "@/shared/utils/dates";
-import { Amount } from "../../components/Amount.tsx";
+import { useToday } from "@/shared/hooks/useToday";
+import { DatedAmount } from "../../components/DatedAmount.tsx";
 import { MovementIcon } from "../../components/MovementIcon.tsx";
 import { movementPath, type MovementLinkState } from "../../movement-paths.ts";
 import { describeMovement, type Names } from "../../utils/describe-movement.ts";
 import { CELL, type Column, NUMBER_CELL, ResultTable, ROW, ROW_LINK } from "./ResultTable.tsx";
 
 const COLUMNS: Column[] = [
-  { label: "Fecha", className: "w-22" },
   { label: "Nombre" },
   { label: "Categoría", className: "w-[19%]" },
   { label: "Cuenta", className: "w-[25%]" },
@@ -17,22 +16,24 @@ const COLUMNS: Column[] = [
 
 type Props = { movements: Movement[]; names: Names; period: string };
 
-export const MovementTable = ({ movements, names, period }: Props) => (
-  <ResultTable caption={`Movimientos en ${period}`} columns={COLUMNS}>
-    {movements.map((movement) => (
-      <MovementTableRow key={movement.id} movement={movement} names={names} />
-    ))}
-  </ResultTable>
-);
+export function MovementTable({ movements, names, period }: Props) {
+  const today = useToday();
+  return (
+    <ResultTable caption={`Movimientos en ${period}`} columns={COLUMNS}>
+      {movements.map((movement) => (
+        <MovementTableRow key={movement.id} movement={movement} names={names} today={today} />
+      ))}
+    </ResultTable>
+  );
+}
 
-function MovementTableRow({ movement, names }: { movement: Movement; names: Names }) {
+type RowProps = { movement: Movement; names: Names; today: string };
+
+function MovementTableRow({ movement, names, today }: RowProps) {
   const { id, type, cents, date } = movement;
   const { title, category, accounts } = describeMovement(movement, names);
   return (
     <tr className={ROW}>
-      <td className={CELL}>
-        <time dateTime={date}>{shortDate(date)}</time>
-      </td>
       <th scope="row" className="pr-4 text-left">
         <Link
           to={movementPath(id)}
@@ -46,7 +47,7 @@ function MovementTableRow({ movement, names }: { movement: Movement; names: Name
       <td className={CELL}>{category}</td>
       <td className={CELL}>{accounts}</td>
       <td className={NUMBER_CELL}>
-        <Amount type={type} cents={cents} />
+        <DatedAmount type={type} cents={cents} date={date} today={today} />
       </td>
     </tr>
   );
