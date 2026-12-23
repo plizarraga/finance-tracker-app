@@ -1,5 +1,5 @@
 import { monthName } from "@/shared/utils/dates";
-import { ActionSheet } from "./ActionSheet.tsx";
+import { ActionSheet } from "@/shared/components/ActionSheet";
 
 type Props = { month: string; onReopen: () => Promise<unknown>; onClose: () => void };
 
