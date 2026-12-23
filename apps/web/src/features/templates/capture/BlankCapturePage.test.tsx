@@ -3,10 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { buildMovement } from "@/features/movements/test/movement.factory";
 import { alerts, button, sheetOptions, tap, title, typeAmount } from "@/test/actions";
+import { field, valueOf } from "@/test/fields";
 import { fail } from "@/test/stub-api";
 import { chooseCategory, openBlank } from "../test/capture-page.ts";
 import { ARCHIVED_ACCOUNT, CASH, CHECKING, FOOD, NOON, TODAY } from "../test/december-templates.ts";
-import { field, valueOf } from "../test/template-form.ts";
 
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 

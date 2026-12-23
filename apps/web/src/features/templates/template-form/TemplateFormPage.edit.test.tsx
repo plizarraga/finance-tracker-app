@@ -1,19 +1,12 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { alerts, resumeAt, tap, title } from "@/test/actions";
+import { choose, field, fill, optionsOf, valueOf } from "@/test/fields";
 import { fail } from "@/test/stub-api";
 import { openApp } from "@/test/open-app";
 import { ARCHIVED_ACCOUNT, NOON, PHONE, TODAY } from "../test/december-templates.ts";
 import { templateApi } from "../test/template-api.ts";
-import {
-  choose,
-  field,
-  fill,
-  openEdit,
-  optionsOf,
-  setNextDate,
-  valueOf,
-} from "../test/template-form.ts";
+import { openEdit, setNextDate } from "../test/template-form.ts";
 
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 

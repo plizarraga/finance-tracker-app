@@ -53,8 +53,6 @@ export function endClosingDay() {
   localStorage.clear();
 }
 
-export const button = (name: string | RegExp) => screen.findByRole("button", { name });
-
 /** Espera a que el botón se pueda usar: mientras se vuelve a comprobar, no. */
 export async function tap(name: string | RegExp) {
   const enabled = await waitFor(() => {

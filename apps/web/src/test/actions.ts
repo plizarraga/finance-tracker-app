@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vite-plus/test";
 
@@ -10,6 +10,14 @@ export const link = (name: Name) => screen.findByRole("link", { name });
 export const title = (name: Name) => screen.findByRole("heading", { level: 1, name });
 
 export const tap = async (name: Name) => userEvent.click(await button(name));
+/** Dos toques antes de que React vuelva a pintar, cuando el botón todavía no se ve deshabilitado. */
+export async function tapTwice(name: Name) {
+  const target = await button(name);
+  act(() => {
+    target.click();
+    target.click();
+  });
+}
 export const follow = async (name: Name) => userEvent.click(await link(name));
 
 /** Toca una por una las teclas del teclado de la app. */
@@ -19,6 +27,12 @@ export async function typeAmount(keys: string) {
 /** El monto que se va tecleando, como se lee. */
 export const typedAmount = async () =>
   (await screen.findByRole("status", { name: "Monto" })).textContent;
+
+/** Un botón de la hoja con ese nombre: puede llamarse igual que uno de la pantalla de atrás. */
+export const sheetButton = async (sheet: string, name: Name) =>
+  within(await screen.findByRole("dialog", { name: sheet })).getByRole("button", { name });
+export const tapInSheet = async (sheet: string, name: Name) =>
+  userEvent.click(await sheetButton(sheet, name));
 
 /** Los errores a la vista. Vacía si no hay. */
 export const alerts = () => screen.queryAllByRole("alert").map(({ textContent }) => textContent);
