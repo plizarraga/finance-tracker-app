@@ -112,7 +112,7 @@ describe("con sesión", () => {
 
   test("se cierra sesión desde el engrane de Cuentas", async () => {
     openApp("/cuentas");
-    await userEvent.click(await screen.findByRole("link", { name: "Ajustes" }));
+    await userEvent.click(await screen.findByRole("link", { name: "Preferencias" }));
     await userEvent.click(await screen.findByRole("button", { name: "Cerrar sesión" }));
     await heading("Inicia sesión");
     expect(signedIn).toBe(false);

@@ -3,7 +3,7 @@ import { REGISTER_PATH } from "@/core/config/paths";
 import { AppLayout } from "@/core/layout/AppLayout";
 import { PublicOnly, RequireSession } from "@/features/auth/components/SessionGate";
 import { MOVEMENTS_PATH, SEARCH_PATH } from "@/features/movements/movement-paths";
-import { SETTINGS_PATH } from "@/features/settings/settings-path";
+import { SETTINGS_PATH, THEME_PATH } from "@/features/settings/settings-path";
 import { NotFoundPage } from "./NotFoundPage.tsx";
 import { RouteError } from "./RouteError.tsx";
 
@@ -64,6 +64,12 @@ export const routes: RouteObject[] = [
                 path: SETTINGS_PATH,
                 lazy: async () => ({
                   Component: (await import("@/features/settings/SettingsPage")).SettingsPage,
+                }),
+              },
+              {
+                path: THEME_PATH,
+                lazy: async () => ({
+                  Component: (await import("@/features/settings/theme/ThemePage")).ThemePage,
                 }),
               },
             ],
