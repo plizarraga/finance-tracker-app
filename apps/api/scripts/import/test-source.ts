@@ -148,5 +148,39 @@ export function source(
   };
 }
 
+/** Un gasto del CSV de 2026. */
+export const expenseRow = (
+  name: string,
+  amount: string,
+  change: Partial<Record<"category" | "account" | "date" | "created", string>> = {},
+) => [
+  name,
+  change.category ?? "Casa",
+  change.account ?? "Banco Uno",
+  amount,
+  change.date ?? "January 5, 2026",
+  change.created ?? "January 5, 2026 9:00 AM",
+];
+
+/** La exportación de siempre, con estos gastos en 2026 en lugar de los suyos. */
+export const withExpenses = (...expense: string[][]) => {
+  const rows = baseRows();
+  rows["2026"] = { expense, income: [], transfer: [] };
+  return source(rows);
+};
+
+/** La exportación de siempre, con el texto de un archivo cambiado. Sin texto, el archivo falta. */
+export function withFile(
+  year: string,
+  type: CsvType,
+  change: (text: string) => string | undefined,
+): ImportSource {
+  const input = source();
+  const files = input.years.find((y) => y.year === year)?.files;
+  if (!files?.[type]) throw new Error(`La exportación de prueba no tiene ${type} de ${year}`);
+  files[type] = change(files[type]);
+  return input;
+}
+
 /** Un orden cualquiera pero fijo, para comparar listas cuyo orden no importa. */
 export const byText = (a: unknown, b: unknown) => (String(a) < String(b) ? -1 : 1);
