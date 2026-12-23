@@ -7,6 +7,7 @@ import { PublicOnly, RequireSession } from "@/features/auth/components/SessionGa
 import { categoryPath, NEW_CATEGORY_PATH } from "@/features/categories/category-paths";
 import { MOVEMENTS_PATH, SEARCH_PATH } from "@/features/movements/movement-paths";
 import { CATALOG_PATH, SETTINGS_PATH, THEME_PATH } from "@/features/settings/settings-path";
+import { TEMPLATES_PATH } from "@/features/templates/template-paths";
 import { NotFoundPage } from "./NotFoundPage.tsx";
 import { RouteError } from "./RouteError.tsx";
 
@@ -40,8 +41,16 @@ export const routes: RouteObject[] = [
                   {
                     path: REGISTER_PATH,
                     lazy: async () => ({
-                      Component: (await import("@/features/movements/register/RegisterPage"))
+                      Component: (await import("@/features/templates/register/RegisterPage"))
                         .RegisterPage,
+                    }),
+                  },
+                  {
+                    path: TEMPLATES_PATH,
+                    lazy: async () => ({
+                      Component: (
+                        await import("@/features/templates/template-list/TemplateListPage")
+                      ).TemplateListPage,
                     }),
                   },
                   {

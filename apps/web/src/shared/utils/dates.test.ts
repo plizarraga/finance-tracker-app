@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { dayLabel, monthName, shortDate } from "./dates.ts";
+import { dayLabel, fullDate, monthName, shortDate } from "./dates.ts";
 
 test.each([
   ["2026-12-23", "Mañana"],
@@ -22,4 +22,9 @@ test("fecha corta y nombre del mes", () => {
   expect(shortDate("2026-12-02")).toBe("2 dic");
   expect(shortDate("2026-09-22")).toBe("22 sep");
   expect(monthName("2026-01")).toBe("Enero");
+});
+
+test("el año solo se dice si es otro", () => {
+  expect(fullDate("2026-12-20", "2026-12-22")).toBe("20 de diciembre");
+  expect(fullDate("2025-12-02", "2026-12-22")).toBe("2 de diciembre de 2025");
 });

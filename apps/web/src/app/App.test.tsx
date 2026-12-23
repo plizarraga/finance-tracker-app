@@ -17,6 +17,7 @@ const SIGNED_IN: Record<string, unknown> = {
   "/session": { user: USER },
   "/accounts": { accounts: [] },
   "/categories": { categories: [] },
+  "/templates": { templates: [] },
   "/movements": { movements: [], nextCursor: null },
 };
 
