@@ -3,8 +3,8 @@ import { Card } from "@/shared/components/Card";
 import { NavRow } from "@/shared/components/NavRow";
 import { Section } from "@/shared/components/Section";
 import { useToday } from "@/shared/hooks/useToday";
-import { onDay } from "@/shared/utils/dates";
 import { assistantPath } from "../../assistant-paths.ts";
+import { onDay } from "../../utils/on-day.ts";
 
 /** Los que ya no entran, para ver lo que hicieron o eliminarlos. */
 export function DisconnectedRows({ assistants }: { assistants: Assistant[] }) {

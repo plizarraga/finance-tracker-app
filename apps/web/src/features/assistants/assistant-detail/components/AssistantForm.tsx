@@ -8,7 +8,6 @@ import { FormActions } from "@/shared/components/FormActions";
 import { NavRow } from "@/shared/components/NavRow";
 import { useFormAction } from "@/shared/hooks/useFormAction";
 import { useGoBack } from "@/shared/hooks/useGoBack";
-import { useNow } from "@/shared/hooks/useToday";
 import { useAssistantActions } from "../../api/useAssistantActions.ts";
 import {
   assistantChangesPath,
@@ -16,6 +15,7 @@ import {
   assistantTokenPath,
 } from "../../assistant-paths.ts";
 import { ExpiryNotice } from "../../components/ExpiryNotice.tsx";
+import { useNow } from "../../hooks/useNow.ts";
 import { describeExpiry, needsNewToken } from "../../utils/expiry.ts";
 import { describeLastUse } from "../../utils/last-use.ts";
 

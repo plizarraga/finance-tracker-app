@@ -1,5 +1,5 @@
-import { localDate } from "contract";
-import { daysBetween, onDay } from "@/shared/utils/dates";
+import { daysBetween, localDate } from "contract";
+import { onDay } from "./on-day.ts";
 
 const SOON_DAYS = 7;
 
