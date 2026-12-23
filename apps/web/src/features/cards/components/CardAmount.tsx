@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { BigTotal } from "@/shared/components/BigTotal";
+import { cn } from "@/shared/utils/cn";
 
 type Props = {
   cents: number;
@@ -13,12 +14,14 @@ type Props = {
 export function CardAmount({ cents, text, notice, children }: Props) {
   return (
     <>
-      <div className="pt-9 pb-8">
+      <div className="pt-9">
         <BigTotal cents={cents} />
         <p className="mt-1.5 leading-[1.35] text-pretty text-secondary-foreground">{text}</p>
       </div>
-      {notice && <div className="mb-6 leading-[1.35] text-pretty">{notice}</div>}
-      {children && <div className="flex flex-col gap-2">{children}</div>}
+      {notice && <div className="mt-8 leading-[1.35] text-pretty">{notice}</div>}
+      {children && (
+        <div className={cn("flex flex-col gap-2", notice ? "mt-6" : "mt-8")}>{children}</div>
+      )}
     </>
   );
 }
