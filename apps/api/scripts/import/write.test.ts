@@ -5,34 +5,23 @@ import { beforeEach, expect, test } from "vite-plus/test";
 import { findAccounts } from "../../src/features/accounts/accounts.repository.ts";
 import { findMovements, sumMovements } from "../../src/features/movements/movements.repository.ts";
 import { signedInClient, type TestClient } from "../../src/test/client.ts";
-import { buildPlan } from "./plan.ts";
-import { baseConfig, baseRows, category, source, url, byText } from "./test-source.ts";
+import type { ImportConfig } from "./config.ts";
+import { errorsOf, planOf } from "./test-plan.ts";
+import {
+  baseConfig,
+  baseRows,
+  byText,
+  category,
+  source,
+  templateEntry,
+  url,
+} from "./test-source.ts";
 import { findOnlyUser, importData } from "./write.ts";
 
-const TEMPLATE = {
-  key: "renta",
-  type: "expense",
-  name: "Renta",
-  cents: 8_000,
-  account: "Nómina",
-  toAccount: null,
-  category: "Casa",
-  note: "",
-  pinned: true,
-  repeatMonths: 1,
-  nextDate: "2027-01-31",
-};
+const TEMPLATE = templateEntry({ name: "Renta", cents: 8_000 });
 
-function dataOf(
-  rows = baseRows(),
-  config: object = baseConfig(),
-  templates: object[] = [TEMPLATE],
-) {
-  const { plan, errors } = buildPlan(source(rows, config, templates));
-  expect(errors).toEqual([]);
-  if (!plan) throw new Error("sin plan");
-  return plan.data;
-}
+const dataOf = (rows = baseRows(), config = baseConfig(), templates = [TEMPLATE]) =>
+  planOf(source(rows, config, templates)).data;
 
 let ana: TestClient;
 beforeEach(async () => {
@@ -84,7 +73,7 @@ test("importar dos veces deja la base idéntica", async () => {
 });
 
 /** La tarjeta con día de corte y un límite en la configuración. */
-function cardConfig(change: object = {}) {
+function cardConfig(change: Partial<ImportConfig["accounts"][number]> = {}) {
   const config = baseConfig();
   const limits = [{ fromDate: "2026-01-01", cents: 90_000 }];
   Object.assign(config.accounts[2] ?? {}, { statementDay: 15, limits, ...change });
@@ -215,7 +204,7 @@ test("dice qué conservó de la app si el archivo trae otra cosa", async () => {
   expect(await run()).toEqual([]);
 });
 
-test.each([
+test.each<[string, Partial<ImportConfig["accounts"][number]>]>([
   ["no es de crédito", { kind: "cash" }],
   [
     "dos límites del 2026-01-01",
@@ -223,8 +212,7 @@ test.each([
   ],
   ["statementDay", { statementDay: 29 }],
 ])("la configuración no acepta una tarjeta con %s", (problem, change) => {
-  const { errors } = buildPlan(source(baseRows(), cardConfig(change)));
-  expect(errors.join()).toContain(problem);
+  expect(errorsOf(source(baseRows(), cardConfig(change)))).toContain(problem);
 });
 
 test("otra exportación corrige, borra y agrega justo eso, sin tocar lo registrado en la app", async () => {

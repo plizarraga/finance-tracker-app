@@ -1,4 +1,5 @@
 import { env, exports } from "cloudflare:workers";
+import type { PasswordChange } from "contract";
 import { beforeEach, describe, expect, test } from "vite-plus/test";
 import { buildCreateUserSql } from "../../../scripts/user-sql.ts";
 import { runSql } from "../../test/run-sql.ts";
@@ -117,9 +118,11 @@ describe("límite de intentos", () => {
     env.DB.prepare("UPDATE rate_limit SET last_request = last_request - 61000").run();
 
   const failFromManyIps = async (attempts: number) => {
+    const statuses: number[] = [];
     for (let i = 1; i <= attempts; i++) {
-      expect((await signIn(WRONG, { ip: `198.51.100.${i}` })).status).toBe(401);
+      statuses.push((await signIn(WRONG, { ip: `198.51.100.${i}` })).status);
     }
+    return statuses;
   };
 
   test("una IP que insiste contra la cuenta no deja fuera a la dueña", async () => {
@@ -143,7 +146,7 @@ describe("límite de intentos", () => {
   });
 
   test("varias IP contra una cuenta la bloquean a los 30 intentos, aun con la contraseña correcta", async () => {
-    await failFromManyIps(30);
+    expect(await failFromManyIps(30)).toEqual(Array(30).fill(401));
     const signInAsOwner = () => signIn({ email: "PRUEBA@example.com" }, { ip: "203.0.113.9" });
     const res = await signInAsOwner();
     expect(res.status).toBe(429);
@@ -171,9 +174,9 @@ describe("límite de intentos", () => {
   });
 
   test("entrar bien pone la cuenta en cero", async () => {
-    await failFromManyIps(29);
+    expect(await failFromManyIps(29)).toEqual(Array(29).fill(401));
     expect((await signIn({}, { ip: "203.0.113.9" })).status).toBe(204);
-    await failFromManyIps(2);
+    expect(await failFromManyIps(2)).toEqual(Array(2).fill(401));
   });
 });
 
@@ -252,7 +255,8 @@ describe("con sesión", () => {
 
   test("no cambia la contraseña si la actual está mal o la nueva es corta", async () => {
     const cookie = cookieFrom(await signIn());
-    const change = (body: object) => send("POST", "/auth/change-password", body, { cookie });
+    const change = (body: PasswordChange) =>
+      send("POST", "/auth/change-password", body, { cookie });
     const wrong = await change({
       currentPassword: "equivocada",
       newPassword: "otra-clave-de-prueba",

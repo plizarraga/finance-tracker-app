@@ -7,6 +7,7 @@ import {
   sortTemplates,
   type Template,
 } from "./index.ts";
+import { buildTemplate } from "./test/index.ts";
 
 const accountId = "11111111-1111-4111-8111-111111111111";
 const categoryId = "22222222-2222-4222-8222-222222222222";
@@ -47,22 +48,8 @@ describe("siguiente fecha", () => {
 });
 
 describe("orden", () => {
-  const template = (name: string, change: Partial<Template> = {}): Template => ({
-    id: accountId,
-    type: "expense",
-    name,
-    cents: null,
-    accountId,
-    toAccountId: null,
-    categoryId,
-    note: "",
-    pinned: false,
-    lastUsedAt: null,
-    repeatMonths: null,
-    anchorDay: null,
-    nextDate: null,
-    ...change,
-  });
+  const template = (name: string, change: Partial<Template> = {}) =>
+    buildTemplate({ name, ...change });
   const due = (nextDate: string) => ({ nextDate, repeatMonths: 1, anchorDay: 5 });
 
   test("lo que toca, lo fijado, lo más reciente y el nombre", () => {
@@ -95,7 +82,7 @@ describe("orden", () => {
 
 describe("esquemas", () => {
   const base = { type: "expense", name: "Celular", accountId, categoryId };
-  const accepts = (change: object) =>
+  const accepts = (change: Record<string, unknown>) =>
     createTemplateSchema.safeParse({ ...base, ...change }).success;
 
   test("solo pide lo indispensable", () => {
@@ -148,14 +135,14 @@ describe("esquemas", () => {
   test("un movimiento acepta plantilla, pero no una fecha sin ella ni en un ajuste", () => {
     const { name: _, ...content } = base;
     const movement = { ...content, date: "2027-01-05", cents: 1 };
-    const valid = (change: object) =>
+    const valid = (change: Record<string, unknown>) =>
       createMovementSchema.safeParse({ ...movement, ...change }).success;
     expect(valid({ templateId: accountId })).toBe(true);
     expect(valid({ templateId: accountId, templateDueDate: "2027-01-05" })).toBe(true);
     expect(valid({ templateDueDate: "2027-01-05" })).toBe(false);
     const { categoryId: _category, ...rest } = movement;
     const adjustment = { ...rest, type: "adjustment", note: "Conteo" };
-    const validAdjustment = (value: object) => createMovementSchema.safeParse(value).success;
+    const validAdjustment = (value: unknown) => createMovementSchema.safeParse(value).success;
     expect(validAdjustment(adjustment)).toBe(true);
     expect(validAdjustment({ ...adjustment, templateId: accountId })).toBe(false);
   });

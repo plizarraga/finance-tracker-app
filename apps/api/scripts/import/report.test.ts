@@ -2,14 +2,13 @@ import { env } from "cloudflare:workers";
 import { expect, test } from "vite-plus/test";
 import { signedInClient } from "../../src/test/client.ts";
 import { differences, measure } from "./measure.ts";
-import { buildPlan } from "./plan.ts";
 import { renderReport, reviewPlan } from "./report.ts";
+import { planOf } from "./test-plan.ts";
 import { baseConfig, baseRows, source } from "./test-source.ts";
 import { importData } from "./write.ts";
 
-async function simulate(config: object = baseConfig(), rows = baseRows()) {
-  const { plan, errors } = buildPlan(source(rows, config));
-  if (!plan) throw new Error(errors.join("\n"));
+async function simulate(config = baseConfig(), rows = baseRows()) {
+  const plan = planOf(source(rows, config));
   const ana = await signedInClient("ana");
   await importData(env.DB, ana.userId, plan.data);
   return { ana, plan, measured: await measure(env.DB, ana.userId, plan.years) };
@@ -52,12 +51,8 @@ test("un total distinto impide importar; un saldo distinto solo avisa", async ()
   expect(errors).toEqual([]);
   expect(warnings.join()).toMatch(/Nómina.*-\$0\.01/);
 
-  config.expected.totals["2026"] = {
-    ...config.expected.totals["2026"],
-    income: { count: 2, cents: 60_301 },
-  };
-  const { plan } = buildPlan(source(baseRows(), config));
-  if (!plan) throw new Error("sin plan");
+  Object.assign(config.expected.totals["2026"] ?? {}, { income: { count: 2, cents: 60_301 } });
+  const plan = planOf(source(baseRows(), config));
   expect(reviewPlan(plan, other.measured).errors.join()).toMatch(/2026, ingresos/);
   expect(renderReport(plan, other.measured)).toContain("**No cuadra.**");
 });
@@ -65,7 +60,7 @@ test("un total distinto impide importar; un saldo distinto solo avisa", async ()
 test("un año sin totales esperados, o esperado y sin carpeta, no cuadra", async () => {
   const config = baseConfig();
   delete config.expected.totals["2025"];
-  config.expected.totals["2023"] = config.expected.totals["2026"] ?? {};
+  Object.assign(config.expected.totals, { "2023": config.expected.totals["2026"] });
   const { plan, measured } = await simulate(config);
   const errors = reviewPlan(plan, measured).errors.join("\n");
   expect(errors).toMatch(/2025/);

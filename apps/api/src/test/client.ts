@@ -9,6 +9,9 @@ const PASSWORD = "una-clave-de-prueba";
 // Calcularla es lento a propósito: una vez alcanza para todos los usuarios de un archivo.
 let passwordHash: Promise<string> | undefined;
 
+/** Una respuesta de error de la API. */
+export type Failure = { error: { code: string; message: string } };
+
 type Reply<T> = { status: number; body: T };
 
 /** Crea un usuario inventado, abre su sesión y devuelve cómo llamar a la API en su nombre. */
@@ -44,7 +47,7 @@ export async function signedInClient(name: string, db: D1Database = env.DB) {
     .join("; ");
 
   /** `T` es lo que la prueba espera leer; los errores se leen como `{ error }`. */
-  async function call<T = { error: { code: string; message: string } }>(
+  async function call<T = Failure>(
     method: string,
     path: string,
     body?: unknown,

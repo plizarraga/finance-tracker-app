@@ -4,7 +4,9 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./test": "./src/test/index.ts",
+    "./test/seed": "./src/test/seed.ts"
   },
   "scripts": {
     "test": "vp test",
@@ -12,5 +14,8 @@
   },
   "dependencies": {
     "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@faker-js/faker": "^10.6.0"
   }
 }

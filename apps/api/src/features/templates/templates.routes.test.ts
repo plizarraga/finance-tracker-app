@@ -1,7 +1,13 @@
 import { env } from "cloudflare:workers";
 import { movementSchema, type Template, templateSchema } from "contract";
+import {
+  buildNewTransferTemplate,
+  type ExpenseTemplateBody,
+  type TemplateBody,
+} from "contract/test";
 import { beforeEach, describe, expect, test } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
+import { failsWith } from "../../test/fails-with.ts";
 import { createLedger, type Ledger } from "../movements/test/ledger.ts";
 import { createTemplates } from "./test/templates.ts";
 
@@ -12,7 +18,6 @@ beforeEach(async () => {
   templates = createTemplates(my);
 });
 
-const failsWith = (status: number, code: string) => ({ status, body: { error: { code } } });
 const JAN = "2026-01-31";
 const FEB = "2026-02-28";
 const MAR = "2026-03-31";
@@ -46,7 +51,7 @@ describe("plantillas", () => {
 
   test("puede ser una transferencia fijada, cada año", async () => {
     const { bank: accountId, cash: toAccountId } = my;
-    const body = { type: "transfer", name: "Ahorro", accountId, toAccountId, pinned: true };
+    const body = buildNewTransferTemplate({ accountId, toAccountId, pinned: true });
     const res = await templates.create({ ...body, repeatMonths: 12, nextDate: "2028-02-29" });
     expect(res).toMatchObject({ status: 201, body: { ...body, categoryId: null, anchorDay: 29 } });
     expect((await templates.skip(res.body.id, "2028-02-29")).body.template.nextDate).toBe(
@@ -82,7 +87,7 @@ describe("plantillas", () => {
   test("el día elegido solo cambia si cambia la fecha", async () => {
     const { id } = await newMonthly();
     await templates.skip(id, JAN);
-    const edit = async (nextDate: string, change: object = {}) =>
+    const edit = async (nextDate: string, change: Partial<ExpenseTemplateBody> = {}) =>
       (await templates.edit(id, templates.monthly(nextDate, change))).body;
     expect(await edit(FEB, { name: "Otro", repeatMonths: 2 })).toMatchObject({ anchorDay: 31 });
     expect(await edit("2026-02-15")).toMatchObject({ anchorDay: 15 });
@@ -93,7 +98,7 @@ describe("plantillas", () => {
     const body = { ...templates.monthly(FEB, { anchorDay: 31 }), id: crypto.randomUUID() };
     expect(await templates.create(body)).toMatchObject({ status: 201, body: { anchorDay: 31 } });
     expect((await templates.create(body)).status).toBe(200);
-    const edit = async (change: object) =>
+    const edit = async (change: Partial<ExpenseTemplateBody>) =>
       (await templates.edit(body.id, templates.monthly(FEB, change))).body.anchorDay;
     expect(await edit({ anchorDay: 28 })).toBe(28);
     expect(await edit({ anchorDay: 31 })).toBe(31);
@@ -108,7 +113,12 @@ describe("plantillas", () => {
     await my.create(templates.use(id, JAN));
     const { anchorDay, lastUsedAt, ...before } = await templates.get(id);
     await templates.remove(id);
-    const again = { ...templates.monthly(FEB), id, restore: true, anchorDay, lastUsedAt };
+    const again = templates.monthly(FEB, {
+      id,
+      restore: true,
+      anchorDay: anchorDay ?? undefined,
+      lastUsedAt: lastUsedAt ?? undefined,
+    });
     expect(await templates.create(again)).toEqual({
       status: 201,
       body: { ...before, anchorDay: 31, lastUsedAt },
@@ -132,17 +142,15 @@ describe("plantillas", () => {
     expect(await templates.edit(nothing, templates.template())).toMatchObject(notFound);
     expect(await templates.skip(nothing, JAN)).toMatchObject(notFound);
     expect(await templates.remove("no-es-uuid")).toMatchObject(failsWith(404, "not_found"));
-    for (const [change, status, code] of [
-      [{ name: "" }, 400, "invalid_request"],
-      [{ nextDate: JAN }, 400, "invalid_request"],
-      [{ accountId: nothing }, 404, "account_not_found"],
-      [{ categoryId: nothing }, 404, "category_not_found"],
-      [{ categoryId: my.salary }, 422, "category_kind_mismatch"],
-      [{ type: "transfer", categoryId: undefined, toAccountId: my.bank }, 422, "same_account"],
-    ] as const) {
-      expect(await templates.create(templates.template(change))).toMatchObject(
-        failsWith(status, code),
-      );
+    for (const [body, status, code] of [
+      [templates.template({ name: "" }), 400, "invalid_request"],
+      [templates.template({ nextDate: JAN }), 400, "invalid_request"],
+      [templates.template({ accountId: nothing }), 404, "account_not_found"],
+      [templates.template({ categoryId: nothing }), 404, "category_not_found"],
+      [templates.template({ categoryId: my.salary }), 422, "category_kind_mismatch"],
+      [buildNewTransferTemplate({ accountId: my.bank, toAccountId: my.bank }), 422, "same_account"],
+    ] satisfies [TemplateBody, number, string][]) {
+      expect(await templates.create(body)).toMatchObject(failsWith(status, code));
     }
   });
 });

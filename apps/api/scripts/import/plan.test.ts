@@ -1,6 +1,8 @@
 import { idSchema } from "contract";
 import { expect, test } from "vite-plus/test";
-import { buildPlan, type ImportSource } from "./plan.ts";
+import type { ImportConfig, TemplateEntry } from "./config.ts";
+import type { ImportSource } from "./plan.ts";
+import { errorsOf, planOf } from "./test-plan.ts";
 import {
   account,
   baseConfig,
@@ -9,20 +11,9 @@ import {
   category,
   csv,
   source,
+  templateEntry,
   url,
 } from "./test-source.ts";
-
-function planOf(input: ImportSource) {
-  const { plan, errors } = buildPlan(input);
-  expect(errors).toEqual([]);
-  if (!plan) throw new Error("sin plan");
-  return plan;
-}
-const errorsOf = (input: ImportSource) => {
-  const { plan, errors } = buildPlan(input);
-  expect(plan).toBeUndefined();
-  return errors.join("\n");
-};
 
 const row = (
   name: string,
@@ -183,26 +174,11 @@ test("los movimientos extra entran con sus cuentas y categoría finales", () => 
   expect(extras["2025"]?.transfer).toEqual({ count: 1, cents: 700 });
 });
 
-const template = (change: object = {}) => ({
-  key: "renta",
-  type: "expense",
-  name: "RENTA",
-  cents: null,
-  account: "Nómina",
-  toAccount: null,
-  category: "Casa",
-  note: "",
-  pinned: true,
-  repeatMonths: 1,
-  nextDate: "2027-01-31",
-  ...change,
-});
-
 test("una plantilla toma su último uso del movimiento con su nombre, y su día de la fecha", () => {
   const { data } = planOf(
     source(baseRows(), baseConfig(), [
-      template(),
-      template({ key: "otra", name: "Otra", repeatMonths: null, nextDate: null }),
+      templateEntry(),
+      templateEntry({ key: "otra", name: "Otra", repeatMonths: null, nextDate: null }),
     ]),
   );
   expect(data.templates[0]).toMatchObject({
@@ -279,8 +255,7 @@ test("dos filas pegadas en el archivo no pasan como una, y se dicen todos los da
   expect(errors).toMatch(/2026\/incomes2026\.csv, fila 3: .*columnas/);
 });
 
-type Config = ReturnType<typeof baseConfig>;
-test.each<[string, (config: Config) => unknown, RegExp]>([
+test.each<[string, (config: ImportConfig) => unknown, RegExp]>([
   ["un campo de más", (c) => Object.assign(c, { otro: 1 }), /otro/],
   ["una zona horaria inventada", (c) => (c.timeZone = "Marte/Uno"), /timeZone/],
   [
@@ -364,11 +339,11 @@ test("una transferencia a la misma cuenta final es un error", () => {
 });
 
 test.each([
-  [template({ account: "Nadie" }), /«Nadie»/],
-  [template({ category: "Sueldo" }), /«Sueldo»/],
-  [template({ repeatMonths: null }), /repeatMonths/],
-  [template({ cents: 0 }), /cents/],
-  [template({ extra: 1 }), /extra/],
+  [templateEntry({ account: "Nadie" }), /«Nadie»/],
+  [templateEntry({ category: "Sueldo" }), /«Sueldo»/],
+  [templateEntry({ repeatMonths: null }), /repeatMonths/],
+  [templateEntry({ cents: 0 }), /cents/],
+  [templateEntry({ extra: 1 } as unknown as Partial<TemplateEntry>), /extra/],
 ])("una plantilla mal escrita detiene (%#)", (bad, message) => {
   const errors = errorsOf(source(baseRows(), baseConfig(), [bad]));
   expect(errors).toMatch(message);
@@ -376,5 +351,7 @@ test.each([
 });
 
 test("dos plantillas no comparten clave", () => {
-  expect(errorsOf(source(baseRows(), baseConfig(), [template(), template()]))).toMatch(/«renta»/);
+  expect(errorsOf(source(baseRows(), baseConfig(), [templateEntry(), templateEntry()]))).toMatch(
+    /«renta»/,
+  );
 });

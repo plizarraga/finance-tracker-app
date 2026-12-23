@@ -1,49 +1,44 @@
 import {
-  type Account,
+  type AccountChange,
   type AccountCheckResult,
   accountCheckResultSchema,
-  type Closing,
   type ClosingHint,
-  closingListSchema,
   closingSchema,
 } from "contract";
+import { type AccountBody, buildNewAccount, type IncomeBody } from "contract/test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
-import { signedInClient } from "../../test/client.ts";
+import { type Failure, signedInClient } from "../../test/client.ts";
+import { createAccounts } from "../accounts/test/accounts.ts";
+import { createCards } from "../cards/test/cards.ts";
 import { createLedger, type Ledger } from "../movements/test/ledger.ts";
 import { createTemplates } from "../templates/test/templates.ts";
+import { type CheckBody, createClosings } from "./test/closings.ts";
 
 const TODAY = "2026-04-02";
 const MONTH = "2026-03";
 const LAST_DAY = "2026-03-31";
 
 let my: Ledger;
+let closings: ReturnType<typeof createClosings>;
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T18:00:00Z`) });
   my = await createLedger(await signedInClient("ana"));
-  await my.client.call("PUT", `/cards/${my.card}/limits/2026-01-01`, { cents: 100_000 });
+  closings = createClosings(my.client);
+  await createCards(my.client).setLimit(my.card, "2026-01-01", 100_000);
 });
 afterEach(() => {
   vi.useRealTimers();
 });
 
-type Failure = { error: { code: string; message: string } };
-
-const check = async (accountId: string, answeredCents: number, change: object = {}) => {
-  const path = `/closings/${MONTH}/accounts/${accountId}`;
-  const body = { today: TODAY, answeredCents, ...change };
-  return my.client.call<AccountCheckResult>("PUT", path, body);
-};
+const check = (accountId: string, answeredCents: number, change: Partial<CheckBody> = {}) =>
+  closings.check(MONTH, accountId, { today: TODAY, answeredCents, ...change });
 /** La comprobación, sin errores. */
 const checked = async (...args: Parameters<typeof check>) =>
   accountCheckResultSchema.parse((await check(...args)).body);
-const closing = async (month = MONTH) =>
-  closingSchema.parse((await my.client.call("GET", `/closings/${month}`)).body);
-const close = (month = MONTH, today = TODAY) =>
-  my.client.call<Closing & Failure>("POST", `/closings/${month}/close`, { today });
-const reopen = (month = MONTH) =>
-  my.client.call<Closing & Failure>("POST", `/closings/${month}/reopen`);
-const accounts = async () =>
-  (await my.client.call<{ accounts: Account[] }>("GET", "/accounts")).body.accounts;
+const closing = (month = MONTH) => closings.get(month);
+const close = (month = MONTH, today = TODAY) => closings.close(month, today);
+const reopen = (month = MONTH) => closings.reopen(month);
+const accounts = () => createAccounts(my.client).list();
 const reconciledDates = async () =>
   Object.fromEntries((await accounts()).map((a) => [a.name, a.lastReconciledDate]));
 
@@ -56,9 +51,9 @@ async function reconcileAll() {
 }
 async function closeAll() {
   await reconcileAll();
-  const res = await close();
-  expect(res.status).toBe(200);
-  return closingSchema.parse(res.body);
+  const { status, body } = await close();
+  if (status !== 200) throw new Error(`No se cerró el mes de prueba: ${status}`);
+  return closingSchema.parse(body);
 }
 const kinds = (hints: ClosingHint[]) => hints.map((h) => h.kind);
 
@@ -99,8 +94,7 @@ describe("comprobar una cuenta", () => {
       status: 422,
       body: { error: { code: "credit_limit_missing" } },
     });
-    const { body } = await my.client.call("GET", "/closings");
-    expect(closingListSchema.parse(body).closings).toEqual([]);
+    expect(await closings.list()).toEqual([]);
   });
 
   test("lo que el banco aún no muestra no cuenta, y debe ser de la cuenta", async () => {
@@ -251,11 +245,11 @@ describe("rendimiento", () => {
   });
 
   test("los reconoce por nombre, nota o categoría, no por cómo se llama la cuenta", async () => {
-    const change = { kind: "investment", earnsYield: true };
+    const change: Partial<AccountBody> = { kind: "investment", earnsYield: true };
     const id = await my.account("Rendimientos BancoX", change);
     const plain = await my.category("Depósitos", "income");
     const yields = await my.category("RENDIMIENTO", "income");
-    const add = async (date: string, input: object) =>
+    const add = async (date: string, input: Partial<IncomeBody>) =>
       (await my.create(my.income({ accountId: id, categoryId: plain, cents: 100, date, ...input })))
         .body.id;
     const last = async () => (await checked(id, 50_000)).hints.at(-1)?.movements.map((m) => m.id);
@@ -403,14 +397,14 @@ describe("mes cerrado", () => {
 
   test("la apertura de una cuenta tampoco cambia; lo demás sí", async () => {
     await closeAll();
-    const patch = (body: object) => my.client.call("PATCH", `/accounts/${my.bank}`, body);
+    const { create, edit } = createAccounts(my.client);
+    const patch = (change: AccountChange) => edit(my.bank, change);
     for (const change of [{ openingCents: 1 }, { openingDate: "2025-12-31" }]) {
       expect(await patch(change)).toMatchObject({ body: { error: { code: "month_closed" } } });
     }
     const same = { name: "Otro", openingCents: 100_000, openingDate: "2026-01-01" };
     expect((await patch(same)).status).toBe(200);
-    const account = { name: "Nueva", kind: "cash", openingCents: 5, openingDate: LAST_DAY };
-    const create = (body: object) => my.client.call("POST", "/accounts", body);
+    const account = buildNewAccount({ openingCents: 5, openingDate: LAST_DAY });
     expect(await create(account)).toMatchObject({ body: { error: { code: "month_closed" } } });
     expect((await create({ ...account, openingDate: "2026-04-01" })).status).toBe(201);
   });
@@ -448,8 +442,7 @@ describe("mes cerrado", () => {
     expect((await my.create(my.expense({ date: "2026-02-28" }))).status).toBe(422);
     expect((await reopen("2026-02")).status).toBe(200);
     expect(await reopen("2025-01")).toMatchObject({ status: 404 });
-    const list = closingListSchema.parse((await my.client.call("GET", "/closings")).body);
-    expect(list.closings).toEqual([
+    expect(await closings.list()).toEqual([
       { month: MONTH, closedAt: null },
       { month: "2026-02", closedAt: null },
     ]);
