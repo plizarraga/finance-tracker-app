@@ -47,7 +47,7 @@ export function UpdateNotice() {
   return (
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tab-bar)+var(--bottom-bar)+12px)] z-10 px-3"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tab-bar)+var(--bottom-bar)+12px)] z-10 px-3 [:root:has([data-task])_&]:hidden"
     >
       {needRefresh && (
         <div className="pointer-events-auto mx-auto max-w-[456px] rounded-3xl border bg-card p-3">

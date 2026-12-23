@@ -12,8 +12,10 @@ HTMLDialogElement.prototype.close = function () {
   this.open = false;
 };
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  // Lo que se quedó pidiendo termina aquí: si no, lo guarda en el teléfono de la prueba que sigue.
+  await new Promise((resolve) => setTimeout(resolve, 10));
   localStorage.clear();
   vi.unstubAllGlobals();
 });

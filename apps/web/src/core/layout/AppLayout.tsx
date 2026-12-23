@@ -9,7 +9,10 @@ export function FormLayout() {
   useNoticeScreen();
   return (
     <PageContainer className="flex flex-col pb-[max(32px,env(safe-area-inset-bottom))]">
-      <Outlet />
+      {/* `UpdateNotice` se esconde mientras está: taparía el botón de abajo. */}
+      <div data-task className="contents">
+        <Outlet />
+      </div>
     </PageContainer>
   );
 }
