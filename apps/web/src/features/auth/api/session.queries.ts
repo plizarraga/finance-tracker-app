@@ -1,4 +1,4 @@
-import type { SessionUser } from "contract";
+import type { Credentials, SessionUser } from "contract";
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api, send } from "@/core/http/client";
 
@@ -20,7 +20,7 @@ export const sessionQuery = queryOptions({
 export function useSignIn() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (credentials: { email: string; password: string }) => {
+    mutationFn: async (credentials: Credentials) => {
       await send(api.auth["sign-in"].email.$post({ json: credentials }));
       await queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 });
     },

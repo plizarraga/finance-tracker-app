@@ -1,11 +1,9 @@
+import type { Credentials, PasswordChange } from "contract";
 import { errorBody } from "../../core/errors/api-error.ts";
 import type { Env } from "../../core/config/env.ts";
 import { resetAttempts } from "./attempt-limit.ts";
 import { authError } from "./auth-errors.ts";
 import { AUTH_PATH, createAuth } from "./auth.ts";
-
-type Credentials = { email: string; password: string };
-type PasswordChange = { currentPassword: string; newPassword: string };
 
 export async function signIn(env: Env, request: Request, credentials: Credentials) {
   const res = await callBetterAuth(env, request, "/sign-in/email", credentials);
