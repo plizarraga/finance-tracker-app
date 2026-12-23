@@ -1,6 +1,6 @@
 # Finance Tracker
 
-App personal de finanzas: una PWA y su API en un solo Worker de Cloudflare, con D1. Las reglas del producto y de la arquitectura están en [CLAUDE.md](CLAUDE.md).
+App personal de finanzas: una PWA y su API en un solo Worker de Cloudflare, con D1. Las reglas del producto y de la arquitectura están en [CLAUDE.md](CLAUDE.md); el vocabulario, en [GLOSSARY.md](GLOSSARY.md); las decisiones, en [docs/adr](docs/adr), y las reglas de código, en [CODING_STANDARDS.md](CODING_STANDARDS.md).
 
 ## Arrancar en local
 
