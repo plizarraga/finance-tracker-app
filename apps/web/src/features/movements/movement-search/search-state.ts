@@ -94,7 +94,12 @@ export function exportOf(search: Search, label: string | undefined): ExportFile 
   if (!hasQuery(search)) {
     return { label: `Descargar ${period}`, fileName: `${parts.join("-")}.csv` };
   }
-  const slug = searchWords(label ?? "").join("-") || "busqueda";
+  // La búsqueda acepta letras de cualquier alfabeto; el nombre del archivo, solo estas.
+  const slug =
+    searchWords(label ?? "")
+      .join(" ")
+      .match(/[a-z0-9]+/g)
+      ?.join("-") ?? "busqueda";
   return {
     label: `Descargar ${label ? `«${label}»` : "lo encontrado"} en ${period}`,
     fileName: `${[...parts, slug].join("-")}.csv`,

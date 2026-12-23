@@ -50,21 +50,36 @@ test("se puede ver un año anterior y volver al actual", async () => {
   searchApi();
   openApp(IN_YEAR);
 
-  await tap("Ver 2025");
+  await tap("Año anterior");
+  const inPrevious = await screen.findByText("2 gastos en 2025, $150.00 en promedio");
+  await tap("Año siguiente");
 
-  expect(await screen.findByText("2 gastos en 2025, $150.00 en promedio")).toBeTruthy();
-  expect(await button("Ver 2026")).toBeTruthy();
+  expect(inPrevious).toBeTruthy();
+  expect(await screen.findByText("2 gastos en 2026, $150.00 en promedio")).toBeTruthy();
+  expect((await button("Año siguiente")).getAttribute("aria-disabled")).toBe("true");
 });
 
 test("los años empiezan en 2024", async () => {
   searchApi();
   openApp(IN_YEAR);
-  await tap("Ver 2025");
+  await tap("Año anterior");
 
-  await tap("Ver 2024");
+  await tap("Año anterior");
 
   expect(await screen.findByText("2 gastos en 2024, $150.00 en promedio")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Ver 2023" })).toBeNull();
+  expect((await button("Año anterior")).getAttribute("aria-disabled")).toBe("true");
+});
+
+test.each([
+  { what: "con resultados", isEmpty: false, text: "2 gastos en 2025, $150.00 en promedio" },
+  { what: "sin resultados", isEmpty: true, text: "Nada coincide con «uber» en 2025." },
+])("$what, solo el control del periodo lleva a otro año", async ({ isEmpty, text }) => {
+  searchApi({ isEmpty });
+
+  openApp("/movimientos/buscar?q=uber&mes=2025-12&ver=anio");
+
+  expect(await screen.findByText(text)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /^Ver \d{4}$/ })).toBeNull();
 });
 
 test("sin resultados en el mes lo dice, y ofrece ampliar al año", async () => {

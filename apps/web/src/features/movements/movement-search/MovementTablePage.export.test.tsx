@@ -87,6 +87,21 @@ test.each([
   expect(requests).toContain(example.request);
 });
 
+test.each([
+  { text: "1½ kg", file: "movimientos-2026-12-diciembre-1-kg.csv" },
+  { text: "½", file: "movimientos-2026-12-diciembre-busqueda.csv" },
+])("en el nombre del archivo, «$text» solo deja letras sin acento y números", async (example) => {
+  const requests = exportApi();
+  openApp(`/movimientos?q=${encodeURIComponent(example.text)}&mes=2026-12`);
+
+  await tap(`Descargar «${example.text}» en diciembre de 2026`);
+
+  await waitFor(() => expect(saved).toEqual([example.file]));
+  // La búsqueda va como se escribió.
+  const sent = requests.find((request) => request.startsWith("/movements/export")) ?? "";
+  expect(new URL(sent, "https://app.example.com").searchParams.get("q")).toBe(example.text);
+});
+
 test("mientras baja lo dice y no deja pedir otra", async () => {
   const file = held(csv());
   exportApi({ file: file.respond });
