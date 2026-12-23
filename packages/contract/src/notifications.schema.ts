@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { isTimeZone } from "./assistants.ts";
 
+/** `Intl` también acepta un desfase como «+05:00», que no sigue los cambios de horario del lugar. */
+const isPlace = (timeZone: string) => /^[A-Za-z]/.test(timeZone);
+
 /**
  * Lo que da `PushSubscription.toJSON()`, sin `expirationTime`, y la zona del dispositivo. Las llaves tienen largo
  * fijo: un punto P-256 sin comprimir (65 bytes, que en base64url empieza con «B») y 16 bytes.
@@ -11,7 +14,7 @@ export const pushDeviceSchema = z.strictObject({
     p256dh: z.string().regex(/^B[\w-]{86}$/),
     auth: z.string().regex(/^[\w-]{22}$/),
   }),
-  timeZone: z.string().max(60).refine(isTimeZone),
+  timeZone: z.string().max(60).refine(isTimeZone).refine(isPlace),
 });
 export type PushDevice = z.infer<typeof pushDeviceSchema>;
 

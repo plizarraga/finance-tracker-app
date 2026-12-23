@@ -11,7 +11,8 @@ export async function deliver(
   device: Device,
   { message, ttlSeconds, urgency }: Notice,
 ): Promise<PushOutcome> {
-  const { sessionId: _sessionId, ...subscription } = device;
+  const { endpoint, p256dh, auth } = device;
+  const subscription = { endpoint, p256dh, auth };
   const outcome = await sendPush(vapid, subscription, {
     payload: JSON.stringify(message),
     topic: message.tag,

@@ -2,7 +2,11 @@ import { MAX_PUSH_DEVICES } from "contract";
 import { ApiError } from "../../core/errors/api-error.ts";
 
 export const notificationsUnavailable = () =>
-  new ApiError(503, "notifications_unavailable", "Los avisos no están disponibles por ahora.");
+  new ApiError(
+    503,
+    "notifications_unavailable",
+    "Los avisos no están disponibles por ahora. Vuelve a intentar más tarde.",
+  );
 
 export const pushServiceNotSupported = () =>
   new ApiError(

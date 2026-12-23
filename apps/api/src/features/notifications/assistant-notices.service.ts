@@ -20,6 +20,7 @@ export async function notifyAssistantChange(
     const notice = assistantNotice({ id, name }, action);
     await Promise.all(devices.map((device) => deliver(db, vapid, device, notice)));
   } catch (error) {
+    // Solo el nombre: el mensaje de un error puede traer la dirección del dispositivo o datos de la consulta.
     const reason = error instanceof Error ? error.name : "Error";
     console.error("No se avisó de lo que hizo un asistente", { reason });
   }

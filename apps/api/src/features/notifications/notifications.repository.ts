@@ -1,7 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import {
   MAX_PUSH_DEVICES,
-  NOTIFICATION_KINDS,
   type NotificationPreferences,
   type NotificationPreferencesChange,
   type NotificationSettings,
@@ -12,9 +11,10 @@ import type { PushSubscription } from "../../core/web-push/send.ts";
 /** Quién pide, y desde qué sesión: el dispositivo es de la sesión, no de la persona. */
 export type SessionRef = { userId: string; sessionId: string };
 
-export type Device = PushSubscription & { sessionId: string };
+export type Device = PushSubscription & SessionRef;
 
-export const DEVICE_COLUMNS = "d.session_id AS sessionId, d.endpoint, d.p256dh, d.auth";
+export const DEVICE_COLUMNS =
+  "d.session_id AS sessionId, d.user_id AS userId, d.endpoint, d.p256dh, d.auth";
 
 /** Las preferencias `p`; quien no ha cambiado ninguna no tiene fila, y quiere todos. */
 export const PREFERENCE_COLUMNS = `COALESCE(p.templates, 1) AS templates,
@@ -54,10 +54,7 @@ export async function savePreferences(
   userId: string,
   change: NotificationPreferencesChange,
 ): Promise<void> {
-  const values = NOTIFICATION_KINDS.map((kind) => {
-    const value = change[kind];
-    return value === undefined ? null : Number(value);
-  });
+  const flag = (value: boolean | undefined) => (value === undefined ? null : Number(value));
   await db
     .prepare(
       `INSERT INTO notification_preferences (user_id, templates, card_payments, month_closing, assistants)
@@ -66,13 +63,23 @@ export async function savePreferences(
          templates = COALESCE(?2, templates), card_payments = COALESCE(?3, card_payments),
          month_closing = COALESCE(?4, month_closing), assistants = COALESCE(?5, assistants)`,
     )
-    .bind(userId, ...values)
+    .bind(
+      userId,
+      flag(change.templates),
+      flag(change.cardPayments),
+      flag(change.monthClosing),
+      flag(change.assistants),
+    )
     .run();
 }
 
+/** La persona `?2` tiene lugar para esta sesión `?1`, sin contar la que ya usaba esa dirección `?3`. */
+const HAS_ROOM = `(SELECT COUNT(*) FROM push_devices
+  WHERE user_id = ?2 AND session_id <> ?1 AND endpoint <> ?3) < ?4`;
+
 /**
- * Guarda o renueva el dispositivo de la sesión; `false` si la persona ya tiene el tope. Quita antes esa dirección de
- * cualquier otra sesión, también de otra persona: es el mismo navegador, y ahora entró esta.
+ * Guarda o renueva el dispositivo de la sesión; `false`, sin cambiar nada, si la persona ya tiene el tope. Quita
+ * antes esa dirección de cualquier otra sesión, también de otra persona: es el mismo navegador, y ahora entró esta.
  */
 export async function saveDevice(
   db: D1Database,
@@ -81,26 +88,25 @@ export async function saveDevice(
 ): Promise<boolean> {
   const [, saved] = await db.batch([
     db
-      .prepare("DELETE FROM push_devices WHERE endpoint = ?1 AND session_id <> ?2")
-      .bind(endpoint, sessionId),
+      .prepare(`DELETE FROM push_devices WHERE endpoint = ?3 AND session_id <> ?1 AND ${HAS_ROOM}`)
+      .bind(sessionId, userId, endpoint, MAX_PUSH_DEVICES),
     db
       .prepare(
         `INSERT INTO push_devices (session_id, user_id, endpoint, p256dh, auth, time_zone, created_at, updated_at)
-         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7
-         WHERE (SELECT COUNT(*) FROM push_devices WHERE user_id = ?2 AND session_id <> ?1) < ?8
-         ON CONFLICT (session_id) DO UPDATE SET endpoint = ?3, p256dh = ?4, auth = ?5, time_zone = ?6,
-           updated_at = ?7
+         SELECT ?1, ?2, ?3, ?5, ?6, ?7, ?8, ?8 WHERE ${HAS_ROOM}
+         ON CONFLICT (session_id) DO UPDATE SET endpoint = ?3, p256dh = ?5, auth = ?6, time_zone = ?7,
+           updated_at = ?8
          RETURNING session_id`,
       )
       .bind(
         sessionId,
         userId,
         endpoint,
+        MAX_PUSH_DEVICES,
         keys.p256dh,
         keys.auth,
         timeZone,
         Date.now(),
-        MAX_PUSH_DEVICES,
       ),
   ]);
   return Boolean(saved?.results.length);
@@ -121,10 +127,10 @@ export const deleteDevice = (db: D1Database, { userId, sessionId }: SessionRef) 
     .run();
 
 /** Quita uno que su servicio dio por perdido, salvo que ya se haya renovado con otra dirección. */
-export const deleteGoneDevice = (db: D1Database, { sessionId, endpoint }: Device) =>
+export const deleteGoneDevice = (db: D1Database, { userId, sessionId, endpoint }: Device) =>
   db
-    .prepare("DELETE FROM push_devices WHERE session_id = ?1 AND endpoint = ?2")
-    .bind(sessionId, endpoint)
+    .prepare("DELETE FROM push_devices WHERE session_id = ?2 AND user_id = ?1 AND endpoint = ?3")
+    .bind(userId, sessionId, endpoint)
     .run();
 
 /** Los dispositivos con sesión vigente de esa persona, si quiere saber qué hacen sus asistentes. */

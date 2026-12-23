@@ -6,6 +6,14 @@ import {
 } from "contract";
 import type { TestClient } from "../../../test/client.ts";
 
+/** Las preferencias de quien no ha apagado nada. */
+export const ALL_ON = {
+  templates: true,
+  cardPayments: true,
+  monthClosing: true,
+  assistants: true,
+};
+
 /** Los avisos de una persona en una de sus sesiones, por la API. */
 export function createNotifications({ call }: Pick<TestClient, "call">) {
   const activate = (device: PushDevice) =>

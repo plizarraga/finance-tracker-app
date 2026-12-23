@@ -1,9 +1,7 @@
 import { beforeEach, expect, test } from "vite-plus/test";
 import { signedInClient, type TestClient } from "../../test/client.ts";
 import { failsWith } from "../../test/fails-with.ts";
-import { createNotifications } from "./test/notifications.ts";
-
-const ALL_ON = { templates: true, cardPayments: true, monthClosing: true, assistants: true };
+import { ALL_ON, createNotifications } from "./test/notifications.ts";
 
 let ana: TestClient;
 beforeEach(async () => {

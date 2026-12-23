@@ -3,11 +3,9 @@ import { MAX_PUSH_DEVICES, type PushDevice } from "contract";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { signedInClient, type TestClient } from "../../test/client.ts";
 import { failsWith } from "../../test/fails-with.ts";
-import { createNotifications } from "./test/notifications.ts";
+import { ALL_ON, createNotifications } from "./test/notifications.ts";
 import { createPhone, type Phone } from "./test/phone.ts";
 import { type PushService, stubPushService } from "./test/push-service.ts";
-
-const ALL_ON = { templates: true, cardPayments: true, monthClosing: true, assistants: true };
 
 let push: PushService;
 let ana: TestClient;
@@ -73,22 +71,47 @@ describe("activar", () => {
     expect((await his.get()).deviceActive).toBe(true);
   });
 
+  /** Llena el tope de Ana en otras sesiones y devuelve una de ellas, con su dispositivo. */
+  const prepareFull = async () => {
+    const prepareOne = async () => {
+      const session = await ana.openSession();
+      const { device } = await createPhone();
+      await createNotifications(session).prepareActive(device);
+      return { session, device };
+    };
+    const [first] = await Promise.all(Array.from({ length: MAX_PUSH_DEVICES }, prepareOne));
+    if (!first) throw new Error("El tope de prueba está en cero");
+    return first;
+  };
+
   test("tiene un tope por persona, y renovar uno que ya estaba sí se puede", async () => {
-    const sessions = await Promise.all(
-      Array.from({ length: MAX_PUSH_DEVICES }, () => ana.openSession()),
-    );
-    await Promise.all(
-      sessions.map(async (session) =>
-        createNotifications(session).prepareActive((await createPhone()).device),
-      ),
-    );
-    const [first = ana] = sessions;
+    const { session } = await prepareFull();
 
     const extra = await createNotifications(ana).activate(phone.device);
-    const renewed = await createNotifications(first).activate(phone.device);
+    const renewed = await createNotifications(session).activate(phone.device);
 
     expect(extra).toMatchObject(failsWith(422, "too_many_devices"));
     expect(renewed.status).toBe(200);
+  });
+
+  test("si se rechaza por el tope, la otra persona de ese navegador conserva el suyo", async () => {
+    const his = createNotifications(await signedInClient("beto"));
+    await his.prepareActive(phone.device);
+    await prepareFull();
+
+    const rejected = await createNotifications(ana).activate(phone.device);
+
+    expect(rejected).toMatchObject(failsWith(422, "too_many_devices"));
+    expect((await his.get()).deviceActive).toBe(true);
+  });
+
+  test("con el tope lleno, volver a entrar en el mismo navegador sí se puede", async () => {
+    const { session, device } = await prepareFull();
+
+    const again = await createNotifications(ana).activate(device);
+
+    expect(again.status).toBe(200);
+    expect((await createNotifications(session).get()).deviceActive).toBe(false);
   });
 });
 
@@ -126,6 +149,7 @@ describe("la dirección del servicio push", () => {
     ["una dirección sin https", { endpoint: "http://fcm.googleapis.com/fcm/send/abc" }],
     ["una dirección que no lo es", { endpoint: "fcm.googleapis.com" }],
     ["una zona que no existe", { timeZone: "America/Aztlan" }],
+    ["un desfase en vez de una zona", { timeZone: "+05:00" }],
     ["una llave de otro tamaño", { keys: { p256dh: "BCVx", auth: "BTBZMqHH6r4Tts7J_aSIgg" } }],
   ] satisfies [string, Partial<PushDevice>][])("no es válida %s", async (_case, change) => {
     const res = await createNotifications(ana).activate({ ...phone.device, ...change });
