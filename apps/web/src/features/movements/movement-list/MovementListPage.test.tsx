@@ -1,9 +1,9 @@
 import { act, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { expect, test, vi } from "vite-plus/test";
 import type { MovementPage } from "contract";
-import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { buildAccount } from "@/features/accounts/test/account.factory";
 import { buildCategory } from "@/features/categories/test/category.factory";
+import { alerts, button, follow, tap, title } from "@/test/actions";
 import { scrollToObserved } from "@/test/intersection-observer";
 import { openApp } from "@/test/open-app";
 import { signedInApi } from "@/test/signed-in-api";
@@ -21,84 +21,125 @@ const NEW = buildMovement({
 });
 const OLD = buildMovement({ id: testId(2), name: "Zapatos", date: "2024-03-02" });
 
-let page: (cursor: string | undefined) => MovementPage | Response;
-let requests: string[];
+type Answer = () => MovementPage | Response;
 
-beforeEach(() => {
-  page = (cursor) =>
-    cursor ? { movements: [OLD], nextCursor: null } : { movements: [NEW], nextCursor: "c1" };
-  requests = stubApi({
+/** Dos páginas: en la primera está Despensa y en la segunda, Zapatos. Se cambian a media prueba. */
+function openList(change: { first?: Answer; second?: Answer } = {}) {
+  const pages: { first: Answer; second: Answer } = {
+    first: () => ({ movements: [NEW], nextCursor: "c1" }),
+    second: () => ({ movements: [OLD], nextCursor: null }),
+    ...change,
+  };
+  const requests = stubApi({
     ...signedInApi({
       accounts: () => [buildAccount({ id: testId(101), name: "Nómina", archived: true })],
       categories: () => [buildCategory({ id: testId(201), name: "Hogar" })],
     }),
-    "/movements": ({ cursor }) => page(cursor),
+    "/movements": ({ cursor }) => (cursor ? pages.second() : pages.first()),
   });
-});
+  return { pages, requests, router: openApp("/movimientos") };
+}
 
 test("cada fila dice qué fue, su categoría, su cuenta aunque esté archivada, el monto y la fecha", async () => {
-  openApp("/movimientos");
+  openList();
+
   const row = await screen.findByRole("listitem");
+
   expect(row.textContent).toBe("DespensaHogar\u00a0· NóminaGasto, −$845.005 mar 2024");
 });
 
-test.each([
+const CIRCLES = [
   ["Gasto", "Gasto"],
   ["Ingreso", "Ingreso"],
   ["Transferir", "Transferencia"],
-])("«%s» abre la captura de ese tipo y al regresar vuelve a Movimientos", async (circle, type) => {
-  const router = openApp("/movimientos");
-  await userEvent.click(await screen.findByRole("link", { name: circle }));
-  await screen.findByRole("heading", { level: 1, name: type });
-  await userEvent.click(screen.getByRole("button", { name: "Volver" }));
-  await waitFor(() => expect(router.state.location.pathname).toBe("/movimientos"));
+];
+
+test.each(CIRCLES)("«%s» abre la captura de ese tipo: %s", async (circle, type) => {
+  openList();
+
+  await follow(circle);
+
+  expect(await title(type)).toBeTruthy();
+});
+
+test.each(CIRCLES)("al regresar de «%s» vuelve a Movimientos", async (circle, type) => {
+  const { router } = openList();
+  await follow(circle);
+  await title(type);
+
+  await tap("Volver");
+
+  expect(await title("Movimientos")).toBeTruthy();
+  expect(router.state.location.pathname).toBe("/movimientos");
 });
 
 test("al acercarse al final carga la página siguiente, y al terminar no ofrece más", async () => {
-  openApp("/movimientos");
-  await screen.findByRole("button", { name: "Ver anteriores" });
+  openList();
+  await button("Ver anteriores");
+
   act(scrollToObserved);
-  await screen.findByText("Zapatos");
+
+  expect(await screen.findByText("Zapatos")).toBeTruthy();
   expect(screen.getByText("Despensa")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Ver anteriores" })).toBeNull();
 });
 
-test("si una página falla conserva lo cargado, no insiste sola y ofrece reintentar", async () => {
-  const working = page;
-  page = (cursor) => (cursor ? fail() : working(cursor));
-  openApp("/movimientos");
-  await userEvent.click(await screen.findByRole("button", { name: "Ver anteriores" }));
-  expect((await screen.findByRole("alert")).textContent).toBe("No se pudo.");
+test("si una página falla lo dice y conserva lo cargado", async () => {
+  openList({ second: () => fail() });
+
+  await tap("Ver anteriores");
+
+  await waitFor(() => expect(alerts()).toEqual(["No se pudo."]));
   expect(screen.getByText("Despensa")).toBeTruthy();
-
-  const before = requests.length;
-  act(scrollToObserved);
-  expect(requests).toHaveLength(before);
-
-  page = working;
-  await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-  await screen.findByText("Zapatos");
-  expect(screen.queryByRole("alert")).toBeNull();
 });
 
-test("si no carga nada, lo dice y ofrece reintentar", async () => {
-  const working = page;
-  page = () => fail();
-  openApp("/movimientos");
+test("una página que falló no se vuelve a pedir sola", async () => {
+  const { requests } = openList({ second: () => fail() });
+  await tap("Ver anteriores");
+  await button("Reintentar");
+  const before = requests.length;
+
+  act(scrollToObserved);
+
+  expect(requests).toHaveLength(before);
+});
+
+test("una página que falló se carga al reintentar", async () => {
+  const { pages } = openList({ second: () => fail() });
+  await tap("Ver anteriores");
   await screen.findByRole("alert");
-  page = working;
-  await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-  await screen.findByText("Despensa");
+  pages.second = () => ({ movements: [OLD], nextCursor: null });
+
+  await tap("Reintentar");
+
+  expect(await screen.findByText("Zapatos")).toBeTruthy();
+  expect(alerts()).toEqual([]);
+});
+
+test("si no carga nada, lo dice", async () => {
+  openList({ first: () => fail() });
+
+  await waitFor(() => expect(alerts()).toEqual(["No se pudo."]));
+});
+
+test("si no cargó nada, se carga al reintentar", async () => {
+  const { pages } = openList({ first: () => fail() });
+  await screen.findByRole("alert");
+  pages.first = () => ({ movements: [NEW], nextCursor: null });
+
+  await tap("Reintentar");
+
+  expect(await screen.findByText("Despensa")).toBeTruthy();
 });
 
 test("sin movimientos lo dice", async () => {
-  page = () => ({ movements: [], nextCursor: null });
-  openApp("/movimientos");
-  await screen.findByText("Aún no hay movimientos");
+  openList({ first: () => ({ movements: [], nextCursor: null }) });
+
+  expect(await screen.findByText("Aún no hay movimientos")).toBeTruthy();
 });
 
 test("si la sesión venció, pide iniciarla de nuevo", async () => {
-  page = () => fail(401);
-  openApp("/movimientos");
-  await screen.findByRole("heading", { level: 1, name: "Inicia sesión" });
+  openList({ first: () => fail(401) });
+
+  expect(await title("Inicia sesión")).toBeTruthy();
 });
