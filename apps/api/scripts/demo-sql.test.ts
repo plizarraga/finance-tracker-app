@@ -21,7 +21,9 @@ async function withUser(): Promise<string> {
       password: "una-clave-de-prueba",
     }),
   );
-  return (await env.DB.prepare("SELECT id FROM user").first<string>("id")) ?? "";
+  const id = await env.DB.prepare("SELECT id FROM user").first<string>("id");
+  if (!id) throw new Error("No se creó el usuario de prueba");
+  return id;
 }
 
 type Range = { type: string; first: string; last: string };

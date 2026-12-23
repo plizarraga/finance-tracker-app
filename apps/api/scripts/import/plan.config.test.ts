@@ -3,6 +3,7 @@ import type { ImportConfigInput, TemplateEntry } from "./config.ts";
 import {
   buildAccountEntry,
   buildCategoryEntry,
+  buildExtraEntry,
   buildTemplateEntry,
 } from "./import-config.factory.ts";
 import { planOf, resultOf } from "./plan-of.ts";
@@ -42,43 +43,17 @@ test.each<[string, (config: ImportConfigInput) => unknown, RegExp]>([
   ["un saldo esperado de otra cuenta", (c) => (c.expected.balances.Nadie = 1), /«Nadie»/],
   [
     "un extra con una cuenta que no existe",
-    (c) =>
-      c.extra.push({
-        type: "adjustment",
-        date: "2026-01-01",
-        cents: 1,
-        account: "Nadie",
-        name: "",
-        note: "",
-      }),
+    (c) => c.extra.push(buildExtraEntry({ account: "Nadie" })),
     /«Nadie»/,
   ],
   [
     "un extra con categoría de otro tipo",
-    (c) =>
-      c.extra.push({
-        type: "income",
-        date: "2026-01-01",
-        cents: 1,
-        account: "Nómina",
-        category: "Casa",
-        name: "",
-        note: "",
-      }),
+    (c) => c.extra.push(buildExtraEntry({ type: "income", category: "Casa" })),
     /«Casa»/,
   ],
   [
     "un extra en $0",
-    (c) =>
-      c.extra.push({
-        type: "expense",
-        date: "2026-01-01",
-        cents: 0,
-        account: "Nómina",
-        category: "Casa",
-        name: "",
-        note: "",
-      }),
+    (c) => c.extra.push(buildExtraEntry({ type: "expense", cents: 0, category: "Casa" })),
     /cents/,
   ],
 ])("la configuración no admite %s", (_, change, message) => {
@@ -114,15 +89,16 @@ test("una transferencia a la misma cuenta final es un error", () => {
 
 test("un gasto extra entra con su fecha, su monto y su nota", () => {
   const config = baseConfig();
-  config.extra.push({
-    type: "expense",
-    date: "2025-06-02",
-    cents: 800,
-    account: "Nómina",
-    category: "Casa",
-    name: "Gas",
-    note: "olvidado",
-  });
+  config.extra.push(
+    buildExtraEntry({
+      type: "expense",
+      date: "2025-06-02",
+      cents: 800,
+      category: "Casa",
+      name: "Gas",
+      note: "olvidado",
+    }),
+  );
 
   const { data } = planOf(source(baseRows(), config));
 
@@ -140,15 +116,15 @@ test("un gasto extra entra con su fecha, su monto y su nota", () => {
 
 test("una transferencia extra se suma en los extras de su año", () => {
   const config = baseConfig();
-  config.extra.push({
-    type: "transfer",
-    date: "2025-06-01",
-    cents: 700,
-    account: "Nómina",
-    toAccount: "Plástico",
-    name: "Pago",
-    note: "",
-  });
+  config.extra.push(
+    buildExtraEntry({
+      type: "transfer",
+      date: "2025-06-01",
+      cents: 700,
+      toAccount: "Plástico",
+      name: "Pago",
+    }),
+  );
 
   const { extras } = planOf(source(baseRows(), config));
 

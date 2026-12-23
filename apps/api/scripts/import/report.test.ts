@@ -4,6 +4,7 @@ import { buildNewAccount, buildNewAdjustment, buildNewTransfer } from "contract/
 import { createAccounts } from "../../src/features/accounts/test/accounts.ts";
 import { createMovements } from "../../src/features/movements/test/movements.ts";
 import { signedInClient } from "../../src/test/client.ts";
+import { buildExtraEntry } from "./import-config.factory.ts";
 import { differences, measure } from "./measure.ts";
 import { renderReport, reviewPlan } from "./report.ts";
 import { planOf } from "./plan-of.ts";
@@ -46,16 +47,8 @@ test("el reporte de lo que cuadra trae los totales de cada tipo y de cada catego
 test("los extras no cuentan contra los CSV", async () => {
   const config = baseConfig();
   config.extra = [
-    {
-      type: "income",
-      date: "2024-05-01",
-      cents: 900,
-      account: "Nómina",
-      category: "Sueldo",
-      name: "",
-      note: "",
-    },
-    { type: "adjustment", date: "2025-05-01", cents: -5, account: "Nómina", name: "", note: "" },
+    buildExtraEntry({ type: "income", date: "2024-05-01", cents: 900, category: "Sueldo" }),
+    buildExtraEntry({ type: "adjustment", date: "2025-05-01", cents: -5 }),
   ];
   const { plan, measured } = await simulate(config);
 
@@ -123,27 +116,34 @@ test("al comparar con la simulación, dice en qué total y en qué cuenta cambi�
   expect(found).toMatch(/Plástico/);
 });
 
-test("al comparar con la simulación, lo registrado en la app no estorba", async () => {
+/** Lo importado, y cómo se mide después de registrar en la app una cuenta y dos movimientos. */
+async function withAppRecords() {
   const { ana, plan, measured } = await simulate();
   const nomina = plan.data.accounts[0]?.id ?? "";
   const { create } = createMovements(ana);
   const { body: own } = await createAccounts(ana).create(buildNewAccount({ openingCents: 7 }));
   await create(buildNewTransfer({ accountId: nomina, toAccountId: own.id }));
   await create(buildNewAdjustment({ accountId: nomina, cents: -30 }));
+  return { plan, measured, after: await measure(env.DB, ana.userId, plan.years) };
+}
 
-  const after = await measure(env.DB, ana.userId, plan.years);
+test("al comparar con la simulación, lo registrado en la app no estorba", async () => {
+  const { plan, measured, after } = await withAppRecords();
+
+  const found = differences(plan.data, measured, after);
 
   expect(after.appMovements).toBe(2);
-  expect(differences(plan.data, measured, after)).toEqual([]);
+  expect(found).toEqual([]);
 });
 
 test("al comparar con la simulación, una cuenta o categoría de otra importación sí estorba", async () => {
-  const { plan, measured } = await simulate();
+  const { plan, measured, after } = await withAppRecords();
   const { accounts, categories } = plan.data;
   const smaller = { ...plan.data, accounts: accounts.slice(1), categories: categories.slice(1) };
 
-  const found = differences(smaller, measured, measured);
+  const found = differences(smaller, measured, after);
 
+  expect(after.appMovements).toBe(2);
   expect(found).toEqual([
     expect.stringContaining("Nómina"),
     expect.stringContaining("Comer fuera"),

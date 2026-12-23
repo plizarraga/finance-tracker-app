@@ -49,6 +49,14 @@ export const baseConfig = (): ImportConfigInput => ({
   },
 });
 
+/** La configuración de siempre, con día de corte y un límite en la tarjeta. Lo que la prueba compara, lo pasa ella. */
+export function cardConfig(change: Partial<ImportConfigInput["accounts"][number]> = {}) {
+  const config = baseConfig();
+  const limits = [{ fromDate: "2026-01-01", cents: 90_000 }];
+  Object.assign(config.accounts[2] ?? {}, { statementDay: 15, limits, ...change });
+  return config;
+}
+
 export const url = (name: string, id = "a1") => `${name} (https://www.notion.so/x-${id}?pvs=21)`;
 
 export const baseRows = (): Record<string, Record<CsvType, string[][]>> => ({

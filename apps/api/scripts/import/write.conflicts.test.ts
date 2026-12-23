@@ -1,10 +1,12 @@
+import { env } from "cloudflare:workers";
+import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import { buildNewAccount, buildNewCategory } from "contract/test";
 import { beforeEach, expect, test } from "vite-plus/test";
 import { createAccounts } from "../../src/features/accounts/test/accounts.ts";
 import { createCategories } from "../../src/features/categories/test/categories.ts";
 import { buildImportedMovement } from "../../src/features/movements/test/imported-movement.factory.ts";
 import { signedInClient, type TestClient } from "../../src/test/client.ts";
-import { dataOf, dump, importFor, interruptedBy, runInDb } from "./imported-db.ts";
+import { dataOf, dump, importFor, runInDb } from "./imported-db.ts";
 
 let ana: TestClient;
 let my: ReturnType<typeof importFor>;
@@ -20,6 +22,33 @@ const CLOSE_JANUARY = `INSERT INTO month_closings (user_id, month, closed_at, cr
 function dataWithOtherOpenings() {
   const data = dataOf();
   return { ...data, accounts: data.accounts.map((a) => ({ ...a, openingCents: 1 })) };
+}
+
+/** La base, con un cambio hecho en la app entre lo que lee la importación y lo que escribe. */
+function interruptedBy(sql: string) {
+  let batches = 0;
+  let changed: Awaited<ReturnType<typeof dump>> | undefined;
+  const db = new Proxy(env.DB, {
+    get(target, key) {
+      if (key === "batch") {
+        return async (statements: D1PreparedStatement[]) => {
+          if (++batches === 2) {
+            await runInDb(sql);
+            changed = await dump();
+          }
+          return target.batch(statements);
+        };
+      }
+      const value: unknown = Reflect.get(target, key, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  /** Cómo quedó la base con ese cambio, antes de que la importación escribiera. */
+  const afterChange = () => {
+    if (!changed) throw new Error("La importación nunca llegó a escribir");
+    return changed;
+  };
+  return { db, afterChange };
 }
 
 test("con un mes cerrado se detiene y dice cuál", async () => {

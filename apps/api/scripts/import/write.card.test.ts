@@ -4,9 +4,9 @@ import { createCards } from "../../src/features/cards/test/cards.ts";
 import { createClosings } from "../../src/features/closings/test/closings.ts";
 import { signedInClient, type TestClient } from "../../src/test/client.ts";
 import type { ImportConfigInput } from "./config.ts";
-import { cardConfig, dataOf, dump, idOf, importFor } from "./imported-db.ts";
+import { dataOf, dump, idOf, importFor } from "./imported-db.ts";
 import { resultOf } from "./plan-of.ts";
-import { baseRows, expenseRow, source } from "./test-source.ts";
+import { baseRows, cardConfig, expenseRow, source } from "./test-source.ts";
 
 const TODAY = "2026-02-20";
 
@@ -23,10 +23,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const withCard = (rows = baseRows()) => dataOf(rows, cardConfig());
+const withCard = (rows = baseRows(), change?: Parameters<typeof cardConfig>[0]) =>
+  dataOf(rows, cardConfig(change));
 
 test("la tarjeta entra con su día de corte y su límite", async () => {
-  await my.run(dataOf(baseRows(), cardConfig({ statementDay: 15 })));
+  const limits = [{ fromDate: "2026-01-01", cents: 90_000 }];
+  await my.run(withCard(baseRows(), { statementDay: 15, limits }));
 
   const card = await cards.get(await idOf("accounts", "Plástico"), TODAY);
 
@@ -111,13 +113,15 @@ test("no avisa nada si la app tiene lo mismo que el archivo", async () => {
 });
 
 test("dice qué conservó de la app si el archivo trae otra cosa", async () => {
-  await my.run(withCard());
+  const limits = [{ fromDate: "2026-01-01", cents: 90_000 }];
+  const inFile = withCard(baseRows(), { statementDay: 15, limits });
+  await my.run(inFile);
   const card = await idOf("accounts", "Plástico");
   await createAccounts(ana).edit(card, { statementDay: 20 });
   await cards.setLimit(card, "2026-01-01", 95_000);
   await cards.setLimit(card, "2026-02-01", 99_000);
 
-  const kept = await my.run(withCard());
+  const kept = await my.run(inFile);
 
   expect(kept).toEqual([
     "Día de corte de «Plástico»: la app tiene 20 y el archivo dice 15.",

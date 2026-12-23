@@ -20,11 +20,15 @@ beforeEach(async () => {
 const sumOf2025 = () =>
   sumMovements(env.DB, ana.userId, { from: "2025-01-01", to: "2025-12-31", groupBy: "none" });
 
-/** Los movimientos de una base que no están en la otra, por nombre y monto. */
+/** Los movimientos de una base que no están en la otra, por nombre y monto. Se distinguen por su id. */
 function onlyIn(some: Awaited<ReturnType<typeof dump>>, other: typeof some) {
   const ids = new Set(other.movements.map((m) => m.id));
   return some.movements.filter((m) => !ids.has(m.id)).map((m) => [m.name, m.cents]);
 }
+
+/** Cuántas filas tiene cada tabla. */
+const countsOf = (saved: Awaited<ReturnType<typeof dump>>) =>
+  Object.fromEntries(Object.entries(saved).map(([table, rows]) => [table, rows.length]));
 
 test("deja los saldos esperados y las sumas de antes de la apertura", async () => {
   await my.run();
@@ -57,7 +61,16 @@ test("importar dos veces deja la base idéntica", async () => {
 
   await my.run(dataOf(baseRows(), config));
 
-  expect(Object.values(before).map((rows) => rows.length)).toEqual([3, 4, 1, 10, 0, 0, 0, 0]);
+  expect(countsOf(before)).toEqual({
+    accounts: 3,
+    categories: 4,
+    templates: 1,
+    movements: 10,
+    credit_limits: 0,
+    card_statements: 0,
+    closing_accounts: 0,
+    month_closings: 0,
+  });
   expect(await dump()).toEqual(before);
 });
 
@@ -74,6 +87,21 @@ test("otra exportación corrige un monto y solo eso", async () => {
   expect(onlyIn(before, after)).toEqual([["Café", 1_000]]);
   expect(onlyIn(after, before)).toEqual([["Café", 1_100]]);
   expect(await my.balances()).toEqual({ Nómina: 137_000, Cartera: 34_200, Plástico: -5_200 });
+});
+
+test("un movimiento que solo cambia de cuenta entra con otro id", async () => {
+  const rows = baseRows();
+  rows["2026"]?.expense[0]?.splice(2, 1, "Plástico");
+  await my.run();
+  const before = await dump();
+
+  await my.run(dataOf(rows));
+
+  const after = await dump();
+
+  expect(onlyIn(before, after)).toEqual([["Café", 1_000]]);
+  expect(onlyIn(after, before)).toEqual([["Café", 1_000]]);
+  expect(await my.balances()).toEqual({ Nómina: 137_000, Cartera: 35_300, Plástico: -6_200 });
 });
 
 test("otra exportación borra lo que ya no trae y solo eso", async () => {
