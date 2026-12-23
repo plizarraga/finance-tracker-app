@@ -60,7 +60,14 @@ test("registra un gasto con el teclado físico, lo cambia y lo borra", async ({ 
   await expect(row).toHaveCount(0);
 
   await changed.click();
-  await button(page, "Borrar").click();
+  await button(page, "Borrar gasto").click();
+  const question = page.getByRole("dialog", { name: "¿Borrar «Cena de prueba»?" });
+  await expect(question.getByRole("button", { name: "Cancelar" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(question).toHaveCount(0);
+  await expect(button(page, "Borrar gasto")).toBeFocused();
+  await button(page, "Borrar gasto").click();
+  await question.getByRole("button", { name: "Borrar gasto" }).dblclick();
   await expect(page.getByText(/^Se borró/)).toBeVisible();
   await expect(changed).toHaveCount(0);
   await button(page, "Deshacer").click();
@@ -81,7 +88,8 @@ test("deshacer un borrado lo regresa aunque su categoría se haya archivado", as
   await page.goto("/movimientos");
   const row = page.getByRole("listitem").filter({ hasText: "Curso de verano" });
   await row.click();
-  await button(page, "Borrar").click();
+  await button(page, "Borrar gasto").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Borrar gasto" }).click();
   await expect(page.getByText(/^Se borró/)).toBeVisible();
   await archiveCategory(page, category);
   await button(page, "Deshacer").click();

@@ -57,6 +57,12 @@ beforeEach(() => {
 
 const field = (label: string) => screen.findByLabelText<HTMLInputElement>(label);
 const tap = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
+/** Abre la hoja con el botón rojo del formulario y ahí toca uno de sus botones. */
+const askAndTap = async (name: string, answer = name) => {
+  await tap(name);
+  const sheet = within(await screen.findByRole("dialog"));
+  await userEvent.click(sheet.getByRole("button", { name: answer }));
+};
 async function openFirst(path = "/movimientos") {
   const router = openApp(path);
   await userEvent.click(await screen.findByRole("link", { name: /Despensa|Ajuste/ }));
@@ -141,7 +147,7 @@ test("la fecha se puede cambiar, sin pasar de lo que acepta la API", async () =>
 
 test("se borra, y «Deshacer» en la lista lo deja igual, aunque su cuenta ya esté archivada", async () => {
   const router = await openFirst();
-  await tap("Borrar");
+  await askAndTap("Borrar gasto");
   await isBack(router);
   await screen.findByText("Se borró Despensa");
   await tap("Deshacer");
@@ -159,10 +165,45 @@ test("se borra, y «Deshacer» en la lista lo deja igual, aunque su cuenta ya es
 test("al deshacer, una compra que pasó a otro corte vuelve a ese corte", async () => {
   movements = [{ ...GROCERIES, statementDate: "2026-12-12" }];
   await openFirst();
-  await tap("Borrar");
+  await askAndTap("Borrar gasto");
   await tap("Deshacer");
   await waitFor(() => expect(sent).toHaveLength(2));
   expect(sent[1]?.body).toMatchObject({ restore: true, statementDate: "2026-12-12" });
+});
+
+test("«Cancelar» cierra la hoja sin borrarlo ni salir, y conserva lo escrito", async () => {
+  const router = await openFirst();
+  await userEvent.type(await field("Nota"), "Con vales");
+  await askAndTap("Borrar gasto", "Cancelar");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect((await field("Nota")).value).toBe("Con vales");
+  expect(router.state.location.pathname).toBe(`/movimientos/${GROCERIES.id}`);
+  expect(sent).toEqual([]);
+});
+
+test("confirmar con un doble toque lo borra una sola vez", async () => {
+  const router = await openFirst();
+  await tap("Borrar gasto");
+  const sheet = within(await screen.findByRole("dialog"));
+  await userEvent.dblClick(sheet.getByRole("button", { name: "Borrar gasto" }));
+  await isBack(router);
+  await screen.findByText("Se borró Despensa");
+  expect(sent).toEqual([{ method: "DELETE", id: GROCERIES.id, body: undefined }]);
+});
+
+test.each<[string, Partial<Movement>, string]>([
+  ["Borrar gasto", {}, "Deja de contar en el saldo de Nómina y en tus sumas."],
+  ["Borrar ingreso", { type: "income" }, "Deja de contar en el saldo de Nómina y en tus sumas."],
+  [
+    "Borrar transferencia",
+    { type: "transfer", categoryId: null, toAccountId: testId(102) },
+    "Deja de contar en los saldos de Nómina y Efectivo.",
+  ],
+])("«%s» pregunta por su nombre y dice qué cambia", async (name, changes, description) => {
+  movements = [{ ...GROCERIES, ...changes }];
+  await openFirst();
+  await tap(name);
+  await screen.findByRole("dialog", { name: "¿Borrar «Despensa»?", description });
 });
 
 test("de ahí sale una plantilla nueva, sin fecha", async () => {
@@ -181,7 +222,7 @@ test("uno de antes de que empezara su cuenta se ve sin botones y dice por qué",
   await openFirst();
   await screen.findByText(/cuando empieza la cuenta «Nómina»/);
   screen.getByText("−$845.00");
-  for (const name of ["Guardar", "Borrar", "Guardar como plantilla"]) {
+  for (const name of ["Guardar", "Borrar gasto", "Guardar como plantilla"]) {
     expect(screen.queryByRole("button", { name })).toBeNull();
   }
 });

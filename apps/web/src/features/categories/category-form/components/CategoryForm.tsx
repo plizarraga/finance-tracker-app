@@ -8,6 +8,7 @@ import { FormActions } from "@/shared/components/FormActions";
 import { SwitchRow } from "@/shared/components/SwitchRow";
 import { useFormAction } from "@/shared/hooks/useFormAction";
 import { useGoBack } from "@/shared/hooks/useGoBack";
+import { archiveQuestion } from "@/shared/utils/archive-question";
 import { useCategoryActions } from "../../api/useCategoryActions.ts";
 
 type Props = { kind: Category["kind"]; category?: Category };
@@ -64,10 +65,21 @@ export function CategoryForm({ kind, category }: Props) {
         error={errors.root?.server?.message}
         isPending={isPending}
         secondary={
-          category && {
-            label: category.archived ? "Restaurar categoría" : "Archivar categoría",
-            onClick: () => run(() => actions.setArchived(category.id, !category.archived)),
-          }
+          category?.archived
+            ? {
+                label: "Restaurar categoría",
+                onClick: () => run(() => actions.setArchived(category.id, false)),
+              }
+            : undefined
+        }
+        destructive={
+          category && !category.archived
+            ? {
+                ...archiveQuestion(category.name),
+                action: "Archivar categoría",
+                onConfirm: () => run(() => actions.setArchived(category.id, true)),
+              }
+            : undefined
         }
       />
     </form>

@@ -273,6 +273,13 @@ describe("al editar", () => {
     templates = [{ ...MONTHLY, nextDate: "2027-02-28", anchorDay: 31, lastUsedAt: 9 }];
     const router = edit();
     await tap("Borrar plantilla");
+    const sheet = within(
+      await screen.findByRole("dialog", {
+        name: "¿Borrar «Celular»?",
+        description: "Ya no aparece en Registrar. Lo que guardaste con ella se conserva.",
+      }),
+    );
+    await userEvent.dblClick(sheet.getByRole("button", { name: "Borrar plantilla" }));
     await isBack(router);
     await screen.findByText("Se borró Celular");
     await tap("Deshacer");
@@ -287,6 +294,15 @@ describe("al editar", () => {
       anchorDay: 31,
       lastUsedAt: 9,
     });
+  });
+
+  test("«Cancelar» no la borra ni sale", async () => {
+    const router = edit();
+    await tap("Borrar plantilla");
+    await tap("Cancelar");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(router.state.location.pathname).toBe(`${LIST}/${MONTHLY.id}`);
+    expect(sent).toEqual([]);
   });
 
   test("si ya no existe lo dice", async () => {

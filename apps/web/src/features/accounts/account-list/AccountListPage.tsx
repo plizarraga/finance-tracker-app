@@ -4,12 +4,14 @@ import { Plus, Settings } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useActionNotice } from "@/core/notice/ActionNoticeProvider";
 import { CaptureCircle } from "@/features/templates/components/CaptureCircle";
 import { cardPath } from "@/features/cards/card-paths";
 import { SETTINGS_PATH } from "@/features/settings/settings-path";
 import { ActionCircle, ActionCircles } from "@/shared/components/ActionCircles";
 import { BigTotal } from "@/shared/components/BigTotal";
 import { Card } from "@/shared/components/Card";
+import { ConfirmSheet } from "@/shared/components/ConfirmSheet";
 import { EmptyState } from "@/shared/components/EmptyState";
 import { IconCircle } from "@/shared/components/IconCircle";
 import { Loading } from "@/shared/components/Loading";
@@ -20,12 +22,14 @@ import { Section } from "@/shared/components/Section";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
 import { useSheet } from "@/shared/hooks/useSheet";
 import { useToday } from "@/shared/hooks/useToday";
+import { archiveQuestion } from "@/shared/utils/archive-question";
 import { combineQueries } from "@/shared/utils/combine-queries";
 import { shortDate } from "@/shared/utils/dates";
 import { formatMoney } from "@/shared/utils/money";
 import { accountLook } from "../account-look.ts";
 import { ACCOUNTS_PATH, NEW_ACCOUNT_PATH } from "../account-paths.ts";
 import { accountsQuery } from "../api/accounts.queries.ts";
+import { useAccountActions } from "../api/useAccountActions.ts";
 import { AccountSheet } from "./components/AccountSheet.tsx";
 import { visibleAccounts } from "./visible-accounts.ts";
 
@@ -93,8 +97,22 @@ function Balances() {
 }
 
 function AccountSections({ money, cards }: { money: Account[]; cards: Account[] }) {
-  const { sheet, open, close } = useSheet();
+  const { sheet, open, close, closeThen } = useSheet();
+  const actions = useAccountActions();
+  const notice = useActionNotice();
   const opened = money.find(({ id }) => id === sheet);
+  const asked = money.find(({ id }) => archiveSheet(id) === sheet);
+
+  const archive = ({ id, name }: Account) =>
+    void notice.start({
+      key: `archive:${id}`,
+      running: "Archivando…",
+      done: `Se archivó ${name}`,
+      failed: `No se archivó ${name}.`,
+      run: () => actions.setArchived(id, true),
+      undo: () => actions.setArchived(id, false),
+    });
+
   return (
     <>
       {money.length > 0 && (
@@ -124,10 +142,27 @@ function AccountSections({ money, cards }: { money: Account[]; cards: Account[] 
           </ul>
         </Section>
       )}
-      {opened && <AccountSheet account={opened} onClose={close} />}
+      {opened && (
+        <AccountSheet
+          account={opened}
+          onArchive={() => open(archiveSheet(opened.id), { replace: true })}
+          onClose={close}
+        />
+      )}
+      {asked && (
+        <ConfirmSheet
+          {...archiveQuestion(asked.name)}
+          action="Archivar cuenta"
+          onConfirm={() => closeThen(() => archive(asked))}
+          onClose={close}
+        />
+      )}
     </>
   );
 }
+
+/** La hoja que pregunta si se archiva esa cuenta. */
+const archiveSheet = (id: string) => `archive:${id}`;
 
 const ROW =
   "-mx-4 flex min-h-[70px] w-[calc(100%+32px)] items-center gap-3 rounded-card px-3.5 text-left transition-opacity active:opacity-55";

@@ -254,11 +254,13 @@ export function TemplateForm({ template, draft, accounts, categories }: Props) {
       <FormActions
         error={errors.root?.server?.message}
         isPending={isPending}
-        secondary={
+        destructive={
           template && {
-            label: "Borrar plantilla",
+            title: `¿Borrar «${template.name}»?`,
+            consequence: "Ya no aparece en Registrar. Lo que guardaste con ella se conserva.",
+            action: "Borrar plantilla",
             // El resultado se cuenta en la lista, donde se puede deshacer.
-            onClick: () => {
+            onConfirm: () => {
               if (actions.remove(template)) goBack();
             },
           }

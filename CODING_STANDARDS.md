@@ -36,6 +36,7 @@ Lo que `code-review` comprueba en un diff y las pruebas, los tipos o el lint no 
 - El `id` de un alta se crea una vez por formulario abierto, para que reintentar no duplique. Las de Registrar pasan por `createOnce`, que además recuerda las que quedaron sin respuesta (ADR 0011).
 - Cada consulta tiene sus tres estados: cargando, fallo con reintento y vacío. Si falló una actualización, se queda lo que ya se veía (`combineQueries`).
 - Lo que se toca mide al menos 48×48 px; las acciones principales, 56 o más. Una pantalla nueva se agrega a `e2e/screens/tap-targets.spec.ts`, que falla si algo mide menos, se encima o queda tapado.
+- Lo que borra o archiva va en rojo y pregunta antes con `ConfirmSheet`: qué se borra, qué cambia de verdad y el foco en «Cancelar». Restaurar, deshacer y saltar una fecha no preguntan.
 - Todo control tiene nombre accesible, y todo error se anuncia y se liga a su campo (`FieldRow`).
 - La CSP no permite nada en línea: los scripts sueltos van en `apps/web/public` y los estilos, en clases o en CSS.
 - `components/ui/` es solo shadcn. Algo pasa a `shared/` cuando lo usa un segundo feature.

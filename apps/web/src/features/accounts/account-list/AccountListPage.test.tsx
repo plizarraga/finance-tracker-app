@@ -1,4 +1,4 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { makeAccount } from "@/features/movements/test/movement.factory";
@@ -12,6 +12,7 @@ vi.mock("virtual:pwa-register/react", () => ({
 
 const PAYROLL = testId(102);
 let accounts: () => unknown;
+let requests: string[];
 let paymentDueDate: string | null;
 
 beforeEach(() => {
@@ -24,9 +25,11 @@ beforeEach(() => {
       makeAccount("3", "Cerrada", { archived: true }),
     ],
   });
-  stubApi({
+  requests = stubApi({
     "/session": () => ({ user: { name: "Prueba", email: "prueba@example.com" } }),
     "/accounts": () => accounts(),
+    [`POST /accounts/${PAYROLL}/archive`]: () => ({}),
+    [`POST /accounts/${PAYROLL}/restore`]: () => ({}),
     "/templates": () => ({ templates: [] }),
     "/categories": () => ({ categories: [] }),
     "/movements": () => ({ movements: [], nextCursor: null }),
@@ -84,6 +87,38 @@ test("«Ver movimientos» busca los de esa cuenta", async () => {
   expect(router.state.location.pathname + router.state.location.search).toBe(
     `/movimientos/buscar?cuenta=${PAYROLL}`,
   );
+});
+
+test("desde su hoja se archiva al confirmar, una sola vez, y se puede deshacer", async () => {
+  openApp("/cuentas");
+  await userEvent.click(await screen.findByRole("button", { name: /Nómina/ }));
+  await userEvent.click(screen.getByRole("button", { name: /^Archivar cuenta/ }));
+  const sheet = within(await screen.findByRole("dialog", { name: "¿Archivar «Nómina»?" }));
+  await userEvent.dblClick(sheet.getByRole("button", { name: "Archivar cuenta" }));
+  await screen.findByText("Se archivó Nómina");
+  await userEvent.click(screen.getByRole("button", { name: "Deshacer" }));
+  await waitFor(() => expect(requests).toContain(`POST /accounts/${PAYROLL}/restore`));
+  expect(requests.filter((one) => one === `POST /accounts/${PAYROLL}/archive`)).toHaveLength(1);
+});
+
+test("«Cancelar» no la archiva y regresa a Cuentas", async () => {
+  openApp("/cuentas");
+  await userEvent.click(await screen.findByRole("button", { name: /Nómina/ }));
+  await userEvent.click(screen.getByRole("button", { name: /^Archivar cuenta/ }));
+  await userEvent.click(await screen.findByRole("button", { name: "Cancelar" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  screen.getByRole("heading", { level: 1, name: "Cuentas" });
+  expect(requests).not.toContain(`POST /accounts/${PAYROLL}/archive`);
+});
+
+test("una ya archivada que conserva saldo no se ofrece archivar", async () => {
+  accounts = () => ({
+    accounts: [makeAccount(PAYROLL, "Nómina", { balanceCents: 500, archived: true })],
+  });
+  openApp("/cuentas");
+  await userEvent.click(await screen.findByRole("button", { name: /Nómina/ }));
+  screen.getByRole("button", { name: "Editar cuenta" });
+  expect(screen.queryByRole("button", { name: /^Archivar/ })).toBeNull();
 });
 
 test("«Transferir» abre la transferencia y «Nueva cuenta», su formulario", async () => {

@@ -11,6 +11,7 @@ import { SwitchRow } from "@/shared/components/SwitchRow";
 import { useFormAction } from "@/shared/hooks/useFormAction";
 import { useGoBack } from "@/shared/hooks/useGoBack";
 import { useToday } from "@/shared/hooks/useToday";
+import { archiveQuestion } from "@/shared/utils/archive-question";
 import { cn } from "@/shared/utils/cn";
 import { KIND_LABELS } from "../../account-kinds.ts";
 import { useAccountActions } from "../../api/useAccountActions.ts";
@@ -176,10 +177,21 @@ export function AccountForm({ account }: { account?: Account }) {
         error={errors.root?.server?.message}
         isPending={isPending}
         secondary={
-          account && {
-            label: account.archived ? "Restaurar cuenta" : "Archivar cuenta",
-            onClick: () => run(() => actions.setArchived(account.id, !account.archived)),
-          }
+          account?.archived
+            ? {
+                label: "Restaurar cuenta",
+                onClick: () => run(() => actions.setArchived(account.id, false)),
+              }
+            : undefined
+        }
+        destructive={
+          account && !account.archived
+            ? {
+                ...archiveQuestion(account.name),
+                action: "Archivar cuenta",
+                onConfirm: () => run(() => actions.setArchived(account.id, true)),
+              }
+            : undefined
         }
       />
     </form>

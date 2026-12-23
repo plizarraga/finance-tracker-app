@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type Account, createAccountSchema, updateAccountSchema } from "contract";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
@@ -212,12 +212,28 @@ describe("cuenta que ya existe", () => {
     await waitFor(() => expect(requests.some((r) => r.startsWith("/movements"))).toBe(true));
   });
 
-  test("archivar la pasa a las archivadas", async () => {
+  test("archivar pregunta, y al confirmar la pasa a las archivadas una sola vez", async () => {
     openApp(EDIT);
     await userEvent.click(await screen.findByRole("button", { name: "Archivar cuenta" }));
+    const sheet = within(
+      await screen.findByRole("dialog", {
+        name: "¿Archivar «Tarjeta»?",
+        description: "Ya no la puedes elegir al registrar. Sus movimientos se conservan.",
+      }),
+    );
+    await userEvent.dblClick(sheet.getByRole("button", { name: "Archivar cuenta" }));
     await inCatalog();
     const archived = await screen.findByRole("region", { name: "Archivadas" });
     expect(archived.textContent).toContain("Tarjeta");
+    expect(requests.filter((one) => one === `POST /accounts/${CARD.id}/archive`)).toHaveLength(1);
+  });
+
+  test("«Cancelar» no la archiva", async () => {
+    openApp(EDIT);
+    await userEvent.click(await screen.findByRole("button", { name: "Archivar cuenta" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(requests).not.toContain(`POST /accounts/${CARD.id}/archive`);
   });
 
   test("una dirección de una cuenta que no existe lo dice", async () => {

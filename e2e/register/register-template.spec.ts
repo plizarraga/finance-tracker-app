@@ -70,7 +70,8 @@ test("si tocaba hoy y se pierde la respuesta, tocar la fila deja un solo cargo",
   await expect(charges).toHaveCount(1);
   // Borrarlo la deja como estaba, para las demás pruebas.
   await charges.click();
-  await page.getByRole("button", { name: "Borrar" }).click();
+  await page.getByRole("button", { name: "Borrar gasto" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Borrar gasto" }).click();
   await expect(page.getByText("Se borró Celular")).toBeVisible();
   await page.goto("/registrar");
   await expect(phone).toContainText("Hoy");

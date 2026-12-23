@@ -12,7 +12,6 @@ import {
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useNavigate } from "react-router";
-import { Button } from "@/components/ui/button";
 import { useActionNotice } from "@/core/notice/ActionNoticeProvider";
 import { latestAccount } from "@/features/accounts/latest-account";
 import { NEW_TEMPLATE_PATH, type NewTemplateState } from "@/features/templates/template-paths";
@@ -44,6 +43,13 @@ type Values = {
   toAccountId: string;
   date: string;
   note: string;
+};
+
+const DELETE_LABELS: Record<Movement["type"], string> = {
+  expense: "Borrar gasto",
+  income: "Borrar ingreso",
+  transfer: "Borrar transferencia",
+  adjustment: "Borrar ajuste",
 };
 
 type Props = { movement: Movement; title: string; accounts: Account[]; categories: Category[] };
@@ -112,6 +118,8 @@ export function MovementForm({ movement, title, accounts, categories }: Props) {
     };
     void navigate(NEW_TEMPLATE_PATH, { state: { draft } satisfies NewTemplateState });
   }
+
+  const nameOf = (id: string | null) => accounts.find((account) => account.id === id)?.name;
 
   function remove() {
     // El resultado se cuenta en la lista, donde se puede deshacer.
@@ -212,16 +220,16 @@ export function MovementForm({ movement, title, accounts, categories }: Props) {
         error={errors.root?.server?.message}
         isPending={isPending}
         secondary={{ label: "Guardar como plantilla", onClick: saveTemplate }}
+        destructive={{
+          title: `¿Borrar «${title}»?`,
+          // Lo guardado, no lo que se esté escribiendo.
+          consequence: isTransfer
+            ? `Deja de contar en los saldos de ${nameOf(movement.accountId)} y ${nameOf(movement.toAccountId)}.`
+            : `Deja de contar en el saldo de ${nameOf(movement.accountId)} y en tus sumas.`,
+          action: DELETE_LABELS[movement.type],
+          onConfirm: remove,
+        }}
       />
-      <Button
-        variant="text"
-        type="button"
-        className="text-[17px]"
-        disabled={isPending}
-        onClick={remove}
-      >
-        Borrar
-      </Button>
     </form>
   );
 }
