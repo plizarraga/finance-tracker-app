@@ -10,6 +10,16 @@ export const assistantRevoked = () =>
     "Ya está desconectado; para volver a usarlo, conecta otro.",
   );
 
+export const assistantConnected = () =>
+  new ApiError(422, "assistant_connected", "Sigue conectado. Desconéctalo antes de eliminarlo.");
+
+export const tokenAlreadyChanged = () =>
+  new ApiError(
+    409,
+    "token_already_changed",
+    "El token ya se había cambiado y ese no se puede ver. Vuelve a cambiarlo para tener uno que sirva.",
+  );
+
 export const requestKeyUsed = () =>
   new ApiError(
     409,

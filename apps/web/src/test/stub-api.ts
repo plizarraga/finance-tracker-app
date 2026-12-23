@@ -19,15 +19,28 @@ export function stubApi(handlers: Record<string, Handler>) {
     const handler = handlers[method + path] ?? handlers[method + path.replace(id, ":id")];
     if (!handler) throw new Error(`La prueba no esperaba ${method}${path}`);
     const sent = method ? await request.text() : "";
-    const body = await handler(
+    const answer = handler(
       Object.fromEntries(searchParams),
       sent ? JSON.parse(sent) : undefined,
       id,
     );
+    const body = await Promise.race([answer, aborted(request.signal)]);
     if (body instanceof Response) return body;
     return body === undefined ? new Response(null, { status: 204 }) : Response.json(body);
   });
   return requests;
+}
+
+/** Como `fetch`: al cancelar la petición deja de esperar la respuesta. */
+const aborted = (signal: AbortSignal) =>
+  new Promise<never>((_, reject) =>
+    signal.addEventListener("abort", () => reject(signal.reason as Error)),
+  );
+
+/** Las peticiones que empiecen desde ahora se dan por perdidas en un instante, sin esperar su límite de verdad. */
+export function shortenTimeouts() {
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  vi.spyOn(AbortSignal, "timeout").mockImplementation(() => timeout(20));
 }
 
 export const fail = (status = 400, message = "No se pudo.", code = "error") =>

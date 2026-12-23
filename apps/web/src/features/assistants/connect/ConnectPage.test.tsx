@@ -2,17 +2,18 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { alerts, button, follow, link, tap, tapInSheet, tapTwice, title } from "@/test/actions";
-import { errorOf, fill, valueOf } from "@/test/fields";
+import { choose, errorOf, fill, optionsOf, valueOf } from "@/test/fields";
 import { openApp } from "@/test/open-app";
-import { fail, held, offline } from "@/test/stub-api";
+import { fail, held, offline, shortenTimeouts } from "@/test/stub-api";
 import { ASSISTANTS_PATH, CONNECT_PATH } from "../assistant-paths.ts";
-import { assistantApi, TOKEN } from "../test/assistant-api.ts";
+import { assistantApi, NEW_TOKEN, TOKEN } from "../test/assistant-api.ts";
 
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 afterEach(() => vi.restoreAllMocks());
 
 const LEAVE = "¿Salir sin copiar el token?";
 const LEAVE_EARLY = "¿Salir antes de ver el token?";
+const OFFLINE = "No hay conexión. Revisa tu internet y vuelve a intentar.";
 
 /** Conecta uno con el nombre propuesto y espera su token. */
 async function connect() {
@@ -60,8 +61,32 @@ test("propone el nombre y manda la zona horaria del dispositivo sin preguntarla"
       id: expect.any(String),
       name: "Claude",
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      expiresInDays: 90,
     },
   ]);
+});
+
+test("propone que el token dure 90 días", async () => {
+  assistantApi();
+
+  openApp(CONNECT_PATH);
+
+  expect(await optionsOf("Caducidad")).toEqual(["90 días", "1 año", "Nunca"]);
+  expect(await valueOf("Caducidad")).toBe("90");
+});
+
+test.each([
+  ["1 año", 365],
+  ["Nunca", null],
+])("con «%s» se manda ese plazo", async (option, expiresInDays) => {
+  const { sent } = assistantApi();
+  openApp(CONNECT_PATH);
+  await choose("Caducidad", option);
+
+  await tap("Conectar");
+  await screen.findByText(TOKEN);
+
+  expect(sent.created).toMatchObject([{ expiresInDays }]);
 });
 
 test("sin nombre no se conecta", async () => {
@@ -314,22 +339,84 @@ test("si falla lo dice, y reintentar manda el mismo id", async () => {
   expect(second?.id).toBe(first?.id);
 });
 
-test.each([
-  ["la repetición llega sin token", () => ({ assistant: {}, token: null })],
-  ["ya se guardó con otros datos", () => fail(409, "Ese id ya se usó.", "id_already_used")],
-])("si %s, lo explica y conecta otro en su lugar", async (_case, repeated) => {
-  const { answers, requests, sent } = assistantApi();
-  const { create } = answers;
-  answers.create = repeated;
+/** El primer intento lo crea, pero su respuesta se pierde. Al repetirlo, la API ya no tiene su token. */
+async function connectLosingTheAnswer() {
+  const api = assistantApi({ assistants: [] });
+  const { create } = api.answers;
+  api.answers.create = (...args) => {
+    void create(...args);
+    return offline();
+  };
   openApp(CONNECT_PATH);
   await tap("Conectar");
-  await screen.findByText(/su token ya no se puede ver/);
-  answers.create = create;
+  await screen.findByRole("alert");
+  api.answers.create = () => ({ assistant: api.saved.assistants[0], token: null });
+  return api;
+}
 
-  await tap("Desconectarlo y crear otro");
+test("si la respuesta se perdió, reintentar cambia ese token por uno que sí se ve", async () => {
+  const { saved, sent } = await connectLosingTheAnswer();
 
-  expect(await screen.findByText(TOKEN)).toBeTruthy();
-  const [lost, replacement] = sent.created as { id: string }[];
-  expect(requests).toContain(`POST /assistants/${lost?.id}/revoke`);
-  expect(replacement?.id).not.toBe(lost?.id);
+  await tap("Conectar");
+
+  expect(await screen.findByText(NEW_TOKEN)).toBeTruthy();
+  expect(sent.tokens).toEqual([{ tokenVersion: 1, expiresInDays: 90 }]);
+  expect(saved.assistants).toHaveLength(1);
+});
+
+test("si la respuesta se perdió y se cambió lo escrito, reintentar deja lo último", async () => {
+  const { answers, saved, sent } = await connectLosingTheAnswer();
+  answers.create = () => fail(409, "Ese id ya se usó.", "id_already_used");
+  await fill("Nombre", "n8n");
+  await choose("Caducidad", "Nunca");
+
+  await tap("Conectar");
+
+  expect(await screen.findByText(NEW_TOKEN)).toBeTruthy();
+  expect(saved.assistants).toMatchObject([{ name: "n8n" }]);
+  expect(sent.tokens).toEqual([{ tokenVersion: 1, expiresInDays: null }]);
+});
+
+test("si también se pierde el token que lo reemplaza, se puede volver a intentar", async () => {
+  const { answers } = await connectLosingTheAnswer();
+  const { token } = answers;
+  answers.token = (...args) => {
+    void token(...args);
+    return offline();
+  };
+  await tap("Conectar");
+  await screen.findByRole("alert");
+  answers.token = token;
+
+  await tap("Conectar");
+
+  expect(await screen.findByText(NEW_TOKEN)).toBeTruthy();
+});
+
+test("si al recuperarlo la lista no contesta, deja de esperar y se puede reintentar", async () => {
+  const { answers } = await connectLosingTheAnswer();
+  const { list } = answers;
+  shortenTimeouts();
+  answers.list = held().respond;
+  await tap("Conectar");
+  await waitFor(() => expect(alerts()).toEqual([OFFLINE]));
+  vi.restoreAllMocks();
+  answers.list = list;
+
+  await tap("Conectar");
+
+  expect(await screen.findByText(NEW_TOKEN)).toBeTruthy();
+});
+
+test("si se eliminó antes de recuperar su token lo dice, en vez de culpar a la conexión", async () => {
+  const { saved } = await connectLosingTheAnswer();
+  saved.assistants = [];
+
+  await tap("Conectar");
+
+  await waitFor(() =>
+    expect(alerts()).toEqual([
+      "Este asistente se eliminó antes de ver su token. Sal de esta pantalla y conecta otro.",
+    ]),
+  );
 });

@@ -45,6 +45,21 @@ test("la persona deshace una corrección: el movimiento queda como estaba", asyn
   expect(movements).toEqual([before]);
 });
 
+test("lo de un asistente eliminado conserva su nombre y se puede deshacer", async () => {
+  const { change_id } = await mcp.recorded();
+  await app.edit(mcp.id, { name: "Claude" });
+  await app.revoke(mcp.id);
+  await app.remove(mcp.id);
+
+  const res = await app.undo(mcp.id, change_id);
+
+  expect(res.status).toBe(200);
+  expect(await my.names()).toEqual([]);
+  expect((await app.changes({ assistantId: mcp.id })).changes).toMatchObject([
+    { id: change_id, assistantName: "Claude", undoneAt: NOW.getTime() },
+  ]);
+});
+
 test("deshacer deja el cambio marcado en el historial", async () => {
   const { change_id } = await mcp.recorded();
 

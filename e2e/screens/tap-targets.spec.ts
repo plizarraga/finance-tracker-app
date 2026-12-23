@@ -157,6 +157,41 @@ const openAssistant = async (page: Page) => {
   await page.getByRole("link", { name: /^Claude/ }).click();
   await expect(page.getByRole("button", { name: "Desconectar" })).toBeVisible();
 };
+/** Desde la lista, con el asistente sembrado en otro estado. */
+const showingAssistant = (changes: object, then: (page: Page) => Promise<void>) => ({
+  path: "/cuentas/ajustes",
+  ready: heading("Preferencias"),
+  open: async (page: Page) => {
+    await showAssistant(page, changes);
+    await page.getByRole("link", { name: "Asistentes" }).click();
+    await page.getByRole("link", { name: /^Claude/ }).waitFor();
+    await then(page);
+  },
+});
+const followClaude = async (page: Page) => {
+  await page.getByRole("link", { name: /^Claude/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Claude" })).toBeVisible();
+};
+const openChangeToken = async (page: Page) => {
+  await openAssistant(page);
+  await page.getByRole("link", { name: "Cambiar token" }).click();
+  await expect(page.getByLabel("Caducidad")).toBeVisible();
+};
+/** Enseña un token inventado, sin cambiar el del asistente sembrado. */
+const seeNewToken = async (page: Page) => {
+  await openChangeToken(page);
+  await page.route(/\/token$/, (route) =>
+    route.fulfill({ json: { assistant: {}, token: `ftmcp_${"x".repeat(43)}` } }),
+  );
+  await openSheet("Cambiar token")(page);
+  await page.getByRole("dialog").getByRole("button", { name: "Cambiar token" }).click();
+  await expect(page.getByText(/^ftmcp_/)).toBeVisible();
+};
+const DAY = 86_400_000;
+const EXPIRED = { expiresInDays: 90, expiresAt: Date.now() - DAY };
+const EXPIRING = { expiresInDays: 90, expiresAt: Date.now() + 3 * DAY };
+const DISCONNECTED = { revokedAt: Date.now() - DAY };
+const CLAUDE_LISTED = { path: ASSISTANTS, ready: (page: Page) => page.getByRole("switch") };
 const HISTORY = {
   path: `${ASSISTANTS}/historial`,
   ready: (page: Page) => page.getByRole("button", { name: /^Deshacer/ }).first(),
@@ -480,6 +515,28 @@ const SCREENS: Screen[] = [
       await openSheet("Desconectar")(page);
     },
   },
+  { name: "Asistentes con el token caducado", ...showingAssistant(EXPIRED, async () => {}) },
+  { name: "Asistente que caduca pronto", ...showingAssistant(EXPIRING, followClaude) },
+  { name: "Asistente con el token caducado", ...showingAssistant(EXPIRED, followClaude) },
+  { name: "Cambiar token", ...CLAUDE_LISTED, open: openChangeToken },
+  {
+    name: "Pregunta antes de cambiar el token",
+    ...CLAUDE_LISTED,
+    open: async (page) => {
+      await openChangeToken(page);
+      await openSheet("Cambiar token")(page);
+    },
+  },
+  { name: "Token nuevo del asistente", ...CLAUDE_LISTED, open: seeNewToken },
+  { name: "Asistentes desconectados", ...showingAssistant(DISCONNECTED, async () => {}) },
+  { name: "Asistente desconectado", ...showingAssistant(DISCONNECTED, followClaude) },
+  {
+    name: "Pregunta antes de eliminar un asistente",
+    ...showingAssistant(DISCONNECTED, async (page) => {
+      await followClaude(page);
+      await openSheet("Eliminar")(page);
+    }),
+  },
   { name: "Lo que han hecho los asistentes", ...HISTORY },
   {
     name: "Pregunta antes de deshacer",
@@ -556,6 +613,9 @@ function measure({ name, path, ready, open }: Screen) {
     expect(await findTargetProblems(page)).toEqual([]);
   });
 }
+
+/** La app vuelve a pedir datos de fondo: una respuesta cambiada a medias no debe tirar la prueba al cerrar. */
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
 
 for (const width of [320, 390]) {
   test.describe(`a ${width} px`, () => {

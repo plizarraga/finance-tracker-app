@@ -1,5 +1,9 @@
 export const MAX_ASSISTANT_NAME_LENGTH = 60;
 
+/** Lo que puede durar un token, en días. `null` es «Nunca». */
+export const TOKEN_TERMS = [90, 365, null] as const;
+export type TokenTerm = (typeof TOKEN_TERMS)[number];
+
 /** Lo que un asistente puede hacerle a un movimiento. Deshacer no es otro cambio: marca el que revierte. */
 export const ASSISTANT_ACTIONS = ["create", "edit"] as const;
 

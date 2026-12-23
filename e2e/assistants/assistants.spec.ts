@@ -6,6 +6,8 @@ import { callTool } from "../support/mcp.ts";
 const NAME = "Asistente de prueba";
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
+const readToken = async (page: Page) => (await page.getByText(/^ftmcp_/).textContent()) ?? "";
+
 /** Desde Preferencias, conecta un asistente. Da el token que se ve en pantalla. */
 async function connect(page: Page): Promise<string> {
   await page.goto("/cuentas/ajustes");
@@ -13,14 +15,14 @@ async function connect(page: Page): Promise<string> {
   await page.getByRole("link", { name: "Conectar otro" }).click();
   await page.getByLabel("Nombre").fill(NAME);
   await button(page, "Conectar").click();
-  return (await page.getByText(/^ftmcp_/).textContent()) ?? "";
+  return readToken(page);
 }
 
-test("conecta un asistente, lo deja registrar, deshace lo que hizo y lo desconecta", async ({
+test("conecta un asistente, lo deja registrar, deshace lo que hizo, le cambia el token y lo elimina", async ({
   page,
   context,
 }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const logs: string[] = [];
   page.on("console", (message) => logs.push(message.text()));
@@ -69,12 +71,34 @@ test("conecta un asistente, lo deja registrar, deshace lo que hizo y lo desconec
   await expect(page.getByRole("listitem").first()).toBeVisible();
   await expect(page.getByText("Pan de prueba")).toHaveCount(0);
 
-  // Desconectado, su token ya no entra.
+  // Con el token cambiado solo entra el nuevo.
   await page.goto("/cuentas/ajustes/asistentes");
   await page.getByRole("link", { name: NAME }).click();
+  await page.getByRole("link", { name: "Cambiar token" }).click();
+  await expect(page.getByLabel("Caducidad")).toHaveValue("90");
+  await button(page, "Cambiar token").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cambiar token" }).click();
+  const newToken = await readToken(page);
+  expect(newToken).not.toBe(token);
+  expect((await callTool(origin, token, "list_accounts")).status).toBe(401);
+  expect((await callTool(origin, newToken, "list_accounts")).status).toBe(200);
+  await button(page, "Copiar token").click();
+  await button(page, "Listo").click();
+  expect(await readBrowserStorage(page)).not.toContain(newToken);
+
+  // Desconectado, su token ya no entra.
   await button(page, "Desconectar").click();
   await page.getByRole("dialog").getByRole("button", { name: "Desconectar" }).click();
   await expect(page.getByRole("heading", { name: "Asistentes" })).toBeVisible();
   await expect(permission).toHaveCount(0);
-  expect((await callTool(origin, token, "list_accounts")).status).toBe(401);
+  expect((await callTool(origin, newToken, "list_accounts")).status).toBe(401);
+
+  // Eliminado, sale de la lista y lo que hizo conserva su nombre.
+  await page.getByRole("link", { name: NAME }).click();
+  await button(page, "Eliminar").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Eliminar" }).click();
+  await expect(page.getByRole("heading", { name: "Asistentes" })).toBeVisible();
+  await expect(page.getByRole("link", { name: NAME })).toHaveCount(0);
+  await page.getByRole("link", { name: "Lo que han hecho" }).click();
+  await expect(change).toContainText(`${NAME} registró`);
 });
