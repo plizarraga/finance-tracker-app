@@ -66,6 +66,18 @@ const openCard = async (page: Page, link?: RegExp) => {
   await expect(page.getByRole("button", { name: "Punto decimal" })).toBeVisible();
 };
 const COMPARE = /^(Comparar con|Lo que pide el banco)/;
+/** Compara el corte con un monto en pesos, para no depender de cómo quedó en otra prueba. */
+const compareCard = async (page: Page, amount: string) => {
+  await openCard(page, COMPARE);
+  await page.keyboard.type(amount);
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
+};
+/** El banco pide más de lo que se haya pagado: siempre queda algo por pagar. */
+const openPayment = async (page: Page) => {
+  await compareCard(page, "99999");
+  await page.getByRole("link", { name: "Ya la pagué" }).click();
+  await expect(page.getByRole("heading", { name: "¿Cuánto pagaste?" })).toBeVisible();
+};
 
 const SCREENS: Screen[] = [
   {
@@ -212,20 +224,17 @@ const SCREENS: Screen[] = [
     name: "Compras en proceso",
     ...CARD,
     open: async (page) => {
-      await openCard(page, COMPARE);
-      await page.keyboard.press("Backspace");
-      await page.keyboard.type("1");
-      await page.getByRole("button", { name: "Guardar", exact: true }).click();
+      await compareCard(page, "1");
       await expect(page.getByRole("button", { name: "No es ninguna" })).toBeVisible();
     },
   },
   { name: "Límite de la tarjeta", ...CARD, open: (page) => openCard(page, /^Disponible/) },
-  { name: "Pago de la tarjeta", ...CARD, open: (page) => openCard(page, /^Ya la pagué/) },
+  { name: "Pago de la tarjeta", ...CARD, open: openPayment },
   {
     name: "Cuenta del pago",
     ...CARD,
     open: async (page) => {
-      await openCard(page, /^Ya la pagué/);
+      await openPayment(page);
       await openSheet(/^Sale de:/)(page);
     },
   },

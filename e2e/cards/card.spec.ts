@@ -1,11 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
+import { formatCents, parseCents } from "contract";
 
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole("button", { name, exact: typeof name === "string" });
 const row = (page: Page, label: string) => page.getByRole("listitem").filter({ hasText: label });
-
-/** El monto en centavos de un texto como «$4,519.00». */
-const centsIn = (text: string) => Number(text.replace(/[^\d]/g, ""));
 
 test("compara el corte, pasa la compra en proceso, paga y lo deshace", async ({ page }) => {
   await page.goto("/cuentas");
@@ -16,12 +14,12 @@ test("compara el corte, pasa la compra en proceso, paga y lo deshace", async ({ 
 
   const asked = page.locator("p", { hasText: /^\$[\d,]+\.\d\d$/ });
   await expect(page.getByText(/^Es lo que registraste hasta el corte del 12/)).toBeVisible();
-  const askedCents = centsIn(await asked.first().innerText());
+  const askedCents = parseCents(await asked.first().innerText()) ?? 0;
 
   // El banco no ha visto el taxi del día del corte, que costó $180.
   await page.getByRole("link", { name: "Comparar con Tarjeta Azul" }).click();
   await expect(button(page, "Punto decimal")).toBeVisible();
-  await page.keyboard.type(((askedCents - 18_000) / 100).toFixed(2));
+  await page.keyboard.type(formatCents(askedCents - 18_000));
   await page.keyboard.press("Enter");
   await expect(
     page.getByRole("heading", { name: "Tarjeta Azul pide $180.00 menos" }),
