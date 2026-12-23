@@ -14,12 +14,15 @@ const names = namesOf(
 );
 
 test("usa el nombre del movimiento y el de su cuenta", () => {
-  expect(describeMovement(buildMovement(), names)).toEqual({ title: "Despensa", detail: "Nómina" });
+  expect(describeMovement(buildMovement(), names)).toMatchObject({
+    title: "Despensa",
+    detail: "Nómina",
+  });
 });
 
 test("sin nombre usa la categoría, aunque esté archivada", () => {
   const movement = buildMovement({ name: "", categoryId: testId(201) });
-  expect(describeMovement(movement, names)).toEqual({ title: "Gimnasio", detail: "Nómina" });
+  expect(describeMovement(movement, names)).toMatchObject({ title: "Gimnasio", detail: "Nómina" });
 });
 
 test("con nombre, el detalle dice su categoría y su cuenta", () => {

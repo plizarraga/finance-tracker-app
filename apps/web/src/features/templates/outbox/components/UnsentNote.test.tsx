@@ -6,6 +6,7 @@ import { closingApi } from "@/features/closings/test/closing-api";
 import { CASH as CLOSING_CASH, PAGE as CLOSING_PAGE } from "@/features/closings/test/closing-page";
 import { openCard } from "@/features/cards/test/card-page";
 import { openApp } from "@/test/open-app";
+import { onDesktop } from "@/test/viewport";
 import { NOON } from "../../test/december-templates.ts";
 import { openRegister } from "../../test/register-page.ts";
 
@@ -28,12 +29,21 @@ test.each([
   ["Cuentas", "/cuentas"],
   ["Movimientos", "/movimientos"],
   ["Buscar y sumar", "/movimientos/buscar"],
+  ["Mes", "/mes"],
 ])("%s dice que no cuenta lo que falta por enviar, y lleva a Registrar", async (_screen, path) => {
   await leaveUnsent(path);
 
   const note = await screen.findByRole("link", { name: "No incluye 1 por enviar." });
 
   expect(note.getAttribute("href")).toBe("/registrar");
+});
+
+test("la tabla de la computadora también lo dice", async () => {
+  onDesktop();
+
+  await leaveUnsent("/movimientos");
+
+  expect(await screen.findByRole("link", { name: "No incluye 1 por enviar." })).toBeTruthy();
 });
 
 /** Deja un Café por enviar, con la app ya cerrada. */

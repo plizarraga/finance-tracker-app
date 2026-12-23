@@ -1,5 +1,6 @@
 import {
   createMovementSchema,
+  exportMovementsSchema,
   listMovementsSchema,
   movementTotalsQuerySchema,
   updateMovementSchema,
@@ -7,6 +8,7 @@ import {
 import { Hono } from "hono";
 import { validate, validateId } from "../../core/middleware/validate.middleware.ts";
 import type { SessionEnv } from "../auth/middleware/require-session.middleware.ts";
+import { exportMovements } from "./movement-export.ts";
 import { findMovements, sumMovements } from "./movements.repository.ts";
 import { createMovement, editMovement, removeMovement } from "./movements.service.ts";
 
@@ -16,6 +18,12 @@ export const movementsRoutes = new Hono<SessionEnv>()
   )
   .get("/totals", validate("query", movementTotalsQuerySchema), async (c) =>
     c.json({ totals: await sumMovements(c.env.DB, c.var.user.id, c.req.valid("query")) }),
+  )
+  .get("/export", validate("query", exportMovementsSchema), async (c) =>
+    c.body(await exportMovements(c.env.DB, c.var.user.id, c.req.valid("query")), 200, {
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": 'attachment; filename="movimientos.csv"',
+    }),
   )
   .post("/", validate("json", createMovementSchema), async (c) => {
     const { created, movement } = await createMovement(

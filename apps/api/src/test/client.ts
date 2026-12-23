@@ -86,6 +86,8 @@ export async function signedInClient(
     cookie,
     /** Entra otra vez, como en otro dispositivo. */
     openSession,
+    /** Lo que no es JSON, como un archivo: la respuesta tal como llega. */
+    download: (path: string) => fetchApi("GET", path, undefined, { cookie }),
     /** El estado de una lectura con otras credenciales, sin la sesión. */
     statusWith: async (credentials: Record<string, string>, path: string) =>
       (await fetchApi("GET", path, undefined, credentials)).status,

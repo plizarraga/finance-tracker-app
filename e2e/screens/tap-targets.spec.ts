@@ -197,6 +197,17 @@ const HISTORY = {
   ready: (page: Page) => page.getByRole("button", { name: /^Deshacer/ }).first(),
 };
 
+/** Un mes terminado: trae promedios y todas sus categorías. */
+const MONTH: Screen = {
+  name: "Mes",
+  path: "/mes",
+  ready: button("Mes anterior"),
+  open: async (page) => {
+    await page.getByRole("button", { name: "Mes anterior" }).click();
+    await expect(page.getByText(/en promedio$/).first()).toBeVisible();
+  },
+};
+
 const QUEUE = { path: "/registrar", ready: button(/^Celular/) };
 /** Registra el Celular sin que llegue a la base. */
 const queuePhone = async (page: Page) => {
@@ -681,6 +692,31 @@ const SCREENS: Screen[] = [
   { name: "Categoría de gasto", ...saved("categoría", "Regalos y celebraciones familiares") },
   { name: "Categoría de ingreso", ...saved("categoría", "Sueldo") },
   { name: "Categoría archivada", ...saved("categoría", "Gimnasio", true) },
+  MONTH,
+];
+
+const totalReady = (page: Page) => page.getByRole("button", { name: /^Descargar .+ de \d{4}$/ });
+
+/** Lo que cambia en la computadora. Lo demás se mide en el teléfono. */
+const DESKTOP_SCREENS: Screen[] = [
+  MONTH,
+  { name: "Movimientos en tabla", path: "/movimientos", ready: totalReady },
+  {
+    name: "Un año en tabla",
+    path: "/movimientos?ver=anio",
+    ready: (page) => page.getByRole("table", { name: /^Meses de/ }),
+  },
+  {
+    name: "Buscar en tabla",
+    path: "/movimientos",
+    ready: totalReady,
+    open: async (page) => {
+      await page.getByRole("searchbox").fill("súper");
+      await expect(page.getByRole("button", { name: /^Descargar «súper»/ })).toBeVisible();
+    },
+  },
+  { name: "Cuentas", path: "/cuentas", ready: button(/^Nómina/) },
+  { name: "Registrar", path: "/registrar", ready: button(/^Celular/) },
 ];
 
 const LOGIN = { path: "/login", ready: heading("Inicia sesión") };
@@ -716,5 +752,12 @@ for (const width of [320, 390]) {
       test.use({ storageState: { cookies: [], origins: [] } });
       SIGNED_OUT_SCREENS.forEach(measure);
     });
+  });
+}
+
+for (const width of [1024, 1280, 1600]) {
+  test.describe(`a ${width} px`, () => {
+    test.use({ viewport: { width, height: 900 }, isMobile: false, hasTouch: false });
+    DESKTOP_SCREENS.forEach(measure);
   });
 }

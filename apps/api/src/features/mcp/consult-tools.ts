@@ -10,6 +10,7 @@ import {
   sortTemplates,
   type Template,
   TOTAL_GROUPS,
+  toPesos,
 } from "contract";
 import { z } from "zod";
 import { findAccounts } from "../accounts/accounts.repository.ts";
@@ -23,15 +24,7 @@ import { balanceField, dateField, idField } from "./fields.ts";
 import { viewHint } from "./hint-views.ts";
 import { findCardsToPay, findMonthToClose } from "./upcoming.ts";
 import { defineTool, type ToolContext } from "./tool.ts";
-import {
-  type Catalog,
-  inWords,
-  nameIn,
-  readCatalog,
-  toPesos,
-  viewMovement,
-  viewTemplate,
-} from "./views.ts";
+import { type Catalog, inWords, nameIn, readCatalog, viewMovement, viewTemplate } from "./views.ts";
 
 const counted = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}.`;

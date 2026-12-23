@@ -2,7 +2,9 @@ import { Outlet, useLocation } from "react-router";
 import { ActionNoticeBar } from "@/core/notice/ActionNoticeBar";
 import { useNoticeScreen } from "@/core/notice/ActionNoticeProvider";
 import { PageContainer } from "@/shared/components/PageContainer";
+import { useIsDesktop } from "@/shared/hooks/useMediaQuery";
 import { TabBar } from "./TabBar.tsx";
+import { TopBar } from "./TopBar.tsx";
 
 /** Lo mismo sin pestañas, para un formulario: abajo va su botón de Guardar. */
 export function FormLayout() {
@@ -31,16 +33,21 @@ export function WideTaskLayout() {
   );
 }
 
-/** El armazón: contenido en una columna y las tres pestañas abajo. */
+/**
+ * El armazón: contenido en una columna y las tres pestañas abajo. En la computadora la barra va arriba, y una pantalla
+ * que necesita más ancho lo pide con `data-width`.
+ */
 export function AppLayout() {
   useNoticeScreen(useLocation().pathname);
+  const isDesktop = useIsDesktop();
   return (
     <>
-      <PageContainer className="pb-[calc(var(--tab-bar)+var(--bottom-bar)+24px)]">
+      {isDesktop && <TopBar />}
+      <PageContainer className="min-h-[calc(100dvh-var(--top-bar))] pb-[calc(var(--tab-bar)+var(--bottom-bar)+24px)] has-data-[width=month]:max-w-[752px] has-data-[width=table]:max-w-[1072px]">
         <Outlet />
       </PageContainer>
       <ActionNoticeBar />
-      <TabBar />
+      {!isDesktop && <TabBar />}
     </>
   );
 }

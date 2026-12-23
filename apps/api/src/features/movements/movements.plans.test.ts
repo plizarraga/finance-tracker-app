@@ -4,6 +4,7 @@ import { beforeEach, expect, test } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
 import { explain, findScans, queriesOn, recordQueries } from "../../test/record-queries.ts";
 import { templatesOf } from "../templates/test/templates-of.ts";
+import { exportMovements } from "./movement-export.ts";
 import { findMovements, sumMovements } from "./movements.repository.ts";
 import { createLedger, type Ledger } from "./test/ledger.ts";
 
@@ -141,5 +142,18 @@ test("ninguna lectura recorre una tabla completa, con cualquier combinación de 
 
   expect(combinations).toHaveLength(64);
   expect(own.size).toBe(64 * 6);
+  expect(await findScans(env.DB, own, TABLES_AND_ALIASES)).toEqual([]);
+});
+
+test("exportar no recorre los movimientos completos, ni con filtros ni al bajar todo", async () => {
+  const { userId } = my.client;
+  queries.clear();
+
+  await exportMovements(db, userId, {});
+  await exportMovements(db, userId, { q: "pan", from: "2026-01-01", to: "2026-12-31" });
+  const own = queriesOn(queries, TABLES);
+
+  // Las dos lecturas de movimientos, y la de las cuentas, que suma sus saldos.
+  expect(own.size).toBe(3);
   expect(await findScans(env.DB, own, TABLES_AND_ALIASES)).toEqual([]);
 });

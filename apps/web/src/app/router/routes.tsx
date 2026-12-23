@@ -1,5 +1,5 @@
 import { Navigate, type RouteObject } from "react-router";
-import { REGISTER_PATH } from "@/core/config/paths";
+import { MONTH_PATH, REGISTER_PATH } from "@/core/config/paths";
 import { AppLayout, FormLayout, WideTaskLayout } from "@/core/layout/AppLayout";
 import { ACCOUNTS_PATH, accountPath, NEW_ACCOUNT_PATH } from "@/features/accounts/account-paths";
 import {
@@ -21,6 +21,7 @@ import {
 import { SessionLayout } from "@/core/layout/SessionLayout";
 import { PublicOnly, RequireSession } from "@/features/auth/components/SessionGate";
 import { categoryPath, NEW_CATEGORY_PATH } from "@/features/categories/category-paths";
+import { withDesktopTable } from "@/features/movements/movement-search/desktop-table";
 import { MOVEMENT_ROUTE, MOVEMENTS_PATH, SEARCH_PATH } from "@/features/movements/movement-paths";
 import {
   CATALOG_PATH,
@@ -81,19 +82,27 @@ export const routes: RouteObject[] = [
                     }),
                   },
                   {
+                    path: MONTH_PATH,
+                    lazy: async () => ({
+                      Component: (await import("@/features/month-summary/MonthPage")).MonthPage,
+                    }),
+                  },
+                  {
                     path: MOVEMENTS_PATH,
                     lazy: async () => ({
-                      Component: (
-                        await import("@/features/movements/movement-list/MovementListPage")
-                      ).MovementListPage,
+                      Component: withDesktopTable(
+                        (await import("@/features/movements/movement-list/MovementListPage"))
+                          .MovementListPage,
+                      ),
                     }),
                   },
                   {
                     path: SEARCH_PATH,
                     lazy: async () => ({
-                      Component: (
-                        await import("@/features/movements/movement-search/MovementSearchPage")
-                      ).MovementSearchPage,
+                      Component: withDesktopTable(
+                        (await import("@/features/movements/movement-search/MovementSearchPage"))
+                          .MovementSearchPage,
+                      ),
                     }),
                   },
                   {

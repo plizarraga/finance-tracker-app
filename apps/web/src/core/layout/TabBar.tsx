@@ -1,6 +1,6 @@
 import { CirclePlus, List, type LucideIcon, Wallet } from "lucide-react";
 import { NavLink, useLocation } from "react-router";
-import { REGISTER_PATH } from "@/core/config/paths";
+import { MONTH_PATH, REGISTER_PATH } from "@/core/config/paths";
 
 const TABS: { to: string; label: string; icon: LucideIcon }[] = [
   { to: REGISTER_PATH, label: "Registrar", icon: CirclePlus },
@@ -8,7 +8,9 @@ const TABS: { to: string; label: string; icon: LucideIcon }[] = [
   { to: "/cuentas", label: "Cuentas", icon: Wallet },
 ];
 
-export const isTab = (pathname: string) => TABS.some(({ to }) => to === pathname);
+/** Mes solo está en la barra de la computadora, y ahí vale como otra pestaña. */
+export const isTab = (pathname: string) =>
+  pathname === MONTH_PATH || TABS.some(({ to }) => to === pathname);
 
 export function TabBar() {
   const { pathname } = useLocation();

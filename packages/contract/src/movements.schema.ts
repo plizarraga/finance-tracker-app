@@ -157,6 +157,9 @@ export const movementTotalsQuerySchema = filters.extend({
 });
 export type MovementTotalsQuery = z.infer<typeof movementTotalsQuerySchema>;
 
+/** Lo que se baja como archivo es lo mismo que se filtra en la lista, pero completo. */
+export const exportMovementsSchema = filters;
+
 export const movementTotalSchema = z.strictObject({
   type: z.enum(MOVEMENT_TYPES),
   /** Mes `YYYY-MM`, categoría o cuenta de origen, según `groupBy`. `null` si ese tipo no lo tiene. */

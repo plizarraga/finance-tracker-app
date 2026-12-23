@@ -1,10 +1,9 @@
 import type { Movement } from "contract";
 import { Link } from "react-router";
 import { RowText } from "@/shared/components/RowText";
-import { briefDate } from "@/shared/utils/dates";
 import { movementPath, type MovementLinkState } from "../movement-paths.ts";
 import { describeMovement, type Names } from "../utils/describe-movement.ts";
-import { Amount } from "./Amount.tsx";
+import { DatedAmount } from "./DatedAmount.tsx";
 import { MovementIcon } from "./MovementIcon.tsx";
 
 type Props = { movement: Movement; names: Names; today: string };
@@ -21,10 +20,7 @@ export function MovementRow({ movement, names, today }: Props) {
       >
         <MovementIcon type={type} />
         <RowText title={title} detail={detail} />
-        <span className="flex shrink-0 flex-col items-end">
-          <Amount type={type} cents={cents} />
-          <span className="text-sm text-muted-foreground">{briefDate(date, today)}</span>
-        </span>
+        <DatedAmount type={type} cents={cents} date={date} today={today} />
       </Link>
     </li>
   );

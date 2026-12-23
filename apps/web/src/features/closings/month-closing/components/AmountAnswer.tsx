@@ -8,7 +8,7 @@ import { useFormAction } from "@/shared/hooks/useFormAction";
 import { cn } from "@/shared/utils/cn";
 import { keypadCents } from "@/shared/utils/keypad";
 import { amountText, formatMoney } from "@/shared/utils/money";
-import { useMediaQuery } from "../hooks/useMediaQuery.ts";
+import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { StepHeading } from "./StepHeading.tsx";
 
 type Props = {

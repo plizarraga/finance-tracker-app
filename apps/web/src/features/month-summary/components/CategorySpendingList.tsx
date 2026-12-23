@@ -1,0 +1,56 @@
+import { Link } from "react-router";
+import { categoryMovementsPath } from "@/features/movements/movement-paths";
+import { Card } from "@/shared/components/Card";
+import { ShareBar } from "@/shared/components/ShareBar";
+import { Section } from "@/shared/components/Section";
+import { formatMoney } from "@/shared/utils/money";
+import type { CategorySpending } from "../utils/spending.ts";
+
+type Props = { month: string; categories: CategorySpending[] };
+
+/** Cada categoría abre sus movimientos de ese mes. */
+export function CategorySpendingList({ month, categories }: Props) {
+  const isCompared = categories.some(({ average }) => average !== undefined);
+  return (
+    <Section title="Gastos por categoría">
+      {isCompared && (
+        <p aria-hidden className="mb-2 flex items-center gap-2 px-2 text-sm text-muted-foreground">
+          <span className="h-3.5 w-0.5 rounded-full bg-foreground" />
+          Tu promedio al mes
+        </p>
+      )}
+      <Card as="ul">
+        {categories.map((category) => (
+          <CategoryRow key={category.id} month={month} category={category} />
+        ))}
+      </Card>
+    </Section>
+  );
+}
+
+function CategoryRow({ month, category }: { month: string; category: CategorySpending }) {
+  const { id, name, cents, average, share, averageShare } = category;
+  return (
+    <li>
+      <Link
+        to={categoryMovementsPath(id, month)}
+        className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3 transition-opacity hover:opacity-80 active:opacity-55 max-[359px]:grid-cols-2 max-[359px]:gap-x-3 lg:grid-cols-[168px_minmax(0,1fr)_200px]"
+      >
+        <span className="leading-[1.35] font-medium wrap-anywhere">{name}</span>{" "}
+        <ShareBar
+          share={share}
+          mark={averageShare}
+          className="order-last col-span-2 lg:order-none lg:col-span-1"
+        />
+        <span className="text-right">
+          <span className="block font-medium whitespace-nowrap">{formatMoney(cents)}</span>{" "}
+          {average !== undefined && (
+            <span className="block text-sm text-muted-foreground">
+              {formatMoney(average)} <span className="whitespace-nowrap">en promedio</span>
+            </span>
+          )}
+        </span>
+      </Link>
+    </li>
+  );
+}
