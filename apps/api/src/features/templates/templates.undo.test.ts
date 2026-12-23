@@ -59,21 +59,30 @@ describe("si nadie movió la fecha", () => {
   });
 });
 
-test.each([
+describe.each([
   ["otro registro", () => my.create(templates.use(id, FEB)), 201, MAR],
   ["un salto", () => templates.skip(id, FEB), 200, MAR],
   ["una edición", () => templates.edit(id, templates.monthly("2026-02-15")), 200, "2026-02-15"],
   ["quitarle la fecha", () => templates.edit(id, templates.template()), 200, null],
-])("si la movió %s, se queda donde está", async (_, move, moveStatus, expected) => {
-  const moved = await move();
+])("si la movió %s", (_, move, moveStatus, expected) => {
+  test("borrar el movimiento no la cambia", async () => {
+    const moved = await move();
 
-  await my.remove(use.id);
-  const afterRemove = await templates.nextDateOf(id);
-  const undone = await my.create(use);
-  const afterUndo = await templates.nextDateOf(id);
+    await my.remove(use.id);
 
-  expect([moved.status, undone.status]).toEqual([moveStatus, 201]);
-  expect([afterRemove, afterUndo]).toEqual([expected, expected]);
+    expect(moved.status).toBe(moveStatus);
+    expect(await templates.nextDateOf(id)).toBe(expected);
+  });
+
+  test("deshacer el borrado tampoco la cambia", async () => {
+    await move();
+    await my.remove(use.id);
+
+    const { status } = await my.create(use);
+
+    expect(status).toBe(201);
+    expect(await templates.nextDateOf(id)).toBe(expected);
+  });
 });
 
 /**

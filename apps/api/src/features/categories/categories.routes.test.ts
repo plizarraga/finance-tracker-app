@@ -98,9 +98,9 @@ test("no deja cambiar el tipo", async () => {
   const { body } = await categories.create(buildNewCategory({ kind: "expense" }));
   const change = { kind: "income" } as unknown as Parameters<typeof categories.edit>[1];
 
-  const { status } = await categories.edit(body.id, change);
+  const res = await categories.edit(body.id, change);
 
-  expect(status).toBe(400);
+  expect(res).toMatchObject(failsWith(400, "invalid_request"));
 });
 
 test("archiva y restaura", async () => {

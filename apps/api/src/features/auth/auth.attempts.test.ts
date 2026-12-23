@@ -42,13 +42,17 @@ const failFromManyIps = async (attempts: number) => {
 test("una IP que insiste contra la cuenta no deja fuera a la dueña", async () => {
   const insist = () => signIn(WRONG, { ip: "198.51.100.1" });
 
+  const windows: { insisting: number[]; owner: number }[] = [];
+  const expected = { insisting: [...times(5, 401), ...times(35, 429)], owner: 204 };
+
   for (let window = 1; window <= 3; window++) {
-    const statuses = await statusesOf(40, insist);
+    const insisting = await statusesOf(40, insist);
     const owner = await signIn({}, { ip: HOME });
+    windows.push({ insisting, owner: owner.status });
     await passWindow();
-    expect(statuses).toEqual([...times(5, 401), ...times(35, 429)]);
-    expect(owner.status).toBe(204);
   }
+
+  expect(windows).toEqual([expected, expected, expected]);
 });
 
 describe("una IP que prueba otro correo en cada intento", () => {

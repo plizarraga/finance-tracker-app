@@ -114,6 +114,7 @@ describe("cambiar la contraseña", () => {
 
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ error: { code: "invalid_password" } });
+    expect((await signIn({ password: CHANGE.currentPassword })).status).toBe(204);
   });
 
   test("no la cambia si la nueva es corta", async () => {
@@ -122,5 +123,7 @@ describe("cambiar la contraseña", () => {
     const res = await changePassword({ ...CHANGE, newPassword: "corta" }, cookie);
 
     expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: { code: "invalid_request" } });
+    expect((await signIn({ password: CHANGE.currentPassword })).status).toBe(204);
   });
 });

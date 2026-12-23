@@ -49,22 +49,30 @@ test("con la fecha que tocaba avanza desde ella, no desde el día del registro",
   expect(await templates.nextDateOf(id)).toBe(FEB);
 });
 
-test("varios meses atrasados se resuelven uno a la vez, sin perder el 31", async () => {
-  const { id } = await templates.createMonthly(JAN);
+describe("una plantilla del día 31", () => {
+  test.each([
+    [JAN, FEB],
+    [FEB, MAR],
+    [MAR, APR],
+  ])("al registrar el %s sigue el %s, sin perder el 31", async (due, next) => {
+    const { body } = await templates.create(templates.monthly(due, { anchorDay: 31 }));
 
-  await my.create(templates.use(id, JAN));
-  const afterJan = await templates.get(id);
-  await my.create(templates.use(id, FEB));
-  const afterFeb = await templates.get(id);
-  await my.create(templates.use(id, MAR));
-  const afterMar = await templates.get(id);
+    const { status } = await my.create(templates.use(body.id, due));
 
-  expect([afterJan, afterFeb, afterMar]).toMatchObject([
-    { nextDate: FEB, anchorDay: 31 },
-    { nextDate: MAR, anchorDay: 31 },
-    { nextDate: APR, anchorDay: 31 },
-  ]);
-  expect((await my.page()).movements).toHaveLength(3);
+    expect(status).toBe(201);
+    expect(await templates.get(body.id)).toMatchObject({ nextDate: next, anchorDay: 31 });
+  });
+
+  test("con varios meses atrasados se resuelve uno a la vez", async () => {
+    const { id } = await templates.createMonthly(JAN);
+
+    await my.create(templates.use(id, JAN));
+    await my.create(templates.use(id, FEB));
+    await my.create(templates.use(id, MAR));
+
+    expect(await templates.get(id)).toMatchObject({ nextDate: APR, anchorDay: 31 });
+    expect((await my.page()).movements).toHaveLength(3);
+  });
 });
 
 describe("con una fecha que ya no es la siguiente", () => {

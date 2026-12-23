@@ -191,9 +191,9 @@ describe("editar", () => {
   test("rechaza un día elegido que no da esa fecha", async () => {
     const { id } = await templates.createMonthly(FEB);
 
-    const { status } = await templates.edit(id, templates.monthly(FEB, { anchorDay: 27 }));
+    const res = await templates.edit(id, templates.monthly(FEB, { anchorDay: 27 }));
 
-    expect(status).toBe(400);
+    expect(res).toMatchObject(failsWith(400, "invalid_request"));
   });
 });
 
