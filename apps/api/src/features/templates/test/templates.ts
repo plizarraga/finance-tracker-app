@@ -1,16 +1,13 @@
 import { type SkippedTemplate, type Template, templateListSchema } from "contract";
 import type { TemplateBody, TemplateEditBody } from "contract/test";
-import type { Ledger } from "../../movements/test/ledger.ts";
-import { ledgerTemplates } from "./ledger-templates.ts";
+import type { TestClient } from "../../../test/client.ts";
 
-/** Las plantillas de una persona por la API, sobre sus cuentas inventadas. */
-export function createTemplates(my: Ledger) {
-  const { call } = my.client;
+/** Las plantillas de una persona, por la API. */
+export function createTemplates({ call }: TestClient) {
   const list = async () =>
     templateListSchema.parse((await call("GET", "/templates")).body).templates;
 
   return {
-    ...ledgerTemplates(my),
     list,
     create: (body: TemplateBody) => call<Template>("POST", "/templates", body),
     edit: (id: string, body: TemplateEditBody) => call<Template>("PUT", `/templates/${id}`, body),

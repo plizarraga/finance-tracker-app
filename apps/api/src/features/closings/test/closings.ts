@@ -6,7 +6,7 @@ import {
   closingSchema,
 } from "contract";
 import type { z } from "zod";
-import type { Failure, TestClient } from "../../../test/client.ts";
+import type { TestClient } from "../../../test/client.ts";
 
 /** Lo que se contesta al comprobar una cuenta. */
 export type CheckBody = z.input<typeof checkAccountSchema>;
@@ -17,7 +17,7 @@ export const createClosings = ({ call }: TestClient) => ({
     call<AccountCheckResult>("PUT", `/closings/${month}/accounts/${accountId}`, body),
   get: async (month: string) => closingSchema.parse((await call("GET", `/closings/${month}`)).body),
   close: (month: string, today: string) =>
-    call<Closing & Failure>("POST", `/closings/${month}/close`, { today }),
-  reopen: (month: string) => call<Closing & Failure>("POST", `/closings/${month}/reopen`),
+    call<Closing>("POST", `/closings/${month}/close`, { today }),
+  reopen: (month: string) => call<Closing>("POST", `/closings/${month}/reopen`),
   list: async () => closingListSchema.parse((await call("GET", "/closings")).body).closings,
 });

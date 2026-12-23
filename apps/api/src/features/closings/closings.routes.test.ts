@@ -5,12 +5,13 @@ import {
   type ClosingHint,
   closingSchema,
 } from "contract";
-import { type AccountBody, buildNewAccount, type IncomeBody } from "contract/test";
+import type { AccountBody, IncomeBody } from "contract/test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
-import { type Failure, signedInClient } from "../../test/client.ts";
+import { signedInClient } from "../../test/client.ts";
 import { createAccounts } from "../accounts/test/accounts.ts";
 import { createCards } from "../cards/test/cards.ts";
 import { createLedger, type Ledger } from "../movements/test/ledger.ts";
+import { ledgerTemplates } from "../templates/test/ledger-templates.ts";
 import { createTemplates } from "../templates/test/templates.ts";
 import { type CheckBody, createClosings } from "./test/closings.ts";
 
@@ -124,8 +125,8 @@ describe("comprobar una cuenta", () => {
       body: { error: { code: "month_not_started" } },
     });
     await my.client.call("POST", `/accounts/${my.cash}/archive`);
-    const archived = (await check(my.cash, 1)).body as unknown as Failure;
-    expect(archived.error).toEqual({
+    const { body } = await check(my.cash, 1);
+    expect(body.error).toEqual({
       code: "account_archived",
       message:
         "La cuenta «Efectivo» está archivada y no entra en el cierre. Restáurala para comprobarla.",
@@ -287,15 +288,15 @@ describe("cerrar", () => {
       status: 422,
       body: { error: { code: "accounts_not_reconciled" } },
     });
-    expect(res.body.error.message).toContain("Efectivo, Tarjeta");
-    expect(res.body.error.message).not.toContain("Débito");
+    expect(res.body.error?.message).toContain("Efectivo, Tarjeta");
+    expect(res.body.error?.message).not.toContain("Débito");
   });
 
   test("lo que cuadró y luego se movió ya no cuadra", async () => {
     await reconcileAll();
     const { body } = await my.create(my.expense());
     const res = await close();
-    expect(res.body.error.message).toContain("Débito");
+    expect(res.body.error?.message).toContain("Débito");
     expect((await closing()).accounts[0]).toMatchObject({
       differenceCents: 1_000,
       reconciledDate: TODAY,
@@ -349,13 +350,13 @@ describe("cerrar", () => {
       bankCents: -50_000,
       expectedCents: -30_000,
     });
-    expect((await close()).body.error.code).toBe("accounts_not_reconciled");
+    expect((await close()).body.error?.code).toBe("accounts_not_reconciled");
   });
 
   test("no cierra un mes sin terminar ni uno anterior al último cerrado", async () => {
-    expect((await close("2026-04")).body.error.code).toBe("month_not_finished");
+    expect((await close("2026-04")).body.error?.code).toBe("month_not_finished");
     await closeAll();
-    expect((await close("2026-02")).body.error.code).toBe("later_month_closed");
+    expect((await close("2026-02")).body.error?.code).toBe("later_month_closed");
   });
 });
 
@@ -368,7 +369,7 @@ describe("mes cerrado", () => {
     const blocked = { status: 422, body: { error: { code: "month_closed" } } };
     const res = await my.create(my.expense({ date: LAST_DAY }));
     expect(res).toMatchObject(blocked);
-    expect((res.body as unknown as Failure).error.message).toBe(
+    expect(res.body.error?.message).toBe(
       "Marzo de 2026 está cerrado, con todo lo anterior. Para cambiar algo de esas fechas, reabre primero ese mes.",
     );
     expect(await my.edit(before, my.expense({ date: LAST_DAY, note: "x" }))).toMatchObject(blocked);
@@ -381,16 +382,17 @@ describe("mes cerrado", () => {
   });
 
   test("tampoco con plantilla, que no avanza; borrar no la regresa", async () => {
-    const templates = createTemplates(my);
-    const { body: template } = await templates.create(templates.monthly("2026-02-28"));
-    const use = templates.use(template.id, "2026-02-28");
+    const templates = createTemplates(my.client);
+    const make = ledgerTemplates(my);
+    const { body: template } = await templates.create(make.monthly("2026-02-28"));
+    const use = make.use(template.id, "2026-02-28");
     const saved = await my.create(use);
     expect(saved.status).toBe(201);
     await closeAll();
     // Repetir un alta que ya se había guardado sigue sin ser error.
     expect((await my.create(use)).status).toBe(200);
     expect((await my.remove(use.id)).status).toBe(422);
-    const next = templates.use(template.id, "2026-03-28");
+    const next = make.use(template.id, "2026-03-28");
     expect(await my.create({ ...next, date: "2026-03-28" })).toMatchObject({ status: 422 });
     expect(await templates.list()).toMatchObject([{ nextDate: "2026-03-28" }]);
   });
@@ -404,7 +406,12 @@ describe("mes cerrado", () => {
     }
     const same = { name: "Otro", openingCents: 100_000, openingDate: "2026-01-01" };
     expect((await patch(same)).status).toBe(200);
-    const account = buildNewAccount({ openingCents: 5, openingDate: LAST_DAY });
+    const account: AccountBody = {
+      name: "Nueva",
+      kind: "cash",
+      openingCents: 5,
+      openingDate: LAST_DAY,
+    };
     expect(await create(account)).toMatchObject({ body: { error: { code: "month_closed" } } });
     expect((await create({ ...account, openingDate: "2026-04-01" })).status).toBe(201);
   });
@@ -435,7 +442,7 @@ describe("mes cerrado", () => {
 
     const early = await reopen("2026-02");
     expect(early).toMatchObject({ status: 422, body: { error: { code: "later_month_closed" } } });
-    expect(early.body.error.message).toContain("Marzo de 2026");
+    expect(early.body.error?.message).toContain("Marzo de 2026");
     expect((await reopen()).body).toEqual({ ...closed, closedAt: null });
     expect((await reopen()).status).toBe(200);
     expect((await my.create(my.expense())).status).toBe(201);

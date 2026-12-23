@@ -117,12 +117,20 @@ describe("límite de intentos", () => {
   const passWindow = () =>
     env.DB.prepare("UPDATE rate_limit SET last_request = last_request - 61000").run();
 
-  const failFromManyIps = async (attempts: number) => {
+  const attemptFromManyIps = async (attempts: number) => {
     const statuses: number[] = [];
     for (let i = 1; i <= attempts; i++) {
       statuses.push((await signIn(WRONG, { ip: `198.51.100.${i}` })).status);
     }
     return statuses;
+  };
+
+  /** Deja la cuenta con esos intentos fallidos. */
+  const failFromManyIps = async (attempts: number) => {
+    const statuses = await attemptFromManyIps(attempts);
+    if (statuses.some((status) => status !== 401)) {
+      throw new Error(`No se prepararon los intentos fallidos: ${statuses.join()}`);
+    }
   };
 
   test("una IP que insiste contra la cuenta no deja fuera a la dueña", async () => {
@@ -146,7 +154,7 @@ describe("límite de intentos", () => {
   });
 
   test("varias IP contra una cuenta la bloquean a los 30 intentos, aun con la contraseña correcta", async () => {
-    expect(await failFromManyIps(30)).toEqual(Array(30).fill(401));
+    await failFromManyIps(30);
     const signInAsOwner = () => signIn({ email: "PRUEBA@example.com" }, { ip: "203.0.113.9" });
     const res = await signInAsOwner();
     expect(res.status).toBe(429);
@@ -174,9 +182,9 @@ describe("límite de intentos", () => {
   });
 
   test("entrar bien pone la cuenta en cero", async () => {
-    expect(await failFromManyIps(29)).toEqual(Array(29).fill(401));
+    await failFromManyIps(29);
     expect((await signIn({}, { ip: "203.0.113.9" })).status).toBe(204);
-    expect(await failFromManyIps(2)).toEqual(Array(2).fill(401));
+    expect(await attemptFromManyIps(2)).toEqual([401, 401]);
   });
 });
 

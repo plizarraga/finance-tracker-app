@@ -4,3 +4,4 @@ export * from "./card.factory.ts";
 export * from "./category.factory.ts";
 export * from "./movement.factory.ts";
 export * from "./template.factory.ts";
+export * from "./unique-id.ts";

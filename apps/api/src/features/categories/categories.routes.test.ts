@@ -1,5 +1,5 @@
 import { type Category, categorySchema } from "contract";
-import { buildNewCategory, type CategoryBody } from "contract/test";
+import type { CategoryBody } from "contract/test";
 import { beforeEach, describe, expect, test } from "vite-plus/test";
 import { signedInClient, type TestClient } from "../../test/client.ts";
 import { createCategories } from "./test/categories.ts";
@@ -12,7 +12,7 @@ beforeEach(async () => {
 });
 
 const create = (change: Partial<CategoryBody> = {}, client = ana) =>
-  createCategories(client).create(buildNewCategory({ ...FOOD, ...change }));
+  createCategories(client).create({ ...FOOD, ...change });
 const list = (client = ana) => createCategories(client).list();
 
 describe("categorías", () => {

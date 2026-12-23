@@ -1,11 +1,12 @@
 import { env } from "cloudflare:workers";
-import { cardStatementSchema, type Movement, type PurchaseMove, statementDateOf } from "contract";
 import {
-  buildNewAccount,
-  buildStatementCapture,
-  type CaptureBody,
-  type ExpenseBody,
-} from "contract/test";
+  cardStatementSchema,
+  type Movement,
+  type PurchaseMove,
+  type StatementCapture,
+  statementDateOf,
+} from "contract";
+import { type AccountBody, buildStatementCapture, type ExpenseBody } from "contract/test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
 import { createAccounts } from "../accounts/test/accounts.ts";
@@ -41,7 +42,7 @@ async function current() {
 }
 const setLimit = (fromDate: string, cents: number, id = my.card) =>
   cards.setLimit(id, fromDate, cents);
-const capture = (bankCents: number, change: Partial<CaptureBody> = {}, date = CUT) =>
+const capture = (bankCents: number, change: Partial<StatementCapture> = {}, date = CUT) =>
   cards.capture(
     my.card,
     date,
@@ -258,7 +259,13 @@ describe("solo tarjetas propias", () => {
     const { create, edit } = createAccounts(my.client);
     const code = "statement_day_not_credit";
     expect(await edit(my.bank, { statementDay: 5 })).toMatchObject({ body: { error: { code } } });
-    const cash = buildNewAccount({ kind: "cash", statementDay: 5 });
+    const cash: AccountBody = {
+      name: "X",
+      kind: "cash",
+      openingCents: 0,
+      openingDate: CUT,
+      statementDay: 5,
+    };
     expect(await create(cash)).toMatchObject({ body: { error: { code } } });
     expect((await edit(my.card, { statementDay: 29 })).status).toBe(400);
     expect((await edit(my.card, { name: "Otra" })).body).toMatchObject({ statementDay: 15 });

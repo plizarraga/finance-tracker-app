@@ -1,5 +1,5 @@
 import { type Account, accountSchema } from "contract";
-import { type AccountBody, buildNewAccount } from "contract/test";
+import type { AccountBody } from "contract/test";
 import { beforeEach, describe, expect, test } from "vite-plus/test";
 import { signedInClient, type TestClient } from "../../test/client.ts";
 import { createAccounts } from "./test/accounts.ts";
@@ -17,7 +17,7 @@ beforeEach(async () => {
 });
 
 const create = (change: Partial<AccountBody> = {}, client = ana) =>
-  createAccounts(client).create(buildNewAccount({ ...CASH, ...change }));
+  createAccounts(client).create({ ...CASH, ...change });
 const list = (client = ana) => createAccounts(client).list();
 
 describe("cuentas", () => {

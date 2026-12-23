@@ -8,7 +8,7 @@ import {
 } from "contract";
 import type { ExpenseBody } from "contract/test";
 import { beforeEach, describe, expect, test } from "vite-plus/test";
-import { type Failure, signedInClient } from "../../test/client.ts";
+import { signedInClient } from "../../test/client.ts";
 import { failsWith } from "../../test/fails-with.ts";
 import { createAccounts } from "../accounts/test/accounts.ts";
 import { importMovements } from "./test/import-movements.ts";
@@ -359,7 +359,7 @@ describe("cambiar la fecha de apertura", () => {
       openingDate: "2026-04-01",
     });
     expect(res).toMatchObject(rejected);
-    expect((res.body as unknown as Failure).error.message).toBe(
+    expect(res.body.error?.message).toBe(
       "La cuenta «Débito» tiene movimientos desde el 2026-03-01 y antes del 2026-04-01: cambiar su apertura alteraría el saldo. Elige una fecha que no deje movimientos en medio.",
     );
     expect(await my.balances()).toEqual(before);
@@ -537,15 +537,12 @@ describe("sumatorias", () => {
     key: null,
     toAccountId: null,
   });
-  /** El orden de las sumas no importa: se comparan ordenadas igual. */
-  const sorted = (totals: MovementTotal[]) => {
-    const place = ({ type, key, toAccountId }: MovementTotal) => `${type} ${key} ${toAccountId}`;
-    return totals.toSorted((a, b) => (place(a) < place(b) ? -1 : 1));
-  };
 
   test("separa siempre por tipo; los ajustes nunca entran en gastos o ingresos", async () => {
-    expect(sorted(await my.totals({}))).toEqual(
-      sorted([
+    const totals = await my.totals({});
+    expect(totals).toHaveLength(4);
+    expect(totals).toEqual(
+      expect.arrayContaining([
         total("expense", 301, 2, 151),
         total("income", 1_000, 1, 1_000),
         total("transfer", 400, 1, 400),
@@ -555,8 +552,10 @@ describe("sumatorias", () => {
   });
 
   test("por mes", async () => {
-    expect(sorted(await my.totals({ groupBy: "month", type: "expense" }))).toEqual(
-      sorted([
+    const totals = await my.totals({ groupBy: "month", type: "expense" });
+    expect(totals).toHaveLength(2);
+    expect(totals).toEqual(
+      expect.arrayContaining([
         { ...total("expense", 100, 1, 100), key: "2026-01" },
         { ...total("expense", 201, 1, 201), key: "2026-02" },
       ]),
@@ -564,8 +563,10 @@ describe("sumatorias", () => {
   });
 
   test("por categoría", async () => {
-    expect(sorted(await my.totals({ groupBy: "category", from: "2026-02-01" }))).toEqual(
-      sorted([
+    const totals = await my.totals({ groupBy: "category", from: "2026-02-01" });
+    expect(totals).toHaveLength(4);
+    expect(totals).toEqual(
+      expect.arrayContaining([
         { ...total("expense", 201, 1, 201), key: my.food },
         { ...total("income", 1_000, 1, 1_000), key: my.salary },
         total("transfer", 400, 1, 400),
@@ -575,8 +576,10 @@ describe("sumatorias", () => {
   });
 
   test("por cuenta, una transferencia cuenta una vez y dice hacia dónde fue", async () => {
-    expect(sorted(await my.totals({ groupBy: "account" }))).toEqual(
-      sorted([
+    const totals = await my.totals({ groupBy: "account" });
+    expect(totals).toHaveLength(5);
+    expect(totals).toEqual(
+      expect.arrayContaining([
         { ...total("expense", 100, 1, 100), key: my.bank },
         { ...total("expense", 201, 1, 201), key: my.cash },
         { ...total("income", 1_000, 1, 1_000), key: my.bank },
@@ -587,15 +590,13 @@ describe("sumatorias", () => {
   });
 
   test("usa los mismos filtros que la lista", async () => {
-    expect(sorted(await my.totals({ q: "uno gasto" }))).toEqual(
-      sorted([total("expense", 100, 1, 100)]),
+    expect(await my.totals({ q: "uno gasto" })).toEqual([total("expense", 100, 1, 100)]);
+    const totals = await my.totals({ accountId: my.cash });
+    expect(totals).toHaveLength(2);
+    expect(totals).toEqual(
+      expect.arrayContaining([total("expense", 201, 1, 201), total("transfer", 400, 1, 400)]),
     );
-    expect(sorted(await my.totals({ accountId: my.cash }))).toEqual(
-      sorted([total("expense", 201, 1, 201), total("transfer", 400, 1, 400)]),
-    );
-    expect(sorted(await my.totals({ categoryId: my.salary }))).toEqual(
-      sorted([total("income", 1_000, 1, 1_000)]),
-    );
+    expect(await my.totals({ categoryId: my.salary })).toEqual([total("income", 1_000, 1, 1_000)]);
     expect(await my.totals({ from: "2027-01-01" })).toEqual([]);
   });
 });
