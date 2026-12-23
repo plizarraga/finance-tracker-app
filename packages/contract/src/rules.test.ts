@@ -3,6 +3,7 @@ import {
   addDays,
   createMovementSchema,
   formatCents,
+  importedMovementSchema,
   latestMovementDate,
   localDate,
   localDateSchema,
@@ -10,6 +11,7 @@ import {
   parseCents,
   searchWords,
   updateAccountSchema,
+  updateMovementSchema,
 } from "./index.ts";
 
 describe("texto", () => {
@@ -91,7 +93,7 @@ describe("esquemas", () => {
     expect(
       accepts({ ...base, type: "transfer", cents: 100, toAccountId: other, categoryId: other }),
     ).toBe(false);
-    expect(accepts({ ...base, type: "adjustment", cents: -100 })).toBe(true);
+    expect(accepts({ ...base, type: "adjustment", cents: -100, note: "Conteo" })).toBe(true);
   });
 
   test.each([0, -1, 1.5, 1e15])("un gasto no acepta %d centavos", (cents) => {
@@ -99,7 +101,16 @@ describe("esquemas", () => {
   });
 
   test("un ajuste no puede ser de cero", () => {
-    expect(accepts({ ...base, type: "adjustment", cents: 0 })).toBe(false);
+    expect(accepts({ ...base, type: "adjustment", cents: 0, note: "Conteo" })).toBe(false);
+  });
+
+  test("un ajuste lleva su motivo, salvo el que viene de la importación", () => {
+    const adjustment = { ...base, type: "adjustment", cents: -100 };
+    for (const unexplained of [adjustment, { ...adjustment, note: "  " }]) {
+      expect(accepts(unexplained)).toBe(false);
+      expect(updateMovementSchema.safeParse(unexplained).success).toBe(false);
+      expect(importedMovementSchema.safeParse(unexplained).success).toBe(true);
+    }
   });
 
   test("editar una cuenta no rellena lo que no se mandó", () => {

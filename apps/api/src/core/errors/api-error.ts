@@ -46,6 +46,10 @@ export class ApiError extends Error {
 export const idAlreadyUsed = () =>
   new ApiError(409, "id_already_used", "Ese registro ya se guardó con otros datos.");
 
+/** Algo cambió entre el intento y la revisión de por qué no se guardó. Vale para cualquier dominio. */
+export const changedMeanwhile = () =>
+  new ApiError(409, "changed_meanwhile", "Algo cambió mientras se guardaba. Vuelve a intentar.");
+
 export function handleNotFound(c: Context): Response {
   return c.json(errorBody(404), 404);
 }

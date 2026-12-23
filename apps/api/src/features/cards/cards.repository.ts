@@ -1,0 +1,218 @@
+import type { D1Database } from "@cloudflare/workers-types";
+import {
+  addDays,
+  type CardPurchase,
+  type CreditLimit,
+  NEAR_STATEMENT_DAYS,
+  type PurchaseMove,
+  type StatementCapture,
+} from "contract";
+import { EFFECTIVE_STATEMENT } from "./statement-date.ts";
+
+/** El límite de la tarjeta `a` que valía el día `date`. `?1` es el usuario. */
+export const creditLimitSql = (date: string) =>
+  `(SELECT l.cents FROM credit_limits l
+    WHERE l.user_id = ?1 AND l.account_id = a.id AND l.from_date <= ${date}
+    ORDER BY l.from_date DESC LIMIT 1)`;
+
+export async function findCurrentLimit(
+  db: D1Database,
+  userId: string,
+  accountId: string,
+  today: string,
+): Promise<number | null> {
+  return db
+    .prepare(
+      `SELECT ${creditLimitSql("?3")} AS cents FROM accounts a WHERE a.user_id = ?1 AND a.id = ?2`,
+    )
+    .bind(userId, accountId, today)
+    .first<number>("cents");
+}
+
+/** Del más reciente al más viejo. */
+export async function findCreditLimits(
+  db: D1Database,
+  userId: string,
+  accountId: string,
+): Promise<CreditLimit[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT from_date AS fromDate, cents FROM credit_limits
+       WHERE user_id = ?1 AND account_id = ?2 ORDER BY from_date DESC`,
+    )
+    .bind(userId, accountId)
+    .all<CreditLimit>();
+  return results;
+}
+
+/** Un límite por día: repetir la fecha lo corrige. Devuelve si se guardó. */
+export async function saveCreditLimit(
+  db: D1Database,
+  userId: string,
+  accountId: string,
+  { fromDate, cents }: CreditLimit,
+): Promise<boolean> {
+  const saved = await db
+    .prepare(
+      `INSERT INTO credit_limits (user_id, account_id, from_date, cents, created_at, updated_at)
+       SELECT ?1, a.id, ?3, ?4, ?5, ?5 FROM accounts a
+       WHERE a.user_id = ?1 AND a.id = ?2 AND a.kind = 'credit'
+       ON CONFLICT (user_id, account_id, from_date)
+         DO UPDATE SET cents = excluded.cents, updated_at = excluded.updated_at
+       RETURNING from_date`,
+    )
+    .bind(userId, accountId, fromDate, cents, Date.now())
+    .first();
+  return saved !== null;
+}
+
+export async function deleteCreditLimit(
+  db: D1Database,
+  userId: string,
+  accountId: string,
+  fromDate: string,
+): Promise<void> {
+  await db
+    .prepare("DELETE FROM credit_limits WHERE user_id = ?1 AND account_id = ?2 AND from_date = ?3")
+    .bind(userId, accountId, fromDate)
+    .run();
+}
+
+type StatementFigures = {
+  /** Salidas con corte hasta esta fecha, y las de después. */
+  outUntil: number;
+  outAfter: number;
+  /** Entradas con fecha hasta el corte, y las de después. */
+  inUntil: number;
+  inAfter: number;
+};
+type StatementPurchase = CardPurchase & { isHere: number; isNear: number };
+type Captured = Pick<StatementCapture, "bankCents" | "dueDate">;
+
+/** Todo lo que dice la base de un corte, leído de una vez. Sin contar la apertura. */
+export async function readStatement(
+  db: D1Database,
+  userId: string,
+  accountId: string,
+  date: string,
+): Promise<{
+  figures: StatementFigures;
+  /** Las que cuentan en este corte y son cercanas a él. */
+  near: CardPurchase[];
+  /** Las que tocaban aquí y cuentan en otro. */
+  moved: CardPurchase[];
+  captured: Captured | undefined;
+}> {
+  const [figures, purchases, captured] = await db.batch<
+    StatementFigures | StatementPurchase | Captured
+  >([
+    db
+      .prepare(
+        `SELECT COALESCE(SUM(CASE WHEN f.is_out AND f.date <= ?3 THEN f.cents END), 0) AS outUntil,
+           COALESCE(SUM(CASE WHEN f.is_out AND f.date > ?3 THEN f.cents END), 0) AS outAfter,
+           COALESCE(SUM(CASE WHEN NOT f.is_out AND f.date <= ?3 THEN f.cents END), 0) AS inUntil,
+           COALESCE(SUM(CASE WHEN NOT f.is_out AND f.date > ?3 THEN f.cents END), 0) AS inAfter
+         FROM (
+           SELECT 1 AS is_out, ${EFFECTIVE_STATEMENT} AS date, abs(m.cents) AS cents
+           FROM accounts a JOIN movements m ON m.user_id = ?1 AND m.account_id = a.id
+           WHERE a.user_id = ?1 AND a.id = ?2 AND m.date >= a.opening_date
+             AND (m.type IN ('expense', 'transfer') OR m.cents < 0)
+           UNION ALL
+           SELECT 0, m.date, m.cents
+           FROM accounts a JOIN movements m ON m.user_id = ?1 AND m.account_id = a.id
+           WHERE a.user_id = ?1 AND a.id = ?2 AND m.date >= a.opening_date
+             AND m.type IN ('income', 'adjustment') AND m.cents > 0
+           UNION ALL
+           SELECT 0, m.date, m.cents
+           FROM accounts a JOIN movements m ON m.user_id = ?1 AND m.to_account_id = a.id
+           WHERE a.user_id = ?1 AND a.id = ?2 AND m.date >= a.opening_date) AS f`,
+      )
+      .bind(userId, accountId, date),
+    db
+      .prepare(
+        `SELECT m.id, m.date, m.name, m.cents, ${EFFECTIVE_STATEMENT} = ?3 AS isHere,
+           m.date >= ?4 AS isNear
+         FROM accounts a JOIN movements m ON m.user_id = ?1 AND m.account_id = a.id
+         WHERE a.user_id = ?1 AND a.id = ?2 AND m.type IN ('expense', 'transfer')
+           AND m.date >= a.opening_date AND m.date > date(?3, '-1 month') AND m.date <= ?3
+         ORDER BY m.date DESC, m.id DESC`,
+      )
+      .bind(userId, accountId, date, addDays(date, -NEAR_STATEMENT_DAYS)),
+    db
+      .prepare(
+        `SELECT bank_cents AS bankCents, due_date AS dueDate FROM card_statements
+         WHERE user_id = ?1 AND account_id = ?2 AND statement_date = ?3`,
+      )
+      .bind(userId, accountId, date),
+  ]);
+  const found = (purchases?.results ?? []) as StatementPurchase[];
+  const pick = (rows: StatementPurchase[]) =>
+    rows.map(({ isHere: _here, isNear: _near, ...purchase }) => purchase);
+  return {
+    figures: figures?.results[0] as StatementFigures,
+    near: pick(found.filter(({ isHere, isNear }) => isHere && isNear)),
+    moved: pick(found.filter(({ isHere }) => !isHere)),
+    captured: captured?.results[0] as Captured | undefined,
+  };
+}
+
+/** Capturar otra vez el mismo corte lo corrige. Devuelve si se guardó. */
+export async function saveStatement(
+  db: D1Database,
+  userId: string,
+  accountId: string,
+  date: string,
+  { bankCents, dueDate }: Captured,
+): Promise<boolean> {
+  const saved = await db
+    .prepare(
+      `INSERT INTO card_statements (user_id, account_id, statement_date, bank_cents, due_date,
+         created_at, updated_at)
+       SELECT ?1, a.id, ?3, ?4, ?5, ?6, ?6 FROM accounts a
+       WHERE a.user_id = ?1 AND a.id = ?2 AND a.kind = 'credit'
+         AND a.statement_day = CAST(substr(?3, 9) AS INTEGER)
+       ON CONFLICT (user_id, account_id, statement_date) DO UPDATE SET
+         bank_cents = excluded.bank_cents, due_date = excluded.due_date,
+         updated_at = excluded.updated_at
+       RETURNING statement_date`,
+    )
+    .bind(userId, accountId, date, bankCents, dueDate, Date.now())
+    .first();
+  return saved !== null;
+}
+
+/**
+ * Pasa las compras del corte `date` al siguiente (`nextDate`), o las regresa al suyo. Todas o ninguna, y
+ * repetirlo no cambia nada. No toca `updated_at`: la importación creería que se editó el movimiento.
+ */
+export async function movePurchases(
+  db: D1Database,
+  userId: string,
+  accountId: string,
+  date: string,
+  nextDate: string,
+  { movementIds, to }: PurchaseMove,
+): Promise<boolean> {
+  const allowed = `m.user_id = ?1 AND m.id IN (SELECT value FROM json_each(?3))
+    AND m.account_id = a.id AND m.date >= a.opening_date AND m.type IN ('expense', 'transfer')
+    AND (?4 IS NULL OR m.statement_date = ?4 OR ${EFFECTIVE_STATEMENT} = ?5)`;
+  const { results } = await db
+    .prepare(
+      `UPDATE movements AS u SET statement_date = ?4
+       FROM (SELECT m.id FROM accounts a JOIN movements m ON ${allowed}
+             WHERE a.user_id = ?1 AND a.id = ?2 AND a.kind = 'credit'
+               AND a.statement_day IS NOT NULL
+               AND (SELECT COUNT(*) FROM movements m WHERE ${allowed}) = json_array_length(?3)) AS n
+       WHERE u.user_id = ?1 AND u.id = n.id
+       RETURNING id`,
+    )
+    .bind(
+      userId,
+      accountId,
+      JSON.stringify([...new Set(movementIds)]),
+      to === "next" ? nextDate : null,
+      date,
+    )
+    .all();
+  return results.length > 0;
+}

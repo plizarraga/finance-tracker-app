@@ -1,6 +1,7 @@
 import {
   CATEGORY_KINDS,
   centsSchema,
+  creditLimitSchema,
   createAccountSchema,
   createCategorySchema,
   localDateSchema,
@@ -15,6 +16,8 @@ const names = z.array(z.string().trim().min(1));
 const accountSchema = createAccountSchema.omit({ id: true }).extend({
   earnsYield: createAccountSchema.shape.earnsYield.unwrap(),
   sortOrder: createAccountSchema.shape.sortOrder.unwrap(),
+  /** Desde qué fecha vale cada límite de una cuenta de crédito. */
+  limits: z.array(creditLimitSchema).default([]),
   archived: z.boolean(),
   from: names,
 });
@@ -131,6 +134,14 @@ export function readConfig(text: string, errors: string[]): ImportConfig | undef
   for (const name of repeatedNames(accountNames)) fail(`hay dos cuentas «${name}»`);
   for (const name of repeated(accounts.flatMap(({ from }) => from))) {
     fail(`la cuenta «${name}» de los CSV está en dos lugares`);
+  }
+  for (const { name, kind, statementDay, limits } of accounts) {
+    if (kind !== "credit" && (statementDay || limits.length > 0)) {
+      fail(`la cuenta «${name}» no es de crédito: no lleva statementDay ni limits`);
+    }
+    for (const date of repeated(limits.map(({ fromDate }) => fromDate))) {
+      fail(`la cuenta «${name}» tiene dos límites del ${date}`);
+    }
   }
   for (const name of Object.keys(expected.balances)) {
     if (!accountNames.includes(name)) fail(`se espera un saldo de «${name}», que no es una cuenta`);

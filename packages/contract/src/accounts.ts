@@ -13,12 +13,15 @@ const fields = z.strictObject({
   openingDate: localDateSchema,
   earnsYield: z.boolean(),
   sortOrder: z.int().min(0).max(10_000),
+  /** Día de corte. Solo en crédito; hasta el 28, que existe en todos los meses. */
+  statementDay: z.int().min(1).max(28).nullable(),
 });
 
 export const createAccountSchema = fields.extend({
   id: newIdSchema,
   earnsYield: fields.shape.earnsYield.default(false),
   sortOrder: fields.shape.sortOrder.default(0),
+  statementDay: fields.shape.statementDay.optional(),
 });
 export type NewAccount = z.infer<typeof createAccountSchema>;
 
@@ -30,6 +33,9 @@ export const accountSchema = fields.extend({
   archived: z.boolean(),
   /** Apertura + entradas − salidas desde la fecha de apertura. */
   balanceCents: z.int(),
+  statementDay: fields.shape.statementDay.optional(),
+  /** El último día en que su saldo coincidió con lo que había en el banco. */
+  lastReconciledDate: localDateSchema.nullable().optional(),
 });
 export type Account = z.infer<typeof accountSchema>;
 

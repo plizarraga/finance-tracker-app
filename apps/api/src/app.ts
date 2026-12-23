@@ -9,7 +9,9 @@ import { sameOrigin } from "./core/middleware/same-origin.middleware.ts";
 import { accountsRoutes } from "./features/accounts/accounts.routes.ts";
 import { authRoutes, signInRoutes } from "./features/auth/auth.routes.ts";
 import { requireSession } from "./features/auth/middleware/require-session.middleware.ts";
+import { cardsRoutes } from "./features/cards/cards.routes.ts";
 import { categoriesRoutes } from "./features/categories/categories.routes.ts";
+import { closingsRoutes } from "./features/closings/closings.routes.ts";
 import { healthRoutes } from "./features/health/health.routes.ts";
 import { movementsRoutes } from "./features/movements/movements.routes.ts";
 import { templatesRoutes } from "./features/templates/templates.routes.ts";
@@ -25,7 +27,9 @@ const api = new Hono<AppEnv>()
   .use(requireSession)
   .route("/", authRoutes)
   .route("/accounts", accountsRoutes)
+  .route("/cards", cardsRoutes)
   .route("/categories", categoriesRoutes)
+  .route("/closings", closingsRoutes)
   .route("/movements", movementsRoutes)
   .route("/templates", templatesRoutes);
 

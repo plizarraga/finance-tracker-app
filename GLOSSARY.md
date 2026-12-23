@@ -25,6 +25,18 @@ Una cuenta cuyo saldo es deuda. Comprar con ella es un gasto; pagarla es una tra
 La fecha en que la tarjeta cierra un periodo. Dice en qué estado de cuenta entró una compra, no qué día se gastó.
 _Avoid_: fecha de pago, cierre
 
+**Compra en proceso**:
+Una compra hecha antes del corte que el banco cobra en el siguiente. Ya es gasto y ya es deuda; solo cambia el corte en que entra.
+_Avoid_: compra pendiente
+
+**Límite**:
+Lo máximo que el banco presta en una tarjeta desde cierta fecha. Cambia con el tiempo y se conservan los anteriores.
+_Avoid_: línea de crédito
+
+**Disponible**:
+Lo que queda por usar de una tarjeta: su límite menos lo que se debe.
+_Avoid_: saldo, para lo que queda en la tarjeta
+
 **Rendimiento**:
 El dinero que una cuenta genera por sí sola. La app lo propone y la persona lo confirma.
 _Avoid_: interés, ganancia
@@ -58,6 +70,14 @@ _Avoid_: capturar para el acto completo (capturar es escribir el monto)
 **Cuadrar**:
 Comparar el saldo de la app con el real y explicar la diferencia, si la hay, con movimientos o con un ajuste.
 _Avoid_: conciliar, balancear
+
+**Pendiente**:
+Un movimiento registrado que el banco todavía no muestra. Al cuadrar se aparta de la diferencia.
+_Avoid_: en proceso, que es solo de la tarjeta y su corte
+
+**Cerrar un mes**:
+Dar por cuadradas todas las cuentas de un mes. Desde entonces nada de ese mes ni de los anteriores se puede cambiar; se deshace al reabrirlo.
+_Avoid_: corte, conciliar
 
 ### Categorías
 

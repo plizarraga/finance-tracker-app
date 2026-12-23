@@ -114,6 +114,8 @@ export const accounts = sqliteTable(
     earnsYield: integer("earns_yield", { mode: "boolean" }).notNull(),
     sortOrder: integer("sort_order").notNull(),
     archivedAt: integer("archived_at", { mode: "timestamp_ms" }),
+    /** Solo en crédito, de 1 a 28. Sin `CHECK`, porque agregarlo obligaría a rehacer la tabla. */
+    statementDay: integer("statement_day"),
     ...timestamps,
   },
   (t) => [
@@ -168,6 +170,8 @@ export const movements = sqliteTable(
     templateId: text("template_id"),
     /** La fecha que tocaba. Sin `CHECK`, porque agregarlo obligaría a rehacer la tabla. */
     templateDueDate: text("template_due_date"),
+    /** El corte en que entró una compra, solo si no es el que le toca por su fecha. */
+    statementDate: text("statement_date"),
     ...timestamps,
   },
   (t) => [
@@ -280,5 +284,106 @@ export const templates = sqliteTable(
       "templates_schedule",
       sql`(repeat_months IS NULL) = (next_date IS NULL) AND (anchor_day IS NULL) = (next_date IS NULL)`,
     ),
+  ],
+);
+
+/** Historial de límites de una tarjeta: vale el último con fecha de hoy o anterior. */
+export const creditLimits = sqliteTable(
+  "credit_limits",
+  {
+    userId: userId(),
+    accountId: text("account_id").notNull(),
+    fromDate: text("from_date").notNull(),
+    cents: integer("cents").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.accountId, t.fromDate] }),
+    foreignKey({
+      name: "credit_limits_account_fk",
+      columns: [t.userId, t.accountId],
+      foreignColumns: [accounts.userId, accounts.id],
+    }),
+    check("credit_limits_from_date", isLocalDate("from_date")),
+    check("credit_limits_cents", sql`typeof(cents) = 'integer' AND cents > 0`),
+  ],
+);
+
+/** Lo que dice el banco de cada corte de una tarjeta. */
+export const cardStatements = sqliteTable(
+  "card_statements",
+  {
+    userId: userId(),
+    accountId: text("account_id").notNull(),
+    statementDate: text("statement_date").notNull(),
+    bankCents: integer("bank_cents").notNull(),
+    dueDate: text("due_date").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.accountId, t.statementDate] }),
+    foreignKey({
+      name: "card_statements_account_fk",
+      columns: [t.userId, t.accountId],
+      foreignColumns: [accounts.userId, accounts.id],
+    }),
+    check("card_statements_statement_date", isLocalDate("statement_date")),
+    check(
+      "card_statements_due_date",
+      sql`date(due_date) IS due_date AND due_date >= statement_date`,
+    ),
+    check("card_statements_bank_cents", sql`typeof(bank_cents) = 'integer'`),
+  ],
+);
+
+/** El cierre de un mes: abierto mientras `closed_at` sea nulo. */
+export const monthClosings = sqliteTable(
+  "month_closings",
+  {
+    userId: userId(),
+    month: text("month").notNull(),
+    closedAt: integer("closed_at", { mode: "timestamp_ms" }),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.month] }),
+    check("month_closings_month", sql`date(month || '-01') IS month || '-01'`),
+  ],
+);
+
+export const closingAccounts = sqliteTable(
+  "closing_accounts",
+  {
+    userId: userId(),
+    accountId: text("account_id").notNull(),
+    month: text("month").notNull(),
+    /** Lo que la persona respondió: en crédito, el disponible. */
+    answeredCents: integer("answered_cents").notNull(),
+    answeredDate: text("answered_date").notNull(),
+    /** Ids en JSON y sin llave foránea: repetir la importación borra movimientos y los vuelve a crear. */
+    pendingIds: text("pending_ids").notNull(),
+    reconciledDate: text("reconciled_date"),
+    reconciledAt: integer("reconciled_at", { mode: "timestamp_ms" }),
+    /** El saldo que cuadró, desde que se cierra el mes hasta que se reabre. */
+    closedCents: integer("closed_cents"),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.accountId, t.month] }),
+    foreignKey({
+      name: "closing_accounts_account_fk",
+      columns: [t.userId, t.accountId],
+      foreignColumns: [accounts.userId, accounts.id],
+    }),
+    foreignKey({
+      name: "closing_accounts_month_fk",
+      columns: [t.userId, t.month],
+      foreignColumns: [monthClosings.userId, monthClosings.month],
+    }),
+    check("closing_accounts_answered_cents", sql`typeof(answered_cents) = 'integer'`),
+    check("closing_accounts_answered_date", isLocalDate("answered_date")),
+    check("closing_accounts_pending_ids", sql`json_valid(pending_ids)`),
+    check("closing_accounts_reconciled_date", isLocalDate("reconciled_date")),
+    check("closing_accounts_closed_cents", sql`typeof(closed_cents) IN ('integer', 'null')`),
   ],
 );

@@ -4,6 +4,6 @@ Gastos, ingresos, transferencias y ajustes viven en `movements`, y el saldo sale
 
 ## Consecuencias
 
-- La suma la hace la base con índices que cubren la consulta. `movements.plans.test.ts` falla si una consulta recorre la tabla completa, y `pnpm --filter api db:measure` mide con 50,000 movimientos.
+- La suma la hace la base con índices que cubren la consulta. Las pruebas `*.plans.test.ts` fallan si una consulta recorre la tabla completa, y `pnpm --filter api db:measure` mide con 50,000 movimientos.
 - Una transferencia es una fila con dos cuentas, no dos filas que haya que mantener iguales. Comprar con tarjeta es un gasto y pagarla, una transferencia: así el gasto no se cuenta dos veces.
 - Un movimiento anterior a la apertura es de solo lectura, y la apertura no se mueve si algún movimiento cambiaría de lado.

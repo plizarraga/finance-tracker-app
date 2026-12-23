@@ -48,6 +48,7 @@ export async function createLedger(client: TestClient) {
     date: "2026-03-10",
     cents: -300,
     accountId: bank,
+    note: "Conteo",
     ...change,
   });
 

@@ -9,6 +9,7 @@ import {
   type TotalGroup,
   searchWords,
 } from "contract";
+import { monthIsOpen } from "../closings/closed-months.ts";
 import { followsDueDateSql, nextDueDateSql } from "../templates/template-schedule.ts";
 import { referencesAllowed } from "./movement-references.ts";
 import { ownSearchText, searchSql, wordStart } from "./movement-search.ts";
@@ -22,14 +23,16 @@ export type MovementContent = Pick<
 /** La plantilla con la que se registra y la fecha que tocaba. Solo se deciden al crear. */
 export type TemplateUse = Pick<Movement, "templateId" | "templateDueDate">;
 
-const COLUMNS = `m.id, m.type, m.date, m.cents, m.account_id AS accountId,
+/** Lo que se lee de un movimiento `m`. */
+export const MOVEMENT_COLUMNS = `m.id, m.type, m.date, m.cents, m.account_id AS accountId,
   m.to_account_id AS toAccountId, m.category_id AS categoryId, m.name, m.note, m.source,
   m.template_id AS templateId, m.template_due_date AS templateDueDate,
+  m.statement_date AS statementDate,
   m.created_at AS createdAt, m.updated_at AS updatedAt`;
 
 const selectOne = (db: D1Database, userId: string, id: string) =>
   db
-    .prepare(`SELECT ${COLUMNS} FROM movements m WHERE m.user_id = ?1 AND m.id = ?2`)
+    .prepare(`SELECT ${MOVEMENT_COLUMNS} FROM movements m WHERE m.user_id = ?1 AND m.id = ?2`)
     .bind(userId, id);
 
 /*
@@ -55,10 +58,11 @@ const contentValues = (userId: string, id: string, movement: MovementContent) =>
   Date.now(),
 ];
 
-/** Un movimiento anterior a la apertura de alguna de sus cuentas es de solo lectura. */
-const IS_CURRENT = `NOT EXISTS (
+/** Un movimiento anterior a la apertura de alguna de sus cuentas, o de un mes cerrado, es de solo lectura. */
+export const IS_EDITABLE = `NOT EXISTS (
   SELECT 1 FROM accounts o
-  WHERE o.user_id = ?1 AND o.id IN (m.account_id, m.to_account_id) AND o.opening_date > m.date)`;
+  WHERE o.user_id = ?1 AND o.id IN (m.account_id, m.to_account_id) AND o.opening_date > m.date)
+  AND ${monthIsOpen("m.date")}`;
 
 type WriteResult = { written: boolean; current: Movement | undefined };
 
@@ -89,6 +93,7 @@ const INSERTABLE = `
       SELECT 1 FROM movements m
       WHERE m.user_id = ?1 AND m.template_id = n.template_id
         AND m.template_due_date = n.template_due_date)
+    AND ${monthIsOpen("n.date")}
     AND ${referencesAllowed({ dated: true })}`;
 
 export function insertMovement(
@@ -148,9 +153,12 @@ export function updateMovement(
     .prepare(
       `UPDATE movements AS m SET type = n.type, date = n.date, cents = n.cents,
          account_id = n.account_id, to_account_id = n.to_account_id, category_id = n.category_id,
-         name = n.name, note = n.note, search = ${searchSql("n", "n.text")}, updated_at = n.now
+         name = n.name, note = n.note, search = ${searchSql("n", "n.text")}, updated_at = n.now,
+         statement_date = CASE WHEN n.date = m.date AND n.account_id = m.account_id
+           AND n.type IN ('expense', 'transfer') THEN m.statement_date END
        FROM (SELECT ${NEW_FIELDS}) AS n
-       WHERE m.user_id = ?1 AND m.id = ?2 AND ${IS_CURRENT}
+       WHERE m.user_id = ?1 AND m.id = ?2 AND ${IS_EDITABLE}
+         AND ${monthIsOpen("n.date")}
          AND ${referencesAllowed({ dated: true, current: "m" })}
        RETURNING id`,
     )
@@ -171,13 +179,13 @@ export async function deleteMovement(
     .prepare(
       `UPDATE templates AS t SET next_date = m.template_due_date, updated_at = ?3
        FROM movements m
-       WHERE m.user_id = ?1 AND m.id = ?2 AND ${IS_CURRENT}
+       WHERE m.user_id = ?1 AND m.id = ?2 AND ${IS_EDITABLE}
          AND t.user_id = ?1 AND t.id = m.template_id
          AND ${followsDueDateSql("t", "m.template_due_date")}`,
     )
     .bind(userId, id, Date.now());
   const remove = db
-    .prepare(`DELETE FROM movements AS m WHERE m.user_id = ?1 AND m.id = ?2 AND ${IS_CURRENT}`)
+    .prepare(`DELETE FROM movements AS m WHERE m.user_id = ?1 AND m.id = ?2 AND ${IS_EDITABLE}`)
     .bind(userId, id);
   const read = selectOne(db, userId, id);
   return (await writeAndRead(db, remove, read, [restoreDueDate])).current;
@@ -217,7 +225,7 @@ export async function findMovements(
   // Una de más, para saber si hay otra página.
   const { results } = await db
     .prepare(
-      `SELECT ${COLUMNS} FROM movements m WHERE ${whereSql(conditions)}
+      `SELECT ${MOVEMENT_COLUMNS} FROM movements m WHERE ${whereSql(conditions)}
        ORDER BY m.date DESC, m.id DESC LIMIT ?`,
     )
     .bind(...valuesOf(conditions), limit + 1)

@@ -25,6 +25,8 @@ describe("cuentas", () => {
       sortOrder: 0,
       archived: false,
       balanceCents: 50_000,
+      statementDay: null,
+      lastReconciledDate: null,
     });
     expect(await list()).toEqual([res.body]);
   });

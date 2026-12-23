@@ -17,7 +17,7 @@ Lo que `code-review` comprueba en un diff y las pruebas, los tipos o el lint no 
 - Toda consulta filtra por `user_id`, y todo índice empieza por él.
 - Una regla que depende de otras filas va dentro de la sentencia que escribe, y lo atómico en un solo `batch` (ADR 0003).
 - Toda alta acepta un `id` del cliente: repetirla devuelve lo mismo y no crea otro (ADR 0002).
-- Las sumas las hace la base. Una consulta nueva sobre una tabla que crece se agrega a la prueba de planes (`movements.plans.test.ts`).
+- Las sumas las hace la base. Una consulta nueva sobre una tabla que crece se agrega a la prueba de planes de su dominio (`<dominio>.plans.test.ts`).
 - D1 admite 100 parámetros por sentencia: varias filas van en un solo parámetro JSON con `json_each`. Sus patrones `LIKE` llegan a 50 bytes: se busca con `instr`.
 - Cada dominio define sus errores en `<dominio>-errors.ts`, con código en inglés y un mensaje en español que le dice a la persona qué hacer. `core/errors` solo tiene los generales.
 - Los logs llevan nombre y mensaje del error, nunca el objeto completo: puede traer datos.
