@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "prepare": "vp config --no-agent",
     "dev": "vp run -r --parallel dev",
     "check": "vp check",
     "check:fix": "vp check --fix",
