@@ -1,0 +1,59 @@
+import { env } from "cloudflare:workers";
+import type { D1Database } from "@cloudflare/workers-types";
+import { hashPassword } from "better-auth/crypto";
+import { app } from "../app.ts";
+
+const ORIGIN = "http://app.test";
+const PASSWORD = "una-clave-de-prueba";
+
+// Calcularla es lento a propósito: una vez alcanza para todos los usuarios de un archivo.
+let passwordHash: Promise<string> | undefined;
+
+type Reply<T> = { status: number; body: T };
+
+/** Crea un usuario inventado, abre su sesión y devuelve cómo llamar a la API en su nombre. */
+export async function signedInClient(name: string, db: D1Database = env.DB) {
+  const id = crypto.randomUUID();
+  const email = `${name}@example.com`;
+  passwordHash ??= hashPassword(PASSWORD);
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO user (id, name, email, email_verified, created_at, updated_at)
+       VALUES (?1, ?2, ?3, 1, 0, 0)`,
+    ).bind(id, name, email),
+    env.DB.prepare(
+      `INSERT INTO account (id, user_id, account_id, provider_id, password, created_at, updated_at)
+       VALUES (?1, ?1, ?1, 'credential', ?2, 0, 0)`,
+    ).bind(id, await passwordHash),
+  ]);
+
+  const fetchApi = (method: string, path: string, body?: unknown, cookie = "") => {
+    const headers = new Headers({ origin: ORIGIN, cookie, "content-type": "application/json" });
+    const request = new Request(`${ORIGIN}/api/v1${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return app.request(request, undefined, { ...env, DB: db });
+  };
+  const signIn = await fetchApi("POST", "/auth/sign-in/email", { email, password: PASSWORD });
+  if (signIn.status !== 204) throw new Error(`No se abrió la sesión de prueba: ${signIn.status}`);
+  const cookie = signIn.headers
+    .getSetCookie()
+    .map((c) => c.split(";")[0])
+    .join("; ");
+
+  /** `T` es lo que la prueba espera leer; los errores se leen como `{ error }`. */
+  async function call<T = { error: { code: string; message: string } }>(
+    method: string,
+    path: string,
+    body?: unknown,
+  ): Promise<Reply<T>> {
+    const res = await fetchApi(method, path, body, cookie);
+    const text = await res.text();
+    return { status: res.status, body: (text ? JSON.parse(text) : null) as T };
+  }
+  return { userId: id, call };
+}
+
+export type TestClient = Awaited<ReturnType<typeof signedInClient>>;

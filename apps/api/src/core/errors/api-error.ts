@@ -26,11 +26,35 @@ export function errorBody(
   return { error: { code: error.code ?? code, message: error.message ?? message } };
 }
 
+/**
+ * Un error que la persona puede causar. Lo lanzan los servicios, que no conocen la petición, y
+ * `handleError` lo responde con `errorBody`. El código y el mensaje los pone cada dominio.
+ */
+export class ApiError extends Error {
+  readonly status: ContentfulStatusCode;
+  readonly code: string;
+
+  constructor(status: ContentfulStatusCode, code: string, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+/** Un alta repetida con el mismo `id` y otro contenido. Vale para cualquier dominio. */
+export const idAlreadyUsed = () =>
+  new ApiError(409, "id_already_used", "Ese registro ya se guardó con otros datos.");
+
 export function handleNotFound(c: Context): Response {
   return c.json(errorBody(404), 404);
 }
 
 export function handleError(error: Error, c: Context): Response {
+  if (error instanceof ApiError) {
+    const { status, code, message } = error;
+    return c.json(errorBody(status, { code, message }), status);
+  }
   if (error instanceof HTTPException) {
     return c.json(errorBody(error.status), error.status as ContentfulStatusCode);
   }

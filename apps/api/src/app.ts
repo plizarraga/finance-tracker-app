@@ -6,8 +6,10 @@ import type { AppEnv } from "./core/config/env.ts";
 import { errorBody, handleError, handleNotFound } from "./core/errors/api-error.ts";
 import { noStore } from "./core/middleware/no-store.middleware.ts";
 import { sameOrigin } from "./core/middleware/same-origin.middleware.ts";
+import { accountsRoutes } from "./features/accounts/accounts.routes.ts";
 import { authRoutes, signInRoutes } from "./features/auth/auth.routes.ts";
 import { requireSession } from "./features/auth/middleware/require-session.middleware.ts";
+import { categoriesRoutes } from "./features/categories/categories.routes.ts";
 import { healthRoutes } from "./features/health/health.routes.ts";
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -19,7 +21,9 @@ const api = new Hono<AppEnv>()
   .use(bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json(errorBody(413), 413) }))
   .route("/", signInRoutes)
   .use(requireSession)
-  .route("/", authRoutes);
+  .route("/", authRoutes)
+  .route("/accounts", accountsRoutes)
+  .route("/categories", categoriesRoutes);
 
 const app = new Hono<AppEnv>()
   .use(secureHeaders())
