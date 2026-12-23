@@ -29,7 +29,7 @@ describe("posible repetido", () => {
   test("a 3 días o menos, sugiere quitar el segundo antes que lo demás", async () => {
     const { first, again } = await createTwice();
 
-    const { account, hints } = await march.checked(my.bank, OPENINGS.Débito - 1_000);
+    const { account, hints } = await march.resultOfCheck(my.bank, OPENINGS.Débito - 1_000);
 
     expect(account.differenceCents).toBe(1_000);
     expect(hints).toMatchObject([
@@ -47,7 +47,7 @@ describe("posible repetido", () => {
     const { again } = await createTwice();
     await my.remove(again);
 
-    const { account } = await march.checked(my.bank, OPENINGS.Débito - 1_000);
+    const { account } = await march.resultOfCheck(my.bank, OPENINGS.Débito - 1_000);
 
     expect(account.differenceCents).toBe(0);
   });
@@ -56,7 +56,7 @@ describe("posible repetido", () => {
     await my.create(my.expense({ date: "2026-03-10", cents: 1_000 }));
     await my.create(my.expense({ date: "2026-03-14", cents: 1_000 }));
 
-    const { hints } = await march.checked(my.bank, OPENINGS.Débito - 1_000);
+    const { hints } = await march.resultOfCheck(my.bank, OPENINGS.Débito - 1_000);
 
     expect(hints).toMatchObject([{ kind: "in_transit" }, { kind: "in_transit" }]);
   });
@@ -66,7 +66,7 @@ describe("posible repetido", () => {
     await my.create(my.expense({ date: "2026-03-14", cents: 1_000 }));
     await my.create(my.expense({ date: "2026-03-14", cents: 1_000 }));
 
-    const { hints } = await march.checked(my.bank, OPENINGS.Débito - 2_500);
+    const { hints } = await march.resultOfCheck(my.bank, OPENINGS.Débito - 2_500);
 
     expect(hints).toEqual([]);
   });
@@ -77,7 +77,7 @@ describe("otra cuenta", () => {
     const { body } = await my.create(my.expense({ accountId: my.cash, cents: 640 }));
     await my.create(my.income({ accountId: my.cash, cents: 640 }));
 
-    const { hints } = await march.checked(my.bank, OPENINGS.Débito - 640);
+    const { hints } = await march.resultOfCheck(my.bank, OPENINGS.Débito - 640);
 
     expect(hints).toMatchObject([
       {
@@ -93,7 +93,7 @@ describe("otra cuenta", () => {
     await my.create(my.income({ accountId: my.cash, cents: 640 }));
     await my.edit(body.id, my.expense({ accountId: my.bank, cents: 640 }));
 
-    const { account } = await march.checked(my.bank, OPENINGS.Débito - 640);
+    const { account } = await march.resultOfCheck(my.bank, OPENINGS.Débito - 640);
 
     expect(account.differenceCents).toBe(0);
   });
@@ -101,7 +101,7 @@ describe("otra cuenta", () => {
   test("un pago que llegó a otra cuenta cambia su destino", async () => {
     const { body } = await my.create(my.transfer({ cents: 900, toAccountId: my.cash }));
 
-    const { hints } = await march.checked(my.card, LIMIT + OPENINGS.Tarjeta + 900);
+    const { hints } = await march.resultOfCheck(my.card, LIMIT + OPENINGS.Tarjeta + 900);
 
     expect(hints).toMatchObject([
       {
@@ -115,7 +115,7 @@ describe("en tránsito", () => {
   test("sugiere marcar el que explica la diferencia", async () => {
     const { body } = await my.create(my.expense({ cents: 640 }));
 
-    const { hints } = await march.checked(my.bank, OPENINGS.Débito);
+    const { hints } = await march.resultOfCheck(my.bank, OPENINGS.Débito);
 
     expect(hints).toMatchObject([
       { kind: "in_transit", action: { type: "mark_pending", movementId: body.id } },
@@ -125,7 +125,9 @@ describe("en tránsito", () => {
   test("marcado, ya no hay pistas", async () => {
     const { body } = await my.create(my.expense({ cents: 640 }));
 
-    const { hints } = await march.checked(my.bank, OPENINGS.Débito, { pendingIds: [body.id] });
+    const { hints } = await march.resultOfCheck(my.bank, OPENINGS.Débito, {
+      pendingIds: [body.id],
+    });
 
     expect(hints).toEqual([]);
   });
@@ -134,18 +136,19 @@ describe("en tránsito", () => {
 test("en una cuenta que nunca ha cuadrado no busca antes del mes", async () => {
   await my.create(my.expense({ date: "2026-02-10", cents: 640 }));
 
-  const { hints } = await march.checked(my.bank, OPENINGS.Débito);
+  const { account, hints } = await march.resultOfCheck(my.bank, OPENINGS.Débito);
 
+  expect(account.differenceCents).toBe(640);
   expect(hints).toEqual([]);
 });
 
 test("si ya cuadró, busca lo que se registró después, aunque sea de antes del mes", async () => {
   await my.create(my.expense({ date: "2026-02-10", cents: 640 }));
-  await march.check(my.bank, OPENINGS.Débito - 640);
+  await march.resultOfCheck(my.bank, OPENINGS.Débito - 640);
   vi.advanceTimersByTime(1_000);
   const late = await my.create(my.expense({ date: "2026-02-20", cents: 640 }));
 
-  const { account, hints } = await march.checked(my.bank, OPENINGS.Débito - 640);
+  const { account, hints } = await march.resultOfCheck(my.bank, OPENINGS.Débito - 640);
 
   expect(account).toMatchObject({ differenceCents: 640, reconciledDate: TODAY });
   expect(hints).toMatchObject([{ kind: "in_transit", movements: [{ id: late.body.id }] }]);

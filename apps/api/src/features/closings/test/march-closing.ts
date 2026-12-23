@@ -18,24 +18,32 @@ export async function createMarchClosing(my: Ledger, limitCents: number) {
   const { status } = await cards.setLimit(my.card, "2026-01-01", limitCents);
   if (status !== 200) throw new Error(`No se guardó el límite de prueba: ${status}`);
 
-  const check = (accountId: string, answeredCents: number, change: Partial<CheckBody> = {}) =>
+  /** Contesta por una cuenta y devuelve la respuesta tal cual, también si es un error. */
+  const sendCheck = (accountId: string, answeredCents: number, change: Partial<CheckBody> = {}) =>
     closings.check(MONTH, accountId, { today: TODAY, answeredCents, ...change });
   const close = (month = MONTH, today = TODAY) => closings.close(month, today);
 
   /** Cuadra las tres cuentas del libro con su saldo actual. */
   const reconcileAll = async (month = MONTH, today = TODAY) => {
-    const { Débito = 0, Efectivo = 0, Tarjeta = 0 } = await my.balances();
-    await closings.check(month, my.bank, { today, answeredCents: Débito });
-    await closings.check(month, my.cash, { today, answeredCents: Efectivo });
-    await closings.check(month, my.card, { today, answeredCents: limitCents + Tarjeta });
+    const { Débito, Efectivo, Tarjeta } = await my.balances();
+    if (Débito === undefined || Efectivo === undefined || Tarjeta === undefined) {
+      throw new Error("Al libro de prueba le falta una de sus tres cuentas");
+    }
+    const reconcile = async (accountId: string, answeredCents: number) => {
+      const res = await closings.check(month, accountId, { today, answeredCents });
+      if (res.status !== 200) throw new Error(`No se cuadró la cuenta de prueba: ${res.status}`);
+    };
+    await reconcile(my.bank, Débito);
+    await reconcile(my.cash, Efectivo);
+    await reconcile(my.card, limitCents + Tarjeta);
   };
 
   return {
     cards,
-    check,
-    /** La comprobación, sin errores. */
-    checked: async (...args: Parameters<typeof check>) =>
-      accountCheckResultSchema.parse((await check(...args)).body),
+    sendCheck,
+    /** Contesta por una cuenta y devuelve cómo quedó. Lanza si la API lo rechaza. */
+    resultOfCheck: async (...args: Parameters<typeof sendCheck>) =>
+      accountCheckResultSchema.parse((await sendCheck(...args)).body),
     get: () => closings.get(MONTH),
     list: closings.list,
     close,

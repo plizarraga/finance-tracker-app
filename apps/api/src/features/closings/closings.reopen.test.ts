@@ -20,9 +20,9 @@ afterEach(() => {
 });
 
 test("un mes que no se ha empezado responde 404", async () => {
-  const { status } = await march.reopen("2025-01");
+  const res = await march.reopen("2025-01");
 
-  expect(status).toBe(404);
+  expect(res).toMatchObject(failsWith(404, "closing_not_found"));
 });
 
 test("reabierto, cuenta el límite de ahora y ya no cuadra", async () => {

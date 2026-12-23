@@ -32,7 +32,7 @@ test("propone el ingreso con los datos del último, y no lo registra", async () 
   await earn("2026-01-31", 1_000);
   await earn("2026-02-28", 1_100);
 
-  const { hints } = await march.checked(id, 3_000);
+  const { hints } = await march.resultOfCheck(id, 3_000);
 
   expect(hints).toMatchObject([
     {
@@ -63,7 +63,7 @@ test.each([
   await earn("2026-02-15", 1_200);
   await earn("2026-03-15", 1_100);
 
-  const { hints } = await march.checked(id, 1_000 + 1_200 + 1_100 + cents);
+  const { hints } = await march.resultOfCheck(id, 1_000 + 1_200 + 1_100 + cents);
 
   expect(hints.at(-1)).toMatchObject({ kind: "yield", usualCents: 1_100, unusual });
 });
@@ -83,7 +83,7 @@ describe("cuál fue el rendimiento anterior", () => {
   test("no lo reconoce por cómo se llama la cuenta ni por una palabra que se parece", async () => {
     const { id } = await createLookalikes();
 
-    const { hints } = await march.checked(id, 50_000);
+    const { hints } = await march.resultOfCheck(id, 50_000);
 
     expect(hints.at(-1)).toMatchObject({ kind: "yield", movements: [] });
   });
@@ -96,7 +96,7 @@ describe("cuál fue el rendimiento anterior", () => {
     const { id, categoryId, income } = await createLookalikes();
     const { body } = await my.create(income("2026-03-10", changeWith(categoryId)));
 
-    const { hints } = await march.checked(id, 50_000);
+    const { hints } = await march.resultOfCheck(id, 50_000);
 
     expect(hints.at(-1)).toMatchObject({ kind: "yield", movements: [{ id: body.id }] });
   });
@@ -105,7 +105,7 @@ describe("cuál fue el rendimiento anterior", () => {
 test("sin uno anterior lo propone sin categoría", async () => {
   const { id } = await createInvestment();
 
-  const { hints } = await march.checked(id, 500);
+  const { hints } = await march.resultOfCheck(id, 500);
 
   expect(hints).toMatchObject([
     { kind: "yield", movements: [], action: { categoryId: null, name: "Rendimiento" } },
@@ -115,13 +115,13 @@ test("sin uno anterior lo propone sin categoría", async () => {
 test("no lo propone si el banco tiene de menos", async () => {
   const { id } = await createInvestment();
 
-  const { hints } = await march.checked(id, -500);
+  const { hints } = await march.resultOfCheck(id, -500);
 
   expect(hints).toEqual([]);
 });
 
 test("no lo propone en una cuenta que no da rendimientos", async () => {
-  const { hints } = await march.checked(my.bank, OPENINGS.Débito + 500);
+  const { hints } = await march.resultOfCheck(my.bank, OPENINGS.Débito + 500);
 
   expect(hints).toEqual([]);
 });

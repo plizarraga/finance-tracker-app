@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
 import { findScans, queriesOn, recordQueries } from "../../test/record-queries.ts";
-import { createLedger, type Ledger } from "../movements/test/ledger.ts";
+import { createLedger, type Ledger, type Openings } from "../movements/test/ledger.ts";
 import { createMarchClosing, type MarchClosing, TODAY } from "./test/march-closing.ts";
 
 /** Las tablas de las consultas del cierre, que las distinguen de las de la sesión. */
@@ -20,13 +20,16 @@ const TABLES_AND_ALIASES = [
   "ca",
 ];
 
+const OPENINGS: Openings = { Débito: 100_000, Efectivo: 20_000, Tarjeta: -30_000 };
+const LIMIT = 100_000;
+
 const { db, queries } = recordQueries(env.DB);
 let my: Ledger;
 let march: MarchClosing;
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T18:00:00Z`) });
-  my = await createLedger(await signedInClient("ana", db));
-  march = await createMarchClosing(my, 100_000);
+  my = await createLedger(await signedInClient("ana", db), OPENINGS);
+  march = await createMarchClosing(my, LIMIT);
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -42,12 +45,12 @@ test("la comprobación reconoce una consulta que recorre toda la tabla", async (
   expect(scans).toHaveLength(1);
 });
 
-/** Comprueba, cierra, consulta y reabre. La primera respuesta no cuadra, para que busque pistas. */
-const goThroughClosing = async () => [
-  await march.check(my.bank, 1),
-  await march.check(my.bank, 99_000),
-  await march.check(my.cash, 20_000),
-  await march.check(my.card, 70_000),
+/** Con un gasto de `cents` en Débito, comprueba, cierra, consulta y reabre. La primera respuesta no cuadra, para que busque pistas. */
+const goThroughClosing = async (cents: number) => [
+  await march.sendCheck(my.bank, 1),
+  await march.sendCheck(my.bank, OPENINGS.Débito - cents),
+  await march.sendCheck(my.cash, OPENINGS.Efectivo),
+  await march.sendCheck(my.card, LIMIT + OPENINGS.Tarjeta),
   await march.close(),
   await my.client.call("GET", "/closings/2026-03"),
   await my.client.call("GET", "/closings"),
@@ -59,7 +62,7 @@ test("ninguna consulta del cierre recorre una tabla completa", async () => {
   await my.create(my.expense({ cents: 1_000 }));
   queries.clear();
 
-  const replies = await goThroughClosing();
+  const replies = await goThroughClosing(1_000);
   const own = queriesOn(queries, TABLES);
 
   expect(replies.map(({ status }) => status)).toEqual(replies.map(() => 200));
@@ -81,7 +84,7 @@ const writeInClosedMonth = async (id: string) => [
   await march.reopen("2026-02"),
 ];
 
-test("las que revisan si el mes está cerrado tampoco", async () => {
+test("las consultas que revisan si el mes está cerrado no recorren una tabla completa", async () => {
   const { body } = await my.create(my.expense());
   await march.closeAll();
   queries.clear();

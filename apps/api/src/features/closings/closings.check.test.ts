@@ -22,7 +22,7 @@ afterEach(() => {
 test("compara con el saldo de hoy, no con el del último día del mes", async () => {
   await my.create(my.expense({ date: "2026-04-01", cents: 1_000 }));
 
-  const result = await march.checked(my.bank, 99_000);
+  const result = await march.resultOfCheck(my.bank, 99_000);
 
   expect(result).toEqual({
     account: {
@@ -40,7 +40,7 @@ test("compara con el saldo de hoy, no con el del último día del mes", async ()
 });
 
 test("la cuenta que cuadra guarda ese día como el último en que cuadró", async () => {
-  await march.check(my.bank, OPENINGS.Débito);
+  await march.resultOfCheck(my.bank, OPENINGS.Débito);
 
   const accounts = await my.accounts.list();
 
@@ -62,7 +62,7 @@ test.each([
     await march.cards.setLimit(my.card, TODAY, 120_000);
     await march.cards.setLimit(my.card, "2026-04-10", 500_000);
 
-    const { account } = await march.checked(my.card, available);
+    const { account } = await march.resultOfCheck(my.card, available);
 
     expect(account).toMatchObject({ ...expected, expectedCents: OPENINGS.Tarjeta });
   },
@@ -71,7 +71,7 @@ test.each([
 test("sin límite capturado lo dice y no guarda nada", async () => {
   await march.cards.removeLimit(my.card, "2026-01-01");
 
-  const res = await march.check(my.card, 1);
+  const res = await march.sendCheck(my.card, 1);
 
   expect(res).toMatchObject(failsWith(422, "credit_limit_missing"));
   expect(await march.list()).toEqual([]);
@@ -90,7 +90,7 @@ describe("lo que el banco aún no muestra", () => {
   test("no cuenta", async () => {
     const pendingIds = [...(await createPending())];
 
-    const { account } = await march.checked(my.bank, OPENINGS.Débito, { pendingIds });
+    const { account } = await march.resultOfCheck(my.bank, OPENINGS.Débito, { pendingIds });
 
     expect(account).toMatchObject({
       pendingIds,
@@ -102,14 +102,14 @@ describe("lo que el banco aún no muestra", () => {
   test("debe ser de la cuenta", async () => {
     const [out] = await createPending();
 
-    const res = await march.check(my.card, 70_000, { pendingIds: [out] });
+    const res = await march.sendCheck(my.card, 70_000, { pendingIds: [out] });
 
     expect(res).toMatchObject(failsWith(422, "pending_not_in_account"));
   });
 
   test("si después se borra, deja de restar", async () => {
     const [out, incoming] = await createPending();
-    await march.check(my.bank, OPENINGS.Débito, { pendingIds: [out, incoming] });
+    await march.resultOfCheck(my.bank, OPENINGS.Débito, { pendingIds: [out, incoming] });
     await my.remove(out);
 
     const { accounts } = await march.get();
@@ -132,7 +132,7 @@ test("no deja comprobar un mes que no empieza", async () => {
 test("no deja comprobar una cuenta archivada", async () => {
   await my.accounts.archive(my.cash);
 
-  const { body } = await march.check(my.cash, 1);
+  const { body } = await march.sendCheck(my.cash, 1);
 
   expect(body.error).toEqual({
     code: "account_archived",

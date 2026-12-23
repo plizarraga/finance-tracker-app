@@ -23,7 +23,7 @@ const { Débito, Efectivo } = OPENINGS;
 const AVAILABLE = LIMIT + OPENINGS.Tarjeta;
 
 test("a medias, conserva lo que ya se comprobó", async () => {
-  await march.check(my.bank, Débito);
+  await march.resultOfCheck(my.bank, Débito);
 
   const { accounts } = await march.get();
 
@@ -35,7 +35,7 @@ test("a medias, conserva lo que ya se comprobó", async () => {
 });
 
 test("a medias no cierra, y dice cuáles faltan", async () => {
-  await march.check(my.bank, Débito);
+  await march.resultOfCheck(my.bank, Débito);
 
   const res = await march.close();
 
@@ -72,8 +72,8 @@ describe("una cuenta que cuadró y luego se movió", () => {
 
 test("las archivadas no hacen falta", async () => {
   await my.accounts.archive(my.cash);
-  await march.check(my.bank, Débito);
-  await march.check(my.card, AVAILABLE);
+  await march.resultOfCheck(my.bank, Débito);
+  await march.resultOfCheck(my.card, AVAILABLE);
 
   const { status } = await march.close();
 
@@ -121,24 +121,24 @@ describe("cerrado", () => {
   test("ya no deja comprobar", async () => {
     await march.closeAll();
 
-    const res = await march.check(my.bank, 1);
+    const res = await march.sendCheck(my.bank, 1);
 
     expect(res).toMatchObject(failsWith(422, "month_closed"));
   });
 
   test("no muestra una archivada que no cuadraba, aunque después se restaure", async () => {
-    await march.check(my.cash, Efectivo - 1);
+    await march.resultOfCheck(my.cash, Efectivo - 1);
     await my.accounts.archive(my.cash);
-    await march.check(my.bank, Débito);
-    await march.check(my.card, AVAILABLE);
-    await march.close();
+    await march.resultOfCheck(my.bank, Débito);
+    await march.resultOfCheck(my.card, AVAILABLE);
+    const { body: closed } = await march.close();
     const restored = await my.accounts.restore(my.cash);
 
-    const { closedAt, accounts } = await march.get();
+    const current = await march.get();
 
+    expect(closed.accounts.map((a) => a.accountId)).toEqual([my.bank, my.card]);
     expect(restored.body.archived).toBe(false);
-    expect(closedAt).toBe(Date.now());
-    expect(accounts.map((a) => a.accountId)).toEqual([my.bank, my.card]);
+    expect(current).toEqual(closed);
   });
 
   test("sigue mostrando la que cuadró y después se archivó", async () => {

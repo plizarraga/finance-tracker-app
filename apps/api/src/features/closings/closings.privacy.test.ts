@@ -27,15 +27,15 @@ afterEach(() => {
 });
 
 test("no comprueba una cuenta de otra persona", async () => {
-  const { status } = await betoMarch.check(ana.bank, OPENINGS.Débito);
+  const res = await betoMarch.sendCheck(ana.bank, OPENINGS.Débito);
 
-  expect(status).toBe(404);
+  expect(res).toMatchObject(failsWith(404, "account_not_found"));
 });
 
 test("no marca como pendiente un movimiento de otra persona", async () => {
   const pendingIds = [anaExpenseId];
 
-  const res = await betoMarch.check(beto.bank, OPENINGS.Débito, { pendingIds });
+  const res = await betoMarch.sendCheck(beto.bank, OPENINGS.Débito, { pendingIds });
 
   expect(res).toMatchObject(failsWith(422, "pending_not_in_account"));
 });
@@ -56,12 +56,12 @@ test("no reabre ni cierra con lo que cuadró otra persona", async () => {
   const reopened = await betoMarch.reopen();
   const closed = await betoMarch.close();
 
-  expect(reopened.status).toBe(404);
+  expect(reopened).toMatchObject(failsWith(404, "closing_not_found"));
   expect(closed).toMatchObject(failsWith(422, "accounts_not_reconciled"));
 });
 
 test("las pistas no muestran un gasto de otra persona", async () => {
-  const { hints } = await betoMarch.checked(beto.bank, OPENINGS.Débito - 640);
+  const { hints } = await betoMarch.resultOfCheck(beto.bank, OPENINGS.Débito - 640);
 
   expect(hints).toEqual([]);
 });

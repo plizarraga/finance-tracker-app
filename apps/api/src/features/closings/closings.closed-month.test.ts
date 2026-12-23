@@ -4,8 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 import { signedInClient } from "../../test/client.ts";
 import { failsWith } from "../../test/fails-with.ts";
 import { createLedger, type Ledger, OPENING, type Openings } from "../movements/test/ledger.ts";
-import { ledgerTemplates } from "../templates/test/ledger-templates.ts";
-import { createTemplates } from "../templates/test/templates.ts";
+import { templatesOf } from "../templates/test/templates-of.ts";
 import { createMarchClosing, LAST_DAY, type MarchClosing, TODAY } from "./test/march-closing.ts";
 
 const OPENINGS: Openings = { Débito: 100_000, Efectivo: 20_000, Tarjeta: -30_000 };
@@ -78,13 +77,12 @@ describe("registrar con plantilla", () => {
 
   /** Una plantilla mensual con febrero ya registrado, y el mes cerrado. */
   const registerAndClose = async () => {
-    const templates = createTemplates(my.client);
-    const make = ledgerTemplates(my);
-    const { body: template } = await templates.create(make.monthly(DUE));
-    const saved = make.use(template.id, DUE);
+    const templates = templatesOf(my);
+    const { id } = await templates.createMonthly(DUE);
+    const saved = templates.use(id, DUE);
     const { status } = await my.create(saved);
     await march.closeAll();
-    return { templates, saved, status, next: make.use(template.id, NEXT, { date: NEXT }) };
+    return { templates, saved, status, next: templates.use(id, NEXT, { date: NEXT }) };
   };
 
   test("no deja, y la plantilla no avanza", async () => {
