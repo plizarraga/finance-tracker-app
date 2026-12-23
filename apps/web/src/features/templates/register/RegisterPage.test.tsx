@@ -115,6 +115,22 @@ test("dos toques seguidos registran uno, aunque la respuesta llegue entre los do
   expect(sent).toHaveLength(1);
 });
 
+test("tocar otra mientras una se guarda registra las dos", async () => {
+  let respond = () => {};
+  api["POST /movements"] = (_query, body) => {
+    sent.push(body as Record<string, unknown>);
+    if (sent.length > 1) return { movement: body };
+    return new Promise((resolve) => (respond = () => resolve({ movement: body })));
+  };
+  stubApi(api);
+  openApp("/registrar");
+  await userEvent.click(await row(/^Celular/));
+  await userEvent.click(await row(/^Café/));
+  await says("Café, $57.50 guardado");
+  act(() => respond());
+  expect(sent.map(({ name }) => name)).toEqual(["Celular", "Café"]);
+});
+
 test("sin red dice que no se guardó, y «Reintentar» manda exactamente lo mismo", async () => {
   let online = false;
   api["POST /movements"] = (_query, body) => {

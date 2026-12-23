@@ -18,15 +18,18 @@ export type ActionTask = {
 };
 
 type Phase = "running" | "done" | "failed" | "undoing";
-type Current = {
+type Shown = { phase: Phase; message: string; canRetry: boolean; canUndo: boolean };
+/** Una acción de la que todavía hay algo que decir. */
+type Entry = Shown & {
   task: ActionTask;
-  phase: Phase;
-  message: string;
-  canRetry: boolean;
-  canUndo: boolean;
+  /** La pantalla de su aviso; `undefined` es la siguiente a la que se entre. */
+  home: string | undefined;
+  /** Qué repite «Reintentar». */
+  kind: "run" | "undo";
+  wasSeen: boolean;
 };
 export type NoticeState = {
-  current: Current | undefined;
+  current: Shown | undefined;
   /** Hay una acción a medias o recién terminada: lo que se toca no debe moverse de lugar. */
   isHolding: boolean;
 };
@@ -34,68 +37,104 @@ export type NoticeState = {
 /** Lo que tarda como mucho el segundo toque de un doble toque. */
 export const HOLD_MS = 1_000;
 
+const isBusy = ({ phase }: Entry) => phase === "running" || phase === "undoing";
+const isFailed = ({ phase }: Entry) => phase === "failed";
+
+/** La última que se tocó, salvo que haya terminado bien y otra no: un éxito nunca tapa un fallo. */
+function pickCurrent(entries: Entry[]): Entry | undefined {
+  const last = entries.at(-1);
+  return last && isBusy(last) ? last : (entries.findLast(isFailed) ?? last);
+}
+
 /**
- * Una acción a la vez y su aviso. El aviso no se va por tiempo: se va al deshacer, al empezar otra acción o
- * al salir de la pantalla.
+ * Lo que se hace de un toque y su aviso. Acciones distintas van a la vez; la misma, no. El aviso no se va por
+ * tiempo: se va al deshacer, al empezar otra acción o al salir de la pantalla.
  */
 export function createActionNotice() {
   let state: NoticeState = { current: undefined, isHolding: false };
-  /** La pantalla del aviso; `undefined` es la siguiente a la que se entre. */
-  let home: string | undefined;
+  /** En el orden en que se tocaron. */
+  let entries: Entry[] = [];
   /** La pantalla a la vista; `undefined` si es una que no enseña avisos. */
   let here: string | undefined;
-  let settled: { key: string; wasRetry: boolean } | undefined;
-  /** Qué repite «Reintentar». */
-  let failedKind: "run" | "undo" = "run";
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  /** Las que terminaron hace unos momentos: el segundo toque puede llegar después de la respuesta. */
+  const settled = new Map<string, ReturnType<typeof setTimeout>>();
+  /** «Deshacer» sale donde estaba otro botón: hasta entonces, tocarlo es el segundo toque de aquel. */
+  let undoFrom = 0;
   const listeners = new Set<() => void>();
 
-  function set(change: Partial<NoticeState>) {
-    state = { ...state, ...change };
+  function publish() {
+    const current = pickCurrent(entries);
+    if (current && here !== undefined) current.wasSeen = true;
+    state = {
+      current: current && { ...current },
+      isHolding: settled.size > 0 || entries.some(isBusy),
+    };
     listeners.forEach((listener) => listener());
   }
 
-  const isBusy = () => state.current?.phase === "running" || state.current?.phase === "undoing";
-
-  /** Retiene unos momentos más: el segundo toque puede llegar después de la respuesta. */
-  function settle(current: Current | undefined, key: string, wasRetry: boolean) {
-    settled = { key, wasRetry };
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      settled = undefined;
-      set({ isHolding: false });
-    }, HOLD_MS);
-    set({ current });
+  function hold(key: string) {
+    clearTimeout(settled.get(key));
+    const release = () => {
+      settled.delete(key);
+      publish();
+    };
+    settled.set(key, setTimeout(release, HOLD_MS));
   }
 
-  async function perform(task: ActionTask, kind: "run" | "undo", wasRetry: boolean) {
+  /** Queda como la última que se tocó, en vez de lo que ya había terminado bien. */
+  const putLast = (entry: Entry) => {
+    const { key } = entry.task;
+    entries = entries.filter((one) => one.task.key !== key && one.phase !== "done");
+    entries.push(entry);
+  };
+  const remove = (entry: Entry) => {
+    entries = entries.filter((one) => one !== entry);
+  };
+
+  async function perform(
+    task: ActionTask,
+    { kind, home, wasRetry }: Pick<Entry, "kind" | "home"> & { wasRetry: boolean },
+  ) {
     const isUndo = kind === "undo";
-    clearTimeout(timer);
-    const message = isUndo ? "Deshaciendo…" : task.running;
-    const phase = isUndo ? "undoing" : "running";
-    set({ current: { task, phase, message, canRetry: false, canUndo: false }, isHolding: true });
+    const entry: Entry = {
+      task,
+      kind,
+      home,
+      phase: isUndo ? "undoing" : "running",
+      message: isUndo ? "Deshaciendo…" : task.running,
+      canRetry: false,
+      canUndo: false,
+      wasSeen: false,
+    };
+    putLast(entry);
+    publish();
     try {
       await task[kind]();
-      const isGone = isUndo || (home !== undefined && home !== here);
+      const isGone = isUndo || (entry.home !== undefined && entry.home !== here);
+      const later = entries.slice(entries.indexOf(entry) + 1);
+      if (isGone || !later.every(isFailed)) remove(entry);
       const unchanged = task.unchanged?.();
-      const done: Current = {
-        task,
+      Object.assign(entry, {
         phase: "done",
         message: unchanged ?? task.done,
-        canRetry: false,
         canUndo: unchanged === undefined,
-      };
-      settle(isGone ? undefined : done, task.key, wasRetry);
+      } satisfies Partial<Entry>);
     } catch (error) {
-      failedKind = kind;
-      // Falló donde no se ve: que se diga en la siguiente que sí lo enseña.
-      if (here === undefined) home = undefined;
       const canRetry = isUnresolved(error);
       const what = isUndo ? "No se deshizo." : task.failed;
       const hint = error instanceof ApiError ? "" : " Revisa tu internet.";
-      const message = canRetry ? what + hint : errorMessage(error);
-      settle({ task, phase: "failed", message, canRetry, canUndo: false }, task.key, wasRetry);
+      Object.assign(entry, {
+        phase: "failed",
+        message: canRetry ? what + hint : errorMessage(error),
+        canRetry,
+        wasSeen: false,
+        // Falló donde no se ve: que se diga en la siguiente que sí lo enseña.
+        ...(here === undefined && { home: undefined }),
+      } satisfies Partial<Entry>);
     }
+    if (wasRetry) undoFrom = Date.now() + HOLD_MS;
+    hold(task.key);
+    publish();
   }
 
   return {
@@ -104,32 +143,45 @@ export function createActionNotice() {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
-    /** `false` si había otra a medias o fue el segundo toque de la misma. */
+    /** `false` si esa misma está a medias o fue su segundo toque. */
     start: (task: ActionTask): boolean => {
-      if (isBusy() || settled?.key === task.key) return false;
-      home = task.showOnNext ? undefined : here;
-      void perform(task, "run", false);
+      const isSame = (entry: Entry) => entry.task.key === task.key;
+      if (settled.has(task.key) || entries.some((one) => isSame(one) && isBusy(one))) return false;
+      void perform(task, {
+        kind: "run",
+        home: task.showOnNext ? undefined : here,
+        wasRetry: false,
+      });
       return true;
     },
     retry: () => {
-      const { current } = state;
-      if (current?.canRetry) void perform(current.task, failedKind, true);
+      const current = pickCurrent(entries);
+      if (current?.canRetry) void perform(current.task, { ...current, wasRetry: true });
     },
     undo: () => {
-      const { current } = state;
-      if (current?.canUndo && !settled?.wasRetry) {
-        void perform(current.task, "undo", false);
+      const current = pickCurrent(entries);
+      if (current?.canUndo && Date.now() >= undoFrom) {
+        void perform(current.task, { ...current, kind: "undo", wasRetry: false });
       }
     },
     dismiss: () => {
-      if (!isBusy()) set({ current: undefined });
+      const current = pickCurrent(entries);
+      if (!current || isBusy(current)) return;
+      remove(current);
+      undoFrom = Date.now() + HOLD_MS;
+      publish();
     },
     /** Se llama al llegar a cada pantalla; sin nombre, a una que no enseña avisos. */
     enter: (screen?: string) => {
       if (screen === here) return;
       here = screen;
-      home ??= screen;
-      if (home !== screen && !isBusy()) set({ current: undefined });
+      for (const entry of entries) {
+        // Un fallo que quedó detrás de otro aviso todavía no se dijo.
+        if (isFailed(entry) && !entry.wasSeen) entry.home = undefined;
+        entry.home ??= screen;
+        if (entry.home !== screen && !isBusy(entry)) remove(entry);
+      }
+      publish();
     },
   };
 }

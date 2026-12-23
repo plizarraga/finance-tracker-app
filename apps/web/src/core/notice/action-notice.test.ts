@@ -21,9 +21,11 @@ const task = (key: string, change: Partial<ActionTask> = {}): ActionTask => ({
 });
 const requests = () => sent.map(({ request }) => request);
 const phase = () => notice.getState().current?.phase;
+const message = () => notice.getState().current?.message;
 
-async function answer(change: (reply: Reply) => void = (reply) => reply.resolve()) {
-  const last = sent.at(-1);
+/** Responde lo último que se pidió o, con `request`, eso. */
+async function answer(change: (reply: Reply) => void = (reply) => reply.resolve(), request = "") {
+  const last = sent.findLast((one) => one.request.includes(request));
   if (last) change(last);
   await vi.advanceTimersByTimeAsync(0);
 }
@@ -59,12 +61,73 @@ test("dos toques seguidos son uno, aunque la respuesta llegue entre los dos", as
   expect(requests()).toHaveLength(2);
 });
 
-test("mientras se guarda uno no empieza otro; después, sí", async () => {
+const ok = (reply: Reply) => reply.resolve();
+
+test("dos distintas a la vez se hacen las dos, y se cuenta la última que se tocó", async () => {
+  notice.start(task("Celular"));
   notice.start(task("Café"));
-  notice.start(task("Tacos"));
+  notice.start(task("Celular"));
+  expect(requests()).toEqual(["registrar Celular", "registrar Café"]);
+  await answer(ok, "Café");
+  expect(message()).toBe("Café guardado");
+  await answer(ok, "Celular");
+  expect(message()).toBe("Café guardado");
+  notice.undo();
+  expect(requests().at(-1)).toBe("deshacer Café");
+});
+
+test.each([
+  ["antes", ["Celular", "Café"]],
+  ["después", ["Café", "Celular"]],
+])("si una falla %s de que la otra se guarde, el fallo es lo que se ve", async (_when, order) => {
+  const failing = { failed: "No se guardó Celular." };
+  notice.start(task("Celular", failing));
+  notice.start(task("Café"));
+  for (const key of order) await answer(key === "Celular" ? offline : ok, key);
+  expect(message()).toContain("No se guardó Celular.");
+
+  notice.retry();
   await answer();
-  notice.start(task("Tacos"));
-  expect(requests()).toEqual(["registrar Café", "registrar Tacos"]);
+  expect(message()).toBe("Celular guardado");
+});
+
+test("si las dos fallan se ven una tras otra", async () => {
+  notice.start(task("Celular", { failed: "No se guardó Celular." }));
+  notice.start(task("Café", { failed: "No se guardó Café." }));
+  await answer(offline, "Celular");
+  await answer(offline, "Café");
+  expect(message()).toContain("Café");
+  notice.retry();
+  await answer();
+  expect(message()).toContain("No se guardó Celular.");
+  notice.retry();
+  expect(requests().at(-1)).toBe("registrar Celular");
+});
+
+test("un fallo que no se alcanzó a ver se dice en la pantalla siguiente", async () => {
+  notice.enter("/registrar");
+  notice.start(task("Celular", { failed: "No se guardó Celular." }));
+  notice.start(task("Café"));
+  await answer(offline, "Celular");
+  notice.enter("/movimientos");
+  await answer(ok, "Café");
+  expect(message()).toContain("No se guardó Celular.");
+  notice.enter("/cuentas");
+  expect(phase()).toBeUndefined();
+});
+
+test("cerrar un fallo no deja que el segundo toque deshaga lo que había detrás", async () => {
+  notice.start(task("Celular"));
+  notice.start(task("Café"));
+  await answer(ok, "Café");
+  await answer(rejected, "Celular");
+  notice.dismiss();
+  expect(message()).toBe("Café guardado");
+  notice.undo();
+  expect(requests()).toHaveLength(2);
+  await vi.advanceTimersByTimeAsync(HOLD_MS);
+  notice.undo();
+  expect(requests().at(-1)).toBe("deshacer Café");
 });
 
 test("sin red dice que no se guardó, y reintentar repite lo mismo", async () => {
