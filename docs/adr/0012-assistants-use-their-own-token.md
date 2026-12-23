@@ -17,3 +17,4 @@ Crear o corregir ajustes, cerrar o reabrir un mes, tocar cuentas, categorías, p
 - Un asistente revocado se conserva, porque sus movimientos lo nombran.
 - El índice único de `token_hash` no empieza por `user_id`, como los demás (ADR 0002): el token se busca antes de saber de quién es.
 - Deshacer una corrección regresa también `updated_at`, porque la importación reconoce por él lo que la persona editó. Quien busque qué cambió desde cierta hora mira además `undone_at` (`undoneAfter`), como las pistas del cierre.
+- La persona deshace desde la app con el mismo servicio que el asistente (`undoChange`), así que valen las mismas condiciones. También sirve con uno ya desconectado.

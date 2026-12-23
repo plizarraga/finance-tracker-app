@@ -122,11 +122,15 @@ _Avoid_: favorita
 ### Asistentes
 
 **Asistente**:
-Un programa al que la persona deja consultar sus cuentas y, si se lo permite, registrar por ella. Cada uno tiene su propio acceso, que se puede revocar.
+Un programa al que la persona deja consultar sus cuentas y, si se lo permite, registrar por ella. Cada uno entra con su propio token, que se ve solo al conectarlo.
 _Avoid_: bot, agente, integración
 
-**Deshacer** (un asistente):
-Revertir un cambio que hizo él mismo, si el movimiento sigue como lo dejó.
+**Desconectar** (un asistente):
+Dejar de aceptar su token. Lo que registró se queda.
+_Avoid_: revocar, borrar, eliminar
+
+**Deshacer** (un cambio de un asistente):
+Revertir algo que un asistente registró o corrigió, si el movimiento sigue como lo dejó. Lo hace la persona, con cualquiera, o el asistente, solo con lo suyo.
 _Avoid_: borrar
 
 ### Historia
