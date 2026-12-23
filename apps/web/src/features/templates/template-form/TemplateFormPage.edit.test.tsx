@@ -65,6 +65,19 @@ test("si se registró mientras se editaba, guardar no regresa su fecha", async (
   ]);
 });
 
+test("si se registró mientras se cambiaba cada cuánto se repite, guardar no regresa su fecha", async () => {
+  const { bodies, changeTemplates } = openEdit(MONTHLY);
+  await choose("Se repite", "Cada 6 meses");
+  changeTemplates([RECORDED]);
+
+  await tap("Guardar");
+
+  expect(await title("Plantillas")).toBeTruthy();
+  expect(bodies("update")).toEqual([
+    expect.objectContaining({ repeatMonths: 6, nextDate: RECORDED.nextDate }),
+  ]);
+});
+
 test("si además se cambió la fecha, avisa y enseña la nueva antes de guardar", async () => {
   const { bodies, changeTemplates } = openEdit(MONTHLY);
   await setNextDate("2026-12-30");

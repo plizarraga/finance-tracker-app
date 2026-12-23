@@ -1,6 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { follow, tap, title, typeAmount } from "@/test/actions";
+import { follow, tap, title, typeAmount, typedAmount } from "@/test/actions";
 import { openCard } from "../test/card-page.ts";
 import { CARD, NOON, TODAY } from "../test/december-card.ts";
 
@@ -27,6 +27,16 @@ test("se guarda con la fecha de hoy y vuelve a la tarjeta", async () => {
 
   expect(await title("Azul")).toBeTruthy();
   expect(bodies("limit")).toEqual([{ cents: 6_000_000 }]);
+});
+
+test("sin monto no guarda", async () => {
+  const { requests } = openCard();
+  await follow(/Disponible de/);
+
+  await tap("Guardar");
+
+  expect(await typedAmount()).toBe("$0");
+  expect(requests).not.toContain(`PUT /cards/${CARD}/limits/${TODAY}`);
 });
 
 test("al guardarlo se piden otra vez la tarjeta y los saldos", async () => {
