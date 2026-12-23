@@ -39,13 +39,7 @@ pnpm dev                 # app en http://localhost:5173, API en http://localhost
 
 ## Conectar un asistente
 
-Un asistente (Claude, n8n u otro cliente MCP) consulta las cuentas y, si se lo permites, registra. Se conecta en la app, en Cuentas → Preferencias → Asistentes → Conectar otro: ahí salen la dirección (`https://<dominio>/mcp`) y su token, que se ve solo esa vez y dura 90 días, 1 año o para siempre, según se elija. Si se pierde o caduca, se cambia en la pantalla del asistente. En el cliente van la dirección y la cabecera; por ejemplo, en Claude Code:
-
-```bash
-claude mcp add --transport http finanzas https://<dominio>/mcp --header "Authorization: Bearer <token>"
-```
-
-Empieza solo consultando. En la misma pantalla se le permite registrar, se ve y se deshace lo que hizo, y se desconecta. Qué puede y qué no: [ADR 0012](docs/adr/0012-assistants-use-their-own-token.md).
+Un asistente (Claude, n8n u otro cliente MCP) consulta las cuentas y, si se lo permites, registra. Se conecta en la app, en Cuentas → Preferencias → Asistentes. Cómo conectarlo, qué pedirle y qué hacer si falla: [docs/assistants.md](docs/assistants.md).
 
 ## Importar de Notion
 
