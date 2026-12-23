@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "83b1b2a2-2dd8-41f2-b489-8b84963f705b",
+  "id": "30a65d8a-689d-42ee-92a7-22b167ac0a0c",
   "prevId": "5bca7c79-6a1e-42b8-a8bc-cb928d4150a6",
   "tables": {
     "account": {
@@ -578,6 +578,14 @@
         "assistants_name": {
           "name": "assistants_name",
           "value": "name <> ''"
+        },
+        "assistants_expiry": {
+          "name": "assistants_expiry",
+          "value": "(expires_in_days IS NULL) = (expires_at IS NULL)"
+        },
+        "assistants_deleted": {
+          "name": "assistants_deleted",
+          "value": "deleted_at IS NULL OR revoked_at IS NOT NULL"
         }
       }
     },

@@ -169,7 +169,7 @@ export async function identifyAssistant(
     .prepare(
       `SELECT id, name, user_id AS userId, can_record AS canRecord, time_zone AS timeZone,
          last_used_at AS lastUsedAt
-       FROM assistants WHERE token_hash = ?1 AND revoked_at IS NULL
+       FROM assistants WHERE token_hash = ?1 AND revoked_at IS NULL AND deleted_at IS NULL
          AND (expires_at IS NULL OR expires_at > ?2)`,
     )
     .bind(tokenHash, now)

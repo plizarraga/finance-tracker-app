@@ -54,17 +54,68 @@ test.each([
   },
 );
 
-test("los asistentes que ya existían conservan su token y se quedan sin fecha de caducidad", async () => {
+/** Un asistente conectado y otro desconectado, con un cambio hecho por el primero. */
+const ASSISTANT_ROWS = [
+  ...["NULL", "5"].map(
+    (revokedAt, n) => `INSERT INTO assistants (user_id, id, name, token_hash, can_record, time_zone,
+       revoked_at, created_at, updated_at)
+     VALUES ('u', 's${n}', 'Claude', 'huella-${n}', 1, 'America/Hermosillo', ${revokedAt}, 0, 0)`,
+  ),
+  "UPDATE movements SET assistant_id = 's0' WHERE id = '1'",
+  `INSERT INTO assistant_changes (user_id, id, assistant_id, request_key, request, action,
+     movement_id, after_state, created_at)
+   VALUES ('u', 'h', 's0', 'llave', '{}', 'create', '1', '{}', 0)`,
+];
+
+/** Con todas las migraciones, sobre una base que ya tenía asistentes. Devuelve lo que había antes. */
+async function migrateWithAssistants() {
   await prepareBefore("assistant_token_lifecycle");
-  await env.DB.prepare(
-    `INSERT INTO assistants (user_id, id, name, token_hash, can_record, time_zone, created_at, updated_at)
-     VALUES ('u', 's', 'Claude', 'huella', 1, 'America/Hermosillo', 0, 0)`,
-  ).run();
-  const [before] = await rowsOf("assistants");
-
+  await env.DB.batch(ASSISTANT_ROWS.map((sql) => env.DB.prepare(sql)));
+  const before = {
+    assistants: await rowsOf("assistants"),
+    changes: await rowsOf("assistant_changes"),
+    movements: await rowsOf("movements"),
+  };
   await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+  return before;
+}
 
-  expect(await rowsOf("assistants")).toEqual([
-    { ...before, token_version: 1, expires_in_days: null, expires_at: null, deleted_at: null },
-  ]);
+test("los asistentes que ya existían conservan su token y se quedan sin fecha de caducidad", async () => {
+  const { assistants } = await migrateWithAssistants();
+
+  const added = { token_version: 1, expires_in_days: null, expires_at: null, deleted_at: null };
+  expect(assistants).toHaveLength(2);
+  expect(await rowsOf("assistants")).toEqual(assistants.map((one) => ({ ...one, ...added })));
+});
+
+test("lo que ya habían hecho los asistentes sigue igual tras agregar el ciclo de vida del token", async () => {
+  const { changes, movements } = await migrateWithAssistants();
+
+  expect(changes).toMatchObject([{ assistant_id: "s0", movement_id: "1" }]);
+  expect(await rowsOf("assistant_changes")).toEqual(changes);
+  expect(await rowsOf("movements")).toEqual(movements);
+});
+
+test.each([
+  ["un plazo sin fecha", "s0", "expires_in_days = 90", "assistants_expiry"],
+  ["una fecha sin plazo", "s0", "expires_at = 9", "assistants_expiry"],
+  ["uno eliminado que sigue conectado", "s0", "deleted_at = 9", "assistants_deleted"],
+  ["reconectar uno eliminado", "s1", "deleted_at = 9, revoked_at = NULL", "assistants_deleted"],
+])("la base rechaza %s", async (_case, id, change, constraint) => {
+  await migrateWithAssistants();
+
+  const update = env.DB.prepare(`UPDATE assistants SET ${change} WHERE id = ?`).bind(id).run();
+
+  await expect(update).rejects.toThrow(`CHECK constraint failed: ${constraint}`);
+});
+
+test.each([
+  ["un plazo con su fecha", "s0", "expires_in_days = 90, expires_at = 9"],
+  ["eliminar uno desconectado", "s1", "deleted_at = 9"],
+])("la base acepta %s", async (_case, id, change) => {
+  await migrateWithAssistants();
+
+  const update = env.DB.prepare(`UPDATE assistants SET ${change} WHERE id = ?`).bind(id).run();
+
+  await expect(update).resolves.toMatchObject({ success: true });
 });

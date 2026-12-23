@@ -411,7 +411,7 @@ export const assistants = sqliteTable(
     revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
     /** Sube con cada token nuevo: un cambio dice cuál reemplaza, y de dos a la vez solo entra uno. */
     tokenVersion: integer("token_version").notNull().default(1),
-    /** El plazo elegido y el instante en que vence, contado desde el último token. `null` es «Nunca». */
+    /** El plazo elegido y el instante en que caduca, contado desde el último token. `null` es «Nunca». */
     expiresInDays: integer("expires_in_days"),
     expiresAt: integer("expires_at", { mode: "timestamp_ms" }),
     /** Fuera de la lista para siempre. La fila se queda, porque su historial la nombra. */
@@ -423,6 +423,8 @@ export const assistants = sqliteTable(
     // No empieza por la persona porque la petición solo trae el token: de él sale quién es.
     uniqueIndex("assistants_token_hash_unique").on(t.tokenHash),
     check("assistants_name", sql`name <> ''`),
+    check("assistants_expiry", sql`(expires_in_days IS NULL) = (expires_at IS NULL)`),
+    check("assistants_deleted", sql`deleted_at IS NULL OR revoked_at IS NOT NULL`),
   ],
 );
 

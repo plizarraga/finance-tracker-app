@@ -147,6 +147,21 @@ test("cambiar el token da otro y conserva nombre, permiso, zona y último uso", 
 });
 
 test.each([
+  ["un plazo que no se ofrece", { expiresInDays: 91 }],
+  ["sin decir el plazo", { expiresInDays: undefined }],
+  ["una versión en cero", { tokenVersion: 0 }],
+  ["una versión con decimales", { tokenVersion: 1.5 }],
+  ["sin decir la versión", { tokenVersion: undefined }],
+])("no se cambia el token con %s", async (_case, change: object) => {
+  const { id } = await ana.connect({});
+
+  const res = await ana.changeToken(id, { tokenVersion: 1, expiresInDays: 90, ...change });
+
+  expect(res).toMatchObject(failsWith(400, "invalid_request"));
+  expect(await ana.list()).toMatchObject([{ tokenVersion: 1 }]);
+});
+
+test.each([
   ["el mismo plazo vuelve a contar", 90, Date.parse("2026-08-28T18:00:00Z")],
   ["se puede elegir otro plazo", 365, Date.parse("2027-05-30T18:00:00Z")],
   ["se puede quitar la caducidad", null, null],
