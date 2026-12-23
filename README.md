@@ -90,7 +90,7 @@ pnpm deploy:staging
 pnpm user:create staging
 ```
 
-Los avisos al teléfono necesitan además sus llaves, distintas en cada ambiente. Sin ellas la app funciona y dice que no están disponibles. Este comando las genera y las guarda como secretos sin mostrarlas:
+Los avisos necesitan además sus llaves, distintas en cada ambiente. Sin ellas la app funciona y dice que no están disponibles. Este comando las genera y las guarda como secretos sin mostrarlas:
 
 ```bash
 node apps/api/scripts/vapid-keys.ts https://<dominio> | pnpm --filter api exec wrangler secret bulk --env staging

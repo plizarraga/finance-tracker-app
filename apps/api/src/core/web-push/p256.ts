@@ -3,7 +3,7 @@ import { fromBase64Url, toBase64Url } from "./base64url.ts";
 /** Un par P-256 como viaja en Web Push: la pública sin comprimir (65 bytes) y la privada, ambas en base64url. */
 export type P256Keys = { publicKey: string; privateKey: string };
 
-export const KEY_BYTES = 65;
+const KEY_BYTES = 65;
 
 /** WebCrypto no importa una privada suelta: el JWK pide también las dos coordenadas de la pública. */
 export function toJwk({ publicKey, privateKey }: P256Keys): JsonWebKey {

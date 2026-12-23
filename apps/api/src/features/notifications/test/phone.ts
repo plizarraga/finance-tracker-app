@@ -10,10 +10,10 @@ async function hkdf(secret: ArrayBuffer, salt: Uint8Array, info: Uint8Array, byt
 }
 
 /**
- * Un teléfono inventado, con sus llaves de verdad: lo que le llega solo se puede leer descifrándolo, como hace el
+ * Un dispositivo inventado, con sus llaves de verdad: lo que le llega solo se puede leer descifrándolo, como hace el
  * navegador (RFC 8291).
  */
-export async function createPhone(timeZone = "America/Hermosillo", host = "fcm.googleapis.com") {
+export async function createPhone(timeZone = "America/Hermosillo") {
   const curve = { name: "ECDH", namedCurve: "P-256" };
   const pair = (await crypto.subtle.generateKey(curve, true, ["deriveBits"])) as CryptoKeyPair;
   const publicKey = new Uint8Array(
@@ -21,7 +21,7 @@ export async function createPhone(timeZone = "America/Hermosillo", host = "fcm.g
   );
   const auth = crypto.getRandomValues(new Uint8Array(16));
   const device: PushDevice = {
-    endpoint: `https://${host}/fcm/send/${uniqueId()}`,
+    endpoint: `https://fcm.googleapis.com/fcm/send/${uniqueId()}`,
     keys: { p256dh: toBase64Url(publicKey), auth: toBase64Url(auth) },
     timeZone,
   };

@@ -1,7 +1,7 @@
 import { monthLabel, type PushMessage } from "contract";
 
 /*
- * Los textos de los avisos. Se ven con el teléfono bloqueado: nunca llevan montos ni notas (ADR 0013). Las rutas son
+ * Los textos de los avisos. Se ven con el dispositivo bloqueado: nunca llevan montos ni notas (ADR 0013). Las rutas son
  * de `apps/web`.
  */
 

@@ -5,7 +5,7 @@ type Delivery = { url: string; headers: Record<string, string>; body: Uint8Array
 
 /**
  * Sustituye `fetch` por un servicio push de mentira: guarda lo que se le manda y contesta 201, o lo que diga
- * `answer` para ese teléfono. Nada sale a la red. Una redirección se sigue salvo que se pida lo contrario, como hace
+ * `answer` para ese dispositivo. Nada sale a la red. Una redirección se sigue salvo que se pida lo contrario, como hace
  * `fetch`.
  */
 export function stubPushService() {
@@ -28,11 +28,11 @@ export function stubPushService() {
   return {
     /** Todas las direcciones a las que se mandó algo, en orden. */
     urls: () => deliveries.map(({ url }) => url),
-    /** Las cabeceras de lo que se le mandó a ese teléfono. */
+    /** Las cabeceras de lo que se le mandó a ese dispositivo. */
     headersTo: (phone: Phone) => sentTo(phone).map(({ headers }) => headers),
-    /** Los avisos que ese teléfono puede leer. */
+    /** Los avisos que ese dispositivo puede leer. */
     inbox: (phone: Phone) => Promise.all(sentTo(phone).map(({ body }) => phone.read(body))),
-    /** Desde ahora, lo de ese teléfono se contesta así. */
+    /** Desde ahora, lo de ese dispositivo se contesta así. */
     answer: ({ device }: Phone, respondWith: () => Response | Promise<Response>) =>
       answers.set(device.endpoint, respondWith),
   };

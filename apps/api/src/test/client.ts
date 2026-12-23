@@ -84,7 +84,7 @@ export async function signedInClient(
     call,
     /** La de su sesión, para comprobar dónde no sirve. */
     cookie,
-    /** Entra otra vez, como en otro teléfono. */
+    /** Entra otra vez, como en otro dispositivo. */
     openSession,
     /** El estado de una lectura con otras credenciales, sin la sesión. */
     statusWith: async (credentials: Record<string, string>, path: string) =>

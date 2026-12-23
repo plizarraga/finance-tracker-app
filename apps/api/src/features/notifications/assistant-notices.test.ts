@@ -113,7 +113,7 @@ test("llega a todos los dispositivos de la persona, y a nadie más", async () =>
   );
 });
 
-test("a un teléfono con la sesión vencida no le llega", async () => {
+test("a un dispositivo con la sesión vencida no le llega", async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 365 * 24 * 60 * 60 * 1000 });
 
   await claude.recorded();
