@@ -1,0 +1,29 @@
+import { createAssistantSchema, listAssistantChangesSchema, updateAssistantSchema } from "contract";
+import { Hono } from "hono";
+import { validate, validateId } from "../../core/middleware/validate.middleware.ts";
+import type { SessionEnv } from "../auth/middleware/require-session.middleware.ts";
+import { findChanges } from "./assistant-changes.repository.ts";
+import { findAssistants } from "./assistants.repository.ts";
+import { createAssistant, editAssistant, revokeAssistant } from "./assistants.service.ts";
+
+export const assistantsRoutes = new Hono<SessionEnv>()
+  .get("/", async (c) => c.json({ assistants: await findAssistants(c.env.DB, c.var.user.id) }))
+  .post("/", validate("json", createAssistantSchema), async (c) => {
+    const { created, ...body } = await createAssistant(
+      c.env.DB,
+      c.var.user.id,
+      c.req.valid("json"),
+    );
+    return c.json(body, created ? 201 : 200);
+  })
+  .get("/changes", validate("query", listAssistantChangesSchema), async (c) =>
+    c.json(await findChanges(c.env.DB, c.var.user.id, c.req.valid("query"))),
+  )
+  .patch("/:id", validateId, validate("json", updateAssistantSchema), async (c) =>
+    c.json(
+      await editAssistant(c.env.DB, c.var.user.id, c.req.valid("param").id, c.req.valid("json")),
+    ),
+  )
+  .post("/:id/revoke", validateId, async (c) =>
+    c.json(await revokeAssistant(c.env.DB, c.var.user.id, c.req.valid("param").id)),
+  );

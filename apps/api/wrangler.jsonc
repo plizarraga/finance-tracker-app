@@ -15,7 +15,7 @@
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     // `/assets/*` pasa por el Worker para responder 404 cuando el archivo ya no existe, en vez del `index.html`.
-    "run_worker_first": ["/api/*", "/health", "/assets/*"],
+    "run_worker_first": ["/api/*", "/health", "/assets/*", "/mcp"],
   },
   "vars": { "ENVIRONMENT": "local", "COMMIT_SHA": "local" },
   "secrets": { "required": ["BETTER_AUTH_SECRET"] },

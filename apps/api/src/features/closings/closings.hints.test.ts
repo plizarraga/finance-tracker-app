@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
+import { recorderOf } from "../mcp/test/recorder.ts";
 import { createLedger, type Ledger, type Openings } from "../movements/test/ledger.ts";
 import { createMarchClosing, type MarchClosing, TODAY } from "./test/march-closing.ts";
 
@@ -199,4 +200,35 @@ test("si ya cuadró, busca lo que se registró después, aunque sea de antes del
 
   expect(account).toMatchObject({ differenceCents: 640, reconciledDate: TODAY });
   expect(hints).toMatchObject([{ kind: "in_transit", movements: [{ id: late.body.id }] }]);
+});
+
+describe("un gasto que el asistente pasó a otra cuenta, cuadrada antes de deshacerlo", () => {
+  /** El gasto es de antes de lo último que cuadró, así que solo lo delata que cambió después. */
+  const undoAfterReconciling = async () => {
+    const mcp = await recorderOf(my);
+    const { body } = await my.create(my.expense({ date: "2026-03-10", cents: 640 }));
+    const { body: corrected } = await mcp.correct(body.id, { account_id: my.cash });
+    vi.advanceTimersByTime(1_000);
+    await march.reconcileAll();
+    vi.advanceTimersByTime(1_000);
+    const { isError } = await mcp.undo(corrected.change_id);
+    if (isError) throw new Error("No se deshizo la corrección de prueba");
+    return body.id;
+  };
+
+  test("sale como pista en la cuenta a la que regresó", async () => {
+    const id = await undoAfterReconciling();
+
+    const { hints } = await march.resultOfCheck(my.bank, OPENINGS.Débito);
+
+    expect(hints).toMatchObject([{ kind: "in_transit", movements: [{ id }] }]);
+  });
+
+  test("sale como pista en la cuenta de la que salió", async () => {
+    const id = await undoAfterReconciling();
+
+    const { hints } = await march.resultOfCheck(my.cash, OPENINGS.Efectivo - 640);
+
+    expect(hints).toMatchObject([{ kind: "other_account", movements: [{ id }] }]);
+  });
 });

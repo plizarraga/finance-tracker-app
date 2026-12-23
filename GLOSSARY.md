@@ -119,6 +119,16 @@ _Avoid_: omitir, posponer
 Poner una plantilla antes que las demás que no tocan hoy.
 _Avoid_: favorita
 
+### Asistentes
+
+**Asistente**:
+Un programa al que la persona deja consultar sus cuentas y, si se lo permite, registrar por ella. Cada uno tiene su propio acceso, que se puede revocar.
+_Avoid_: bot, agente, integración
+
+**Deshacer** (un asistente):
+Revertir un cambio que hizo él mismo, si el movimiento sigue como lo dejó.
+_Avoid_: borrar
+
 ### Historia
 
 **Importado**:

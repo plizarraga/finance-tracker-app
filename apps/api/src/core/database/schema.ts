@@ -1,4 +1,10 @@
-import { ACCOUNT_KINDS, CATEGORY_KINDS, MOVEMENT_TYPES, TEMPLATE_TYPES } from "contract";
+import {
+  ACCOUNT_KINDS,
+  ASSISTANT_ACTIONS,
+  CATEGORY_KINDS,
+  MOVEMENT_TYPES,
+  TEMPLATE_TYPES,
+} from "contract";
 import { sql } from "drizzle-orm";
 import {
   check,
@@ -172,6 +178,8 @@ export const movements = sqliteTable(
     templateDueDate: text("template_due_date"),
     /** El corte en que entró una compra, solo si no es el que le toca por su fecha. */
     statementDate: text("statement_date"),
+    /** El asistente que lo registró. Sin llave foránea, porque agregarla obligaría a rehacer la tabla. */
+    assistantId: text("assistant_id"),
     ...timestamps,
   },
   (t) => [
@@ -385,5 +393,66 @@ export const closingAccounts = sqliteTable(
     check("closing_accounts_pending_ids", sql`json_valid(pending_ids)`),
     check("closing_accounts_reconciled_date", isLocalDate("reconciled_date")),
     check("closing_accounts_closed_cents", sql`typeof(closed_cents) IN ('integer', 'null')`),
+  ],
+);
+
+/** Programas a los que la persona les da un token para usar `/mcp` en su nombre. */
+export const assistants = sqliteTable(
+  "assistants",
+  {
+    id: text("id").notNull(),
+    userId: userId(),
+    name: text("name").notNull(),
+    /** SHA-256 del token, que no se guarda. Con 256 bits al azar no hace falta una función lenta. */
+    tokenHash: text("token_hash").notNull(),
+    canRecord: integer("can_record", { mode: "boolean" }).notNull(),
+    timeZone: text("time_zone").notNull(),
+    lastUsedAt: integer("last_used_at", { mode: "timestamp_ms" }),
+    revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    // No empieza por la persona porque la petición solo trae el token: de él sale quién es.
+    uniqueIndex("assistants_token_hash_unique").on(t.tokenHash),
+    check("assistants_name", sql`name <> ''`),
+  ],
+);
+
+/** Lo que cada asistente le hizo a un movimiento. Se escribe en el mismo `batch` que el movimiento. */
+export const assistantChanges = sqliteTable(
+  "assistant_changes",
+  {
+    id: text("id").notNull(),
+    userId: userId(),
+    assistantId: text("assistant_id").notNull(),
+    /** La clave de idempotencia y lo que se pidió con ella, para reconocer un reintento. */
+    requestKey: text("request_key").notNull(),
+    request: text("request").notNull(),
+    action: text("action", { enum: ASSISTANT_ACTIONS }).notNull(),
+    /** Sin llave foránea: el historial sigue aunque el movimiento se borre. */
+    movementId: text("movement_id").notNull(),
+    /** El movimiento en JSON, antes (nulo en un alta) y después del cambio. */
+    beforeState: text("before_state"),
+    afterState: text("after_state").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    undoneAt: integer("undone_at", { mode: "timestamp_ms" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    foreignKey({
+      name: "assistant_changes_assistant_fk",
+      columns: [t.userId, t.assistantId],
+      foreignColumns: [assistants.userId, assistants.id],
+    }),
+    uniqueIndex("assistant_changes_request_unique").on(t.userId, t.assistantId, t.requestKey),
+    index("assistant_changes_user_created_idx").on(t.userId, t.createdAt, t.id),
+    index("assistant_changes_user_movement_idx").on(t.userId, t.movementId, t.undoneAt),
+    check("assistant_changes_action", oneOf("action", ASSISTANT_ACTIONS)),
+    check(
+      "assistant_changes_before",
+      sql`(action = 'create') = (before_state IS NULL) AND (before_state IS NULL OR json_valid(before_state))`,
+    ),
+    check("assistant_changes_after", sql`json_valid(after_state)`),
   ],
 );

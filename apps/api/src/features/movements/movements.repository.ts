@@ -9,6 +9,14 @@ import {
   type TotalGroup,
   searchWords,
 } from "contract";
+import {
+  type AssistantRequest,
+  assistantOfChange,
+  changeIsSaved,
+  insertChange,
+  previousStateSql,
+  snapshotSql,
+} from "../assistants/assistant-changes.ts";
 import { statementDateSql } from "../cards/statement-date.ts";
 import { monthIsOpen } from "../closings/closed-months.ts";
 import { followsDueDateSql, nextDueDateSql } from "../templates/template-schedule.ts";
@@ -31,6 +39,12 @@ export const MOVEMENT_COLUMNS = `m.id, m.type, m.date, m.cents, m.account_id AS 
   m.statement_date AS statementDate,
   m.created_at AS createdAt, m.updated_at AS updatedAt`;
 
+export const findMovement = (
+  db: D1Database,
+  userId: string,
+  id: string,
+): Promise<Movement | null> => selectOne(db, userId, id).first<Movement>();
+
 const selectOne = (db: D1Database, userId: string, id: string) =>
   db
     .prepare(`SELECT ${MOVEMENT_COLUMNS} FROM movements m WHERE m.user_id = ?1 AND m.id = ?2`)
@@ -41,10 +55,10 @@ const selectOne = (db: D1Database, userId: string, id: string) =>
  * una fila, y las reglas que dependen de las cuentas y la categoría se cumplen dentro de la sentencia:
  * si algo no se puede, no escribe nada y el servicio averigua por qué.
  */
-const NEW_FIELDS = `?2 AS id, ?3 AS type, ?4 AS date, ?5 AS cents, ?6 AS account_id,
+export const NEW_FIELDS = `?2 AS id, ?3 AS type, ?4 AS date, ?5 AS cents, ?6 AS account_id,
   ?7 AS to_account_id, ?8 AS category_id, ?9 AS name, ?10 AS note, ?11 AS text, ?12 AS now`;
 
-const contentValues = (userId: string, id: string, movement: MovementContent) => [
+export const contentValues = (userId: string, id: string, movement: MovementContent) => [
   userId,
   id,
   movement.type,
@@ -114,6 +128,7 @@ export function insertMovement(
   movement: MovementContent,
   { templateId, templateDueDate }: TemplateUse,
   { restore, statementDate }: RestoredFields,
+  request?: AssistantRequest,
 ): Promise<WriteResult> {
   const source = insertable(restore);
   const values = [
@@ -122,28 +137,37 @@ export function insertMovement(
     templateDueDate,
     statementDate,
   ];
+  const change = `?${values.length + 1}`;
+  const saved = request ? ` AND ${changeIsSaved(change)}` : "";
+  const bound = request ? [...values, request.changeId] : values;
   // Antes de insertar: después ya no se distinguiría un alta nueva de una repetida.
   const useTemplate = db
     .prepare(
       `UPDATE templates AS t SET last_used_at = n.now, updated_at = n.now,
          next_date = CASE WHEN t.next_date = n.template_due_date
            THEN ${nextDueDateSql("t", "t.next_date")} ELSE t.next_date END
-       FROM ${source} AND t.user_id = ?1 AND t.id = n.template_id`,
+       FROM ${source}${saved} AND t.user_id = ?1 AND t.id = n.template_id`,
     )
-    .bind(...values);
+    .bind(...bound);
   const insert = db
     .prepare(
       `INSERT INTO movements (user_id, id, type, date, cents, account_id, to_account_id, category_id,
          name, note, search, source, template_id, template_due_date, statement_date,
-         created_at, updated_at)
+         assistant_id, created_at, updated_at)
        SELECT ?1, n.id, n.type, n.date, n.cents, n.account_id, n.to_account_id, n.category_id,
          n.name, n.note, ${searchSql("n", "n.text")}, 'app',
-         n.template_id, n.template_due_date, n.statement_date, n.now, n.now
-       FROM ${source}
+         n.template_id, n.template_due_date, n.statement_date,
+         ${request ? assistantOfChange(change) : "NULL"}, n.now, n.now
+       FROM ${source}${saved}
        RETURNING id`,
     )
-    .bind(...values);
-  return writeAndRead(db, insert, selectOne(db, userId, id), templateId ? [useTemplate] : []);
+    .bind(...bound);
+  return writeAndRead(db, insert, selectOne(db, userId, id), [
+    ...(request
+      ? [insertChange(db, values, request, { action: "create", source, after: snapshotSql("n") })]
+      : []),
+    ...(templateId ? [useTemplate] : []),
+  ]);
 }
 
 /** Ya hay un movimiento de esa fecha de la plantilla, y la plantilla sigue existiendo. */
@@ -162,52 +186,78 @@ export async function isTemplateDateRecorded(
   return found !== null;
 }
 
+/** El corte al que se pasó una compra se conserva mientras siga siendo de esa fecha y esa cuenta. */
+const KEPT_STATEMENT = `CASE WHEN n.date = m.date AND n.account_id = m.account_id
+  AND n.type IN ('expense', 'transfer') THEN m.statement_date END`;
+
+/** `?13` es el `updated_at` que leyó quien cambia solo una parte: si ya es otro, no escribe. */
+const UPDATABLE = `m.user_id = ?1 AND m.id = ?2 AND ${IS_EDITABLE}
+  AND ${monthIsOpen("n.date")}
+  AND ${referencesAllowed({ dated: true, current: "m" })}
+  AND (?13 IS NULL OR m.updated_at = ?13)`;
+
+/** Lo que manda un asistente al corregir, que cambia solo una parte de lo que leyó. */
+export type AssistantEdit = AssistantRequest & { readAt: number };
+
 export function updateMovement(
   db: D1Database,
   userId: string,
   id: string,
   movement: MovementContent,
+  request?: AssistantEdit,
 ): Promise<WriteResult> {
+  const values = [...contentValues(userId, id, movement), request?.readAt ?? null];
+  // Con historial las condiciones ya las cumplió él; repetirlas aquí no cambia nada.
+  const saved = request ? ` AND ${changeIsSaved("?14")}` : "";
   const update = db
     .prepare(
       `UPDATE movements AS m SET type = n.type, date = n.date, cents = n.cents,
          account_id = n.account_id, to_account_id = n.to_account_id, category_id = n.category_id,
          name = n.name, note = n.note, search = ${searchSql("n", "n.text")}, updated_at = n.now,
-         statement_date = CASE WHEN n.date = m.date AND n.account_id = m.account_id
-           AND n.type IN ('expense', 'transfer') THEN m.statement_date END
+         statement_date = ${KEPT_STATEMENT}
        FROM (SELECT ${NEW_FIELDS}) AS n
-       WHERE m.user_id = ?1 AND m.id = ?2 AND ${IS_EDITABLE}
-         AND ${monthIsOpen("n.date")}
-         AND ${referencesAllowed({ dated: true, current: "m" })}
+       WHERE ${UPDATABLE}${saved}
        RETURNING id`,
     )
-    .bind(...contentValues(userId, id, movement));
-  return writeAndRead(db, update, selectOne(db, userId, id));
+    .bind(...values, ...(request ? [request.changeId] : []));
+  const history =
+    request &&
+    insertChange(db, values, request, {
+      action: "edit",
+      source: `(SELECT ${NEW_FIELDS}) AS n, movements m WHERE ${UPDATABLE}`,
+      before: previousStateSql("m"),
+      after: snapshotSql("n", { template: "m", statementDate: KEPT_STATEMENT }),
+    });
+  return writeAndRead(db, update, selectOne(db, userId, id), history ? [history] : []);
 }
 
 /**
- * Devuelve el movimiento si sigue ahí porque es de solo lectura. Al borrarlo, su plantilla regresa a la
- * fecha que se había pagado, solo si nadie la movió después.
+ * Borra el movimiento `?2` si `when` se cumple. Antes, su plantilla regresa a la fecha que se había pagado, solo si
+ * nadie la movió después; `?3` es la hora.
  */
+export const removalSql = (when: string) => ({
+  restoreDueDate: `UPDATE templates AS t SET next_date = m.template_due_date, updated_at = ?3
+    FROM movements m
+    WHERE m.user_id = ?1 AND m.id = ?2 AND ${when}
+      AND t.user_id = ?1 AND t.id = m.template_id
+      AND ${followsDueDateSql("t", "m.template_due_date")}`,
+  remove: `DELETE FROM movements AS m WHERE m.user_id = ?1 AND m.id = ?2 AND ${when}`,
+});
+
+/** Devuelve el movimiento si sigue ahí porque es de solo lectura. */
 export async function deleteMovement(
   db: D1Database,
   userId: string,
   id: string,
 ): Promise<Movement | undefined> {
-  const restoreDueDate = db
-    .prepare(
-      `UPDATE templates AS t SET next_date = m.template_due_date, updated_at = ?3
-       FROM movements m
-       WHERE m.user_id = ?1 AND m.id = ?2 AND ${IS_EDITABLE}
-         AND t.user_id = ?1 AND t.id = m.template_id
-         AND ${followsDueDateSql("t", "m.template_due_date")}`,
-    )
-    .bind(userId, id, Date.now());
-  const remove = db
-    .prepare(`DELETE FROM movements AS m WHERE m.user_id = ?1 AND m.id = ?2 AND ${IS_EDITABLE}`)
-    .bind(userId, id);
-  const read = selectOne(db, userId, id);
-  return (await writeAndRead(db, remove, read, [restoreDueDate])).current;
+  const { restoreDueDate, remove } = removalSql(IS_EDITABLE);
+  const { current } = await writeAndRead(
+    db,
+    db.prepare(remove).bind(userId, id),
+    selectOne(db, userId, id),
+    [db.prepare(restoreDueDate).bind(userId, id, Date.now())],
+  );
+  return current;
 }
 
 type Condition = [sql: string, ...values: (string | number)[]];

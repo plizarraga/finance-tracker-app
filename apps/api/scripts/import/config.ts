@@ -4,6 +4,7 @@ import {
   creditLimitSchema,
   createAccountSchema,
   createCategorySchema,
+  isTimeZone,
   localDateSchema,
   MOVEMENT_TYPES,
   normalizeText,
@@ -45,14 +46,6 @@ const extraSchema = z.strictObject({
 });
 
 const totalSchema = z.strictObject({ count: z.int().min(0), cents: z.int().min(0) });
-
-const isTimeZone = (timeZone: string) => {
-  try {
-    return Boolean(new Intl.DateTimeFormat("en-US", { timeZone }));
-  } catch {
-    return false;
-  }
-};
 
 const configSchema = z.strictObject({
   timeZone: z.string().refine(isTimeZone, "no es una zona horaria"),

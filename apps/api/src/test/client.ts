@@ -31,8 +31,13 @@ export async function signedInClient(name: string, db: D1Database = env.DB) {
     ).bind(id, await passwordHash),
   ]);
 
-  const fetchApi = (method: string, path: string, body?: unknown, cookie = "") => {
-    const headers = new Headers({ origin: ORIGIN, cookie, "content-type": "application/json" });
+  const fetchApi = (
+    method: string,
+    path: string,
+    body?: unknown,
+    credentials: Record<string, string> = {},
+  ) => {
+    const headers = { origin: ORIGIN, "content-type": "application/json", ...credentials };
     const request = new Request(`${ORIGIN}/api/v1${path}`, {
       method,
       headers,
@@ -53,11 +58,19 @@ export async function signedInClient(name: string, db: D1Database = env.DB) {
     path: string,
     body?: unknown,
   ): Promise<Reply<T>> {
-    const res = await fetchApi(method, path, body, cookie);
+    const res = await fetchApi(method, path, body, { cookie });
     const text = await res.text();
     return { status: res.status, body: (text ? JSON.parse(text) : null) as T & Partial<Failure> };
   }
-  return { userId: id, call };
+  return {
+    userId: id,
+    call,
+    /** La de su sesión, para comprobar dónde no sirve. */
+    cookie,
+    /** El estado de una lectura con otras credenciales, sin la sesión. */
+    statusWith: async (credentials: Record<string, string>, path: string) =>
+      (await fetchApi("GET", path, undefined, credentials)).status,
+  };
 }
 
 export type TestClient = Awaited<ReturnType<typeof signedInClient>>;

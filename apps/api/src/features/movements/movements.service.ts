@@ -2,6 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { latestMovementDate, type Movement, type MovementInput, type NewMovement } from "contract";
 import { changedMeanwhile, idAlreadyUsed } from "../../core/errors/api-error.ts";
 import { findAccounts } from "../accounts/accounts.repository.ts";
+import type { AssistantRequest } from "../assistants/assistant-changes.ts";
 import { closedMonthRejection } from "../closings/closed-months.ts";
 import { templateAlreadyRecorded } from "../templates/template-errors.ts";
 import {
@@ -12,6 +13,7 @@ import {
 } from "./movement-errors.ts";
 import { accountsOf, referenceRejection } from "./movement-references.ts";
 import {
+  type AssistantEdit,
   deleteMovement,
   insertMovement,
   isTemplateDateRecorded,
@@ -25,12 +27,21 @@ export async function createMovement(
   db: D1Database,
   userId: string,
   { id = crypto.randomUUID(), restore = false, ...input }: NewMovement,
+  request?: AssistantRequest,
 ): Promise<{ created: boolean; movement: Movement }> {
   const content = toContent(input);
   const use = toTemplateUse(input);
   const statementDate = ("statementDate" in input && input.statementDate) || null;
   const restored = { restore, statementDate };
-  const { written, current } = await insertMovement(db, userId, id, content, use, restored);
+  const { written, current } = await insertMovement(
+    db,
+    userId,
+    id,
+    content,
+    use,
+    restored,
+    request,
+  );
   if (!current) {
     if (await isTemplateDateRecorded(db, userId, use)) throw templateAlreadyRecorded();
     throw await rejectionOf(db, userId, content, { restore });
@@ -46,9 +57,10 @@ export async function editMovement(
   userId: string,
   id: string,
   input: MovementInput,
+  request?: AssistantEdit,
 ): Promise<Movement> {
   const content = toContent(input);
-  const { written, current } = await updateMovement(db, userId, id, content);
+  const { written, current } = await updateMovement(db, userId, id, content, request);
   if (!current) throw movementNotFound();
   if (!written) throw await rejectionOf(db, userId, content, { current });
   return current;
@@ -85,7 +97,7 @@ const hasTemplateUse = (movement: Movement, use: TemplateUse) =>
   movement.templateId === null ||
   (movement.templateId === use.templateId && movement.templateDueDate === use.templateDueDate);
 
-async function readOnlyReason(db: D1Database, userId: string, movement: Movement) {
+export async function readOnlyReason(db: D1Database, userId: string, movement: Movement) {
   const ids = accountsOf(movement);
   const closed = (await findAccounts(db, userId)).find(
     (account) => ids.includes(account.id) && account.openingDate > movement.date,
@@ -94,7 +106,7 @@ async function readOnlyReason(db: D1Database, userId: string, movement: Movement
 }
 
 /** La base ya rechazó el movimiento; aquí solo se averigua qué decirle a la persona. */
-async function rejectionOf(
+export async function rejectionOf(
   db: D1Database,
   userId: string,
   content: MovementContent,
