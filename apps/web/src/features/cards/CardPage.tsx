@@ -1,11 +1,13 @@
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ACCOUNTS_PATH, accountPath } from "@/features/accounts/account-paths";
 import { BackButton } from "@/shared/components/BackButton";
 import { EmptyState } from "@/shared/components/EmptyState";
-import { FormSkeleton } from "@/shared/components/FormSkeleton";
 import { LoadError } from "@/shared/components/LoadError";
+import { Loading } from "@/shared/components/Loading";
 import { Screen } from "@/shared/components/Screen";
+import { SkeletonRows } from "@/shared/components/SkeletonRows";
 import { fullDate, monthName } from "@/shared/utils/dates";
 import { formatMoney, shortMoney } from "@/shared/utils/money";
 import { type CardView, useCard } from "./api/useCard.ts";
@@ -27,7 +29,12 @@ export function CardPage() {
       );
     }
     if (error) return <LoadError error={error} {...retry} />;
-    return <FormSkeleton label="Cargando la tarjeta" rows={4} />;
+    return (
+      <Loading label="Cargando la tarjeta">
+        <Skeleton className="mt-11 mb-8 h-9 w-52 max-w-full" />
+        <SkeletonRows count={4} className="h-16" />
+      </Loading>
+    );
   }
 
   return (
