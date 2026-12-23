@@ -34,6 +34,17 @@ const openSheet = (name: string | RegExp) => async (page: Page) => {
 const OTHER = { path: "/registrar/otro", ready: button("Punto decimal") };
 const CAPTURE = { path: "/registrar", ready: button(/^Despensa/) };
 
+/** Las pantallas de la tarjeta se abren desde Cuentas, sea cual sea el estado en que quedó su corte. */
+const CARD = { path: "/cuentas", ready: (page: Page) => page.getByRole("link", { name: /Azul/ }) };
+const openCard = async (page: Page, link?: RegExp) => {
+  await page.getByRole("link", { name: /Azul/ }).click();
+  await expect(page.getByText("Debes en total")).toBeVisible();
+  if (!link) return;
+  await page.getByRole("link", { name: link }).click();
+  await expect(page.getByRole("button", { name: "Punto decimal" })).toBeVisible();
+};
+const COMPARE = /^(Comparar con|Lo que pide el banco)/;
+
 const SCREENS: Screen[] = [
   {
     name: "Registrar",
@@ -164,6 +175,37 @@ const SCREENS: Screen[] = [
     name: "Cuentas",
     path: "/cuentas",
     ready: (page) => page.getByRole("listitem").first(),
+  },
+  { name: "Tarjeta", ...CARD, open: (page) => openCard(page) },
+  { name: "Comparar el corte", ...CARD, open: (page) => openCard(page, COMPARE) },
+  {
+    name: "Fecha límite del corte",
+    ...CARD,
+    open: async (page) => {
+      await openCard(page, COMPARE);
+      await openSheet(/^Paga antes del/)(page);
+    },
+  },
+  {
+    name: "Compras en proceso",
+    ...CARD,
+    open: async (page) => {
+      await openCard(page, COMPARE);
+      await page.keyboard.press("Backspace");
+      await page.keyboard.type("1");
+      await page.getByRole("button", { name: "Guardar", exact: true }).click();
+      await expect(page.getByRole("button", { name: "No es ninguna" })).toBeVisible();
+    },
+  },
+  { name: "Límite de la tarjeta", ...CARD, open: (page) => openCard(page, /^Disponible/) },
+  { name: "Pago de la tarjeta", ...CARD, open: (page) => openCard(page, /^Ya la pagué/) },
+  {
+    name: "Cuenta del pago",
+    ...CARD,
+    open: async (page) => {
+      await openCard(page, /^Ya la pagué/);
+      await openSheet(/^Sale de:/)(page);
+    },
   },
   {
     name: "Ajustes",
