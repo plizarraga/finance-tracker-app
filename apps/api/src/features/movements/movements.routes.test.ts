@@ -629,7 +629,6 @@ describe("restricciones de la base", () => {
   test("una referencia de importación no entra dos veces", async () => {
     const { bank: accountId } = my;
     const row = { type: "adjustment" as const, date: BEFORE, cents: 1, accountId, importRef: "a1" };
-    await importMovements(env.DB, my.client.userId, [row]);
-    await expect(importMovements(env.DB, my.client.userId, [row])).rejects.toThrow("UNIQUE");
+    await expect(importMovements(env.DB, my.client.userId, [row, row])).rejects.toThrow("UNIQUE");
   });
 });
