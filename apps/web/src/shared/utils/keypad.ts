@@ -3,13 +3,14 @@ import { formatCents, parseCents } from "contract";
 /** `<` borra el último carácter. */
 export type Key = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "." | "<";
 
-const MAX_LENGTH = 9;
+const MAX_WHOLE_DIGITS = 9;
 
 /** Lo tecleado (`"845."`) después de una tecla más. */
 export function pressKey(text: string, key: Key): string {
   if (key === "<") return text.slice(0, -1);
   if (key === ".") return text.includes(".") ? text : `${text || "0"}.`;
-  if (/\.\d\d$/.test(text) || text.length >= MAX_LENGTH) return text;
+  const isFull = text.includes(".") ? /\.\d\d$/.test(text) : text.length >= MAX_WHOLE_DIGITS;
+  if (isFull) return text;
   return text === "0" ? key : text + key;
 }
 

@@ -18,10 +18,11 @@ test.each([
   expect(keypadLabel(text)).toBe(label);
 });
 
-test("admite dos decimales, un solo punto y nueve caracteres", () => {
+test("admite dos decimales, un solo punto y nueve cifras en los pesos", () => {
   expect(type("1.239")).toBe("1.23");
   expect(type("1.2.3")).toBe("1.23");
   expect(type("1234567890")).toBe("123456789");
+  expect(type("1119154.85")).toBe("1119154.85");
 });
 
 test("borrar quita el último carácter", () => {
