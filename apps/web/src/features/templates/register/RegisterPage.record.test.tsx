@@ -19,6 +19,9 @@ vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: NOON }));
 afterEach(() => void vi.useRealTimers());
 
+/** Lo que el lector de pantalla anuncia sin mover el foco. */
+const announced = () => screen.getAllByRole("status").map(({ textContent }) => textContent);
+
 test("un toque registra con fecha de hoy la que tocaba", async () => {
   const { bodies } = openRegister();
 
@@ -44,6 +47,7 @@ test("mientras la API no responde dice «Guardando…», no «guardado»", async
   await tap(/^Celular/);
 
   expect(await screen.findByText("Guardando…")).toBeTruthy();
+  expect(announced()).toContain("Guardando…");
   expect(screen.queryByText(/guardado/)).toBeNull();
 });
 
@@ -56,6 +60,7 @@ test("cuando la API responde dice «guardado»", async () => {
   release();
 
   expect(await screen.findByText("Celular, $300 guardado")).toBeTruthy();
+  expect(announced()).toContain("Celular, $300 guardadoDeshacer");
 });
 
 test("dos toques seguidos registran uno, aunque la respuesta llegue entre los dos", async () => {

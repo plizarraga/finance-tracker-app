@@ -33,12 +33,12 @@ test("si cuadra, vuelve a la tarjeta con lo que falta por pagar", async () => {
 });
 
 test("sin monto no guarda", async () => {
-  const { bodies } = await openCapture();
+  const { sent } = await openCapture();
 
   await tap("Guardar");
 
   expect(await typedAmount()).toBe("$0");
-  expect(bodies("capture")).toEqual([]);
+  expect(sent).toEqual([]);
 });
 
 test("en cero, tecleado desde el teclado de la computadora, sí guarda", async () => {

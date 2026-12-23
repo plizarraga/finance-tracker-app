@@ -65,7 +65,7 @@ test("cuando cuadra, pasa solo lo elegido y vuelve a la tarjeta", async () => {
 });
 
 test("«No es ninguna» vuelve con la diferencia a la vista y no mueve nada", async () => {
-  const { bodies } = openCard({ card: buildCard({ currentStatement: ASKS_LESS }) });
+  const { sent } = openCard({ card: buildCard({ currentStatement: ASKS_LESS }) });
   await follow("Buscar la compra en proceso");
 
   await tap("No es ninguna");
@@ -75,5 +75,5 @@ test("«No es ninguna» vuelve con la diferencia a la vista y no mueve nada", as
       "Pide $180.00 menos de lo que registraste hasta el corte del 12 de diciembre",
     ),
   ).toBeTruthy();
-  expect(bodies("move")).toEqual([]);
+  expect(sent).toEqual([]);
 });

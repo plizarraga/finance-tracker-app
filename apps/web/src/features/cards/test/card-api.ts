@@ -83,6 +83,8 @@ export function cardApi(options: CardApiOptions = {}) {
     /** Lo que se mandó a esa ruta, en orden. */
     bodies: (route: WriteRoute) =>
       sent.filter((one) => one.route === route).map(({ body }) => body),
+    /** Todo lo que se mandó, a cualquier ruta. */
+    sent,
     /** Lo siguiente que se guarde responde eso, en vez de lo suyo: `fail()` u `offline`. */
     failNext: (respond: () => Response) => {
       failure = respond;
