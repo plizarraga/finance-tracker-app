@@ -97,7 +97,11 @@ test("escribir busca ahí mismo sin soltar el campo, y la dirección lo guarda",
   await userEvent.type(field, "uber");
 
   await waitFor(() => expect(router.state.location.search).toBe("?q=uber&mes=2026-12"));
-  expect(requests).toContain("/movements/totals?q=uber&from=2026-12-01&to=2026-12-31&groupBy=none");
+  await waitFor(() =>
+    expect(requests).toContain(
+      "/movements/totals?q=uber&from=2026-12-01&to=2026-12-31&groupBy=none",
+    ),
+  );
   expect(document.activeElement).toBe(field);
 });
 
