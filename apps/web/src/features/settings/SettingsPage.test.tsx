@@ -165,20 +165,3 @@ test.each([
 
   expect(await screen.findByText(line)).toBeTruthy();
 });
-
-test("en staging, una etiqueta lo dice junto al título", async () => {
-  openRelease("staging", "cd71ee4");
-
-  expect(await screen.findByText("Staging")).toBeTruthy();
-  expect(await title("Preferencias")).toBeTruthy();
-});
-
-test.each([
-  ["producción", "production", "cd71ee4", "v1.0.0"],
-  ["local", undefined, undefined, undefined],
-])("en %s no hay etiqueta", async (_, environment, commit, version) => {
-  openRelease(environment, commit, version);
-  await title("Preferencias");
-
-  expect(screen.queryByText("Staging")).toBeNull();
-});

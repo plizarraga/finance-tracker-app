@@ -66,7 +66,7 @@ export function CategorySheet(props: Props) {
         {found.length === 0 && (
           <p role="status" className="py-4 text-secondary-foreground">
             {options.length === 0
-              ? "Primero crea una categoría en Preferencias."
+              ? "Primero crea una categoría en Tú → Cuentas y categorías."
               : "Ninguna categoría se llama así."}
           </p>
         )}

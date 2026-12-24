@@ -86,7 +86,7 @@ export function OpenMonth(props: Props) {
         </StepHeading>
         <p className="mt-1.5 mb-8 px-2 text-secondary-foreground">
           {accountId
-            ? "Se archivó. Restáurala en Preferencias si quieres cuadrarla."
+            ? "Se archivó. Restáurala en Tú → Cuentas y categorías si quieres cuadrarla."
             : "Ya puedes cerrar el mes."}
         </p>
         {goOn}

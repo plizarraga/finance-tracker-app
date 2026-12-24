@@ -79,9 +79,7 @@ test("al elegir una se cierra el menú, se guarda y se ve en todos los círculos
   await shown(NEW_PHOTO);
   await noSheet();
   expect(saved.photo).toEqual(NEW_PHOTO);
-  expect(photoIn(screen.getByRole("link", { name: "Preferencias" }))?.src).toBe(
-    photoSrc(NEW_PHOTO),
-  );
+  expect(photoIn(screen.getByRole("link", { name: "Tú" }))?.src).toBe(photoSrc(NEW_PHOTO));
 });
 
 test.each([

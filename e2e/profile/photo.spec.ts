@@ -5,7 +5,7 @@ import { drawNoise, drawVerticalPhoto } from "../support/picture.ts";
 const PHOTO_API = "**/api/v1/profile/photo";
 
 const circle = (page: Page) => page.getByRole("button", { name: "Editar foto" });
-const tab = (page: Page) => page.getByRole("link", { name: "Preferencias" });
+const tab = (page: Page) => page.getByRole("link", { name: "Tú" });
 
 /** Por el menú, como la persona. */
 async function choose(page: Page, buffer: Buffer) {
@@ -58,7 +58,7 @@ test("una foto vertical del teléfono se ve derecha y recortada al centro, y se 
   expect(afterReload).toEqual(UPRIGHT);
   await expect(circle(page)).toHaveText("PEditar foto");
   await page.reload();
-  await expect(tab(page)).toHaveText("PPreferencias");
+  await expect(tab(page)).toHaveText("PTú");
 });
 
 test("una imagen muy pesada también cabe", async ({ page }) => {

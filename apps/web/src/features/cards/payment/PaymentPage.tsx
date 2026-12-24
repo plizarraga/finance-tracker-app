@@ -144,7 +144,7 @@ function Payment({ view }: { view: CardView }) {
         >
           {sources.length === 0 && (
             <p className="py-4 text-secondary-foreground">
-              Primero crea una cuenta en Preferencias.
+              Primero crea una cuenta en Tú → Cuentas y categorías.
             </p>
           )}
         </OptionSheet>

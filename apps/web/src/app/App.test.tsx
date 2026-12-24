@@ -23,7 +23,7 @@ test("abre en Registrar, con las cuatro pestañas", async () => {
     "Registrar",
     "Movimientos",
     "Cuentas",
-    "PPreferencias",
+    "PTú",
   ]);
 });
 
@@ -43,7 +43,7 @@ test.each(["Movimientos", "Cuentas"])(
 test("se cierra sesión desde la pestaña Preferencias", async () => {
   const { session } = sessionApi({ isSignedIn: true });
   openApp("/registrar");
-  await follow("Preferencias");
+  await follow("Tú");
 
   await signOut();
 
@@ -60,7 +60,7 @@ test("si no se pudo cerrar la sesión, lo dice y la deja abierta", async () => {
   await signOut();
 
   await waitFor(() => expect(alerts()).toEqual([expect.stringContaining("No hay conexión")]));
-  expect(await title("Preferencias")).toBeTruthy();
+  expect(await title("Tú")).toBeTruthy();
 });
 
 test("si no hay conexión al abrir lo dice, sin sacar a la persona", async () => {

@@ -25,7 +25,7 @@ const user = (name: string) => ({ user: { name, email: "ana@example.com" } });
 
 const tabs = async () =>
   within(await screen.findByRole("navigation", { name: "Principal" })).getAllByRole("link");
-const settingsTab = async () => screen.findByRole("link", { name: "Preferencias" });
+const settingsTab = async () => screen.findByRole("link", { name: "Tú" });
 /** Los iconos no se leen en voz alta: solo se encuentran por su dibujo. */
 const iconsIn = (tab: HTMLElement) => tab.querySelectorAll("svg");
 
@@ -34,12 +34,12 @@ test.each([
   ["/registrar/plantillas", "Registrar"],
   ["/movimientos/buscar", "Movimientos"],
   ["/cuentas", "Cuentas"],
-  ["/cuentas/ajustes", "Preferencias"],
-  ["/cuentas/ajustes/tema", "Preferencias"],
-  ["/cuentas/ajustes/notificaciones", "Preferencias"],
-  ["/cuentas/ajustes/cuentas-y-categorias", "Preferencias"],
-  ["/cuentas/ajustes/asistentes", "Preferencias"],
-  ["/cuentas/ajustes/asistentes/historial", "Preferencias"],
+  ["/cuentas/ajustes", "Tú"],
+  ["/cuentas/ajustes/tema", "Tú"],
+  ["/cuentas/ajustes/notificaciones", "Tú"],
+  ["/cuentas/ajustes/cuentas-y-categorias", "Tú"],
+  ["/cuentas/ajustes/asistentes", "Tú"],
+  ["/cuentas/ajustes/asistentes/historial", "Tú"],
 ])("en %s la única pestaña marcada es %s", async (path, name) => {
   open(path);
 
@@ -49,12 +49,12 @@ test.each([
   expect(current).toEqual([screen.getByRole("link", { name })]);
 });
 
-test("Preferencias enseña las iniciales de la persona, sin leerlas en voz alta", async () => {
+test("La pestaña Tú enseña las iniciales de la persona, sin leerlas en voz alta", async () => {
   open("/registrar", () => user("Ana María López"));
 
   const tab = await settingsTab();
 
-  await waitFor(() => expect(tab.textContent).toBe("ALPreferencias"));
+  await waitFor(() => expect(tab.textContent).toBe("ALTú"));
 });
 
 test("mientras no se sabe de quién es la sesión, la pestaña ya está ahí", async () => {
@@ -65,8 +65,8 @@ test("mientras no se sabe de quién es la sesión, la pestaña ya está ahí", a
 
   await session.release();
 
-  expect(before).toBe("Preferencias");
-  await waitFor(() => expect(tab.textContent).toBe("ALPreferencias"));
+  expect(before).toBe("Tú");
+  await waitFor(() => expect(tab.textContent).toBe("ALTú"));
   expect(await settingsTab()).toBe(tab);
 });
 
@@ -79,5 +79,5 @@ test.each([
   const tab = await settingsTab();
 
   await waitFor(() => expect(iconsIn(tab)).toHaveLength(1));
-  expect(tab.textContent).toBe("Preferencias");
+  expect(tab.textContent).toBe("Tú");
 });

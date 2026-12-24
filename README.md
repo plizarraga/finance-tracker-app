@@ -39,7 +39,7 @@ pnpm dev                 # app en http://localhost:5173, API en http://localhost
 
 ## Conectar un asistente
 
-Un asistente (Claude, ChatGPT o Muse) consulta las cuentas y, si se lo permites, registra. Se conecta en la app, en Preferencias → Asistentes. Cómo conectarlo, qué pedirle y qué hacer si falla: [docs/assistants.md](docs/assistants.md).
+Un asistente (Claude, ChatGPT o Muse) consulta las cuentas y, si se lo permites, registra. Se conecta en la app, en Tú → Asistentes. Cómo conectarlo, qué pedirle y qué hacer si falla: [docs/assistants.md](docs/assistants.md).
 
 ## Importar de Notion
 
@@ -89,7 +89,7 @@ Generarlas otra vez obliga a activar los avisos de nuevo en cada dispositivo. En
 
 Después basta `pnpm deploy:staging` o `pnpm deploy:production`: construye la web, imprime el marcador de D1, aplica las migraciones, publica y espera a que `GET /health` responda con ese commit. Producción solo acepta el commit de `origin/main` con el check `check` de la CI en verde (para leerlo usa `gh` con la sesión iniciada) y con su tag de versión en `origin`.
 
-Qué versión corre lo dicen el pie de Preferencias, para lo instalado en ese dispositivo, y `GET /health`, para el servidor. `v1.0.0 + 3 cambios` son 3 commits después de `v1.0.0`; en `/health` se lee `v1.0.0+3`. Un build que no es de un despliegue dice «Local».
+Qué versión corre lo dicen el pie de la pestaña Tú, para lo instalado en ese dispositivo, y `GET /health`, para el servidor. `v1.0.0 + 3 cambios` son 3 commits después de `v1.0.0`; en `/health` se lee `v1.0.0+3`. Un build que no es de un despliegue dice «Local».
 
 - **Si `/health` no coincide:** el Worker ya se publicó y volver a desplegar no lo arregla. Revisa [cloudflarestatus.com](https://www.cloudflarestatus.com) y abre `/health` de nuevo en unos minutos.
 - **Si una migración salió mal:** corre el comando `wrangler d1 time-travel restore` que se imprimió antes de migrar. Se pierde todo lo registrado después de ese punto, y el código publicado no cambia.
