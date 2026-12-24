@@ -12,12 +12,12 @@ Para el agente que implementa un ticket o un encargo en su propio worktree. Quie
 ## Mientras trabajas
 
 - Corre las pruebas de lo que tocas (`pnpm --filter api test <archivo>` o `pnpm --filter web test <archivo>`) y `pnpm typecheck`. Todas (`pnpm test`), una vez al final; si tocaste una pantalla, también `pnpm test:e2e`.
-- Las pruebas van en primer plano, con el timeout máximo de la llamada.
+- Las pruebas van en primer plano, con el timeout máximo de la llamada. `pnpm test` y `pnpm test:e2e` corren de a una entre todos los worktrees: si otra va primero, esperan su turno y dicen a cuál.
 - Si cambias `schema.ts`: `pnpm db:generate`, `pnpm db:migrate:local`, y guarda la migración en el mismo commit.
 - Una prueba existente que falla por lo nuevo: si el ticket decide esa conducta, ajústala y nómbrala en el reporte. Si no la decide, déjala como está y repórtala con el caso que se rompe.
 - Una pantalla nueva o cambiada se abre y se captura a ancho de teléfono, en claro y en oscuro. `pnpm user:create local` pide los datos en una terminal interactiva; después, `pnpm demo:seed local` la llena.
-- Tu worktree tiene sus propios puertos para la app, la API y las e2e: `pnpm ports` los dice. No los cambies ni uses 5173, 8787 u 8793, que son del checkout principal. Si uno está ocupado, el proceso es de tu worktree: termina solo los que lanzaste tú, por su pid.
-- El navegador también es tuyo: `playwright-cli -s=<rama>` en cada llamada, para no compartir sesión con otro agente.
+- La app, la API y las e2e abren en los puertos de tu worktree: `pnpm ports` los dice. Si uno está ocupado, lo dejó abierto algo de tu worktree: termina los procesos que lanzaste tú, por su pid.
+- Usa tu propio navegador: `playwright-cli -s=<carpeta del worktree>` en cada llamada. El nombre de la rama no sirve: su `/` lo hace fallar.
 - Trabaja solo contra `local`. `staging` y `production` son ambientes reales y los maneja la sesión principal.
 
 ## Antes de reportar
