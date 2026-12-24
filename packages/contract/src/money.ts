@@ -21,3 +21,7 @@ export function formatCents(cents: number): string {
   const whole = digits.slice(0, -2).replace(/\B(?=(\d{3})+$)/g, ",");
   return `${cents < 0 ? "-" : ""}${whole}.${digits.slice(-2)}`;
 }
+
+/** «$1,234.50». El negativo lleva el signo menos tipográfico (U+2212), del ancho de una cifra. */
+export const formatMoney = (cents: number): string =>
+  `${cents < 0 ? "−" : ""}$${formatCents(Math.abs(cents))}`;

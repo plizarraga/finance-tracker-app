@@ -16,6 +16,7 @@ export * from "./categories.ts";
 export * from "./categories.schema.ts";
 export * from "./closings.ts";
 export * from "./closings.schema.ts";
+export * from "./compare-month.ts";
 export * from "./ids.schema.ts";
 export * from "./local-date.ts";
 export * from "./local-date.schema.ts";
