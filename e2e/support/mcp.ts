@@ -26,5 +26,7 @@ export async function callTool(origin: string, token: string, name: string, args
   const message = JSON.parse(/^data: (.*)$/m.exec(text)?.[1] ?? text) as {
     result: { content: { text: string }[] };
   };
-  return { status, reply: JSON.parse(message.result.content[0]?.text ?? "{}") as Reply };
+  // Los datos van en el último renglón; antes puede venir lo que el asistente dice primero.
+  const answer = message.result.content[0]?.text ?? "{}";
+  return { status, reply: JSON.parse(answer.slice(answer.lastIndexOf("\n") + 1)) as Reply };
 }
