@@ -10,6 +10,8 @@ import { DEVICE_COLUMNS, type Device, PREFERENCE_COLUMNS } from "./notifications
 
 /** Una persona y el día que es para ella. Con dispositivos en dos zonas puede haber dos. */
 export type PersonDay = { userId: string; today: string };
+/** Cuántas plantillas le tocan ese día. */
+export type DueCount = PersonDay & { count: number };
 
 type PreferenceFlags = Record<keyof NotificationPreferences, number>;
 export type ScheduledDevice = Device & PreferenceFlags & { timeZone: string; createdAt: number };
@@ -35,8 +37,11 @@ export async function findScheduledDevices(db: D1Database, now: Date): Promise<S
   return devices?.results ?? [];
 }
 
-/** Cuántas plantillas tocan ya. También las que usan algo archivado: se registran eligiendo otra cuenta o categoría. */
-export async function countDueTemplates(db: D1Database, people: PersonDay[]) {
+/**
+ * Cuántas plantillas tocan ya; quien no tiene ninguna no sale. También las que usan algo archivado: se registran
+ * eligiendo otra cuenta o categoría.
+ */
+export async function countDueTemplates(db: D1Database, people: PersonDay[]): Promise<DueCount[]> {
   const { results } = await db
     .prepare(
       `SELECT p.user_id AS userId, p.today, COUNT(*) AS count
@@ -45,7 +50,7 @@ export async function countDueTemplates(db: D1Database, people: PersonDay[]) {
        GROUP BY p.user_id, p.today`,
     )
     .bind(JSON.stringify(people))
-    .all<PersonDay & { count: number }>();
+    .all<DueCount>();
   return results;
 }
 

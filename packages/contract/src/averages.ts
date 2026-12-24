@@ -10,7 +10,8 @@ export const HABITUAL_MONTHS = 9;
 export const isHabitual = (months: number): boolean => months >= HABITUAL_MONTHS;
 
 /** Cuentan los meses desde el año 0: así se restan dos meses sin pasar por fechas. */
-const monthNumber = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5)) - 1;
+export const monthNumber = (month: string) =>
+  Number(month.slice(0, 4)) * 12 + Number(month.slice(5)) - 1;
 
 const monthAt = (number: number) =>
   `${Math.floor(number / 12)}-${String((number % 12) + 1).padStart(2, "0")}`;

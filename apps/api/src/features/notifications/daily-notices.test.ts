@@ -64,12 +64,14 @@ describe("plantillas que tocan", () => {
     expect(await push.messages(phone)).toEqual([
       {
         web_push: 8030,
+        app_badge: 2,
         notification: {
           title: "Plantillas por registrar",
           body: "Tienes 2 plantillas que ya tocan.",
           navigate: "https://app.example.com/registrar",
           tag: "templates",
           lang: "es",
+          app_badge: 2,
         },
       },
     ]);
@@ -128,6 +130,7 @@ describe("pago de la tarjeta", () => {
         navigate: `https://app.example.com/cuentas/tarjetas/${my.card}`,
         tag: `card-${my.card}`,
         lang: "es",
+        app_badge: 0,
       },
     ]);
   });
@@ -184,6 +187,7 @@ describe("cierre de mes", () => {
         navigate: "https://app.example.com/cuentas/cierre/2026-03",
         tag: "closing",
         lang: "es",
+        app_badge: 0,
       },
     ]);
   });

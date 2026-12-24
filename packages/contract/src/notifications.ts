@@ -17,6 +17,12 @@ export const MAX_PUSH_DEVICES = 10;
 export type PushMessage = {
   /** Con este número lo reconoce el navegador. */
   web_push: 8030;
+  /**
+   * La burbuja del ícono: cuántas plantillas tocan, con cero para borrarla. Va dos veces porque las fuentes no
+   * coinciden: el código de WebKit la lee aquí y su documentación la pone dentro de `notification`. Siempre un entero
+   * de cero en adelante, o nada: con otro valor WebKit rechaza el mensaje entero, y el aviso no saldría.
+   */
+  app_badge?: number | undefined;
   notification: {
     title: string;
     body: string;
@@ -25,5 +31,7 @@ export type PushMessage = {
     /** Uno nuevo con el mismo `tag` sustituye al que siga a la vista. */
     tag: string;
     lang: "es";
+    /** La misma de arriba. */
+    app_badge?: number | undefined;
   };
 };

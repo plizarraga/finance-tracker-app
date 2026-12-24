@@ -345,6 +345,7 @@ test("ninguna consulta alcanza lo de otra persona", async () => {
     await theirs.use("sum_movements", { group_by: "account" }),
     await theirs.use("get_month_summary", { month: "2026-03" }),
     await theirs.use("get_upcoming"),
+    await theirs.use("get_upcoming", { month: "2026-04" }),
     await theirs.use("reconcile_account", { account_id: my.bank, balance: "1.00" }),
   ]);
 
@@ -359,6 +360,7 @@ test.each([
   ["un dato que no conoce", "list_accounts", { cuenta: "x" }],
   ["una fecha que no existe", "search_movements", { from: "2026-02-30" }],
   ["un mes mal escrito", "get_month_summary", { month: "marzo" }],
+  ["un mes que no existe", "get_upcoming", { month: "2026-13" }],
 ])("explica en español por qué no acepta %s", async (_case, name, args) => {
   const reply = await mcp.use(name, args);
 

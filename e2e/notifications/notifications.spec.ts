@@ -2,11 +2,14 @@ import { expect, type Page, test } from "@playwright/test";
 import {
   deliverNotice,
   deliverPush,
+  iconBadge,
   openControlled,
   shownNotices,
+  stubIcon,
   stubNoticeTray,
   stubPermission,
   stubPushSubscription,
+  stubWorkerIcon,
   tapNotice,
 } from "../support/push.ts";
 
@@ -103,6 +106,35 @@ test("un push se muestra, y al tocarlo la app abre su ruta", async ({ page }) =>
   await expect(page).toHaveURL(/\/movimientos$/);
   await expect(page.getByRole("heading", { name: "Movimientos" })).toBeVisible();
   expect(await shownNotices(worker)).toEqual([]);
+});
+
+test("el ícono lleva el mismo número que Registrar mientras los avisos están activos", async ({
+  page,
+  context,
+}) => {
+  await stubPermission(context, "default");
+  await stubPushSubscription(context);
+  await stubIcon(context);
+  await openControlled(page, PATH);
+  const register = page.getByRole("link", { name: /^Registrar, \d+ plantillas? tocan?$/ });
+  const due = Number(/\d+/.exec((await register.getAttribute("aria-label")) ?? "")?.[0]);
+
+  await toggle(page, here, true);
+  await expect.poll(() => iconBadge(page)).toBe(due);
+  await toggle(page, here, false);
+
+  await expect.poll(() => iconBadge(page)).toBe(0);
+});
+
+test("un push pone su número en el ícono", async ({ page }) => {
+  const worker = await openControlled(page, "/cuentas/ajustes/tema");
+  await stubNoticeTray(worker);
+  await stubWorkerIcon(worker);
+
+  await deliverNotice(page, { title: "Aviso", body: "Uno." }, "/registrar", { bubble: 3 });
+
+  await expect.poll(() => iconBadge(worker)).toBe(3);
+  expect(await shownNotices(worker)).toHaveLength(1);
 });
 
 test("si la app ya está en esa ruta, tocar el aviso no borra lo que se escribe", async ({
