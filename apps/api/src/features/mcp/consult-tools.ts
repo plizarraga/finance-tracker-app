@@ -23,7 +23,7 @@ import { findMovements, sumMovements } from "../movements/movements.repository.t
 import { findTemplates } from "../templates/templates.repository.ts";
 import { balanceField, dateField, idField } from "./fields.ts";
 import { viewHint } from "./hint-views.ts";
-import { EARLY_DAYS, LISTED, readMonthSummary } from "./month-summary.ts";
+import { MONTH_END_DAYS, LISTED, readMonthSummary } from "./month-summary.ts";
 import { defineTool, type ToolContext } from "./tool.ts";
 import { readUpcomingMonth } from "./upcoming-month.ts";
 import { findCardsToPay, findMonthToClose, viewCardToPay } from "./upcoming.ts";
@@ -264,7 +264,7 @@ const getMonthSummary = defineTool({
 - in_progress: es el mes de hoy y todavía no termina. No lo compares como si estuviera completo con el promedio, que es de meses completos.
 - monthly_averages y monthly_average: lo que se gastó o entró al mes, en promedio, en los \`months\` meses anteriores (${AVERAGE_MONTHS} cuando mucho). Nulo si no hay meses anteriores.
 - largest_expenses y largest_income: los ${LISTED} más grandes del mes.
-- missing_habitual_categories: hasta ${LISTED} categorías sin gasto en el mes y con gasto en al menos ${HABITUAL_MONTHS} de los ${AVERAGE_MONTHS} meses anteriores, con su último gasto antes del mes. Puede que el gasto cayera en otro mes, que falte registrarlo o que ya no se haga; si last_expense es de los últimos ${EARLY_DAYS} días del mes anterior, puede ser el de este mes, adelantado. Si in_progress, solo significa que todavía no aparece. Una con \`archived\` ya no recibe gastos nuevos.
+- missing_habitual_categories: hasta ${LISTED} categorías sin gasto en el mes y con gasto en al menos ${HABITUAL_MONTHS} de los ${AVERAGE_MONTHS} meses anteriores, con su último gasto antes del mes. Puede que el gasto cayera en otro mes, que falte registrarlo o que ya no se haga; si last_expense es de los últimos ${MONTH_END_DAYS} días del mes anterior, puede ser el de este mes, adelantado. Si in_progress, solo significa que todavía no aparece. Una con \`archived\` ya no recibe gastos nuevos.
 - Un mes posterior al de hoy todavía no empieza: no trae promedios ni categorías que faltan.`,
   effect: "read",
   input: z.strictObject({

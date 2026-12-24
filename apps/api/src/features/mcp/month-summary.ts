@@ -26,10 +26,10 @@ export const LISTED = 5;
  * Un gasto habitual en los últimos días del mes anterior puede ser el del mes, adelantado. Son tres porque alcanzan
  * para el último día hábil cuando el mes termina en fin de semana.
  */
-export const EARLY_DAYS = 3;
+export const MONTH_END_DAYS = 3;
 
 const mayBeEarly = (lastDate: string, month: string) =>
-  daysBetween(lastDate, `${month}-01`) <= EARLY_DAYS;
+  daysBetween(lastDate, `${month}-01`) <= MONTH_END_DAYS;
 
 /** Los tipos que tienen categoría y se comparan con su promedio. */
 type Compared = "expense" | "income";
