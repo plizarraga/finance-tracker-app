@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { fetchSession, sessionQuery } from "@/features/auth/api/session.queries";
-import { DeviceError } from "../device.ts";
+import { SessionChangedError } from "../device.ts";
 
 /**
  * Le pregunta al servidor si la sesión sigue siendo de `email`: otra pestaña pudo cambiarla, y el dispositivo se
@@ -14,5 +14,5 @@ export async function confirmSession(
   if (email && user?.email === email) return;
   // Solo si cambió: una respuesta tardía no debe revivir una sesión que se acaba de cerrar aquí.
   queryClient.setQueryData(sessionQuery.queryKey, user);
-  throw new DeviceError("La sesión cambió. Vuelve a intentar.");
+  throw new SessionChangedError();
 }
