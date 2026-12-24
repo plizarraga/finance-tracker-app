@@ -129,8 +129,11 @@ function ChoosePurchases({ view, statement, excessCents, onSaving }: Props) {
           })}
         </Card>
       </div>
-      <div className="sticky bottom-0 -mx-4 mt-4 bg-background px-4 pt-3 lg:static">
-        <FormError message={form.formState.errors.root?.server?.message} />
+      <div className="sticky bottom-0 -mx-4 mt-4 bg-background px-4 pt-3 lg:static lg:mt-0 lg:pt-0">
+        <FormError
+          message={form.formState.errors.root?.server?.message}
+          className="lg:min-h-6 lg:py-0.5"
+        />
         <p aria-live="polite" className="mb-4 text-center text-secondary-foreground">
           {selectionText(selection)}
         </p>
