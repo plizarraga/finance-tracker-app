@@ -285,7 +285,7 @@ const getMonthSummary = defineTool({
     } = await readMonthSummary(db, assistant.userId, { month, started });
     const netCents = incomeCents - expenseCents;
     return {
-      summary: `${monthLabel(month)}${progressInWords(month, today)}: entraron ${inWords(incomeCents)} y se gastaron ${inWords(expenseCents)}; balance: ${inWords(netCents)}.${missingInWords(missing, { month, inProgress })}`,
+      summary: `${monthLabel(month)}${progressInWords(month, today)}: ingresos de ${inWords(incomeCents)} y gastos de ${inWords(expenseCents)}; balance: ${inWords(netCents)}.${missingInWords(missing, { month, inProgress })}`,
       month,
       in_progress: inProgress,
       closed,
