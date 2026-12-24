@@ -49,9 +49,15 @@ export async function signedInClient(
     const request = new Request(`${ORIGIN}/api/v1${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined || body instanceof Uint8Array ? body : JSON.stringify(body),
     });
     return app.request(request, undefined, { ...env, DB: db, ...bindings });
+  };
+
+  /** `T` es lo que la prueba espera leer. */
+  const replyOf = async <T>(res: Response): Promise<Reply<T>> => {
+    const text = await res.text();
+    return { status: res.status, body: (text ? JSON.parse(text) : null) as T & Partial<Failure> };
   };
 
   let sessions = 0;
@@ -71,9 +77,7 @@ export async function signedInClient(
       path: string,
       body?: unknown,
     ): Promise<Reply<T>> {
-      const res = await fetchApi(method, path, body, { cookie });
-      const text = await res.text();
-      return { status: res.status, body: (text ? JSON.parse(text) : null) as T & Partial<Failure> };
+      return replyOf<T>(await fetchApi(method, path, body, { cookie }));
     }
     return { call, cookie };
   };
@@ -88,6 +92,9 @@ export async function signedInClient(
     openSession,
     /** Lo que no es JSON, como un archivo: la respuesta tal como llega. */
     download: (path: string) => fetchApi("GET", path, undefined, { cookie }),
+    /** Manda un archivo como `PUT`, diciendo que es de ese tipo. */
+    upload: async (path: string, bytes: Uint8Array, type: string) =>
+      replyOf<Failure>(await fetchApi("PUT", path, bytes, { cookie, "content-type": type })),
     /** El estado de una lectura con otras credenciales, sin la sesión. */
     statusWith: async (credentials: Record<string, string>, path: string) =>
       (await fetchApi("GET", path, undefined, credentials)).status,

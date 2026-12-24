@@ -1,12 +1,13 @@
 import { screen, waitFor } from "@testing-library/react";
 import { createMovementSchema } from "contract";
-import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { buildAccount } from "@/features/accounts/test/account.factory";
 import { signIn } from "@/features/auth/test/login-form";
 import { signOut } from "@/features/auth/test/sign-out";
 import { buildCategory } from "@/features/categories/test/category.factory";
+import { PHOTO, photoApi, photoIn, photoSrc } from "@/features/profile/test/photo";
 import { buildTemplate } from "@/features/templates/test/template.factory";
-import { resumeAt, tap, title } from "@/test/actions";
+import { resumeAt, tap, tapInSheet, title } from "@/test/actions";
 import { openApp } from "@/test/open-app";
 import { USER, signedInApi } from "@/test/signed-in-api";
 import { fail, type Handler, held, offline, stubApi } from "@/test/stub-api";
@@ -84,6 +85,7 @@ async function enterAs(email: string) {
 }
 
 beforeEach(() => void stubApi(API));
+afterEach(() => void vi.restoreAllMocks());
 
 test("la segunda vez se ve sin esperar a la API", async () => {
   await openOnce();
@@ -103,6 +105,94 @@ test("en el teléfono no queda ningún saldo ni el correo", async () => {
   expect(text).toContain("Celular");
   expect(text).not.toContain("987654");
   expect(text).not.toContain(USER.email);
+});
+
+const tab = () => screen.findByRole("link", { name: "Preferencias" });
+/** Lo que ya no se puede pedir: solo queda lo del teléfono. */
+const NO_NETWORK = Object.fromEntries(Object.keys(API).map((path) => [path, offline]));
+/** Abre la app una vez, con foto y con conexión, y la cierra. */
+async function openOnceWithPhoto() {
+  stubApi({ ...API, "/profile/photo": photoApi(PHOTO).answers.read });
+  const { unmount } = openApp("/registrar");
+  await waitFor(() => {
+    if (!saved().includes(photoSrc(PHOTO))) throw new Error("Todavía no guarda la foto");
+  });
+  unmount();
+}
+
+test("la segunda vez, sin red, la pestaña ya trae la foto y Preferencias el nombre", async () => {
+  await openOnceWithPhoto();
+  stubApi({ ...NO_NETWORK, "/assistants": offline });
+
+  const router = openApp("/registrar");
+  const photo = photoIn(await tab())?.src;
+  await router.navigate("/cuentas/ajustes");
+
+  expect(photo).toBe(photoSrc(PHOTO));
+  expect(await screen.findByText(USER.name)).toBeTruthy();
+});
+
+test("la segunda vez, sin foto, la pestaña ya trae las iniciales", async () => {
+  await openOnce();
+  stubApi({ ...NOTHING_ARRIVES, "/session": never, "/profile/photo": never });
+
+  openApp("/registrar");
+
+  expect((await tab()).textContent).toBe("PPreferencias");
+});
+
+test("la foto que se quita en Preferencias se quita también del teléfono", async () => {
+  await openOnceWithPhoto();
+  stubApi({ ...API, ...photoApi(PHOTO).handlers });
+  openApp("/cuentas/ajustes");
+  await tap("Editar foto");
+  await tapInSheet("Foto de perfil", "Quitar foto");
+
+  await tapInSheet("¿Quitar la foto?", "Quitar foto");
+
+  await waitFor(() => expect(saved()).not.toContain("data:image"));
+  expect(saved()).toContain("Celular");
+});
+
+test("al cerrar sesión se borran el nombre y la foto", async () => {
+  await openOnceWithPhoto();
+  stubApi({ ...API, ...photoApi(PHOTO).handlers, "POST /auth/sign-out": () => undefined });
+  openApp("/cuentas/ajustes");
+
+  await signOut();
+
+  await title("Inicia sesión");
+  expect(phone()).not.toContain("data:image");
+  expect(phone()).not.toContain(USER.name);
+});
+
+test("si la foto no cabe en el teléfono, lo demás se guarda igual", async () => {
+  const write = localStorage.setItem.bind(localStorage);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation((key, value) => {
+    if (value.includes("data:image")) throw new DOMException("Lleno", "QuotaExceededError");
+    write(key, value);
+  });
+  stubApi({ ...API, "/profile/photo": photoApi(PHOTO).answers.read });
+
+  openApp("/registrar");
+  await waitFor(async () => expect(photoIn(await tab())?.src).toBe(photoSrc(PHOTO)));
+
+  await waitFor(() => expect(saved()).toContain("Celular"));
+  expect(saved()).not.toContain("data:image");
+});
+
+test.each([
+  ["no es una imagen", '"photo":"https://example.com/foto.jpg"'],
+  ["no es texto", '"photo":7'],
+])("una foto guardada que %s no se enseña, pero lo demás sí", async (_case, damaged) => {
+  await openOnceWithPhoto();
+  damageSaved((text) => text.replace(/"photo":"[^"]*"/, damaged));
+  stubApi({ ...NOTHING_ARRIVES, "/session": never, "/profile/photo": never });
+
+  openApp("/registrar");
+
+  expect(await screen.findByText("Celular")).toBeTruthy();
+  expect(photoIn(await tab())).toBeNull();
 });
 
 test("si la sesión ya no vale, pide iniciarla y borra lo guardado", async () => {
@@ -199,7 +289,7 @@ test("si la sesión vence, un alta de otra pantalla que no llegó también se bo
 
 test.each([
   ["no es JSON", () => "{"],
-  ["es de otra versión", (text: string) => text.replace('"version":1', '"version":0')],
+  ["es de otra versión", (text: string) => text.replace('"version":2', '"version":0')],
   ["le falta un campo", (text: string) => text.replace('"pinned":false,', "")],
   ["un campo cambió de tipo", (text: string) => text.replace('"cents":30000', '"cents":"300"')],
 ])("un dato guardado que %s no se enseña, y la app abre igual", async (_case, damage) => {

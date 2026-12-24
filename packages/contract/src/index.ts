@@ -25,6 +25,7 @@ export * from "./movements.ts";
 export * from "./movements.schema.ts";
 export * from "./notifications.ts";
 export * from "./notifications.schema.ts";
+export * from "./profile.ts";
 export * from "./templates.ts";
 export * from "./templates.schema.ts";
 export * from "./text.ts";

@@ -38,6 +38,20 @@ export async function deleteMovement(page: Page, id: string) {
   expect(response.ok()).toBe(true);
 }
 
+export async function removePhoto(page: Page) {
+  const { origin } = new URL(page.url());
+  const response = await page.request.delete(`${origin}/api/v1/profile/photo`, {
+    headers: { origin },
+  });
+  expect(response.ok()).toBe(true);
+}
+
+/** Hace como si la persona ya tuviera esa foto, sin guardarla. */
+export const showPhoto = (page: Page, body: Buffer) =>
+  page.route("**/api/v1/profile/photo", (route) =>
+    route.fulfill({ contentType: "image/jpeg", body }),
+  );
+
 /** Cambia lo que contesta la API en esas rutas, sin tocar lo guardado: las pruebas comparten la base. */
 export const changeResponse = (page: Page, url: RegExp, change: (body: object) => object) =>
   page.route(url, async (route) => {

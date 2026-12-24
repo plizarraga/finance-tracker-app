@@ -41,6 +41,7 @@ test.each([
   ["assistants", { assistant_id: null }],
   ["notifications", {}],
   ["assistant_token_lifecycle", {}],
+  ["profile_photo", {}],
 ])(
   "la migración %s se aplica sobre una base con datos y no los cambia",
   async (name, newColumns) => {

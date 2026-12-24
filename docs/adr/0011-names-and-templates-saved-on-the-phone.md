@@ -1,6 +1,6 @@
-# En el teléfono se guardan nombres, plantillas y lo que falta por enviar, nunca saldos ni historial
+# En el teléfono se guardan nombres, plantillas, la foto de perfil y lo que falta por enviar, nunca saldos ni historial
 
-Registrar es lo primero que se ve y se abre muchas veces al día: esperar a la red cada vez la haría lenta, y sin red no serviría. La app guarda en `localStorage` los nombres de cuentas, las categorías y las plantillas, se pinta con eso y lo confirma en segundo plano. Lo que el ADR 0007 deja fuera sigue fuera: ningún saldo, historial ni correo queda ahí.
+Registrar es lo primero que se ve y se abre muchas veces al día: esperar a la red cada vez la haría lenta, y sin red no serviría. La app guarda en `localStorage` los nombres de cuentas, las categorías y las plantillas, se pinta con eso y lo confirma en segundo plano. Van también el nombre de la persona y su foto de perfil, para que la pestaña de Preferencias no cambie al abrir ni se quede vacía sin red. Lo que el ADR 0007 deja fuera sigue fuera: ningún saldo, historial ni correo queda ahí.
 
 Lo que se registra desde Registrar se guarda primero en el teléfono y luego se manda (`features/templates/outbox`), siempre con el mismo `id`, el mismo contenido y la fecha en que se registró, hasta que el servidor contesta. Repetirlo es seguro por el ADR 0002 y la plantilla avanza una sola vez por el ADR 0004: no hizo falta cambiar la API. Lo demás (tarjeta, cierre, cuentas, catálogo, editar, borrar, y registrar desde esas pantallas) sigue pidiendo red.
 
@@ -15,9 +15,13 @@ Lo que se registra desde Registrar se guarda primero en el teléfono y luego se 
 
 ## De quién es
 
-Al vencer la sesión se borran los nombres y las plantillas, pero lo que falta por enviar se queda y la pantalla de entrada dice cuántos son, sin decir qué son. Junto se guarda el SHA-256 del correo: si entra la misma persona, se envía; si entra otra, se borra antes de mandar nada. Se descartó borrarlo al vencer (se perdía en silencio) y cifrarlo con la contraseña (habría que pedirla para registrar). Si se registró sin haber confirmado la sesión, no se sabe de quién es. Es de la sesión que ya estaba abierta cuando esta se confirma; si en cambio hay que iniciarla, se borra al entrar quien sea, y la pantalla de entrada lo dice en vez de prometer que se enviará. Quien tenga el teléfono desbloqueado puede leerlo, igual que antes podía leer las plantillas.
+Al vencer la sesión se borran los nombres, las plantillas y la foto, pero lo que falta por enviar se queda y la pantalla de entrada dice cuántos son, sin decir qué son. Junto se guarda el SHA-256 del correo: si entra la misma persona, se envía; si entra otra, se borra antes de mandar nada. Se descartó borrarlo al vencer (se perdía en silencio) y cifrarlo con la contraseña (habría que pedirla para registrar). Si se registró sin haber confirmado la sesión, no se sabe de quién es. Es de la sesión que ya estaba abierta cuando esta se confirma; si en cambio hay que iniciarla, se borra al entrar quien sea, y la pantalla de entrada lo dice en vez de prometer que se enviará. Quien tenga el teléfono desbloqueado puede leerlo, igual que antes podía leer las plantillas.
 
 Al cerrar la sesión a propósito se borra todo, y si falta algo por enviar se avisa antes.
+
+## La foto de perfil
+
+La foto se guarda como dirección `data:`, junto con lo demás, y no en la caché del service worker: este no guarda nada de la API (ADR 0007), y la CSP no permite `blob:`. Pesa a lo más 88 KB ya convertida, casi siempre menos de 30. Es lo que más ocupa y lo que menos importa: si con ella no cabe, se guarda lo demás sin ella, y si llega a faltar o a estar dañada, se ven las iniciales.
 
 ## Consecuencias
 

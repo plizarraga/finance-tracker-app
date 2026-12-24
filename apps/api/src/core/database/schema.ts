@@ -2,11 +2,13 @@ import {
   ACCOUNT_KINDS,
   ASSISTANT_ACTIONS,
   CATEGORY_KINDS,
+  MAX_BODY_BYTES,
   MOVEMENT_TYPES,
   TEMPLATE_TYPES,
 } from "contract";
 import { sql } from "drizzle-orm";
 import {
+  blob,
   check,
   foreignKey,
   index,
@@ -512,4 +514,22 @@ export const pendingNotices = sqliteTable(
     notice: text("notice").notNull(),
   },
   (t) => [primaryKey({ columns: [t.sessionId, t.notice] })],
+);
+
+/**
+ * La foto de perfil, una por persona. Va aparte y no en `user.image`: esa fila se lee en cada petición, para revisar la
+ * sesión.
+ */
+export const profilePhotos = sqliteTable(
+  "profile_photos",
+  {
+    userId: userId().primaryKey(),
+    jpeg: blob("jpeg", { mode: "buffer" }).notNull(),
+  },
+  () => [
+    check(
+      "profile_photos_jpeg",
+      sql`typeof(jpeg) = 'blob' AND length(jpeg) <= ${sql.raw(String(MAX_BODY_BYTES))}`,
+    ),
+  ],
 );

@@ -25,14 +25,22 @@ export const sessionQuery = queryOptions({
   staleTime: 60_000,
 });
 
+/** El nombre guardado en el teléfono, sin el correo. Lo pone `app/saved-data.ts`; nunca se pide a la API. */
+export const savedNameQuery = queryOptions<string>({
+  queryKey: ["user-name"],
+  queryFn: skipToken,
+  gcTime: Infinity,
+});
+
 /**
- * El nombre de la persona. `undefined` mientras no se sabe; vacío si no se pudo saber. Solo lee lo que ya pidió
- * `RequireSession`, sin volver a pedirlo en cada pantalla.
+ * El nombre de la persona, con el guardado mientras llega. `undefined` mientras no se sabe; vacío si no se
+ * pudo saber. Solo lee lo que ya pidió `RequireSession`, sin volver a pedirlo en cada pantalla.
  */
 export function useUserName(): string | undefined {
   const { data, errorUpdateCount } = useQuery({ ...sessionQuery, enabled: false });
+  const { data: savedName } = useQuery(savedNameQuery);
   // La cuenta de errores no vuelve a cero al reintentar: así no se alterna entre no saber y no poder.
-  return data?.name ?? (errorUpdateCount > 0 ? "" : undefined);
+  return data?.name ?? savedName ?? (errorUpdateCount > 0 ? "" : undefined);
 }
 
 /** Al abrir había datos guardados de una sesión: se pueden enseñar mientras se confirma que sigue valiendo. */

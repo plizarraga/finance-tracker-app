@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
-import { answerRecords, changeResponse } from "../support/api.ts";
+import { answerRecords, changeResponse, showPhoto } from "../support/api.ts";
+import { drawVerticalPhoto } from "../support/picture.ts";
 import { findTargetProblems } from "../support/tap-targets.ts";
 
 type Screen = {
@@ -238,6 +239,30 @@ const goToAccounts = async (page: Page) => {
 };
 
 const SETTINGS = { path: "/cuentas/ajustes", ready: button("Cerrar sesión") };
+const PHOTO = "Editar foto";
+
+/** En Preferencias, con una foto que solo existe en esta prueba, abre su menú. */
+async function openPhotoMenu(page: Page) {
+  await showPhoto(page, await drawVerticalPhoto(page));
+  await page.reload();
+  await expect(page.getByRole("button", { name: PHOTO }).locator("img")).toBeVisible();
+  await openSheet(PHOTO)(page);
+}
+
+const PHOTO_SCREENS: Screen[] = [
+  { name: "Menú de la foto, sin foto", ...SETTINGS, open: openSheet(PHOTO) },
+  { name: "Menú de la foto, con foto", ...SETTINGS, open: openPhotoMenu },
+  {
+    name: "Pregunta antes de quitar la foto",
+    ...SETTINGS,
+    open: async (page) => {
+      await openPhotoMenu(page);
+      await page.getByRole("button", { name: "Quitar foto" }).click();
+      await expect(page.getByRole("dialog", { name: "¿Quitar la foto?" })).toBeVisible();
+    },
+  },
+];
+
 const THEME: Screen = {
   name: "Apariencia",
   path: "/cuentas/ajustes/tema",
@@ -559,6 +584,7 @@ const SCREENS: Screen[] = [
       await expect(page.getByRole("link", { name: /^Asistentes 1 desconectado/ })).toBeVisible();
     },
   },
+  ...PHOTO_SCREENS,
   { name: "Pregunta antes de cerrar sesión", ...SETTINGS, open: openSheet("Cerrar sesión") },
   THEME,
   {
@@ -749,6 +775,7 @@ const DESKTOP_SCREENS: Screen[] = [
   { name: "Cuentas", path: "/cuentas", ready: button(/^Nómina/) },
   { name: "Registrar", path: "/registrar", ready: button(/^Celular/) },
   { name: "Preferencias", ...SETTINGS },
+  ...PHOTO_SCREENS,
   THEME,
 ];
 
