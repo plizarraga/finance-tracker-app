@@ -64,6 +64,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter e2e exec playwright install --with-deps --only-shell chromium
       - run: pnpm test:e2e
+      # Cada intento guarda la suya: al repetir el job no se pierde la traza de la primera falla.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-test-results-${{ github.run_attempt }}
+          path: e2e/test-results/
+          retention-days: 7
+          # Si falló algo antes de las pruebas, no hay nada que subir.
+          if-no-files-found: ignore
 
   # El único nombre que consulta `deploy:production`. Un job nuevo se agrega a `needs`.
   check:
