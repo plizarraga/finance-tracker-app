@@ -39,8 +39,8 @@ test.each([
   ["cada dos meses, en uno que toca", "2026-12-15", 2, "2027-02", ["2027-02-15"]],
   ["cada dos meses, no en uno que no toca", "2026-12-15", 2, "2027-01", []],
   ["cada año, al año siguiente", "2026-12-15", 12, "2027-12", ["2027-12-15"]],
-  ["vencida, en el mes de su fecha", "2026-11-05", 1, "2026-11", ["2026-11-05"]],
-  ["vencida, también en el mes de hoy", "2026-11-05", 1, "2026-12", ["2026-12-05"]],
+  ["que ya tocaba, en el mes de su fecha", "2026-11-05", 1, "2026-11", ["2026-11-05"]],
+  ["que ya tocaba, también en el mes de hoy", "2026-11-05", 1, "2026-12", ["2026-12-05"]],
   ["no antes de su siguiente fecha", "2027-01-15", 1, "2026-12", []],
 ])("una plantilla con fecha sale %s", async (_case, nextDate, repeatMonths, month, dates) => {
   await create(templates.monthly(nextDate, { repeatMonths }));
@@ -48,6 +48,14 @@ test.each([
   const body = await upcomingIn(month);
 
   expect(body).toMatchObject({ month, templates: dates.map((date) => ({ date })) });
+});
+
+test("conserva el día elegido aunque su siguiente fecha caiga en un mes corto", async () => {
+  await create(templates.monthly("2027-02-28", { anchorDay: 31 }));
+
+  const body = await upcomingIn("2027-03");
+
+  expect(body).toMatchObject({ templates: [{ date: "2027-03-31" }] });
 });
 
 test("suma cada tipo aparte, en orden de fecha, y deja fuera lo que no tiene monto", async () => {
@@ -124,6 +132,65 @@ test("la tarjeta sale solo en el mes en que vence y no se suma", async () => {
   expect(january).toMatchObject({ cards_to_pay: [] });
 });
 
+test("en el mismo mes, el resumen separa lo que falta registrar de la tarjeta", async () => {
+  await create(templates.monthly("2026-12-15", { cents: 45_000 }));
+  await my.accounts.edit(my.card, { statementDay: 5 });
+
+  const { summary } = await upcomingIn("2026-12");
+
+  expect(summary).toBe(
+    "Diciembre de 2026: por registrar $450.00 de gastos; $300.00 por pagar en «Tarjeta».",
+  );
+});
+
+test("el mes de hoy dice también lo que sigue pendiente de meses anteriores", async () => {
+  await create(templates.monthly("2026-11-05", { repeatMonths: 12 }));
+  // Sin capturar el corte del 20 de noviembre, se supone que vencía el último día de ese mes.
+  await my.accounts.edit(my.card, { statementDay: 20 });
+
+  const december = await upcomingIn("2026-12");
+  const january = await upcomingIn("2027-01");
+
+  expect(december).toMatchObject({
+    summary:
+      "Diciembre de 2026: 1 plantilla de meses anteriores sin registrar; $300.00 por pagar en «Tarjeta».",
+    totals: { expenses: "0.00", income: "0.00", transfers: "0.00" },
+    templates: [],
+    templates_without_amount: [],
+    cards_to_pay: [{ account: "Tarjeta", due_date: "2026-11-30", amount: "300.00" }],
+  });
+  expect(january).toMatchObject({
+    summary: "Enero de 2027: no hay nada por registrar ni por pagar.",
+    cards_to_pay: [],
+  });
+});
+
+test.each([
+  ["la cuenta de origen", () => my.accounts.archive(my.bank)],
+  ["la cuenta de destino", () => my.accounts.archive(my.cash)],
+  ["la categoría", () => my.categories.archive(my.food)],
+])("no cuenta una plantilla con %s archivada", async (archived, archive) => {
+  // Ya tocaba en noviembre: sin archivar, saldría en diciembre y entre lo de meses anteriores.
+  const schedule = { repeatMonths: 1, nextDate: "2026-11-05", cents: 30_000 };
+  await create(
+    archived === "la categoría"
+      ? templates.template(schedule)
+      : buildNewTransferTemplate({ ...schedule, accountId: my.bank, toAccountId: my.cash }),
+  );
+  const before = await upcomingIn("2026-12");
+  const { status } = await archive();
+
+  const after = await upcomingIn("2026-12");
+
+  expect(before).toMatchObject({ templates: [{ date: "2026-12-05" }] });
+  expect(status).toBe(200);
+  expect(after).toMatchObject({
+    summary: "Diciembre de 2026: no hay nada por registrar ni por pagar.",
+    totals: { expenses: "0.00", transfers: "0.00" },
+    templates: [],
+  });
+});
+
 test("de un mes que ya terminó dice lo que quedó sin registrar", async () => {
   await create(templates.monthly("2026-11-05", { cents: 30_000 }));
   await create(templates.monthly("2026-11-08", { cents: null }));
@@ -137,7 +204,7 @@ test("de un mes que ya terminó dice lo que quedó sin registrar", async () => {
 });
 
 test.each([
-  ["2026-10", "Octubre de 2026: no quedó nada sin registrar ni por pagar."],
+  ["2026-10", "Octubre de 2026: no quedó nada sin registrar."],
   ["2027-01", "Enero de 2027: no hay nada por registrar ni por pagar."],
 ])("un mes sin nada lo dice: %s", async (month, summary) => {
   const body = await upcomingIn(month);
