@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { archiveCategory, createCategory } from "../support/api.ts";
+import { settle } from "../support/settle.ts";
 import { findTargetProblems } from "../support/tap-targets.ts";
 
 /** Las categorías de más: las demás pruebas cuentan con las de siempre. */
@@ -30,9 +31,11 @@ test("con muchas categorías se busca la que se quiere en la hoja", async ({ pag
   const top = (await search.boundingBox())?.y;
   await search.fill("ESQ farm");
   await expect(options).toHaveText(["Farmacia de la esquina"]);
+  await settle(page);
   expect((await search.boundingBox())?.y).toBe(top);
   await search.fill("macia");
   await expect(sheet.getByText("Ninguna categoría se llama así.")).toBeVisible();
+  await settle(page);
   expect((await search.boundingBox())?.y).toBe(top);
   await sheet.getByRole("button", { name: "Borrar búsqueda" }).click();
   await search.fill("masc");

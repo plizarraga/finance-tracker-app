@@ -80,6 +80,9 @@ test("encenderlo antes de que se confirme la sesión espera, y sigue así al rec
   await expect(page.getByText("Llegan aunque la app esté cerrada.")).toBeVisible();
   await page.reload();
   await expect(here(page)).toBeChecked();
+
+  // Al abrir, la app vuelve a registrar el dispositivo: apagarlo aquí espera su turno, y `afterEach` no se le adelanta.
+  await toggle(page, here, false);
 });
 
 test("con el permiso bloqueado explica qué hacer y no ofrece el interruptor", async ({

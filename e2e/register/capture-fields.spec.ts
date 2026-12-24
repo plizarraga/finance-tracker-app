@@ -50,6 +50,7 @@ for (const { link, labels, proposed } of CASES) {
 
       release();
       await expect(account).toBeVisible();
+      await settle(page);
 
       expect(await measure()).toEqual(before);
     });
@@ -72,6 +73,7 @@ test("con los nombres más largos la card no crece y todo cabe", async ({ page }
   await page.getByRole("dialog").getByRole("button", { name: LONG }).click();
 
   await expect(page.getByRole("button", { name: `Categoría: ${LONG}`, exact: true })).toBeVisible();
+  await settle(page);
   expect(await category.boundingBox()).toEqual(before);
   const overflow = () =>
     page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);

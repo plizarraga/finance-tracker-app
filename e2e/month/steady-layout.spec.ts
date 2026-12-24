@@ -73,6 +73,7 @@ test("abrir una hoja no mueve lo de atrás", async ({ page }) => {
   await page.getByRole("button", { name: "Septiembre de 2025" }).click();
 
   await expect(page.getByRole("dialog", { name: "Elige un mes" })).toBeVisible();
+  await settle(page);
   expect(await frameOf(page)).toEqual(closed);
 });
 
@@ -91,6 +92,7 @@ for (const screen of SCREENS) {
     });
     await page.getByRole("button", { name: "Mes anterior" }).click();
     await expect(period(page)).toContainText("Agosto de 2025");
+    await settle(page);
     expect(await frameOf(page)).toEqual(settled);
 
     await page.goto(`${screen}?mes=${MONTH}`);
@@ -100,6 +102,7 @@ for (const screen of SCREENS) {
 
     fail();
     await expect(page.getByRole("button", { name: "Reintentar" })).toBeVisible();
+    await settle(page);
     expect(await frameOf(page)).toEqual(settled);
   });
 }

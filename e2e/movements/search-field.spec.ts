@@ -19,6 +19,7 @@ test("al tocar el buscador de Movimientos, el título y el campo no se mueven ni
   const field = page.getByRole("searchbox", { name });
   await expect(field).toBeFocused();
   await expect(field).toHaveAttribute("placeholder", text);
+  await settle(page);
   expect(await heading.boundingBox()).toEqual(title);
   expect(await page.getByRole("search").boundingBox()).toEqual(box);
 

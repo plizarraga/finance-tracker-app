@@ -28,12 +28,24 @@ async function captureGroceries(page: Page) {
   await button(page, "Listo").click();
 }
 
+/** Los movimientos que ya había, si la prueba guarda otros. */
+let before: string[] | undefined;
+test.afterEach(async ({ page }) => {
+  if (!before) return;
+  const kept = before;
+  before = undefined;
+  for (const id of await readMovementIds(page)) {
+    if (!kept.includes(id)) await deleteMovement(page, id);
+  }
+});
+
 test("sin red registra dos, se puede cerrar y abrir la app, y al volver se guardan esos dos", async ({
   page,
   context,
 }) => {
   await openInstalled(page);
-  const before = await readMovementIds(page);
+  const saved = await readMovementIds(page);
+  before = saved;
   await context.setOffline(true);
   await button(page, /^Celular/).click();
   await expect(page.getByText("Celular, $300 quedó en el teléfono")).toBeVisible();
@@ -44,22 +56,17 @@ test("sin red registra dos, se puede cerrar y abrir la app, y al volver se guard
   await page.reload();
   await expect(status).toBeVisible();
   await expect(button(page, /^Celular/)).not.toContainText("Hoy");
-  expect(await readMovementIds(page)).toEqual(before);
+  expect(await readMovementIds(page)).toEqual(saved);
 
   await context.setOffline(false);
   await expect(page.getByText("Ya se envió todo.")).toBeVisible();
-  const added = (await readMovementIds(page)).filter((id) => !before.includes(id));
+  const added = (await readMovementIds(page)).filter((id) => !saved.includes(id));
   expect(added).toHaveLength(2);
 
   // Abrirla otra vez no los manda de nuevo.
   await page.reload();
   await expect(button(page, /^Celular/)).not.toContainText("Hoy");
-  expect(await readMovementIds(page)).toHaveLength(before.length + 2);
-
-  // Borrarlos deja la base como estaba, para las demás pruebas.
-  for (const id of added) await deleteMovement(page, id);
-  await page.reload();
-  await expect(button(page, /^Celular/)).toContainText("Hoy");
+  expect(await readMovementIds(page)).toHaveLength(saved.length + 2);
 });
 
 test("lo que ya no se acepta al volver la red se ve con su motivo, y se puede quitar", async ({
@@ -71,7 +78,7 @@ test("lo que ya no se acepta al volver la red se ve con su motivo, y se puede qu
   await page.goto("/registrar/otro");
   await button(page, "Categoría").click();
   await button(page, "Taller de cerámica").click();
-  const before = await readMovementIds(page);
+  const saved = await readMovementIds(page);
   await context.setOffline(true);
   await page.keyboard.type("350");
   await button(page, "Guardar").click();
@@ -88,5 +95,5 @@ test("lo que ya no se acepta al volver la red se ve con su motivo, y se puede qu
   await button(page, "Quitar gasto").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(button(page, "1 no se pudo enviar.")).toHaveCount(0);
-  expect(await readMovementIds(page)).toEqual(before);
+  expect(await readMovementIds(page)).toEqual(saved);
 });

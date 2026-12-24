@@ -596,7 +596,6 @@ const SCREENS: Screen[] = [
   {
     name: "Preferencias con un asistente conectado",
     path: SETTINGS.path,
-    mock: (page) => showAssistant(page, {}),
     ready: (page) => page.getByRole("link", { name: /^Asistentes 1 conectado/ }),
   },
   ...PHOTO_SCREENS,

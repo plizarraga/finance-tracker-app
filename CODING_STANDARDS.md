@@ -56,7 +56,7 @@ El estándar de las pruebas unitarias, de componente y de API es el skill `unit-
 - Una escritura prueba el camino feliz, cada rechazo con su código, la repetición con el mismo `id` y que otra persona no la alcance.
 - Antes de afirmar que algo no está, la prueba espera a que su contenedor se haya pintado.
 - En `e2e/`:
-  - La respuesta simulada se instala antes de abrir la página, y se espera un texto que solo sale con ella: si no, se puede medir la verdadera.
+  - La respuesta simulada se instala antes de abrir la página, y se espera un texto que solo sale con ella: si no, se puede medir la verdadera. Puede ir después si la petición nace de un clic posterior o si luego hay una carga completa.
   - Se mide solo después de `settle` (`support/settle.ts`), que espera la letra y las animaciones; `findTargetProblems` ya la llama.
   - Lo que una prueba cambia en la base se restaura en `afterEach`, no en su última línea: la comparten todas.
 - Los casos de una misma conducta van en `test.each`.
