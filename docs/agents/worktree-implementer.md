@@ -16,7 +16,8 @@ Para el agente que implementa un ticket o un encargo en su propio worktree. Quie
 - Si cambias `schema.ts`: `pnpm db:generate`, `pnpm db:migrate:local`, y guarda la migración en el mismo commit.
 - Una prueba existente que falla por lo nuevo: si el ticket decide esa conducta, ajústala y nómbrala en el reporte. Si no la decide, déjala como está y repórtala con el caso que se rompe.
 - Una pantalla nueva o cambiada se abre y se captura a ancho de teléfono, en claro y en oscuro. `pnpm user:create local` pide los datos en una terminal interactiva; después, `pnpm demo:seed local` la llena.
-- Los puertos 5173 y 8787 son fijos: si están ocupados, otra sesión tiene la app abierta. Termina solo los procesos que lanzaste tú, por su pid.
+- Tu worktree tiene sus propios puertos para la app, la API y las e2e: `pnpm ports` los dice. No los cambies ni uses 5173, 8787 u 8793, que son del checkout principal. Si uno está ocupado, el proceso es de tu worktree: termina solo los que lanzaste tú, por su pid.
+- El navegador también es tuyo: `playwright-cli -s=<rama>` en cada llamada, para no compartir sesión con otro agente.
 - Trabaja solo contra `local`. `staging` y `production` son ambientes reales y los maneja la sesión principal.
 
 ## Antes de reportar

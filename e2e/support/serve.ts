@@ -7,13 +7,14 @@ import { executeFile } from "../../apps/api/scripts/d1.ts";
 import { buildDemoSql } from "../../apps/api/scripts/demo-sql.ts";
 import { buildVapidEnv } from "../../apps/api/scripts/vapid-env.ts";
 import { buildCreateUserSql } from "../../apps/api/scripts/user-sql.ts";
+import { PORTS } from "../../scripts/ports.ts";
 import { USER } from "./user.ts";
 
 /*
  * Sirve la app construida sobre una D1 local recién hecha, que se borra al terminar. Corre desde `apps/api`,
  * donde está la configuración de Wrangler. No usa la base ni los secretos de desarrollo.
  */
-const port = process.argv[2] ?? "8793";
+const port = process.argv[2] ?? String(PORTS.e2e);
 const dir = mkdtempSync(join(tmpdir(), "e2e-"));
 const target = ["--local", "--persist-to", dir];
 
