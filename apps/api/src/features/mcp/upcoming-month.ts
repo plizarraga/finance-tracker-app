@@ -23,8 +23,8 @@ function dueDateIn({ nextDate, repeatMonths, anchorDay }: Template, month: strin
   return nextDueDate(nextDate, monthsAhead, anchorDay);
 }
 
-/** Lo que usa algo archivado no se puede registrar: tampoco cuenta en los avisos (`countDueTemplates`). */
-function canRecord(
+/** Con algo archivado no se registra tal como está: habría que elegir otra cuenta o categoría. */
+function isReady(
   { accounts, categories }: Catalog,
   { accountId, toAccountId, categoryId }: Template,
 ): boolean {
@@ -61,7 +61,7 @@ export async function readUpcomingMonth(
   const cards = (await findCardsToPay(db, userId, catalog.accounts, today)).filter(
     ({ dueDate }) => dueDate.startsWith(month) || (isCurrent && dueDate < month),
   );
-  const templates = allTemplates.filter((template) => canRecord(catalog, template));
+  const templates = allTemplates.filter((template) => isReady(catalog, template));
   const earlierCount = isCurrent
     ? templates.filter(({ nextDate }) => nextDate !== null && nextDate < month).length
     : 0;
