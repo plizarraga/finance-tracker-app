@@ -3,15 +3,14 @@ import type { ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ClosableMonth } from "@/features/closings/components/ClosingEntry";
-import { PeriodArrows } from "@/features/movements/components/PeriodArrows";
-import { monthsBeside, readMonth } from "@/features/movements/utils/history";
+import { PeriodPicker } from "@/features/movements/components/PeriodPicker";
+import { readMonth } from "@/features/movements/utils/history";
 import { UnsentNote } from "@/features/templates/outbox/components/UnsentNote";
 import { BigTotal } from "@/shared/components/BigTotal";
 import { Card } from "@/shared/components/Card";
 import { EmptyState } from "@/shared/components/EmptyState";
 import { Loading } from "@/shared/components/Loading";
 import { LoadError } from "@/shared/components/LoadError";
-import { Screen } from "@/shared/components/Screen";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
 import { useToday } from "@/shared/hooks/useToday";
 import { monthName } from "@/shared/utils/dates";
@@ -25,25 +24,19 @@ export function MonthPage() {
   const today = useToday();
   const [params, setParams] = useSearchParams();
   const month = readMonth(params.get("mes"), today);
-  const { previous, next } = monthsBeside(month, today);
-  /** Reemplaza la entrada del historial: volver sale de Mes en vez de recorrer los meses vistos. */
-  const goTo = (to: string | undefined) =>
-    to ? () => setParams({ mes: to }, { replace: true }) : undefined;
 
   return (
     <div data-width="month" className="contents">
-      <Screen
-        title={monthLabel(month)}
-        action={
-          // Con fondo, los botones se alinean con la orilla de las cards.
-          <div className="mr-1">
-            <PeriodArrows unit="Mes" onPrevious={goTo(previous)} onNext={goTo(next)} />
-          </div>
-        }
-      >
-        <UnsentNote />
-        <MonthSummary month={month} today={today} />
-      </Screen>
+      <title>{`${monthLabel(month)} · Finanzas`}</title>
+      <PeriodPicker
+        today={today}
+        month={month}
+        // Reemplaza la entrada del historial: volver sale de Mes en vez de recorrer los meses vistos.
+        onMonth={(mes) => setParams({ mes }, { replace: true })}
+        isTitle
+      />
+      <UnsentNote />
+      <MonthSummary month={month} today={today} />
     </div>
   );
 }

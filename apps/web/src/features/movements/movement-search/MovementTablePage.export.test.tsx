@@ -47,28 +47,35 @@ test.each([
     path: "/movimientos",
     label: "Descargar diciembre de 2026",
     request: "/movements/export?from=2026-12-01&to=2026-12-31",
-    file: "movimientos-2026-12.csv",
+    file: "movimientos-2026-12-diciembre.csv",
   },
   {
     what: "el año",
     path: "/movimientos?mes=2025-03&ver=anio",
     label: "Descargar 2025",
     request: "/movements/export?from=2025-01-01&to=2025-12-31",
-    file: "movimientos-2025.csv",
+    file: "movimientos-2025-completo.csv",
   },
   {
     what: "lo buscado",
     path: "/movimientos?q=Caf%C3%A9&mes=2026-12",
     label: "Descargar «Café» en diciembre de 2026",
     request: "/movements/export?q=Caf%C3%A9&from=2026-12-01&to=2026-12-31",
-    file: "movimientos-2026-12-cafe.csv",
+    file: "movimientos-2026-12-diciembre-cafe.csv",
+  },
+  {
+    what: "lo buscado en el año",
+    path: "/movimientos?q=Caf%C3%A9&mes=2026-12&ver=anio",
+    label: "Descargar «Café» en 2026",
+    request: "/movements/export?q=Caf%C3%A9&from=2026-01-01&to=2026-12-31",
+    file: "movimientos-2026-completo-cafe.csv",
   },
   {
     what: "todo",
     path: "/movimientos?q=uber&mes=2026-12",
     label: "Descargar todo el historial",
     request: "/movements/export",
-    file: "movimientos.csv",
+    file: "movimientos-historial-al-2026-12-22.csv",
   },
 ])("descarga $what: el botón lo dice y el archivo lleva su nombre", async (example) => {
   const requests = exportApi();
@@ -78,6 +85,21 @@ test.each([
 
   await waitFor(() => expect(saved).toEqual([example.file]));
   expect(requests).toContain(example.request);
+});
+
+test.each([
+  { text: "1½ kg", file: "movimientos-2026-12-diciembre-1-kg.csv" },
+  { text: "½", file: "movimientos-2026-12-diciembre-busqueda.csv" },
+])("en el nombre del archivo, «$text» solo deja letras sin acento y números", async (example) => {
+  const requests = exportApi();
+  openApp(`/movimientos?q=${encodeURIComponent(example.text)}&mes=2026-12`);
+
+  await tap(`Descargar «${example.text}» en diciembre de 2026`);
+
+  await waitFor(() => expect(saved).toEqual([example.file]));
+  // La búsqueda va como se escribió.
+  const sent = requests.find((request) => request.startsWith("/movements/export")) ?? "";
+  expect(new URL(sent, "https://app.example.com").searchParams.get("q")).toBe(example.text);
 });
 
 test("mientras baja lo dice y no deja pedir otra", async () => {
@@ -101,7 +123,7 @@ test("sin conexión lo dice, y el mismo botón reintenta", async () => {
 
   await tap("Descargar diciembre de 2026");
 
-  await waitFor(() => expect(saved).toEqual(["movimientos-2026-12.csv"]));
+  await waitFor(() => expect(saved).toEqual(["movimientos-2026-12-diciembre.csv"]));
   expect(alerts()).toEqual([]);
 });
 

@@ -1,5 +1,5 @@
 import { MOVEMENT_TYPE_LABELS, type Template } from "contract";
-import { Ellipsis } from "lucide-react";
+import { Ellipsis, Pin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Amount } from "@/features/movements/components/Amount";
 import { MovementIcon } from "@/features/movements/components/MovementIcon";
@@ -31,7 +31,11 @@ export function TemplateRow({ template, details, today, onUse, onOptions }: Prop
           <MovementIcon type={type} />
         </span>
         {/* El punto no puede quedar solo al empezar un renglón. */}
-        <RowText title={name} detail={details.filter(Boolean).join("\u00a0· ")} />
+        <RowText
+          title={name}
+          mark={template.pinned && <PinnedMark />}
+          detail={details.filter(Boolean).join("\u00a0· ")}
+        />
         <span className="flex shrink-0 flex-col items-end">
           {cents === null ? (
             <span className="sr-only">{MOVEMENT_TYPE_LABELS[type]}</span>
@@ -64,3 +68,11 @@ export function TemplateRow({ template, details, today, onUse, onOptions }: Prop
     </li>
   );
 }
+
+/** Por qué esta va antes que las demás. Tan alta como el primer renglón del nombre, para ir centrada en él. */
+const PinnedMark = () => (
+  <span className="flex h-[1.35em] shrink-0 items-center text-muted-foreground">
+    <Pin aria-hidden className="size-3.5" strokeWidth={2} />
+    <span className="sr-only">Fijada</span>
+  </span>
+);

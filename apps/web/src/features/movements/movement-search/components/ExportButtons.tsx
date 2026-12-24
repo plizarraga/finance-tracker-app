@@ -2,17 +2,14 @@ import type { MovementFilters } from "contract";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/core/http/client";
+import { useToday } from "@/shared/hooks/useToday";
 import { useExport } from "../hooks/useExport.ts";
 import { type Asked, useResults } from "../hooks/useResults.ts";
-import { exportOf, type ExportFile, filtersOf } from "../search-state.ts";
-
-const EVERYTHING: ExportFile = {
-  label: "Descargar todo el historial",
-  fileName: "movimientos.csv",
-};
+import { exportOf, type ExportFile, filtersOf, historyExport } from "../search-state.ts";
 
 /** Se lleva en CSV lo que está a la vista, o todo. Cada botón dice qué va a bajar. */
 export function ExportButtons({ search, label }: Asked) {
+  const today = useToday();
   const { totals } = useResults(search);
   /** De lo que no tiene movimientos no se ofrece un archivo vacío. */
   const isEmpty = !totals.data?.length;
@@ -34,7 +31,7 @@ export function ExportButtons({ search, label }: Asked) {
   return (
     <div className="min-w-0 flex-1">
       <div className="flex items-center justify-end">
-        {button(EVERYTHING, {}, "text")}
+        {button(historyExport(today), {}, "text")}
         {!isEmpty && button(exportOf(search, label), filtersOf(search), "outline")}
       </div>
       {error && (
