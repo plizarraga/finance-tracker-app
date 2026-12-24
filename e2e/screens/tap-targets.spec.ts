@@ -901,6 +901,8 @@ for (const width of [1024, 1280, 1600]) {
         await expect(ready(page)).toBeVisible();
         await open?.(page);
         await expect(page.getByRole("link", { name: "Movimientos" })).toBeVisible();
+        // Con la fuente de respaldo un párrafo puede ocupar otro renglón y bajar el botón.
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
         const submit = page.locator("form").getByRole("button", { name: SUBMIT });
         const button = await submit.boundingBox();
         const title = await page.getByRole("heading", { level: 1 }).boundingBox();
