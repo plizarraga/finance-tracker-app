@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { averageBefore, averageWindow, perMonth } from "./averages.ts";
+import { averageBefore, averageWindow, isHabitual, perMonth } from "./averages.ts";
 
 const MONTH = "2026-12";
 
@@ -80,4 +80,12 @@ test("el orden en que llegan los meses no cambia el promedio", () => {
 
 test("lo de una categoría se reparte entre los mismos meses que el total", () => {
   expect(perMonth(10_000, 3)).toBe(3_333);
+});
+
+test.each([
+  [8, false],
+  [9, true],
+  [12, true],
+])("con gasto en %i de los doce meses anteriores, ¿es habitual? %s", (months, expected) => {
+  expect(isHabitual(months)).toBe(expected);
 });

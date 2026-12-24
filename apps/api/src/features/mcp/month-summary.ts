@@ -1,0 +1,130 @@
+import type { D1Database } from "@cloudflare/workers-types";
+import {
+  averageBefore,
+  averageWindow,
+  isHabitual,
+  monthEnd,
+  type MonthlyAverage,
+  type MovementTotal,
+  perMonth,
+  toPesos,
+} from "contract";
+import { findLastClosedMonth } from "../closings/closed-months.ts";
+import {
+  findLargestMovements,
+  findSpendingHabits,
+  type SpendingHabit,
+  sumMovements,
+} from "../movements/movements.repository.ts";
+import { type Catalog, nameIn, readCatalog, viewMovement } from "./views.ts";
+
+/** Cuántos gastos, ingresos y categorías que faltan se listan, cuando mucho. */
+export const LISTED = 5;
+
+/** Los tipos que tienen categoría y se comparan con su promedio. */
+type Compared = "expense" | "income";
+
+const centsOf = (totals: MovementTotal[]) => totals.reduce((sum, { cents }) => sum + cents, 0);
+
+const viewAverage = (average: MonthlyAverage | null) =>
+  average && { amount: toPesos(average.cents), months: average.months };
+
+/** Cada categoría con lo que se le va o entra en un mes de los anteriores, de mayor a menor. */
+function viewCategories(
+  { categories }: Catalog,
+  totals: MovementTotal[],
+  earlier: MovementTotal[],
+  average: MonthlyAverage | null,
+) {
+  const before = new Map(earlier.map(({ key, cents }) => [key, cents]));
+  return totals
+    .toSorted((a, b) => b.cents - a.cents)
+    .map(({ key, cents, count }) => ({
+      category_id: key,
+      category: nameIn(categories, key),
+      amount: toPesos(cents),
+      count,
+      monthly_average: average && toPesos(perMonth(before.get(key) ?? 0, average.months)),
+    }));
+}
+
+const viewMissing = (
+  { categories }: Catalog,
+  { categoryId, cents, lastDate, lastCents }: SpendingHabit,
+  average: MonthlyAverage | null,
+) => ({
+  category_id: categoryId,
+  category: nameIn(categories, categoryId),
+  archived: categories.some(({ id, archived }) => id === categoryId && archived),
+  monthly_average: average && toPesos(perMonth(cents, average.months)),
+  last_expense: { date: lastDate, amount: toPesos(lastCents) },
+});
+
+/** Los hechos de un mes y con qué se comparan. El promedio sigue la misma regla que la pantalla Mes. */
+export async function readMonthSummary(db: D1Database, userId: string, month: string) {
+  const days = { from: `${month}-01`, to: monthEnd(month) };
+  const window = averageWindow(month);
+  // Los meses se leen desde el primero, no solo la ventana: él dice entre cuántos se reparte.
+  const byMonth = (type: Compared) =>
+    sumMovements(db, userId, { type, to: window.to, groupBy: "month" });
+  const largest = (type: Compared) =>
+    findLargestMovements(db, userId, { type, ...days, limit: LISTED });
+  const [
+    totals,
+    earlier,
+    expenseMonths,
+    incomeMonths,
+    habits,
+    largestExpenses,
+    largestIncome,
+    catalog,
+    lastClosed,
+  ] = await Promise.all([
+    sumMovements(db, userId, { ...days, groupBy: "category" }),
+    sumMovements(db, userId, { ...window, groupBy: "category" }),
+    byMonth("expense"),
+    byMonth("income"),
+    findSpendingHabits(db, userId, window),
+    largest("expense"),
+    largest("income"),
+    readCatalog(db, userId),
+    findLastClosedMonth(db, userId),
+  ]);
+
+  const ofType = (list: MovementTotal[], type: MovementTotal["type"]) =>
+    list.filter((total) => total.type === type);
+  const averageOf = (months: MovementTotal[]) =>
+    averageBefore(
+      month,
+      months.map(({ key, cents }) => ({ month: key ?? "", cents })),
+    );
+  const average = { expense: averageOf(expenseMonths), income: averageOf(incomeMonths) };
+  const categoriesOf = (type: Compared) =>
+    viewCategories(catalog, ofType(totals, type), ofType(earlier, type), average[type]);
+  const spent = new Set(ofType(totals, "expense").map(({ key }) => key));
+  const missing = habits
+    .filter(({ months, categoryId }) => isHabitual(months) && !spent.has(categoryId))
+    .toSorted((a, b) => b.cents - a.cents);
+
+  return {
+    incomeCents: centsOf(ofType(totals, "income")),
+    expenseCents: centsOf(ofType(totals, "expense")),
+    adjustmentCents: centsOf(ofType(totals, "adjustment")),
+    closed: lastClosed !== null && month <= lastClosed,
+    /** Todas, aunque solo se listen las primeras. */
+    missingCount: missing.length,
+    comparison: {
+      monthly_averages: {
+        expenses: viewAverage(average.expense),
+        income: viewAverage(average.income),
+      },
+      expenses_by_category: categoriesOf("expense"),
+      income_by_category: categoriesOf("income"),
+      largest_expenses: largestExpenses.map((m) => viewMovement(catalog, m.id, m)),
+      largest_income: largestIncome.map((m) => viewMovement(catalog, m.id, m)),
+      missing_habitual_categories: missing
+        .slice(0, LISTED)
+        .map((habit) => viewMissing(catalog, habit, average.expense)),
+    },
+  };
+}

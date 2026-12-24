@@ -5,7 +5,12 @@ import { signedInClient } from "../../test/client.ts";
 import { explain, findScans, queriesOn, recordQueries } from "../../test/record-queries.ts";
 import { templatesOf } from "../templates/test/templates-of.ts";
 import { exportMovements } from "./movement-export.ts";
-import { findMovements, sumMovements } from "./movements.repository.ts";
+import {
+  findLargestMovements,
+  findMovements,
+  findSpendingHabits,
+  sumMovements,
+} from "./movements.repository.ts";
 import { createLedger, type Ledger } from "./test/ledger.ts";
 
 const TABLES = ["movements", "templates", "audit_logs", "audit_drafts"];
@@ -143,6 +148,24 @@ test("ninguna lectura recorre una tabla completa, con cualquier combinación de 
   expect(combinations).toHaveLength(64);
   expect(own.size).toBe(64 * 6);
   expect(await findScans(env.DB, own, TABLES_AND_ALIASES)).toEqual([]);
+});
+
+test("los más grandes de un mes y los hábitos de gasto solo leen los días que piden", async () => {
+  const { userId } = my.client;
+  const days = { from: "2026-03-01", to: "2026-03-31" };
+  queries.clear();
+
+  await findLargestMovements(db, userId, { type: "expense", ...days, limit: 5 });
+  await findSpendingHabits(db, userId, days);
+  const plans = await Promise.all(
+    [...queries].map(([sql, values]) => explain(env.DB, sql, values)),
+  );
+
+  // Cualquiera de los dos índices por fecha sirve: lo que importa es que acoten los dos extremos.
+  const boundedByDate = expect.stringMatching(
+    / \(user_id=\?( AND type=\?)? AND date>\? AND date<\?\)$/,
+  );
+  expect(plans.map(([step]) => step)).toEqual([boundedByDate, boundedByDate]);
 });
 
 test("exportar no recorre los movimientos completos, ni con filtros ni al bajar todo", async () => {
