@@ -167,6 +167,10 @@ _Avoid_: notificación, alerta, recordatorio
 El navegador o la app instalada donde la persona activó los avisos. Dura lo que su sesión.
 _Avoid_: suscripción, teléfono
 
+**Burbuja**:
+El número de plantillas con fecha que tocan hoy o están atrasadas, junto a Registrar o en el ícono de la app. Cada una cuenta una vez, aunque deba varias fechas. Sin ninguna, no se ve.
+_Avoid_: badge, globo, contador, notificación
+
 ### Persona
 
 **Foto de perfil**:

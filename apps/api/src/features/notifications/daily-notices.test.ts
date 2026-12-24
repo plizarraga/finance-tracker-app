@@ -83,18 +83,25 @@ describe("plantillas que tocan", () => {
     expect(await push.inbox(phone)).toMatchObject([{ body: "Tienes una plantilla que ya toca." }]);
   });
 
-  test("no cuenta la borrada ni la que usa algo archivado", async () => {
-    const old = await my.category("Vieja");
+  test("no cuenta la borrada", async () => {
     const removed = await templates.createMonthly("2026-03-28");
+    await templates.remove(removed.id);
+
+    await runDailyTask(MARCH_28_9AM);
+
+    expect(push.urls()).toEqual([]);
+  });
+
+  test("cuenta las que usan una cuenta o una categoría archivada", async () => {
+    const old = await my.category("Vieja");
     await templates.create({ ...templates.monthly("2026-03-28"), accountId: my.cash });
     await templates.create({ ...templates.monthly("2026-03-28"), categoryId: old });
-    await templates.remove(removed.id);
     await my.accounts.archive(my.cash);
     await my.categories.archive(old);
 
     await runDailyTask(MARCH_28_9AM);
 
-    expect(push.urls()).toEqual([]);
+    expect(await push.inbox(phone)).toMatchObject([{ body: "Tienes 2 plantillas que ya tocan." }]);
   });
 });
 
