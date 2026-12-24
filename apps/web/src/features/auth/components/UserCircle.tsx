@@ -26,10 +26,11 @@ export function UserCircle({ size }: { size: keyof typeof SIZES }) {
     <span
       aria-hidden
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-full bg-muted-foreground leading-none font-semibold text-card in-[[aria-current=page]]:bg-primary",
+        "flex shrink-0 items-center justify-center rounded-full leading-none font-semibold text-card",
         // La foto tapa el color que marca la pestaña abierta: en su lugar lleva un aro.
-        src &&
-          "in-[[aria-current=page]]:ring-2 in-[[aria-current=page]]:ring-primary in-[[aria-current=page]]:ring-offset-2 in-[[aria-current=page]]:ring-offset-card",
+        src
+          ? "in-[[aria-current=page]]:ring-2 in-[[aria-current=page]]:ring-primary in-[[aria-current=page]]:ring-offset-2 in-[[aria-current=page]]:ring-offset-card"
+          : "bg-muted-foreground in-[[aria-current=page]]:bg-primary",
         SIZES[size],
       )}
     >
