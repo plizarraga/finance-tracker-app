@@ -80,7 +80,7 @@ test("las demás abren una hoja que dice de qué tipo son y su saldo", async () 
 });
 
 test.each([
-  ["Ver movimientos", "Buscar y sumar"],
+  ["Ver movimientos", "Movimientos"],
   ["Editar cuenta", "Nómina"],
 ])("en la hoja, «%s» lleva a «%s»", async (action, destination) => {
   openAccounts();
@@ -92,7 +92,7 @@ test.each([
 });
 
 test.each([
-  ["Ver movimientos", "Buscar y sumar"],
+  ["Ver movimientos", "Movimientos"],
   ["Editar cuenta", "Nómina"],
 ])("volver de «%s» regresa a Cuentas, sin la hoja que lo abrió", async (action, destination) => {
   const { router } = openAccounts();

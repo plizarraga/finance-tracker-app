@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { SearchField as Field } from "@/shared/components/SearchField";
 import { useSheet } from "@/shared/hooks/useSheet";
+import { SEARCH_HINT, SEARCH_LABEL } from "../../search-hint.ts";
 import { MAX_TEXT } from "../search-state.ts";
 
 const WAIT_MS = 250;
@@ -46,8 +47,8 @@ export function SearchField({ value, focusOnOpen, onSearch }: Props) {
 
   return (
     <Field
-      label="Buscar por nombre, categoría o cuenta"
-      placeholder="Nombre, categoría o cuenta"
+      label={SEARCH_LABEL}
+      placeholder={SEARCH_HINT}
       maxLength={MAX_TEXT}
       focusOnOpen={focusOnOpen}
       value={text}
