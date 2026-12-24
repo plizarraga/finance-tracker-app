@@ -268,7 +268,7 @@ const getUpcoming = defineTool({
   description: `Lo que la persona tiene por hacer: plantillas que ya tocaban, las de los próximos ${UPCOMING_DAYS} días, tarjetas por pagar y el mes que falta cerrar. Cerrar el mes solo se hace en la app.
 Con \`month\`, en cambio, lo que falta por registrar y por pagar en ese mes:
 - totals: lo que suman sus plantillas, cada tipo aparte; una transferencia no es gasto. No es el total del mes: lo ya registrado no entra (eso lo da get_month_summary), ni lo que no tiene plantilla con fecha.
-- Las plantillas que usan una cuenta o categoría archivada no aparecen ni se cuentan: para registrarlas hay que elegir otra. Se ven con list_templates.
+- Las plantillas que usan una cuenta o categoría archivada también cuentan: se registran eligiendo otra.
 - templates: las que se suman. \`date\` es el día que toca en ese mes; \`next_date\`, la siguiente fecha de la plantilla, que puede ser de un mes anterior.
 - templates_without_amount: tocan ese mes y no se suman, porque su monto se sabe al registrar. No lo estimes: dilo aparte.
 - cards_to_pay: lo que falta pagar del último corte, si vence ese mes; sin fecha de pago capturada, se supone el último día del mes del corte. No se suma, porque puede haber una plantilla para ese mismo pago. Los cortes que aún no llegan no aparecen.

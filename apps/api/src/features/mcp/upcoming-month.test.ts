@@ -169,8 +169,8 @@ test.each([
   ["la cuenta de origen", () => my.accounts.archive(my.bank)],
   ["la cuenta de destino", () => my.accounts.archive(my.cash)],
   ["la categoría", () => my.categories.archive(my.food)],
-])("no cuenta una plantilla con %s archivada", async (archived, archive) => {
-  // Ya tocaba en noviembre: sin archivar, saldría en diciembre y entre lo de meses anteriores.
+])("también cuenta una plantilla con %s archivada", async (archived, archive) => {
+  // Ya tocaba en noviembre: sale en diciembre y entre lo de meses anteriores.
   const schedule = { repeatMonths: 1, nextDate: "2026-11-05", cents: 30_000 };
   await create(
     archived === "la categoría"
@@ -184,11 +184,7 @@ test.each([
 
   expect(before).toMatchObject({ templates: [{ date: "2026-12-05" }] });
   expect(status).toBe(200);
-  expect(after).toMatchObject({
-    summary: "Diciembre de 2026: no hay nada por registrar ni por pagar.",
-    totals: { expenses: "0.00", transfers: "0.00" },
-    templates: [],
-  });
+  expect(after).toEqual(before);
 });
 
 test("de un mes que ya terminó dice lo que quedó sin registrar", async () => {

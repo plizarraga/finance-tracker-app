@@ -10,7 +10,7 @@ import {
 } from "contract";
 import { findTemplates } from "../templates/templates.repository.ts";
 import { findCardsToPay, viewCardToPay } from "./upcoming.ts";
-import { type Catalog, inWords, readCatalog, viewTemplate } from "./views.ts";
+import { inWords, readCatalog, viewTemplate } from "./views.ts";
 
 /**
  * El día de `month` en que toca una plantilla, o `null` si ese mes no toca. Se repite por meses enteros, así que cae
@@ -21,15 +21,6 @@ function dueDateIn({ nextDate, repeatMonths, anchorDay }: Template, month: strin
   const monthsAhead = monthNumber(month) - monthNumber(nextDate.slice(0, 7));
   if (monthsAhead < 0 || monthsAhead % repeatMonths !== 0) return null;
   return nextDueDate(nextDate, monthsAhead, anchorDay);
-}
-
-/** Con algo archivado no se registra tal como está: habría que elegir otra cuenta o categoría. */
-function isReady(
-  { accounts, categories }: Catalog,
-  { accountId, toAccountId, categoryId }: Template,
-): boolean {
-  const used = [accountId, toAccountId, categoryId];
-  return ![...accounts, ...categories].some(({ id, archived }) => archived && used.includes(id));
 }
 
 const templatesInWords = (count: number) => `${count} ${count === 1 ? "plantilla" : "plantillas"}`;
@@ -54,14 +45,13 @@ export async function readUpcomingMonth(
   const currentMonth = today.slice(0, 7);
   const isCurrent = month === currentMonth;
   const finished = month < currentMonth;
-  const [allTemplates, catalog] = await Promise.all([
+  const [templates, catalog] = await Promise.all([
     findTemplates(db, userId),
     readCatalog(db, userId),
   ]);
   const cards = (await findCardsToPay(db, userId, catalog.accounts, today)).filter(
     ({ dueDate }) => dueDate.startsWith(month) || (isCurrent && dueDate < month),
   );
-  const templates = allTemplates.filter((template) => isReady(catalog, template));
   const earlierCount = isCurrent
     ? templates.filter(({ nextDate }) => nextDate !== null && nextDate < month).length
     : 0;
