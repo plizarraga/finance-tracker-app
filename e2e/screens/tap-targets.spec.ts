@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { simulateSaves } from "../support/saves.ts";
 import {
   DESKTOP_FORMS,
   DESKTOP_SCREENS,
@@ -18,6 +19,7 @@ function measure(screen: Screen) {
   });
 }
 
+test.beforeEach(({ page }) => simulateSaves(page));
 /** La app vuelve a pedir datos de fondo: una respuesta cambiada a medias no debe tirar la prueba al cerrar. */
 test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
 
