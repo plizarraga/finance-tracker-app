@@ -1,6 +1,6 @@
-import { ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UnsentNote } from "@/features/templates/outbox/components/UnsentNote";
+import { Screen } from "@/shared/components/Screen";
 import { useGoBack } from "@/shared/hooks/useGoBack";
 import { MOVEMENTS_PATH, SEARCH_PATH } from "../movement-paths.ts";
 import { PeriodPicker } from "../components/PeriodPicker.tsx";
@@ -10,24 +10,24 @@ import { SearchResults } from "./components/SearchResults.tsx";
 import { useSearch } from "./hooks/useSearch.ts";
 import { hasQuery, withYear } from "./search-state.ts";
 
-const TITLE = "Buscar y sumar";
-
+/** Buscar en el teléfono. El título y el campo van donde los tiene Movimientos: al tocarlo nada brinca. */
 export function MovementSearchPage() {
   const goBack = useGoBack(MOVEMENTS_PATH);
   const { today, search, change, text, label, onSearch } = useSearch(SEARCH_PATH);
   const isSearching = hasQuery(search);
 
   return (
-    <>
-      <title>{`${TITLE} · Finanzas`}</title>
-      <h1 className="sr-only">{TITLE}</h1>
-      <div className="flex items-center gap-1">
-        <Button variant="icon" className="-ml-3" aria-label="Volver" onClick={goBack}>
-          <ChevronLeft aria-hidden strokeWidth={1.8} />
+    <Screen
+      title="Movimientos"
+      // Con palabra: una equis aquí se confunde con la que borra lo escrito.
+      action={
+        <Button variant="text" onClick={goBack}>
+          Cerrar
         </Button>
-        <div className="min-w-0 flex-1">
-          <SearchField value={text} focusOnOpen={!isSearching} onSearch={onSearch} />
-        </div>
+      }
+    >
+      <div className="mt-4">
+        <SearchField value={text} focusOnOpen={!isSearching} onSearch={onSearch} />
       </div>
       <UnsentNote />
       {isSearching ? (
@@ -46,6 +46,6 @@ export function MovementSearchPage() {
       ) : (
         <CategoryList search={search} today={today} />
       )}
-    </>
+    </Screen>
   );
 }

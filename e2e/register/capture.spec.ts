@@ -52,7 +52,7 @@ test("registra un gasto con el teclado físico, lo cambia y lo borra", async ({ 
   await page.goto("/movimientos");
   const row = page.getByRole("listitem").filter({ hasText: "$123.40" });
   await row.click();
-  await page.getByLabel("Nombre").fill("Cena de prueba");
+  await page.getByLabel("Nombre", { exact: true }).fill("Cena de prueba");
   await page.getByLabel("Monto").fill("321.50");
   await button(page, "Guardar").click();
   const changed = page.getByRole("listitem").filter({ hasText: "Cena de prueba" });

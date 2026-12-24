@@ -169,7 +169,7 @@ test("en el teléfono Movimientos sigue siendo la lista", async () => {
 
   openApp("/movimientos");
 
-  expect(await link("Buscar y sumar")).toBeTruthy();
+  expect(await link("Buscar por nombre, categoría o cuenta")).toBeTruthy();
   expect(screen.queryByRole("table")).toBeNull();
 });
 

@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { follow, link, tap, title } from "@/test/actions";
+import { follow, link, tap } from "@/test/actions";
 import { openApp } from "@/test/open-app";
 import { CAFE, PAYROLL, rows, searchApi, searchField } from "../test/search-api.ts";
 
@@ -85,9 +85,10 @@ test("escribir reemplaza la entrada del historial: volver sale de la búsqueda",
   await userEvent.type(await searchField(), "uber");
   await screen.findByText(IN_DECEMBER);
 
-  await router.navigate(-1);
+  await tap("Cerrar");
 
-  expect(await title("Movimientos")).toBeTruthy();
+  expect(await link("Buscar por nombre, categoría o cuenta")).toBeTruthy();
+  expect(router.state.location.pathname).toBe("/movimientos");
 });
 
 test("una categoría filtra por su id, no por su texto", async () => {
