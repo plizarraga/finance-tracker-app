@@ -1,12 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { loseFirstResponse, rememberData } from "../support/api.ts";
+import { loseFirstResponse, rememberData, restoreAfterEach } from "../support/api.ts";
 
-/** Deja la base como estaba: la comparten todas las pruebas. */
-let restore = async () => {};
-test.beforeEach(async ({ page }) => {
-  restore = await rememberData(page);
-});
-test.afterEach(() => restore());
+restoreAfterEach(rememberData);
 
 test("registra con una plantilla de un toque y lo deshace", async ({ page }) => {
   await page.goto("/registrar");

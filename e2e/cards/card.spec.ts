@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { type Account, type Card, formatCents, localDate, parseCents } from "contract";
-import { post, read, rememberData, stopWriting } from "../support/api.ts";
+import { post, read, rememberData, restoreAfterEach } from "../support/api.ts";
 
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole("button", { name, exact: typeof name === "string" });
@@ -19,19 +19,16 @@ async function readStatement(page: Page) {
  * Deja la base como estaba, menos lo que pidió el banco: la API no lo borra. Por eso esta prueba no se puede repetir en
  * la misma base.
  */
-let restore = async () => {};
-test.beforeEach(async ({ page }) => {
+restoreAfterEach(async (page) => {
   const restoreData = await rememberData(page);
   const before = await readStatement(page);
-  restore = async () => {
-    await stopWriting(page);
+  return async () => {
     const { path, moved } = await readStatement(page);
     const movementIds = moved.filter((id) => !before.moved.includes(id));
     if (movementIds.length > 0) await post(page, `${path}/purchases`, { movementIds, to: "own" });
     await restoreData();
   };
 });
-test.afterEach(() => restore());
 
 test("compara el corte, pasa la compra en proceso, paga y lo deshace", async ({ page }) => {
   await page.goto("/cuentas");

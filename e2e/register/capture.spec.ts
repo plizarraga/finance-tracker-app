@@ -1,15 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
-import { archiveCategory, createCategory, rememberData } from "../support/api.ts";
+import { archiveCategory, createCategory, rememberData, restoreAfterEach } from "../support/api.ts";
 
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole("button", { name, exact: typeof name === "string" });
 
-/** Deja la base como estaba: la comparten todas las pruebas. */
-let restore = async () => {};
-test.beforeEach(async ({ page }) => {
-  restore = await rememberData(page);
-});
-test.afterEach(() => restore());
+restoreAfterEach(rememberData);
 
 test("captura con el teclado de la pantalla y lo deshace", async ({ page }) => {
   await page.goto("/registrar");

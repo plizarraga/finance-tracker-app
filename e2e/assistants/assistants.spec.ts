@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import type { Assistant, AssistantMovementChange } from "contract";
-import { post, read, remove, stopWriting } from "../support/api.ts";
+import { post, read, remove, restoreAfterEach } from "../support/api.ts";
 import { readBrowserStorage } from "../support/browser-storage.ts";
 import { callTool } from "../support/mcp.ts";
 
@@ -24,11 +24,9 @@ const readAssistants = async (page: Page) =>
   (await read<{ assistants: Assistant[] }>(page, "/assistants")).assistants;
 
 /** Deja la base como estaba, menos el historial de lo que hizo, que se conserva a propósito. */
-let restore = async () => {};
-test.beforeEach(async ({ page }) => {
+restoreAfterEach(async (page) => {
   const before = (await readAssistants(page)).map(({ id }) => id);
-  restore = async () => {
-    await stopWriting(page);
+  return async () => {
     for (const { id } of await readAssistants(page)) {
       if (before.includes(id)) continue;
       await post(page, `/assistants/${id}/revoke`);
@@ -44,7 +42,6 @@ test.beforeEach(async ({ page }) => {
     }
   };
 });
-test.afterEach(() => restore());
 
 test("conecta un asistente, lo deja registrar, deshace lo que hizo, le cambia el token y lo elimina", async ({
   page,

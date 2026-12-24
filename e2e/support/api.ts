@@ -45,7 +45,8 @@ async function readMovements(page: Page): Promise<Movement[]> {
     nextCursor: string | null;
   }>(page, `/movements?limit=100&from=${from}`);
   // Con otra página, lo que falte aquí parecería borrado.
-  expect(nextCursor).toBeNull();
+  if (nextCursor !== null)
+    throw new Error("Hay más de 100 movimientos: rememberData no los ve todos.");
   return movements;
 }
 
@@ -61,7 +62,7 @@ const readCategories = async (page: Page) =>
  * La app ya no guarda nada más: lo que iba en camino termina, y lo que intente después, como la cola del teléfono, no
  * sale. Va antes de restaurar: si no, algo se podría guardar cuando ya se limpió.
  */
-export async function stopWriting(page: Page) {
+async function stopWriting(page: Page) {
   await page.route("**/api/**", (route) =>
     route.request().method() === "GET" ? route.fallback() : route.abort(),
   );
@@ -69,21 +70,37 @@ export async function stopWriting(page: Page) {
   await Promise.all(writes.map((request) => request.response()));
 }
 
+type Restore = () => Promise<void>;
+
+/** Antes de cada prueba corre `remember`, y después, falle o no, lo que devolvió: deja la base, que comparten todas, como estaba. */
+export function restoreAfterEach(remember: (page: Page) => Promise<Restore>) {
+  let restore: Restore | undefined;
+  test.beforeEach(async ({ page }) => {
+    // Si `remember` falla, no queda el de la prueba anterior.
+    restore = undefined;
+    restore = await remember(page);
+  });
+  test.afterEach(async ({ page }) => {
+    if (!restore) return;
+    await stopWriting(page);
+    await restore();
+  });
+}
+
 /** Las altas no aceptan los campos vacíos que sí vienen al leer. */
 const withoutNulls = (row: object) =>
   Object.fromEntries(Object.entries(row).filter(([, value]) => value !== null));
 
 /**
- * Recuerda los movimientos, las plantillas y las categorías, y da cómo dejarlos igual: va en `beforeEach`, y lo que
- * devuelve, en `afterEach`. Una categoría no se puede borrar: se archiva y suelta su nombre, para poder repetir la
- * prueba.
+ * Recuerda los movimientos, las plantillas y las categorías, para `restoreAfterEach`. Borra los movimientos nuevos,
+ * repone los borrados y regresa las plantillas que cambiaron; no ve un movimiento editado ni una plantilla nueva. Una
+ * categoría no se puede borrar: se archiva y suelta su nombre, para poder repetir la prueba.
  */
-export async function rememberData(page: Page): Promise<() => Promise<void>> {
+export async function rememberData(page: Page): Promise<Restore> {
   const movements = await readMovements(page);
   const templates = await readTemplates(page);
   const categories = await readCategories(page);
   return async () => {
-    await stopWriting(page);
     const saved = await readMovementIds(page);
     for (const id of saved) {
       if (!movements.some((movement) => movement.id === id)) await remove(page, `/movements/${id}`);

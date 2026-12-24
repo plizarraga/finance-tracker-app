@@ -1,5 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
-import { archiveCategory, createCategory, readMovementIds, rememberData } from "../support/api.ts";
+import {
+  archiveCategory,
+  createCategory,
+  readMovementIds,
+  rememberData,
+  restoreAfterEach,
+} from "../support/api.ts";
 
 // Sin red, la app solo abre si el service worker ya la guardó.
 test.use({ serviceWorkers: "allow" });
@@ -23,12 +29,7 @@ async function captureGroceries(page: Page) {
   await button(page, "Listo").click();
 }
 
-/** Deja la base como estaba: la comparten todas las pruebas. */
-let restore = async () => {};
-test.beforeEach(async ({ page }) => {
-  restore = await rememberData(page);
-});
-test.afterEach(() => restore());
+restoreAfterEach(rememberData);
 
 test("sin red registra dos, se puede cerrar y abrir la app, y al volver se guardan esos dos", async ({
   page,
