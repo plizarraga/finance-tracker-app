@@ -70,13 +70,6 @@ test.each([
     request: "/movements/export?q=Caf%C3%A9&from=2026-01-01&to=2026-12-31",
     file: "movimientos-2026-completo-cafe.csv",
   },
-  {
-    what: "todo",
-    path: "/movimientos?q=uber&mes=2026-12",
-    label: "Descargar todo el historial",
-    request: "/movements/export",
-    file: "movimientos-historial-al-2026-12-22.csv",
-  },
 ])("descarga $what: el botón lo dice y el archivo lleva su nombre", async (example) => {
   const requests = exportApi();
   openApp(example.path);
@@ -110,7 +103,6 @@ test("mientras baja lo dice y no deja pedir otra", async () => {
   await tap("Descargar diciembre de 2026");
 
   expect(await button("Descargando…")).toHaveProperty("disabled", true);
-  expect(await button("Descargar todo el historial")).toHaveProperty("disabled", true);
 });
 
 test("sin conexión lo dice, y el mismo botón reintenta", async () => {
@@ -137,11 +129,11 @@ test("con la sesión vencida pide entrar otra vez y no guarda nada", async () =>
   expect(saved).toEqual([]);
 });
 
-test("un mes vacío no ofrece su archivo, pero sí el historial", async () => {
+test("un mes vacío no ofrece descargar", async () => {
   exportApi({ isEmpty: true });
 
   openApp("/movimientos");
 
-  expect(await button("Descargar todo el historial")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /diciembre de 2026/ })).toBeNull();
+  expect(await screen.findByText(/^Sin .+ en diciembre$/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /^Descargar/ })).toBeNull();
 });

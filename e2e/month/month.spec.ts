@@ -77,10 +77,11 @@ test("el panel del periodo se usa con el teclado, y al cerrarlo el foco regresa 
 
 test("con la sesión vencida, descargar lleva a iniciar sesión", async ({ page }) => {
   await page.goto("/movimientos");
-  await expect(button(page, "Descargar todo el historial")).toBeVisible();
+  const download = button(page, /^Descargar .+ de \d{4}$/);
+  await expect(download).toBeVisible();
   await page.context().clearCookies();
 
-  await button(page, "Descargar todo el historial").click();
+  await download.click();
 
   await expect(page.getByRole("heading", { name: "Inicia sesión" })).toBeVisible();
 });

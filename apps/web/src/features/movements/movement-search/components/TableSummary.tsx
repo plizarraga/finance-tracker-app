@@ -4,14 +4,9 @@ import { periodOf } from "../search-state.ts";
 import { summarize } from "../summary.ts";
 import { SummarySkeleton, SummaryText } from "./SummaryText.tsx";
 
-type Props = { shown: Asked | undefined; hasFailed: boolean };
-
-/** El total, antes que nada. Su alto no cambia: el buscador de abajo no se mueve mientras se escribe. */
-export const TableSummary = ({ shown, hasFailed }: Props) => (
-  <div className="min-h-[109px]">
-    {!hasFailed && (shown ? <Total {...shown} /> : <SummarySkeleton className="py-0" />)}
-  </div>
-);
+/** El total, antes que nada. */
+export const TableSummary = ({ shown }: { shown: Asked | undefined }) =>
+  shown ? <Total {...shown} /> : <SummarySkeleton className="py-0" />;
 
 function Total({ search }: Asked) {
   const { totals } = useResults(search);

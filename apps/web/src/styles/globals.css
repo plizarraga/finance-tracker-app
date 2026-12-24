@@ -30,6 +30,8 @@
   --icon: light-dark(#f0f1f6, #242a3d);
   --skeleton: light-dark(#e2e5ed, #242a3d);
   --segment: light-dark(#e5e8f0, #242a3d);
+  /* `--background` oscurecido por el `backdrop` de `sheet.tsx`. */
+  --background-behind-sheet: light-dark(#7c7e86, #040509);
   --switch-off: light-dark(#8a94a6, #5a6377);
   --notice: light-dark(#020520, #f5f7ff);
   --notice-foreground: light-dark(#fcfcfc, #0b0d17);
@@ -116,6 +118,16 @@
     -webkit-text-size-adjust: 100%;
   }
 
+  /*
+   * En la computadora, la barra de desplazamiento tiene su lugar aunque no haga falta: sin él, la página se recorre de
+   * lado. En el teléfono no: a 320 px, el nombre del mes ya no cabría.
+   */
+  @media (min-width: 64rem) {
+    html {
+      scrollbar-gutter: stable;
+    }
+  }
+
   body {
     min-height: 100dvh;
     background: var(--background);
@@ -132,6 +144,8 @@
   /* Con una hoja abierta, lo de atrás no se mueve. */
   html:has(dialog[open]) {
     overflow: hidden;
+    /* El `backdrop` no cubre el lugar de la barra de desplazamiento: sin esto queda una franja clara. */
+    background: var(--background-behind-sheet);
   }
 
   ::selection {
