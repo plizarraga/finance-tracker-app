@@ -16,6 +16,8 @@ pnpm dev                 # app en http://localhost:5173, API en http://localhost
 
 `pnpm dev` no registra el service worker. Para probar la PWA, `pnpm preview` construye la web y la sirve el Worker en `http://localhost:8787`.
 
+Esos puertos son los del checkout principal. Cada worktree tiene los suyos, fijos, para que varias sesiones trabajen a la vez: `pnpm ports` los dice.
+
 ## Comandos
 
 | Comando | Qué hace |

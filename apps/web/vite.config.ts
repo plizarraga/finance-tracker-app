@@ -3,9 +3,10 @@ import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vite-plus";
+import { PORTS } from "../../scripts/ports.ts";
 
 // `localhost`, no `127.0.0.1`, y sin `changeOrigin`: el Worker compara `Origin` con el host que recibe.
-const worker = { target: "http://localhost:8787", changeOrigin: false };
+const worker = { target: `http://localhost:${PORTS.api}`, changeOrigin: false };
 
 export default defineConfig({
   plugins: [
@@ -24,7 +25,7 @@ export default defineConfig({
   ],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {
-    port: 5173,
+    port: PORTS.web,
     strictPort: true,
     proxy: { "/api": worker, "/health": worker, "/mcp": worker },
   },
