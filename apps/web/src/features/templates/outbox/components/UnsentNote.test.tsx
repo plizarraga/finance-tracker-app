@@ -28,7 +28,7 @@ async function leaveUnsent(path: string) {
 test.each([
   ["Cuentas", "/cuentas"],
   ["Movimientos", "/movimientos"],
-  ["Buscar y sumar", "/movimientos/buscar"],
+  ["Buscar", "/movimientos/buscar"],
   ["Mes", "/mes"],
 ])("%s dice que no cuenta lo que falta por enviar, y lleva a Registrar", async (_screen, path) => {
   await leaveUnsent(path);
