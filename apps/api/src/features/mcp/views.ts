@@ -14,6 +14,9 @@ import { findCategories } from "../categories/categories.repository.ts";
 /** «$1,234.50», para las frases. */
 export const inWords = (cents: number): string => formatCents(cents).replace(/^(-?)/, "$1$");
 
+/** «a, b y c», para las frases. */
+export const inList = new Intl.ListFormat("es", { type: "conjunction" });
+
 export type Catalog = { accounts: Account[]; categories: Category[] };
 
 /** Para decir los nombres junto a los ids. */

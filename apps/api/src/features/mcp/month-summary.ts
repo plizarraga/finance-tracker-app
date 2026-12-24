@@ -2,6 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import {
   averageBefore,
   averageWindow,
+  daysBetween,
   isHabitual,
   monthEnd,
   type MonthlyAverage,
@@ -21,10 +22,20 @@ import { type Catalog, nameIn, readCatalog, viewMovement } from "./views.ts";
 /** Cuántos gastos, ingresos y categorías que faltan se listan, cuando mucho. */
 export const LISTED = 5;
 
+/**
+ * Un gasto habitual en los últimos días del mes anterior puede ser el del mes, adelantado. Son tres porque alcanzan
+ * para el último día hábil cuando el mes termina en fin de semana.
+ */
+export const EARLY_DAYS = 3;
+
+const mayBeEarly = (lastDate: string, month: string) =>
+  daysBetween(lastDate, `${month}-01`) <= EARLY_DAYS;
+
 /** Los tipos que tienen categoría y se comparan con su promedio. */
 type Compared = "expense" | "income";
 
 const centsOf = (totals: MovementTotal[]) => totals.reduce((sum, { cents }) => sum + cents, 0);
+const countOf = (totals: MovementTotal[]) => totals.reduce((sum, { count }) => sum + count, 0);
 
 const viewAverage = (average: MonthlyAverage | null) =>
   average && { amount: toPesos(average.cents), months: average.months };
@@ -118,10 +129,17 @@ export async function readMonthSummary(
   return {
     incomeCents: centsOf(ofType(totals, "income")),
     expenseCents: centsOf(ofType(totals, "expense")),
+    incomeCount: countOf(ofType(totals, "income")),
+    expenseCount: countOf(ofType(totals, "expense")),
     adjustmentCents: centsOf(ofType(totals, "adjustment")),
     closed: lastClosed !== null && month <= lastClosed,
     /** Todas, aunque solo se listen las primeras. */
-    missingCount: missing.length,
+    missing: missing.map(({ categoryId, lastDate, lastCents }) => ({
+      name: nameIn(catalog.categories, categoryId),
+      lastDate,
+      lastCents,
+      mayBeEarly: mayBeEarly(lastDate, month),
+    })),
     comparison: {
       monthly_averages: {
         expenses: viewAverage(average.expense),

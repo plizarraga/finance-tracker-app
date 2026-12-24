@@ -10,7 +10,7 @@ import {
 } from "contract";
 import { findTemplates } from "../templates/templates.repository.ts";
 import { findCardsToPay, viewCardToPay } from "./upcoming.ts";
-import { inWords, readCatalog, viewTemplate } from "./views.ts";
+import { inList, inWords, readCatalog, viewTemplate } from "./views.ts";
 
 /**
  * El día de `month` en que toca una plantilla, o `null` si ese mes no toca. Se repite por meses enteros, así que cae
@@ -30,8 +30,6 @@ const TOTAL_WORDS: Record<TemplateType, string> = {
   income: "de ingresos",
   transfer: "de transferencias",
 };
-
-const inList = new Intl.ListFormat("es", { type: "conjunction" });
 
 /**
  * Lo que falta por registrar y por pagar en un mes. En uno ya terminado, lo que quedó sin registrar. El de hoy dice

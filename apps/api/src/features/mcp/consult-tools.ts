@@ -3,6 +3,7 @@ import {
   AVERAGE_MONTHS,
   HABITUAL_MONTHS,
   listMovementsSchema,
+  longDate,
   monthLabel,
   monthSchema,
   type MovementFilters,
@@ -22,11 +23,19 @@ import { findMovements, sumMovements } from "../movements/movements.repository.t
 import { findTemplates } from "../templates/templates.repository.ts";
 import { balanceField, dateField, idField } from "./fields.ts";
 import { viewHint } from "./hint-views.ts";
-import { LISTED, readMonthSummary } from "./month-summary.ts";
+import { EARLY_DAYS, LISTED, readMonthSummary } from "./month-summary.ts";
 import { defineTool, type ToolContext } from "./tool.ts";
 import { readUpcomingMonth } from "./upcoming-month.ts";
 import { findCardsToPay, findMonthToClose, viewCardToPay } from "./upcoming.ts";
-import { type Catalog, inWords, nameIn, readCatalog, viewMovement, viewTemplate } from "./views.ts";
+import {
+  type Catalog,
+  inList,
+  inWords,
+  nameIn,
+  readCatalog,
+  viewMovement,
+  viewTemplate,
+} from "./views.ts";
 
 const counted = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}.`;
@@ -219,22 +228,43 @@ function progressInWords(month: string, today: string) {
   return month === current ? ", sin terminar" : "";
 }
 
-/** «Todavía no aparece» mientras el mes no termina: aún puede llegar. */
-function missingInWords(count: number, inProgress: boolean) {
-  if (count === 0) return "";
-  const verb = count === 1 ? "aparece" : "aparecen";
-  const what = counted(count, "categoría habitual", "categorías habituales");
-  return ` ${inProgress ? "Todavía no" : "No"} ${verb} ${what}`;
+/** Cuántas categorías que faltan se nombran en la frase; las demás solo se cuentan. */
+const NAMED = 3;
+
+type MonthSummary = Awaited<ReturnType<typeof readMonthSummary>>;
+
+/** «Todavía no aparece» mientras el mes no termina: aún puede llegar, y no se busca otra explicación. */
+function missingInWords(
+  missing: MonthSummary["missing"],
+  { month, inProgress }: { month: string; inProgress: boolean },
+) {
+  if (missing.length === 0) return "";
+  const named = missing.slice(0, NAMED).map(({ name, lastDate, lastCents, mayBeEarly }) => {
+    const early =
+      mayBeEarly && !inProgress
+        ? `; puede ser el de ${monthLabel(month).toLowerCase()}, adelantado`
+        : "";
+    return `«${name}» (último gasto: ${inWords(lastCents)} el ${longDate(lastDate)}${early})`;
+  });
+  const rest = missing.length - named.length;
+  const list = inList.format(rest > 0 ? [...named, `${rest} más`] : named);
+  const what =
+    missing.length === 1
+      ? "aparece 1 categoría habitual"
+      : `aparecen ${missing.length} categorías habituales`;
+  return ` ${inProgress ? "Todavía no" : "No"} ${what}: ${list}.`;
 }
 
 const getMonthSummary = defineTool({
   name: "get_month_summary",
   title: "Resumen de un mes",
   description: `Cuánto entró, cuánto se gastó y en qué categorías durante un mes, si ya se cerró y con qué compararlo. Las transferencias y los ajustes no cuentan como gasto ni como ingreso.
+- net: el balance del mes, ingresos menos gastos. Llámalo «balance», nunca «neto», «saldo» ni «te sobró».
+- expense_count e income_count: cuántos gastos y cuántos ingresos hubo en todo el mes. No los sumes tú por categoría.
 - in_progress: es el mes de hoy y todavía no termina. No lo compares como si estuviera completo con el promedio, que es de meses completos.
 - monthly_averages y monthly_average: lo que se gastó o entró al mes, en promedio, en los \`months\` meses anteriores (${AVERAGE_MONTHS} cuando mucho). Nulo si no hay meses anteriores.
 - largest_expenses y largest_income: los ${LISTED} más grandes del mes.
-- missing_habitual_categories: hasta ${LISTED} categorías sin gasto en el mes y con gasto en al menos ${HABITUAL_MONTHS} de los ${AVERAGE_MONTHS} meses anteriores, con su último gasto antes del mes. Puede que el gasto cayera en otro mes, que falte registrarlo o que ya no se haga. Si in_progress, solo significa que todavía no aparece. Una con \`archived\` ya no recibe gastos nuevos.
+- missing_habitual_categories: hasta ${LISTED} categorías sin gasto en el mes y con gasto en al menos ${HABITUAL_MONTHS} de los ${AVERAGE_MONTHS} meses anteriores, con su último gasto antes del mes. Puede que el gasto cayera en otro mes, que falte registrarlo o que ya no se haga; si last_expense es de los últimos ${EARLY_DAYS} días del mes anterior, puede ser el de este mes, adelantado. Si in_progress, solo significa que todavía no aparece. Una con \`archived\` ya no recibe gastos nuevos.
 - Un mes posterior al de hoy todavía no empieza: no trae promedios ni categorías que faltan.`,
   effect: "read",
   input: z.strictObject({
@@ -243,16 +273,27 @@ const getMonthSummary = defineTool({
   run: async ({ db, assistant, today }, { month = today.slice(0, 7) }) => {
     const inProgress = month === today.slice(0, 7);
     const started = month <= today.slice(0, 7);
-    const { incomeCents, expenseCents, adjustmentCents, closed, missingCount, comparison } =
-      await readMonthSummary(db, assistant.userId, { month, started });
+    const {
+      incomeCents,
+      expenseCents,
+      incomeCount,
+      expenseCount,
+      adjustmentCents,
+      closed,
+      missing,
+      comparison,
+    } = await readMonthSummary(db, assistant.userId, { month, started });
+    const netCents = incomeCents - expenseCents;
     return {
-      summary: `${monthLabel(month)}${progressInWords(month, today)}: entraron ${inWords(incomeCents)} y se gastaron ${inWords(expenseCents)}.${missingInWords(missingCount, inProgress)}`,
+      summary: `${monthLabel(month)}${progressInWords(month, today)}: entraron ${inWords(incomeCents)} y se gastaron ${inWords(expenseCents)}; balance: ${inWords(netCents)}.${missingInWords(missing, { month, inProgress })}`,
       month,
       in_progress: inProgress,
       closed,
       income: toPesos(incomeCents),
       expenses: toPesos(expenseCents),
-      net: toPesos(incomeCents - expenseCents),
+      net: toPesos(netCents),
+      expense_count: expenseCount,
+      income_count: incomeCount,
       adjustments: toPesos(adjustmentCents),
       ...comparison,
     };
