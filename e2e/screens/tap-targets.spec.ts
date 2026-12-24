@@ -576,12 +576,12 @@ const SCREENS: Screen[] = [
   },
   { name: "Preferencias", ...SETTINGS },
   {
-    name: "Preferencias con asistentes desconectados",
+    name: "Preferencias con un asistente conectado",
     ...SETTINGS,
     open: async (page) => {
-      await showAssistant(page, DISCONNECTED);
+      await showAssistant(page, {});
       await page.reload();
-      await expect(page.getByRole("link", { name: /^Asistentes 1 desconectado/ })).toBeVisible();
+      await expect(page.getByRole("link", { name: /^Asistentes 1 conectado/ })).toBeVisible();
     },
   },
   ...PHOTO_SCREENS,

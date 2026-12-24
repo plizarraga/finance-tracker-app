@@ -1,5 +1,5 @@
 import { ASSISTANTS_PATH } from "@/features/assistants/assistant-paths";
-import { DisconnectedCount } from "@/features/assistants/components/DisconnectedCount";
+import { ConnectedCount } from "@/features/assistants/components/ConnectedCount";
 import { errorMessage } from "@/core/http/client";
 import { useSignOut } from "@/features/auth/api/session.queries";
 import { lossOnSignOut } from "@/features/templates/outbox/queue-phrases";
@@ -33,7 +33,7 @@ export function SettingsPage() {
         <NavRow to={THEME_PATH} title="Apariencia" detail={theme?.label} />
         <NavRow to={CATALOG_PATH} title="Cuentas y categorías" />
         <NavRow to={NOTIFICATIONS_PATH} title="Notificaciones" />
-        <NavRow to={ASSISTANTS_PATH} title="Asistentes" value={<DisconnectedCount />} />
+        <NavRow to={ASSISTANTS_PATH} title="Asistentes" value={<ConnectedCount />} />
       </Card>
       <button
         type="button"
