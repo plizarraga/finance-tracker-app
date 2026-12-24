@@ -7,6 +7,7 @@ import type { AccountName } from "@/features/accounts/api/account-names";
 import { namesOf } from "@/features/movements/utils/describe-movement";
 import { signedMoney } from "@/features/movements/utils/signed-money";
 import { useGoBack } from "@/shared/hooks/useGoBack";
+import { useToday } from "@/shared/hooks/useToday";
 import { templatesQuery } from "../../api/templates.queries.ts";
 import type { QueuedMovement } from "../../outbox/outbox-storage.ts";
 import { outboxWriter } from "../../outbox/outbox.ts";
@@ -16,6 +17,7 @@ import {
   type NewTemplateState,
   type BlankCaptureState,
 } from "../../template-paths.ts";
+import { earlyNote } from "../../utils/template-phrases.ts";
 import { type CaptureValues, initialValues, startFrom } from "../capture-values.ts";
 import { CaptureForm, type Saved } from "./CaptureForm.tsx";
 import { Confirmation } from "./Confirmation.tsx";
@@ -38,6 +40,7 @@ export function CaptureFlow({ template, start, corrected, accounts, categories }
   const navigate = useNavigate();
   const goBack = useGoBack(start?.returnTo ?? REGISTER_PATH);
   const { queue } = useOutbox();
+  const today = useToday();
   const [saved, setSaved] = useState<Saved>();
   const [undone, setUndone] = useState<CaptureValues>();
 
@@ -100,6 +103,7 @@ export function CaptureFlow({ template, start, corrected, accounts, categories }
           ? `De ${account} a ${names.get(values.toAccountId) ?? ""}`
           : `${title}, ${account}`
       }
+      note={earlyNote(content, today)}
       queued={queued}
       onDone={goBack}
       onUndo={undo}

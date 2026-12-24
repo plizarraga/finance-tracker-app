@@ -18,6 +18,8 @@ export type CaptureValues = {
   categoryId: string;
   /** Vacía es hoy, aunque la pantalla se quede abierta de un día a otro. */
   date: string;
+  /** La fecha de la plantilla que se adelanta aunque falte más de una semana. Vacía, ninguna. */
+  earlyDate: string;
 };
 
 type Lists = { accounts: AccountName[]; categories: Category[] };
@@ -35,6 +37,7 @@ export function initialValues(known: Known | undefined, lists: Lists): CaptureVa
     toAccountId: activeId(lists.accounts, known?.toAccountId),
     categoryId: activeId(lists.categories, known?.categoryId),
     date: known?.date ?? "",
+    earlyDate: "",
   };
 }
 
@@ -57,10 +60,10 @@ export function captureContent(
   template: Template | undefined,
   today: string,
 ): MovementContent {
-  const { kind: type, amount, ...rest } = values;
+  const { kind: type, amount, earlyDate, ...rest } = values;
   const changes = { ...rest, cents: keypadCents(amount) };
   return template
-    ? movementFrom(template, today, changes)
+    ? movementFrom(template, today, changes, earlyDate)
     : movementInput({ ...changes, type, note: "" });
 }
 

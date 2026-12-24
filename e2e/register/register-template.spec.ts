@@ -73,3 +73,31 @@ test("saltar una atrasada la quita de arriba, y deshacer la regresa", async ({ p
   await page.getByRole("button", { name: "Deshacer" }).click();
   await expect(late).toBeVisible();
 });
+
+test("adelantar una a la que le falta más de una semana la pasa a la siguiente, y borrarla la regresa", async ({
+  page,
+}) => {
+  await page.goto("/registrar/plantillas");
+  const insurance = page.getByRole("button", { name: /^Seguro del departamento/ });
+  await expect(insurance).toBeVisible();
+  const before = (await insurance.textContent()) ?? "";
+  await page.getByRole("button", { name: "Opciones de Seguro del departamento" }).click();
+  await page.getByRole("button", { name: "Cambiar monto o fecha" }).click();
+  const option = page.getByRole("button", { name: /^Es la del/ });
+  await option.click();
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Listo" })).toBeVisible();
+  await expect(page.getByText(/^Es la del/)).toBeVisible();
+
+  await page.goto("/registrar/plantillas");
+  await expect(insurance).not.toHaveText(before);
+
+  // Borrarlo la deja como estaba, para las demás pruebas.
+  await page.goto("/movimientos");
+  await page.getByRole("listitem").filter({ hasText: "Seguro del departamento" }).first().click();
+  await page.getByRole("button", { name: "Borrar gasto" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Borrar gasto" }).click();
+  await expect(page.getByText("Se borró Seguro del departamento")).toBeVisible();
+  await page.goto("/registrar/plantillas");
+  await expect(insurance).toHaveText(before);
+});

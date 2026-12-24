@@ -9,6 +9,7 @@ import { shortMoney } from "@/shared/utils/money";
 import { outboxWriter } from "../outbox/outbox.ts";
 import { capturePath } from "../template-paths.ts";
 import { hasArchived, movementFrom } from "../utils/template-content.ts";
+import { earlyNote } from "../utils/template-phrases.ts";
 import {
   changeTemplate,
   deleteTemplate,
@@ -35,11 +36,12 @@ export function useTemplateActions(today: string) {
       // El contenido y el `id` se fijan aquí: reintentar manda exactamente lo mismo.
       const id = crypto.randomUUID();
       const content = movementFrom(template, today);
+      const note = earlyNote(content, today);
       const writer = outboxWriter(queryClient);
       notice.start({
         key: `register:${template.id}`,
         running: "Guardando…",
-        done: (result) => `${name}, ${shortMoney(cents)} ${savedText(result)}`,
+        done: (result) => `${name}, ${shortMoney(cents)} ${savedText(result, note)}`,
         failed: `No se guardó ${name}.`,
         run: () => writer.create(id, content),
         undo: () => writer.remove(id),

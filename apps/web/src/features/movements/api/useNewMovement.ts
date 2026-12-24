@@ -16,6 +16,8 @@ import {
 type Options = {
   /** Cómo se llama en el aviso. */
   titleOf: (content: MovementContent) => string;
+  /** Lo que además dice el aviso. */
+  noteOf?: (content: MovementContent) => string | undefined;
   /** Sin ella, directo a la API. */
   writer?: MovementWriter | undefined;
   /** El de uno que ya existe y se corrige. */
@@ -26,7 +28,7 @@ type Options = {
  * Registrar un movimiento desde un formulario. El `id` es del formulario: reintentarlo o corregirlo no crea
  * otro.
  */
-export function useNewMovement({ titleOf, writer, id: knownId }: Options) {
+export function useNewMovement({ titleOf, noteOf, writer, id: knownId }: Options) {
   const queryClient = useQueryClient();
   const { reserve, create, remove } = writer ?? onlineWriter(queryClient);
   const notice = useActionNotice();
@@ -65,7 +67,8 @@ export function useNewMovement({ titleOf, writer, id: knownId }: Options) {
     notice.start({
       key: `capture:${id}`,
       running: "Guardando…",
-      done: (result) => `${title}, ${shortMoney(content.cents)} ${savedText(result)}`,
+      done: (result) =>
+        `${title}, ${shortMoney(content.cents)} ${savedText(result, noteOf?.(content))}`,
       failed: `No se guardó ${title}.`,
       run: () => {
         const current = sent ?? create(id, content);

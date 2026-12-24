@@ -1,4 +1,5 @@
-import type { Template } from "contract";
+import { daysBetween, type Template } from "contract";
+import type { MovementContent } from "@/features/movements/api/movement-writes";
 import { fullDate } from "@/shared/utils/dates";
 
 type Schedule = Pick<Template, "repeatMonths" | "nextDate" | "anchorDay">;
@@ -21,6 +22,14 @@ export function everyMonths(months: number): string {
 /** La fecha que toca registrar, si ya llegó. */
 export const dueDateOf = ({ nextDate }: Pick<Template, "nextDate">, today: string) =>
   nextDate !== null && nextDate <= today ? nextDate : undefined;
+
+/** «Es la del 1 de enero», con el año solo si falta un año o más. */
+export const earlyLabel = (dueDate: string, today: string) =>
+  `Es la del ${fullDate(dueDate, daysBetween(today, dueDate) < 365 ? dueDate : today)}`;
+
+/** Lo mismo, de un movimiento que cumple una fecha que aún no llega. */
+export const earlyNote = ({ templateDueDate }: MovementContent, today: string) =>
+  templateDueDate && templateDueDate > today ? earlyLabel(templateDueDate, today) : undefined;
 
 /** «1 plantilla toca», «3 plantillas tocan». */
 export const dueCountLabel = (count: number) =>

@@ -1,5 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type Category, MOVEMENT_TYPE_LABELS, type Template, TEMPLATE_TYPES } from "contract";
+import {
+  type Category,
+  coveredDate,
+  MOVEMENT_TYPE_LABELS,
+  type Template,
+  TEMPLATE_TYPES,
+} from "contract";
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { REGISTER_PATH } from "@/core/config/paths";
 import type { AccountName } from "@/features/accounts/api/account-names";
@@ -13,6 +20,7 @@ import { namesOf } from "@/features/movements/utils/describe-movement";
 import { AmountEntry } from "@/shared/components/AmountEntry";
 import { DateSheet } from "@/shared/components/DateSheet";
 import { OptionSheet } from "@/shared/components/OptionSheet";
+import { TogglePill } from "@/shared/components/TogglePill";
 import { useFormAction } from "@/shared/hooks/useFormAction";
 import { useIsDesktop } from "@/shared/hooks/useMediaQuery";
 import { useSheet } from "@/shared/hooks/useSheet";
@@ -28,6 +36,7 @@ import {
 import type { QueuedMovement } from "../../outbox/outbox-storage.ts";
 import { outboxWriter } from "../../outbox/outbox.ts";
 import type { BlankCaptureState } from "../../template-paths.ts";
+import { earlyLabel, earlyNote } from "../../utils/template-phrases.ts";
 import type { Choice } from "@/shared/components/ChoiceRow";
 import { blankTitle } from "../blank-title.ts";
 import { CaptureHeader } from "./CaptureHeader.tsx";
@@ -94,6 +103,7 @@ export function CaptureForm(props: Props) {
   const movement = useNewMovement({
     id,
     titleOf: ({ name }) => name || (names.get(values.categoryId) ?? ""),
+    noteOf: (content) => earlyNote(content, today),
     // Solo lo que empieza en Registrar espera a la red: las demás pantallas enseñan saldos que ya deben contarlo.
     writer: start?.returnTo ? undefined : outboxWriter(queryClient),
   });
@@ -117,6 +127,13 @@ export function CaptureForm(props: Props) {
     },
   });
 
+  const nextDate = template?.nextDate ?? null;
+  // A una semana o menos cuenta sola: preguntarlo estorbaría.
+  const farDate = typed.earlyDate || (coveredDate(nextDate, today) ? "" : (nextDate ?? ""));
+  // La plantilla avanza antes de que se cierre el formulario: al guardar se queda la que se veía.
+  const [savingDate, setSavingDate] = useState("");
+  const optionDate = isPending ? savingDate : farDate;
+
   /** Lo que se elige de nuevo ya no tiene el error de antes. */
   function choose(field: "categoryId" | "accountId" | "toAccountId" | "date", value: string) {
     setValue(field, value);
@@ -126,6 +143,7 @@ export function CaptureForm(props: Props) {
   async function save() {
     // Desde aquí la fecha es esta, aunque cambie el día antes de reintentar.
     setValue("date", values.date);
+    setSavingDate(farDate);
     await movement.save(JSON.stringify(values), () =>
       corrected ? correctedContent(values, corrected) : captureContent(values, template, today),
     );
@@ -217,7 +235,18 @@ export function CaptureForm(props: Props) {
       <AmountEntry
         amount={values.amount}
         onChange={(amount) => setValue("amount", amount)}
-        fields={<FieldGrid fields={fields} />}
+        fields={
+          <>
+            <FieldGrid fields={fields} />
+            {optionDate && (
+              <TogglePill
+                label={earlyLabel(optionDate, today)}
+                checked={typed.earlyDate !== ""}
+                onChange={(isEarly) => setValue("earlyDate", isEarly ? optionDate : "")}
+              />
+            )}
+          </>
+        }
         notes={notes}
         error={isUnsaved ? "No se guardó. Revisa tu internet." : errors.root?.server?.message}
         isPending={isPending}
