@@ -343,7 +343,7 @@ test("registrar con una plantilla que ya tocaba usa sus datos y avanza su fecha"
   expect(await templates.nextDateOf(id)).toBe("2026-05-01");
 });
 
-test("una plantilla que todavía no toca se registra sin adelantar su fecha", async () => {
+test("una plantilla a la que le falta más de una semana se registra sin adelantar su fecha", async () => {
   const templates = templatesOf(my);
   const { id } = await templates.createMonthly("2026-04-15");
 
@@ -351,6 +351,130 @@ test("una plantilla que todavía no toca se registra sin adelantar su fecha", as
 
   expect(await templates.nextDateOf(id)).toBe("2026-04-15");
   expect(await my.names()).toEqual(["Celular"]);
+});
+
+const COUNTED = "Cuenta como la del";
+const NOT_COUNTED = "No cuenta como la de ninguna fecha; la siguiente es la del";
+test.each([
+  [
+    "ya tocaba",
+    "2026-03-31",
+    "2026-04-30",
+    `${COUNTED} 2026-03-31; la siguiente es la del 2026-04-30.`,
+  ],
+  [
+    "toca hoy",
+    "2026-04-02",
+    "2026-05-02",
+    `${COUNTED} 2026-04-02; la siguiente es la del 2026-05-02.`,
+  ],
+  [
+    "falta una semana",
+    "2026-04-09",
+    "2026-05-09",
+    `${COUNTED} 2026-04-09; la siguiente es la del 2026-05-09.`,
+  ],
+  ["faltan 8 días", "2026-04-10", "2026-04-10", `${NOT_COUNTED} 2026-04-10.`],
+])("si %s (%s), la plantilla queda en %s y el resumen lo dice", async (_, due, next, said) => {
+  const templates = templatesOf(my);
+  const { id } = await templates.createMonthly(due);
+
+  const { body } = await mcp.use("record_with_template", {
+    idempotency_key: uniqueId(),
+    template_id: id,
+  });
+
+  expect(body.summary).toBe(
+    `Guardado: Celular, $300.00, 2026-04-02. «Débito» queda en $700.00. ${said}`,
+  );
+  expect(body).toMatchObject({ movement: { date: "2026-04-02" }, next_date: next });
+  expect(await templates.nextDateOf(id)).toBe(next);
+});
+
+test.each([
+  ["de un mes al otro", "2026-02-26T19:00:00Z", "2026-03-01", "2026-04-01"],
+  ["en el día 31", "2026-03-25T19:00:00Z", "2026-03-31", "2026-04-30"],
+])("adelantar %s conserva el día en que se hizo", async (_, now, due, next) => {
+  vi.setSystemTime(new Date(now));
+  const templates = templatesOf(my);
+  const { id } = await templates.createMonthly(due);
+
+  const { body } = await mcp.use("record_with_template", {
+    idempotency_key: uniqueId(),
+    template_id: id,
+  });
+
+  expect(body).toMatchObject({
+    movement: { date: now.slice(0, 10) },
+    covered_date: due,
+    next_date: next,
+  });
+  expect(await templates.nextDateOf(id)).toBe(next);
+});
+
+test("si falta más, cuenta como la siguiente cuando la persona lo dice; repetirlo y deshacerlo no la descuadran", async () => {
+  const templates = templatesOf(my);
+  const { id } = await templates.createMonthly("2026-04-30");
+  const request = { idempotency_key: uniqueId(), template_id: id, for_next_date: true };
+
+  const { body: saved } = await mcp.use<Recorded>("record_with_template", request);
+  const { body: repeated } = await mcp.use("record_with_template", request);
+  const advanced = await templates.nextDateOf(id);
+  await mcp.undo(saved.change_id);
+
+  const dates = { covered_date: "2026-04-30", next_date: "2026-05-30" };
+  expect(saved).toMatchObject({ already_recorded: false, ...dates });
+  expect(repeated).toMatchObject({ already_recorded: true, ...dates });
+  expect(advanced).toBe("2026-05-30");
+  expect(await templates.nextDateOf(id)).toBe("2026-04-30");
+  expect(await my.names()).toEqual([]);
+});
+
+test.each([
+  ["se borró", (templates: ReturnType<typeof templatesOf>, id: string) => templates.remove(id)],
+  [
+    "ya no se repite",
+    (templates: ReturnType<typeof templatesOf>, id: string) =>
+      templates.edit(id, templates.template({ repeatMonths: null, nextDate: null })),
+  ],
+])(
+  "si la plantilla %s después, repetir la clave sigue diciendo de qué fecha contó",
+  async (_, change) => {
+    const templates = templatesOf(my);
+    const { id } = await templates.createMonthly("2026-04-01");
+    const request = { idempotency_key: uniqueId(), template_id: id };
+    await mcp.use("record_with_template", request);
+    await change(templates, id);
+
+    const { body } = await mcp.use("record_with_template", request);
+
+    expect(body).toMatchObject({ already_recorded: true, covered_date: "2026-04-01" });
+    expect(body.summary).toMatch(/ Cuenta como la del 2026-04-01\.$/);
+    expect(body).not.toHaveProperty("next_date");
+  },
+);
+
+test("decir que no es la siguiente es igual que no decirlo", async () => {
+  const { id } = await templatesOf(my).createMonthly("2026-04-30");
+  const request = { idempotency_key: uniqueId(), template_id: id };
+  await mcp.use("record_with_template", { ...request, for_next_date: false });
+
+  const { body } = await mcp.use("record_with_template", request);
+
+  expect(body).toMatchObject({ already_recorded: true, next_date: "2026-04-30" });
+});
+
+test("una plantilla sin fecha no habla de fechas, y no se puede registrar como la siguiente", async () => {
+  const templates = templatesOf(my);
+  const { body: template } = await templates.create(templates.template());
+  const request = { idempotency_key: uniqueId(), template_id: template.id };
+
+  const rejected = await mcp.use("record_with_template", { ...request, for_next_date: true });
+  const { body } = await mcp.use("record_with_template", request);
+
+  expect(rejected).toMatchObject({ isError: true, body: { error: "template_without_date" } });
+  expect(body.summary).toMatch(/queda en \$\d+\.00\.$/);
+  expect(body).not.toHaveProperty("next_date");
 });
 
 test("reintentar con la plantilla ya avanzada devuelve lo mismo y no avanza otra vez", async () => {

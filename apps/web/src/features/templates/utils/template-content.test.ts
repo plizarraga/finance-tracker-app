@@ -22,8 +22,17 @@ test("registrar una que toca manda la fecha que tocaba, y se guarda con la de ho
   });
 });
 
-test("si todavía no toca, registrarla no adelanta su fecha", () => {
-  const later = buildTemplate({ repeatMonths: 1, nextDate: "2026-12-23", anchorDay: 23 });
+test("si falta una semana, cumple la fecha que viene, con el día en que se registra", () => {
+  const soon = buildTemplate({ repeatMonths: 1, nextDate: "2026-12-29", anchorDay: 29 });
+
+  expect(movementFrom(soon, TODAY)).toMatchObject({
+    date: "2026-12-22",
+    templateDueDate: "2026-12-29",
+  });
+});
+
+test("si falta más de una semana, registrarla no adelanta su fecha", () => {
+  const later = buildTemplate({ repeatMonths: 1, nextDate: "2026-12-30", anchorDay: 30 });
 
   expect(movementFrom(later, TODAY)).not.toHaveProperty("templateDueDate");
 });

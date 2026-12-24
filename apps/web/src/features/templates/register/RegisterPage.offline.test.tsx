@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { button, resumeAt, sheetOptions, tap } from "@/test/actions";
 import { openApp } from "@/test/open-app";
 import { fail, offline } from "@/test/stub-api";
-import { NOON, PHONE_DUE, TODAY } from "../test/december-templates.ts";
+import { NOON, PHONE_DUE, RENT_SOON, TODAY } from "../test/december-templates.ts";
 import { openRegister, rowsIn } from "../test/register-page.ts";
 
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
@@ -207,6 +207,47 @@ test("ya enviada, no vuelve a tocar aunque la lista tarde en actualizarse", asyn
   await waitFor(() => expect(stored()).toHaveLength(1));
   await waitFor(async () => expect(await rowsIn("Plantillas")).toHaveLength(3), AFTER_HOLD);
   expect((await button(/^Celular/)).textContent).toContain("22 ene 2027");
+});
+
+const RENT_ADVANCED = "RentaNóminaGasto, −$8,00029 ene 2027";
+
+test("adelantada sin red, ya no toca al llegar su día, y se envía con la fecha que cumplió", async () => {
+  const { disconnect, reconnect, stored } = openRegister([RENT_SOON]);
+  await button(/^Renta/);
+  disconnect();
+  await tap(/^Renta/);
+  await screen.findByText("Renta, $8,000 quedó en el teléfono. Es la del 29 de diciembre");
+  resumeAt(new Date("2026-12-29T12:00:00"));
+
+  await waitFor(
+    async () => expect(await rowsIn("Plantillas")).toEqual([RENT_ADVANCED]),
+    AFTER_HOLD,
+  );
+  expect(screen.queryByRole("region", { name: "Te toca" })).toBeNull();
+  reconnect();
+
+  await waitFor(() => expect(stored()).toHaveLength(1));
+  expect(stored()).toEqual([
+    expect.objectContaining({ date: TODAY, templateDueDate: "2026-12-29" }),
+  ]);
+});
+
+test("«Deshacer» una adelantada la regresa a la fecha que tenía", async () => {
+  const { disconnect } = openRegister([RENT_SOON]);
+  await button(/^Renta/);
+  disconnect();
+  await tap(/^Renta/);
+  await waitFor(
+    async () => expect(await rowsIn("Plantillas")).toEqual([RENT_ADVANCED]),
+    AFTER_HOLD,
+  );
+
+  await tap("Deshacer");
+
+  await waitFor(
+    async () => expect(await rowsIn("Plantillas")).toEqual(["RentaNóminaGasto, −$8,00029 dic"]),
+    AFTER_HOLD,
+  );
 });
 
 test("registrarla dos veces seguidas cumple cada fecha una sola vez", async () => {

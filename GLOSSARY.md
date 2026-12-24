@@ -123,6 +123,10 @@ _Avoid_: cargo automático, suscripción
 El día en que correspondía una plantilla con fecha, aunque se registre otro día. Cada una se registra una sola vez.
 _Avoid_: fecha del movimiento, vencimiento
 
+**Adelantar**:
+Registrar una plantilla antes de la fecha que tocaba y darla por cumplida. Si falta una semana o menos se entiende que es la de esa fecha; si falta más, la persona lo dice. El movimiento cuenta el día que se hace, no el que tocaba.
+_Avoid_: prepagar, anticipar; saltar, que no registra nada
+
 **Saltar**:
 Pasar una plantilla a su siguiente fecha sin registrar un movimiento.
 _Avoid_: omitir, posponer

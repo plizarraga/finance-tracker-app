@@ -15,6 +15,8 @@ type Props = {
   amount: string;
   /** «Despensa, Banorte». */
   summary: string;
+  /** «Es la del 1 de enero», si se adelantó una plantilla. */
+  note: string | undefined;
   /** Sigue en el teléfono: todavía no está en la cuenta. */
   queued: QueuedMovement | undefined;
   onDone: () => void;
@@ -24,7 +26,7 @@ type Props = {
 };
 
 export function Confirmation(props: Props) {
-  const { amount, summary, queued, onDone, onUndo, onSaveTemplate } = props;
+  const { amount, summary, note, queued, onDone, onUndo, onSaveTemplate } = props;
   const { icon: Icon, tone, title, detail } = statusOf(queued);
   const heading = useRef<HTMLHeadingElement>(null);
   const [isResting, setIsResting] = useState(true);
@@ -51,6 +53,7 @@ export function Confirmation(props: Props) {
           <span>{amount}</span>
         </h1>
         <p className="mt-1 text-secondary-foreground wrap-anywhere">{summary}</p>
+        {note && <p className="mt-1 text-secondary-foreground">{note}</p>}
         {/* Siempre está: así el lector de pantalla cuenta que ya se envió o que no se pudo. */}
         <p role="status" className="mt-4 max-w-80 text-[15px] text-secondary-foreground">
           {detail}

@@ -1,5 +1,7 @@
 import {
   type Account,
+  coveredDate,
+  EARLY_DAYS,
   type Movement,
   type MovementInput,
   type NewMovement,
@@ -20,6 +22,7 @@ import {
   adjustmentOnlyInApp,
   onlyTransferHasDestination,
   templateNeedsAmount,
+  templateWithoutDate,
   transferHasNoCategory,
 } from "./mcp-errors.ts";
 import { defineTool, type ToolContext } from "./tool.ts";
@@ -41,6 +44,28 @@ const viewBalances = (accounts: Account[]) =>
     balance: toPesos(balanceCents),
   }));
 
+/** De qué fecha de su plantilla contó el movimiento y cuál sigue. La siguiente falta si ya no se repite o se borró. */
+async function templateDates(
+  { db, assistant }: ToolContext,
+  { templateId, templateDueDate }: Pick<Movement, "templateId" | "templateDueDate">,
+) {
+  if (!templateId) return undefined;
+  const nextDate = (await findTemplates(db, assistant.userId)).find(
+    ({ id }) => id === templateId,
+  )?.nextDate;
+  if (!nextDate && !templateDueDate) return undefined;
+  const covered = templateDueDate
+    ? `Cuenta como la del ${templateDueDate}`
+    : "No cuenta como la de ninguna fecha";
+  return {
+    said: `${covered}${nextDate ? `; la siguiente es la del ${nextDate}` : ""}.`,
+    fields: {
+      ...(templateDueDate && { covered_date: templateDueDate }),
+      ...(nextDate && { next_date: nextDate }),
+    },
+  };
+}
+
 /** Guarda una vez por clave y cuenta qué quedó. */
 async function save(
   context: ToolContext,
@@ -53,9 +78,11 @@ async function save(
   const recorded = await recordOnce(db, assistant, { key, asked, today }, write);
   const { changeId, movementId, movement, repeated, exists } = recorded;
   if (!repeated) context.notify(action);
-  const [catalog, accounts] = await Promise.all([
+  const [catalog, accounts, dates] = await Promise.all([
     readCatalog(db, assistant.userId),
     accountsAfter(context, movement),
+    // Lo que se borró después ya no cumple ninguna fecha, y una corrección no las cambia.
+    action === "create" && exists ? templateDates(context, movement) : undefined,
   ]);
   const what = `${titleOf(catalog, movement)}, ${inWords(movement.cents)}, ${movement.date}`;
   const left = accounts
@@ -67,12 +94,13 @@ async function save(
       ? "Ya estaba guardado, no se repitió"
       : "Guardado";
   return {
-    summary: `${status}: ${what}. ${left}.`,
+    summary: `${status}: ${what}. ${left}.${dates ? ` ${dates.said}` : ""}`,
     already_recorded: repeated,
     ...(!exists && { deleted_later: true }),
     change_id: changeId,
     movement: viewMovement(catalog, movementId, movement),
     balances: viewBalances(accounts),
+    ...dates?.fields,
   };
 }
 
@@ -212,20 +240,26 @@ function changed(
 const recordWithTemplate = defineTool({
   name: "record_with_template",
   title: "Registrar con plantilla",
-  description:
-    "Registra un movimiento con los datos de una plantilla. Manda solo lo que esta vez sea distinto. Si la plantilla tiene `amount` nulo, `amount` es obligatorio. Si ya tocaba, la plantilla avanza a su siguiente fecha.",
+  description: `Registra un movimiento con los datos de una plantilla. Manda solo lo que esta vez sea distinto. Si la plantilla tiene \`amount\` nulo, \`amount\` es obligatorio. Si ya tocaba o le faltan ${EARLY_DAYS} días o menos, cuenta como la de esa fecha y la plantilla avanza a la siguiente. Si falta más, no cuenta, salvo que la persona diga que es la siguiente: manda \`for_next_date\`. El movimiento conserva el día en que se hizo. El resumen dice de qué fecha contó.`,
   effect: "add",
   input: z.strictObject({
     idempotency_key: keyField,
     template_id: idField("La plantilla."),
     date: newFields.date,
+    for_next_date: z
+      .boolean()
+      .optional()
+      .describe(
+        `\`true\` solo si la persona dice que es la de la siguiente fecha, aunque falten más de ${EARLY_DAYS} días. Ejemplo: ya pagó la renta del mes que entra. Cumple la fecha \`next_date\` de la plantilla: si no es la que dijo la persona, por ejemplo porque hay una atrasada, pregúntale antes de registrar.`,
+      ),
     ...changeFields,
   }),
-  run: (context, { idempotency_key, ...input }) =>
+  run: (context, { idempotency_key, for_next_date: isForNext = false, ...input }) =>
     recordNew(
       context,
       idempotency_key,
-      { tool: "record_with_template", ...input },
+      // `false` es lo mismo que no decirlo: así repetirlo de una u otra forma es la misma petición.
+      { tool: "record_with_template", ...input, ...(isForNext && { for_next_date: true }) },
       async (): Promise<NewMovement> => {
         const { db, assistant, today } = context;
         const template = (await findTemplates(db, assistant.userId)).find(
@@ -234,12 +268,12 @@ const recordWithTemplate = defineTool({
         if (!template) throw templateNotFound();
         const cents = input.amount ?? template.cents;
         if (cents === null) throw templateNeedsAmount(template.name);
-        const { nextDate } = template;
+        if (isForNext && template.nextDate === null) throw templateWithoutDate(template.name);
+        const templateDueDate = coveredDate(template.nextDate, today, isForNext);
         return {
           ...changed({ ...template, cents, date: input.date ?? today }, input),
           templateId: template.id,
-          // Igual que en la app: si todavía no toca, registrarla no adelanta su fecha.
-          ...(nextDate && nextDate <= today && { templateDueDate: nextDate }),
+          ...(templateDueDate && { templateDueDate }),
         };
       },
     ),
