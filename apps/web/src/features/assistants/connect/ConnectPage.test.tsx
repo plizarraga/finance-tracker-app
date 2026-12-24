@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { alerts, button, follow, link, tap, tapInSheet, tapTwice, title } from "@/test/actions";
-import { choose, errorOf, fill, optionsOf, valueOf } from "@/test/fields";
+import { choose, errorOf, field, fill, optionsOf, valueOf } from "@/test/fields";
 import { openApp } from "@/test/open-app";
 import { fail, held, offline, shortenTimeouts } from "@/test/stub-api";
 import { ASSISTANTS_PATH, CONNECT_PATH } from "../assistant-paths.ts";
@@ -15,10 +15,11 @@ const LEAVE = "¿Salir sin copiar el token?";
 const LEAVE_EARLY = "¿Salir antes de ver el token?";
 const OFFLINE = "No hay conexión. Revisa tu internet y vuelve a intentar.";
 
-/** Conecta uno con el nombre propuesto y espera su token. */
+/** Conecta uno llamado Claude y espera su token. */
 async function connect() {
   const router = openApp(ASSISTANTS_PATH);
   await follow("Conectar otro");
+  await fill("Nombre", "Claude");
   await tap("Conectar");
   await screen.findByText(TOKEN);
   return router;
@@ -35,6 +36,7 @@ async function startConnecting() {
   };
   const router = openApp(ASSISTANTS_PATH);
   await follow("Conectar otro");
+  await fill("Nombre", "Claude");
   await tap("Conectar");
   await button("Conectando…");
   return { router, arrive: answer.release };
@@ -47,15 +49,16 @@ function asksBeforeUnload() {
   return event.defaultPrevented;
 }
 
-test("propone el nombre y manda la zona horaria del dispositivo sin preguntarla", async () => {
+test("el nombre empieza vacío, con un ejemplo, y al conectar se manda la zona horaria del dispositivo sin preguntarla", async () => {
   const { sent } = assistantApi();
   openApp(CONNECT_PATH);
-  const proposed = await valueOf("Nombre");
+  const { value, placeholder } = await field("Nombre");
+  await fill("Nombre", "Claude");
 
   await tap("Conectar");
   await screen.findByText(TOKEN);
 
-  expect(proposed).toBe("Claude");
+  expect({ value, placeholder }).toEqual({ value: "", placeholder: "Claude, Muse…" });
   expect(sent.created).toEqual([
     {
       id: expect.any(String),
@@ -81,6 +84,7 @@ test.each([
 ])("con «%s» se manda ese plazo", async (option, expiresInDays) => {
   const { sent } = assistantApi();
   openApp(CONNECT_PATH);
+  await fill("Nombre", "Claude");
   await choose("Caducidad", option);
 
   await tap("Conectar");
@@ -89,10 +93,10 @@ test.each([
   expect(sent.created).toMatchObject([{ expiresInDays }]);
 });
 
-test("sin nombre no se conecta", async () => {
+test.each(["", " "])("sin nombre («%s») no se conecta", async (name) => {
   const { sent } = assistantApi();
   openApp(CONNECT_PATH);
-  await fill("Nombre", " ");
+  if (name) await fill("Nombre", name);
 
   await tap("Conectar");
 
@@ -109,6 +113,7 @@ test("dos toques en Conectar crean uno solo", async () => {
     return create(...args);
   };
   openApp(CONNECT_PATH);
+  await fill("Nombre", "Claude");
 
   await tapTwice("Conectar");
   await button("Conectando…");
@@ -230,6 +235,7 @@ test("si falla la conexión se sale sin que pregunte", async () => {
   answers.create = offline;
   openApp(ASSISTANTS_PATH);
   await follow("Conectar otro");
+  await fill("Nombre", "Claude");
   await tap("Conectar");
   await screen.findByRole("alert");
 
@@ -294,6 +300,7 @@ test("ya copiado, «Listo» regresa a la lista con el asistente nuevo", async ()
   assistantApi({ assistants: [] });
   openApp(ASSISTANTS_PATH);
   await follow("Conectar un asistente");
+  await fill("Nombre", "Claude");
   await tap("Conectar");
   await tap("Copiar token");
 
@@ -349,7 +356,7 @@ test("reabrir la pantalla no vuelve a enseñar el token", async () => {
 
   await router.navigate(CONNECT_PATH);
 
-  expect(await valueOf("Nombre")).toBe("Claude");
+  expect(await valueOf("Nombre")).toBe("");
   expect(screen.queryByText(TOKEN)).toBeNull();
 });
 
@@ -358,6 +365,7 @@ test("si falla lo dice, y reintentar manda el mismo id", async () => {
   const { create } = answers;
   answers.create = offline;
   openApp(CONNECT_PATH);
+  await fill("Nombre", "Claude");
   await tap("Conectar");
   await screen.findByRole("alert");
   answers.create = create;
@@ -378,6 +386,7 @@ async function connectLosingTheAnswer() {
     return offline();
   };
   openApp(CONNECT_PATH);
+  await fill("Nombre", "Claude");
   await tap("Conectar");
   await screen.findByRole("alert");
   api.answers.create = () => ({ assistant: api.saved.assistants[0], token: null });
