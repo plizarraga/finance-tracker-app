@@ -1,5 +1,5 @@
 import { act, render, screen } from "@testing-library/react";
-import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { tap } from "@/test/actions";
 import { UpdateNotice } from "./UpdateNotice.tsx";
 
@@ -60,6 +60,10 @@ beforeEach(() => {
   sw.needRefresh = true;
   vi.clearAllMocks();
   vi.stubGlobal("location", { reload });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 test("dice que hay una versión nueva, sin activarla", () => {
@@ -133,6 +137,57 @@ test("busca versión nueva cada vez que la app vuelve a la vista", () => {
   open({ update });
 
   document.dispatchEvent(new Event("visibilitychange"));
+
+  expect(update).toHaveBeenCalledOnce();
+});
+
+test("busca versión nueva cuando la ventana recupera el foco sin haberse ocultado", () => {
+  sw.needRefresh = false;
+  const update = vi.fn(async () => {});
+  open({ update });
+
+  window.dispatchEvent(new Event("focus"));
+
+  expect(update).toHaveBeenCalledOnce();
+});
+
+test("al volver varias veces en un minuto busca una sola vez, y después otra", () => {
+  vi.useFakeTimers();
+  sw.needRefresh = false;
+  const update = vi.fn(async () => {});
+  open({ update });
+
+  document.dispatchEvent(new Event("visibilitychange"));
+  window.dispatchEvent(new Event("focus"));
+  expect(update).toHaveBeenCalledOnce();
+
+  vi.advanceTimersByTime(60_000);
+  window.dispatchEvent(new Event("focus"));
+
+  expect(update).toHaveBeenCalledTimes(2);
+});
+
+test("si la búsqueda falló, como sin red, la siguiente no espera el minuto", async () => {
+  sw.needRefresh = false;
+  const update = vi.fn(async () => {
+    throw new Error("Sin red");
+  });
+  open({ update });
+
+  window.dispatchEvent(new Event("focus"));
+  await act(async () => {});
+  window.dispatchEvent(new Event("focus"));
+
+  expect(update).toHaveBeenCalledTimes(2);
+});
+
+test("busca versión nueva cada 15 minutos aunque nadie toque la app", () => {
+  vi.useFakeTimers();
+  sw.needRefresh = false;
+  const update = vi.fn(async () => {});
+  open({ update });
+
+  vi.advanceTimersByTime(15 * 60_000);
 
   expect(update).toHaveBeenCalledOnce();
 });
