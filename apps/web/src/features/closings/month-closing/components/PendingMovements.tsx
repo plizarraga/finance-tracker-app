@@ -47,7 +47,7 @@ export function PendingMovements({ view, row }: Props) {
 
   return (
     <Section title="Aún no aparecen en tu banco">
-      <p className="-mt-1 mb-3 px-2 text-[15px] text-secondary-foreground">
+      <p className="-mt-1 mb-3 px-2 text-md text-secondary-foreground">
         No cuentan en la comparación.
       </p>
       {Boolean(error) && (

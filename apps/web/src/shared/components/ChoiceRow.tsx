@@ -38,7 +38,7 @@ export function ChoiceRow(props: Props) {
           onClick={onClick}
           className={cn(
             className,
-            "flex items-center justify-end gap-1.5 transition-opacity active:opacity-55",
+            "flex items-center justify-end gap-2 transition-opacity active:opacity-55",
             !value && (isMissing ? "text-primary" : "text-muted-foreground"),
           )}
         >

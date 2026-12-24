@@ -25,10 +25,10 @@ export function FieldRow<Field extends object>(props: Props<Field>) {
   const help = error ?? note;
   return (
     <div>
-      <div className="flex min-h-[63px] items-center gap-4 max-[359px]:gap-2">
+      <div className="flex min-h-16 items-center gap-4 max-[359px]:gap-2">
         <Label
           htmlFor={id}
-          className="flex min-h-12 min-w-12 shrink-0 items-center text-[17px] text-secondary-foreground"
+          className="flex min-h-12 min-w-12 shrink-0 items-center text-base text-secondary-foreground"
         >
           {label}
         </Label>
@@ -37,7 +37,7 @@ export function FieldRow<Field extends object>(props: Props<Field>) {
           id,
           // Letra de 17 px: con menos de 16, iOS acerca la página al enfocar el campo.
           className:
-            "h-12 min-w-0 flex-1 rounded-lg bg-transparent text-right text-[17px] font-medium text-foreground placeholder:text-muted-foreground",
+            "h-12 min-w-0 flex-1 rounded-lg bg-transparent text-right text-base font-medium text-foreground placeholder:text-muted-foreground",
           "aria-invalid": error ? true : undefined,
           "aria-describedby": help ? `${id}-help` : undefined,
         })}

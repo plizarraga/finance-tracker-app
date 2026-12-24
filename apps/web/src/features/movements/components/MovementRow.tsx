@@ -16,7 +16,7 @@ export function MovementRow({ movement, names, today }: Props) {
       <Link
         to={movementPath(id)}
         state={{ movement } satisfies MovementLinkState}
-        className="flex min-h-18 items-center gap-3.5 transition-opacity active:opacity-55"
+        className="flex min-h-18 items-center gap-3 transition-opacity active:opacity-55"
       >
         <MovementIcon type={type} />
         <RowText title={title} detail={detail} />

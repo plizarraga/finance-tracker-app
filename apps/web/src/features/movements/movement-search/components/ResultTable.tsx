@@ -32,7 +32,7 @@ export const ResultTable = ({ caption, columns, children }: Props) => (
 
 /** El enlace de la celda principal, estirado para que toda la fila se pueda tocar. */
 export const ROW_LINK =
-  "flex min-h-16 items-center gap-3.5 font-medium outline-none after:absolute after:inset-0 after:-mx-4 after:transition-colors hover:after:bg-foreground/[0.03] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-primary";
+  "flex min-h-16 items-center gap-3 font-medium outline-none after:absolute after:inset-0 after:-mx-4 after:transition-colors hover:after:bg-foreground/[0.03] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-primary";
 export const ROW = "relative transition-opacity active:opacity-55";
 export const CELL = "py-2 pr-4 leading-[1.35] wrap-anywhere text-secondary-foreground";
 export const NUMBER_CELL = "text-right font-medium whitespace-nowrap tabular-nums";

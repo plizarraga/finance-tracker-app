@@ -140,13 +140,13 @@ export function Difference({ view, row, sheets }: Props) {
   return (
     <>
       {isConfirmed && isSearching && (
-        <p role="status" className="mt-5 px-2 text-secondary-foreground">
+        <p role="status" className="mt-4 px-2 text-secondary-foreground">
           Buscando qué puede ser…
         </p>
       )}
       {isConfirmed && !isSearching && hints.error && !hints.data && (
         <RetryLine
-          className="mt-5"
+          className="mt-4"
           message="No se pudo buscar qué puede ser."
           isRetrying={hints.isFetching}
           onRetry={() => void hints.refetch()}
@@ -161,7 +161,7 @@ export function Difference({ view, row, sheets }: Props) {
                 {question.detail}
               </p>
             )}
-            <div className="mt-5 flex flex-wrap gap-3">
+            <div className="mt-4 flex flex-wrap gap-3">
               <Button
                 variant={offered.hint.kind === "duplicate" ? "destructive" : "primary"}
                 className="h-auto min-h-14 w-auto max-w-full px-7 py-2 whitespace-normal"

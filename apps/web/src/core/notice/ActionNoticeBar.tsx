@@ -11,7 +11,7 @@ function NoticeCard({ children }: { children: ReactNode }) {
     <div
       {...useKeepOpen()}
       data-bottom-bar
-      className="pointer-events-auto mx-auto flex min-h-14 max-w-[448px] items-center justify-between rounded-[28px] bg-notice pr-1.5 pl-5 text-notice-foreground"
+      className="pointer-events-auto mx-auto flex min-h-14 max-w-[448px] items-center justify-between rounded-sheet bg-notice pr-1.5 pl-5 text-notice-foreground"
     >
       {children}
     </div>

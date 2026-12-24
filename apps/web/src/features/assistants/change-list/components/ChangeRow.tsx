@@ -31,7 +31,7 @@ export function ChangeRow({ change, names, today, sheets }: Props) {
 
   return (
     <li className="pt-1 pb-2">
-      <div className="flex min-h-18 items-center gap-3.5">
+      <div className="flex min-h-18 items-center gap-3">
         <MovementIcon type={after.type} />
         <RowText title={title} detail={detail} />
         <span className="flex shrink-0 flex-col items-end">
@@ -42,7 +42,7 @@ export function ChangeRow({ change, names, today, sheets }: Props) {
         </span>
       </div>
       {before && (
-        <ul className="mb-1 rounded-xl bg-background px-3 py-2 text-sm text-secondary-foreground">
+        <ul className="mb-1 rounded-lg bg-background px-3 py-2 text-sm text-secondary-foreground">
           {describeChange(before, after, names, today).map((line) => (
             <li key={line} className="wrap-anywhere">
               {line}

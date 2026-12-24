@@ -57,7 +57,7 @@ export function AmountRow({ label, note, amount, isNegative, isReadOnly, onChang
           onBlur={() => setIsTyping(false)}
           className={cn(
             className,
-            "text-[28px] font-semibold tracking-[-0.5px] text-heading",
+            "text-xl font-semibold tracking-[-0.5px] text-heading",
             // El aro va por dentro, para no tapar la nota, y sin mover el número de la orilla.
             "-mr-2 pr-2 focus-visible:-outline-offset-2",
           )}

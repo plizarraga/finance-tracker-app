@@ -8,7 +8,7 @@ export function CardFact({ label, value, to }: Props) {
   const content = (
     <>
       <span className="min-w-0 py-2 wrap-anywhere text-secondary-foreground">{label}</span>{" "}
-      <span className="flex shrink-0 items-center gap-1.5 font-medium">
+      <span className="flex shrink-0 items-center gap-2 font-medium">
         {value}
         {to && (
           <ChevronRight

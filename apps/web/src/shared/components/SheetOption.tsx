@@ -14,7 +14,7 @@ export function SheetOption({ isSelected, onClick, children }: Props) {
       type="button"
       aria-pressed={isSelected}
       onClick={onClick}
-      className="flex min-h-15 w-full border-b last:border-b-0 items-center justify-between gap-4 py-2 text-left leading-[1.35] font-medium wrap-anywhere transition-opacity active:opacity-55"
+      className="flex min-h-16 w-full border-b last:border-b-0 items-center justify-between gap-4 py-2 text-left leading-[1.35] font-medium wrap-anywhere transition-opacity active:opacity-55"
     >
       {children}
       {isSelected && (

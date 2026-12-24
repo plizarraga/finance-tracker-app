@@ -73,7 +73,7 @@ export function DeviceCard({ publicKey, deviceActive, isSubscribed }: Props) {
         <div>
           <button
             type="button"
-            className="flex min-h-14 w-full items-center text-left font-medium text-primary transition-opacity active:opacity-55 disabled:opacity-55"
+            className="flex min-h-16 w-full items-center text-left font-medium text-primary transition-opacity active:opacity-55 disabled:opacity-55"
             disabled={sendTest.isPending}
             onClick={test}
           >

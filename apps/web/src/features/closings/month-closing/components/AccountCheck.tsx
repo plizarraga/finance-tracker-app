@@ -56,7 +56,7 @@ export function AccountCheck({ view, row, goOn, sheets }: Props) {
     ) : (
       <Loading label={`Cargando ${account.name}`}>
         <Skeleton className="h-8 w-80 max-w-full" />
-        <Skeleton className="mt-5 h-20 w-full rounded-card" />
+        <Skeleton className="mt-4 h-20 w-full rounded-card" />
       </Loading>
     );
   }
@@ -142,10 +142,8 @@ function DifferenceVerdict({ view, row, cents }: Pick<Props, "view" | "row"> & {
 function Verdict({ title, detail }: { title: string; detail?: string | undefined }) {
   return (
     <div className="mt-6 px-2">
-      <p className="text-[22px] leading-tight font-semibold tracking-[-0.3px] text-heading">
-        {title}
-      </p>
-      {detail && <p className="mt-1.5 leading-[1.4] text-secondary-foreground">{detail}</p>}
+      <p className="text-lg leading-tight font-semibold tracking-[-0.3px] text-heading">{title}</p>
+      {detail && <p className="mt-1 leading-[1.4] text-secondary-foreground">{detail}</p>}
     </div>
   );
 }
@@ -158,7 +156,7 @@ function MissingLimit({ account }: { account: ClosingRow["account"] }) {
   return (
     <>
       <StepHeading ref={heading}>{`Falta el límite de «${account.name}»`}</StepHeading>
-      <p className="mt-1.5 mb-8 px-2 leading-[1.4] text-secondary-foreground">
+      <p className="mt-1 mb-8 px-2 leading-[1.4] text-secondary-foreground">
         Con el límite y tu crédito disponible se sabe cuánto debes.
       </p>
       <Button

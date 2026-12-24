@@ -5,7 +5,7 @@ import { cn } from "@/shared/utils/cn";
 
 /** Lo que se puede crear desde una pantalla, bajo su buscador o su total. Hasta cuatro a 320 px. */
 export function ActionCircles({ children }: { children: ReactNode }) {
-  return <div className="mt-5 -mb-1 flex justify-center gap-1">{children}</div>;
+  return <div className="mt-4 -mb-1 flex justify-center gap-1">{children}</div>;
 }
 
 type Props = {
@@ -22,7 +22,7 @@ export function ActionCircle({ to, state, icon: Icon, label, isPrimary = false }
     <Link
       to={to}
       state={state}
-      className="flex max-w-32 min-w-0 flex-1 flex-col items-center gap-1.5 rounded-card text-center text-sm leading-tight font-medium transition-opacity active:opacity-55"
+      className="flex max-w-32 min-w-0 flex-1 flex-col items-center gap-2 rounded-card text-center text-sm leading-tight font-medium transition-opacity active:opacity-55"
     >
       <span
         aria-hidden

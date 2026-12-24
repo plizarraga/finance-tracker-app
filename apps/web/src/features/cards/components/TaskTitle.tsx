@@ -1,3 +1,4 @@
+import { ScreenTitle } from "@/shared/components/ScreenTitle";
 import { useIsDesktop } from "@/shared/hooks/useMediaQuery";
 
 type Props = {
@@ -17,11 +18,9 @@ export function TaskTitle({ title, children, onDesktop }: Props) {
   return (
     <div className="mt-1 px-2">
       <title>{`${title} · Finanzas`}</title>
-      <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.5px] wrap-anywhere text-heading">
-        {title}
-      </h1>
+      <ScreenTitle>{title}</ScreenTitle>
       {children && (
-        <p className="mt-1.5 leading-[1.35] text-pretty wrap-anywhere text-secondary-foreground">
+        <p className="mt-1 leading-[1.35] text-pretty wrap-anywhere text-secondary-foreground">
           {children}
         </p>
       )}

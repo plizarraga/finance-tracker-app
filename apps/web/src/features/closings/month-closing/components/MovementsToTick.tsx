@@ -1,5 +1,5 @@
+import { TickBox } from "@/shared/components/TickBox";
 import type { Account, Movement } from "contract";
-import { Check } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -35,7 +35,7 @@ export function MovementsToTick(props: Props) {
   return (
     <Section title={listTitle(account)}>
       <div className="-mt-1 mb-1 flex min-h-12 flex-wrap items-center justify-between gap-x-4 px-2">
-        <p className="text-[15px] text-secondary-foreground">{listInstruction(account)}</p>
+        <p className="text-md text-secondary-foreground">{listInstruction(account)}</p>
         {movements.length > 0 && (
           <Button variant="text" className="-mx-4" onClick={() => setOnlyUnseen(!onlyUnseen)}>
             {onlyUnseen ? "Ver todos" : "Ver los que no marqué"}
@@ -43,7 +43,7 @@ export function MovementsToTick(props: Props) {
         )}
       </div>
       {shown.length === 0 && (
-        <p className="px-2 py-3 text-[15px] text-secondary-foreground">
+        <p className="px-2 py-3 text-md text-secondary-foreground">
           {movements.length === 0
             ? "No hay movimientos en este mes."
             : "Marcaste todos: lo que falta no está registrado."}
@@ -67,15 +67,7 @@ export function MovementsToTick(props: Props) {
                   isSeen && "text-muted-foreground",
                 )}
               >
-                <span
-                  aria-hidden
-                  className={cn(
-                    "flex size-6 shrink-0 items-center justify-center rounded-[7px] border-[1.5px] border-muted-foreground text-card",
-                    isSeen && "border-primary bg-primary",
-                  )}
-                >
-                  {isSeen && <Check className="size-4" strokeWidth={3} />}
-                </span>
+                <TickBox isTicked={isSeen} />
                 <RowText title={title} detail={toAccountId ? detail : category} />{" "}
                 <span className="flex shrink-0 flex-col items-end">
                   <Amount type={type} cents={cents} />{" "}

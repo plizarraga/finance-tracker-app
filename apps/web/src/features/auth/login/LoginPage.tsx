@@ -34,7 +34,7 @@ export function LoginPage() {
           onSubmit={form.handleSubmit((credentials) => run(() => signIn.mutateAsync(credentials)))}
           className="mt-6"
         >
-          <div className="mb-5">
+          <div className="mb-4">
             <Label htmlFor="email" className="pl-2">
               Correo
             </Label>

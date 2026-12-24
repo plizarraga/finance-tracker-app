@@ -56,7 +56,7 @@ function Balances() {
     if (!visible) {
       return (
         <Loading label="Cargando cuentas">
-          <Skeleton className="mx-2 mt-7 mb-3 h-4 w-24" />
+          <Skeleton className="mx-2 mt-6 mb-3 h-4 w-24" />
           <SkeletonRows count={5} detail icon />
         </Loading>
       );
@@ -73,7 +73,7 @@ function Balances() {
     <>
       {!error && !isEmpty && (
         <div className="px-2 pt-2">
-          <p className="text-[15px] text-muted-foreground">Lo que tienes, ya sin lo que debes</p>
+          <p className="text-md text-muted-foreground">Lo que tienes, ya sin lo que debes</p>
           {visible ? (
             <BigTotal cents={visible.totalCents} />
           ) : (
@@ -166,7 +166,7 @@ function AccountSections({ money, cards }: { money: Account[]; cards: Account[] 
 const archiveSheet = (id: string) => `archive:${id}`;
 
 const ROW =
-  "-mx-4 flex min-h-[70px] w-[calc(100%+32px)] items-center gap-3 rounded-card px-3.5 text-left transition-opacity active:opacity-55";
+  "-mx-4 flex min-h-18 w-[calc(100%+32px)] items-center gap-3 rounded-card px-3.5 text-left transition-opacity active:opacity-55";
 
 function AccountRow({ account, detail }: { account: Account; detail: string }) {
   return (

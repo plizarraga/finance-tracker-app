@@ -37,7 +37,7 @@ function Help({ title, children }: { title: string; children: ReactNode }) {
     <Card className="mt-3 py-4">
       <div>
         <h2 className="font-medium">{title}</h2>
-        <div className="mt-1 text-[15px] text-secondary-foreground">{children}</div>
+        <div className="mt-1 text-md text-secondary-foreground">{children}</div>
       </div>
     </Card>
   );

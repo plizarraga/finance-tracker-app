@@ -22,7 +22,7 @@ export function ThemePage() {
         {THEMES.map(({ theme, label, detail, icon }) => (
           <label
             key={theme}
-            className="relative flex min-h-17 cursor-pointer items-center gap-3 transition-opacity active:opacity-55 has-focus-visible:rounded-lg has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary"
+            className="relative flex min-h-16 cursor-pointer items-center gap-3 transition-opacity active:opacity-55 has-focus-visible:rounded-lg has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary"
           >
             <IconCircle icon={icon} />
             <RowText title={label} detail={detail} />
@@ -37,7 +37,7 @@ export function ThemePage() {
               onChange={() => choose(theme)}
             />
             {chosen === theme && (
-              <Check aria-hidden className="size-5 shrink-0 text-primary" strokeWidth={2.2} />
+              <Check aria-hidden className="size-5 shrink-0 text-primary" strokeWidth={1.8} />
             )}
           </label>
         ))}

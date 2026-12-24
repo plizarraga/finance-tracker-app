@@ -16,7 +16,7 @@ export function SheetAction({ label, detail, destructiveIcon, onClick }: Props) 
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-16 w-full items-center gap-3.5 border-b text-left transition-opacity last:border-b-0 active:opacity-55"
+      className="flex min-h-16 w-full items-center gap-3 border-b text-left transition-opacity last:border-b-0 active:opacity-55"
     >
       {destructiveIcon && <IconCircle icon={destructiveIcon} tone="destructive" />}
       <RowText title={label} detail={detail} isDestructive={Boolean(destructiveIcon)} />

@@ -14,7 +14,7 @@ export function LinkRow({ to, title, detail, children }: Props) {
         className="flex min-h-16 items-center justify-between gap-4 transition-opacity active:opacity-55"
       >
         <RowText title={title} detail={detail} />
-        <span className="flex shrink-0 items-center gap-1.5 font-medium">
+        <span className="flex shrink-0 items-center gap-2 font-medium">
           {children}
           <ChevronRight
             aria-hidden

@@ -246,7 +246,7 @@ export function TemplateForm({ template, draft, accounts, categories }: Props) {
           )}
         </FieldRow>
       </Card>
-      <p className="mt-4 px-2 text-[15px] text-muted-foreground">
+      <p className="mt-4 px-2 text-md text-muted-foreground">
         {repeat === "0"
           ? "La encuentras en Registrar cuando la necesites."
           : "El día que toca aparece primero en Registrar. Tú la confirmas."}

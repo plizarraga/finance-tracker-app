@@ -25,7 +25,7 @@ export function OutboxStatus() {
       <span>{text}</span>
     </>
   );
-  const layout = "flex items-center gap-2 px-2 text-left text-[15px]";
+  const layout = "flex items-center gap-2 px-2 text-left text-md";
   return (
     <>
       <div role="status">

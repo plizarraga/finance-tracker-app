@@ -11,10 +11,10 @@ export function NavRow({ to, title, detail, value }: Props) {
     <li>
       <Link
         to={to}
-        className="flex min-h-[63px] items-center justify-between gap-4 transition-opacity active:opacity-55"
+        className="flex min-h-16 items-center justify-between gap-4 transition-opacity active:opacity-55"
       >
         <RowText title={title} detail={detail} />{" "}
-        <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground">
+        <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
           {value}
           <ChevronRight aria-hidden className="size-[18px]" strokeWidth={1.8} />
         </span>

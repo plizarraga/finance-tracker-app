@@ -25,7 +25,7 @@ export function AccountSteps({ rows, today, currentId, onSelect }: Props) {
               aria-current={isCurrent ? "step" : undefined}
               onClick={() => onSelect(row.accountId)}
               className={cn(
-                "flex min-h-16 w-full items-center gap-3.5 py-2 text-left leading-[1.35] font-medium wrap-anywhere transition-opacity active:opacity-55",
+                "flex min-h-16 w-full items-center gap-3 py-2 text-left leading-[1.35] font-medium wrap-anywhere transition-opacity active:opacity-55",
                 isCurrent && "font-semibold text-primary",
               )}
             >
@@ -35,7 +35,7 @@ export function AccountSteps({ rows, today, currentId, onSelect }: Props) {
                 {isReconciled(row, today) && <span className="sr-only">, cuadra</span>}
               </span>
               {isReconciled(row, today) && (
-                <Check aria-hidden className="size-5 shrink-0 text-primary" strokeWidth={2} />
+                <Check aria-hidden className="size-5 shrink-0 text-primary" strokeWidth={1.8} />
               )}
             </button>
           </li>
