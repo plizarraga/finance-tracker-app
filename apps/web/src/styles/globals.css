@@ -115,9 +115,17 @@
 
   html {
     background: var(--background);
-    /* La barra de desplazamiento tiene su lugar aunque no haga falta: sin él, la página se recorre de lado. */
-    scrollbar-gutter: stable;
     -webkit-text-size-adjust: 100%;
+  }
+
+  /*
+   * En la computadora, la barra de desplazamiento tiene su lugar aunque no haga falta: sin él, la página se recorre de
+   * lado. En el teléfono no: a 320 px, el nombre del mes ya no cabría.
+   */
+  @media (min-width: 64rem) {
+    html {
+      scrollbar-gutter: stable;
+    }
   }
 
   body {
