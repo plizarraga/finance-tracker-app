@@ -125,7 +125,7 @@ test("la tarjeta sale solo en el mes en que vence y no se suma", async () => {
   expect(status).toBe(200);
   expect(november).toMatchObject({ cards_to_pay: [] });
   expect(december).toMatchObject({
-    summary: "Diciembre de 2026: $300.00 por pagar en «Tarjeta».",
+    summary: "Diciembre: $300.00 por pagar en «Tarjeta».",
     totals: { expenses: "0.00", income: "0.00", transfers: "0.00" },
     cards_to_pay: [{ account: "Tarjeta", due_date: "2026-12-12", amount: "300.00" }],
   });
@@ -139,7 +139,7 @@ test("en el mismo mes, el resumen separa lo que falta registrar de la tarjeta", 
   const { summary } = await upcomingIn("2026-12");
 
   expect(summary).toBe(
-    "Diciembre de 2026: por registrar $450.00 de gastos; $300.00 por pagar en «Tarjeta».",
+    "Diciembre: por registrar $450.00 de gastos; $300.00 por pagar en «Tarjeta».",
   );
 });
 
@@ -153,7 +153,7 @@ test("el mes de hoy dice también lo que sigue pendiente de meses anteriores", a
 
   expect(december).toMatchObject({
     summary:
-      "Diciembre de 2026: 1 plantilla de meses anteriores sin registrar; $300.00 por pagar en «Tarjeta».",
+      "Diciembre: 1 plantilla de meses anteriores sin registrar; $300.00 por pagar en «Tarjeta».",
     totals: { expenses: "0.00", income: "0.00", transfers: "0.00" },
     templates: [],
     templates_without_amount: [],
@@ -195,12 +195,12 @@ test("de un mes que ya terminó dice lo que quedó sin registrar", async () => {
   const { summary } = await upcomingIn("2026-11");
 
   expect(summary).toBe(
-    "Noviembre de 2026: quedó sin registrar $300.00 de gastos y 2 plantillas sin monto.",
+    "Noviembre: quedó sin registrar $300.00 de gastos y 2 plantillas sin monto.",
   );
 });
 
 test.each([
-  ["2026-10", "Octubre de 2026: no quedó nada sin registrar."],
+  ["2026-10", "Octubre: no quedó nada sin registrar."],
   ["2027-01", "Enero de 2027: no hay nada por registrar ni por pagar."],
 ])("un mes sin nada lo dice: %s", async (month, summary) => {
   const body = await upcomingIn(month);
@@ -223,10 +223,16 @@ test("sin mes responde lo de hoy y los próximos días, con la misma forma de si
   const { body } = await mcp.use("get_upcoming");
 
   expect(body).toEqual({
-    summary: "1 por registrar; 1 en los próximos 7 días; Noviembre de 2026 sin cerrar.",
+    summary: "1 por registrar; 1 en los próximos 7 días; noviembre sin cerrar.",
     due_templates: [expect.objectContaining({ id: due.id })],
     upcoming_templates: [expect.objectContaining({ id: soon.id })],
     cards_to_pay: [],
     month_to_close: "2026-11",
   });
+});
+
+test("si solo falta cerrar un mes, la frase empieza con mayúscula", async () => {
+  const { body } = await mcp.use("get_upcoming");
+
+  expect(body.summary).toBe("Noviembre sin cerrar.");
 });

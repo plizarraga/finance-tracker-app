@@ -1,6 +1,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import {
-  monthLabel,
+  formatMoney,
+  fullMonth,
   monthNumber,
   nextDueDate,
   type Template,
@@ -10,7 +11,7 @@ import {
 } from "contract";
 import { findTemplates } from "../templates/templates.repository.ts";
 import { findCardsToPay, viewCardToPay } from "./upcoming.ts";
-import { inList, inWords, readCatalog, viewTemplate } from "./views.ts";
+import { inList, readCatalog, viewTemplate } from "./views.ts";
 
 /**
  * El día de `month` en que toca una plantilla, o `null` si ese mes no toca. Se repite por meses enteros, así que cae
@@ -72,7 +73,7 @@ export async function readUpcomingMonth(
 
   const toRecord = [
     ...TEMPLATE_TYPES.filter((type) => centsOf(type) > 0).map(
-      (type) => `${inWords(centsOf(type))} ${TOTAL_WORDS[type]}`,
+      (type) => `${formatMoney(centsOf(type))} ${TOTAL_WORDS[type]}`,
     ),
     ...(withoutAmount.length > 0 ? [`${templatesInWords(withoutAmount.length)} sin monto`] : []),
   ];
@@ -81,7 +82,8 @@ export async function readUpcomingMonth(
       `${finished ? "quedó sin registrar" : "por registrar"} ${inList.format(toRecord)}`,
     earlierCount > 0 && `${templatesInWords(earlierCount)} de meses anteriores sin registrar`,
     ...cards.map(
-      ({ account, remainingCents }) => `${inWords(remainingCents)} por pagar en «${account.name}»`,
+      ({ account, remainingCents }) =>
+        `${formatMoney(remainingCents)} por pagar en «${account.name}»`,
     ),
   ].filter(Boolean);
   const nothing = finished
@@ -89,7 +91,7 @@ export async function readUpcomingMonth(
     : "no hay nada por registrar ni por pagar";
 
   return {
-    summary: `${monthLabel(month)}: ${todo.length > 0 ? todo.join("; ") : nothing}.`,
+    summary: `${fullMonth(month, today)}: ${todo.length > 0 ? todo.join("; ") : nothing}.`,
     month,
     totals: {
       expenses: toPesos(centsOf("expense")),

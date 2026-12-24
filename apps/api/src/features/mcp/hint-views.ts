@@ -1,5 +1,5 @@
-import { type ClosingHint, toPesos } from "contract";
-import { type Catalog, inWords, viewMovement } from "./views.ts";
+import { type ClosingHint, formatMoney, toPesos } from "contract";
+import { type Catalog, viewMovement } from "./views.ts";
 
 /** Lo que podría explicar la diferencia. Ninguna se aplica: la persona decide. */
 const EXPLANATIONS: Record<ClosingHint["kind"], string> = {
@@ -17,7 +17,7 @@ type YieldHint = Extract<ClosingHint, { kind: "yield" }>;
 const usualNotice = ({ usualCents, unusual }: YieldHint) =>
   usualCents === null
     ? ""
-    : ` Suele dar ${inWords(usualCents)}${unusual ? ": revisa que no falte algo más antes de registrarlo." : "."}`;
+    : ` Suele dar ${formatMoney(usualCents)}${unusual ? ": revisa que no falte algo más antes de registrarlo." : "."}`;
 
 const viewUsual = (hint: YieldHint) => ({
   explanation: EXPLANATIONS.yield + usualNotice(hint),

@@ -2,7 +2,6 @@ import type { D1Database } from "@cloudflare/workers-types";
 import {
   type Account,
   type Category,
-  formatCents,
   type Movement,
   MOVEMENT_TYPE_LABELS,
   type Template,
@@ -10,9 +9,6 @@ import {
 } from "contract";
 import { findAccounts } from "../accounts/accounts.repository.ts";
 import { findCategories } from "../categories/categories.repository.ts";
-
-/** «$1,234.50», para las frases. */
-export const inWords = (cents: number): string => formatCents(cents).replace(/^(-?)/, "$1$");
 
 /** «a, b y c», para las frases. */
 export const inList = new Intl.ListFormat("es", { type: "conjunction" });

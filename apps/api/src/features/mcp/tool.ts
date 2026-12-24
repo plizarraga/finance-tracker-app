@@ -15,7 +15,7 @@ export type ToolContext = {
   notify: (action: AssistantNoticeAction) => void;
 };
 
-/** `summary` es la frase para la persona; lo demás, los datos. */
+/** `summary` es la frase que se le lee tal cual a la persona, según `docs/copy.md`; lo demás, los datos. */
 type ToolResult = { summary: string } & Record<string, unknown>;
 
 /** Qué le hace a los datos. De aquí salen las anotaciones con las que un cliente decide si pide permiso. */

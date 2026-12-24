@@ -41,3 +41,7 @@ export const isReconciled = (
 
 /** «Diciembre de 2026». */
 export const monthLabel = (month: string): string => `${monthName(month)} de ${month.slice(0, 4)}`;
+
+/** «Diciembre», con el año solo si no es el de `today`. */
+export const fullMonth = (month: string, today: string): string =>
+  month.slice(0, 4) === today.slice(0, 4) ? monthName(month) : monthLabel(month);

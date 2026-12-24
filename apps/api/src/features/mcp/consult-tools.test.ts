@@ -48,6 +48,7 @@ test("los saldos dicen lo que se debe en la tarjeta y el crédito disponible", a
   const { body } = await mcp.use("get_balances");
 
   expect(body).toMatchObject({
+    summary: "En total hay $900.00, ya restado lo que debes.",
     total: "900.00",
     accounts: [
       { id: my.bank, balance: "1000.00" },
@@ -211,7 +212,12 @@ test("un mes ya cerrado no toca cerrarlo y su resumen lo dice", async () => {
 test("cuadrar una cuenta que coincide no da diferencia", async () => {
   const { body } = await mcp.use("reconcile_account", { account_id: my.bank, balance: "1000.00" });
 
-  expect(body).toMatchObject({ matches: true, difference: "0.00", hints: [] });
+  expect(body).toMatchObject({
+    summary: "«Débito» cuadra.",
+    matches: true,
+    difference: "0.00",
+    hints: [],
+  });
 });
 
 test("cuadrar da la diferencia con sus pistas y no guarda nada", async () => {
@@ -224,6 +230,7 @@ test("cuadrar da la diferencia con sus pistas y no guarda nada", async () => {
   const saved = await closing.list();
 
   expect(body).toMatchObject({
+    summary: "En «Débito» el banco tiene $45.00 más que la app.",
     matches: false,
     app_balance: "910.00",
     difference: "45.00",

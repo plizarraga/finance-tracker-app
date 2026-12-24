@@ -98,7 +98,7 @@ test("conecta un asistente, lo deja registrar, deshace lo que hizo, le cambia el
   await button(page, "Dejar que escriba").click();
   await expect(permission).toBeChecked();
   const recorded = await callTool(origin, token, "record_expense", expense);
-  expect(recorded.reply.summary).toContain(`Guardado: ${bread}`);
+  expect(recorded.reply.summary).toContain(`${bread} guardado`);
 
   // La persona ve lo que registró y lo deshace.
   await page.getByRole("link", { name: "Lo que han hecho" }).click();
