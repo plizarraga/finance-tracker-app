@@ -102,7 +102,7 @@ Una categoría de gasto que no se puede dejar de pagar.
 _Avoid_: fijo, necesario
 
 **Habitual**:
-Una categoría con gasto en al menos 9 de los 12 meses anteriores al que se mira. Si en ese mes no aparece, algo se pagó en otro mes, falta registrarlo o dejó de pagarse.
+Una categoría con gasto en al menos 9 de los 12 meses anteriores al que se mira. Si en ese mes no aparece, el gasto cayó en otro mes, falta registrarlo o ya no se hace.
 _Avoid_: recurrente, fijo, esencial, que es la que no se puede dejar de pagar
 
 **Archivar**:
