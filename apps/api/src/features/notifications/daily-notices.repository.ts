@@ -116,12 +116,12 @@ export async function saveDecisions(db: D1Database, decisions: DayDecision[]): P
       .bind(days),
     db
       .prepare(
-        `INSERT INTO pending_notices (session_id, notice)
-         SELECT d.session_id, notice.value
+        `INSERT INTO pending_notices (session_id, notice, created_at)
+         SELECT d.session_id, notice.value, ?2
          FROM json_each(?1) day CROSS JOIN push_devices d JOIN json_each(day.value, '$.notices') notice
          WHERE ${UNDECIDED}`,
       )
-      .bind(days),
+      .bind(days, Date.now()),
     db
       .prepare(
         `UPDATE push_devices AS d SET decided_on = day.value ->> 'today'
@@ -154,11 +154,11 @@ export async function takeNotices(db: D1Database, notices: NoticeRef[]): Promise
 export const returnNotices = (db: D1Database, notices: NoticeRef[]) =>
   db
     .prepare(
-      `INSERT INTO pending_notices (session_id, notice)
-       SELECT d.session_id, failed.value ->> 'notice'
+      `INSERT INTO pending_notices (session_id, notice, created_at)
+       SELECT d.session_id, failed.value ->> 'notice', ?2
        FROM json_each(?1) failed CROSS JOIN push_devices d
        WHERE d.session_id = failed.value ->> 'sessionId'
        ON CONFLICT DO NOTHING`,
     )
-    .bind(JSON.stringify(notices))
+    .bind(JSON.stringify(notices), Date.now())
     .run();

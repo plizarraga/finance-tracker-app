@@ -1,6 +1,8 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { type Category, type CategoryChange, type NewCategory, normalizeText } from "contract";
+import { personWriter } from "../../core/audit/audit.ts";
 import { relabelMovements } from "../movements/movement-search.ts";
+import { CATEGORY_AUDIT } from "./category-audit.ts";
 
 type CategoryRow = Omit<Category, "essential" | "archived"> & {
   essential: number;
@@ -28,6 +30,9 @@ export async function findCategories(db: D1Database, userId: string): Promise<Ca
   return results.map(toCategory);
 }
 
+/** Todas las escrituras son de la persona y quedan en la bitácora. */
+const writeAudited = personWriter<CategoryRow>(CATEGORY_AUDIT);
+
 type WriteResult = { written: boolean; current: Category | undefined };
 
 /** No inserta si ya existe el `id` o el nombre; `current` es lo que quedó con ese `id`. */
@@ -37,7 +42,7 @@ export async function insertCategory(
   id: string,
   input: NewCategory,
 ): Promise<WriteResult> {
-  const [inserted, found] = await db.batch<CategoryRow>([
+  const [inserted, found] = await writeAudited(db, userId, id, [
     db
       .prepare(
         `INSERT INTO categories (user_id, id, name, name_search, kind, essential, created_at, updated_at)
@@ -81,7 +86,11 @@ export async function updateCategory(
       Date.now(),
     );
   const relabel = name === undefined ? [] : [relabelMovements(db, userId, "category_id", id)];
-  const results = await db.batch<CategoryRow>([update, selectOne(db, userId, id), ...relabel]);
+  const results = await writeAudited(db, userId, id, [
+    update,
+    selectOne(db, userId, id),
+    ...relabel,
+  ]);
   return result(results[0], results[1]);
 }
 
@@ -92,15 +101,21 @@ export async function updateCategoryArchived(
   archived: boolean,
 ): Promise<Category | undefined> {
   const now = Date.now();
-  const [, found] = await db.batch<CategoryRow>([
-    db
-      .prepare(
-        `UPDATE categories SET archived_at = ?3, updated_at = ?4
+  const [, found] = await writeAudited(
+    db,
+    userId,
+    id,
+    [
+      db
+        .prepare(
+          `UPDATE categories SET archived_at = ?3, updated_at = ?4
          WHERE user_id = ?1 AND id = ?2 AND (archived_at IS NULL) = ?5`,
-      )
-      .bind(userId, id, archived ? now : null, now, Number(archived)),
-    selectOne(db, userId, id),
-  ]);
+        )
+        .bind(userId, id, archived ? now : null, now, Number(archived)),
+      selectOne(db, userId, id),
+    ],
+    archived ? "archive" : "restore",
+  );
   return result(undefined, found).current;
 }
 

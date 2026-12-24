@@ -1,7 +1,9 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import type { MovementSnapshot } from "contract";
+import { type AuditActor, auditedBatch } from "../../core/audit/audit.ts";
 import { snapshotSql } from "../assistants/assistant-changes.ts";
 import { monthIsOpen } from "../closings/closed-months.ts";
+import { MOVEMENT_AUDIT } from "./movement-audit.ts";
 import { referencesAllowed } from "./movement-references.ts";
 import { searchSql } from "./movement-search.ts";
 import { contentValues, IS_EDITABLE, NEW_FIELDS, removalSql } from "./movements.repository.ts";
@@ -10,6 +12,13 @@ import { contentValues, IS_EDITABLE, NEW_FIELDS, removalSql } from "./movements.
  * Deshacer lo que un asistente le hizo a un movimiento. Primero se marca el cambio como deshecho, con todas las
  * condiciones; lo demás solo pide que lo haya marcado este mismo `batch`. Las dos devuelven si se deshizo.
  */
+
+/** Quién deshace: el propio asistente o la persona. */
+const undoAudit = (userId: string, movementId: string, actor: AuditActor) => ({
+  userId,
+  actor,
+  scopes: [{ target: MOVEMENT_AUDIT, ids: [movementId], action: "undo" as const }],
+});
 
 type ChangeRef = { id: string; assistantId: string; movementId: string };
 
@@ -37,10 +46,11 @@ export async function undoCreation(
   db: D1Database,
   userId: string,
   { id, assistantId, movementId }: ChangeRef,
+  actor: AuditActor,
 ): Promise<boolean> {
   const values = [userId, movementId, Date.now(), id];
   const { restoreDueDate, remove } = removalSql(isMarked("?3", "?4"));
-  const [marked] = await db.batch([
+  const [marked] = await auditedBatch(db, undoAudit(userId, movementId, actor), [
     db
       .prepare(
         markUndone(
@@ -64,6 +74,7 @@ export async function undoEdit(
   db: D1Database,
   userId: string,
   { id, assistantId, movementId }: ChangeRef,
+  actor: AuditActor,
   before: MovementSnapshot & { updatedAt: number },
 ): Promise<boolean> {
   const values = [
@@ -72,7 +83,7 @@ export async function undoEdit(
     before.statementDate,
     id,
   ];
-  const [marked] = await db.batch([
+  const [marked] = await auditedBatch(db, undoAudit(userId, movementId, actor), [
     db
       .prepare(
         markUndone(

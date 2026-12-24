@@ -6,8 +6,10 @@ import {
   normalizeText,
   statementPendingCents,
 } from "contract";
+import { personWriter } from "../../core/audit/audit.ts";
 import { monthIsOpen } from "../closings/closed-months.ts";
 import { relabelMovements } from "../movements/movement-search.ts";
+import { ACCOUNT_AUDIT } from "./account-audit.ts";
 
 type AccountRow = Omit<Account, "earnsYield" | "archived" | "paymentDueDate"> & {
   earnsYield: number;
@@ -89,6 +91,9 @@ export async function findAccount(
   return row ? toAccount(row) : undefined;
 }
 
+/** Todas las escrituras son de la persona y quedan en la bitácora. */
+const writeAudited = personWriter<AccountRow>(ACCOUNT_AUDIT);
+
 type WriteResult = { written: boolean; current: Account | undefined };
 
 /** No inserta si ya existe el `id` o el nombre, ni con apertura en un mes cerrado; `current` es lo que quedó con ese `id`. */
@@ -98,7 +103,7 @@ export async function insertAccount(
   id: string,
   input: NewAccount,
 ): Promise<WriteResult> {
-  const [inserted, found] = await db.batch<AccountRow>([
+  const [inserted, found] = await writeAudited(db, userId, id, [
     db
       .prepare(
         `INSERT INTO accounts (user_id, id, name, name_search, kind, opening_cents, opening_date,
@@ -205,7 +210,7 @@ export async function updateAccount(
           relabelMovements(db, userId, "account_id", id),
           relabelMovements(db, userId, "to_account_id", id),
         ];
-  const results = await db.batch<AccountRow>([
+  const results = await writeAudited(db, userId, id, [
     update,
     selectOne(db, userId, id),
     selectOpeningBlocked(db, userId, id, openingDate ?? null),
@@ -224,15 +229,21 @@ export async function updateAccountArchived(
   archived: boolean,
 ): Promise<Account | undefined> {
   const now = Date.now();
-  const [, found] = await db.batch<AccountRow>([
-    db
-      .prepare(
-        `UPDATE accounts SET archived_at = ?3, updated_at = ?4
+  const [, found] = await writeAudited(
+    db,
+    userId,
+    id,
+    [
+      db
+        .prepare(
+          `UPDATE accounts SET archived_at = ?3, updated_at = ?4
          WHERE user_id = ?1 AND id = ?2 AND (archived_at IS NULL) = ?5`,
-      )
-      .bind(userId, id, archived ? now : null, now, Number(archived)),
-    selectOne(db, userId, id),
-  ]);
+        )
+        .bind(userId, id, archived ? now : null, now, Number(archived)),
+      selectOne(db, userId, id),
+    ],
+    archived ? "archive" : "restore",
+  );
   return result(undefined, found).current;
 }
 

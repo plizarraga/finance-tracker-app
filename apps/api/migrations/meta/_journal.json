@@ -57,6 +57,13 @@
       "when": 1798078439874,
       "tag": "0007_profile_photo",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798093811001,
+      "tag": "0008_audit_log",
+      "breakpoints": true
     }
   ]
 }

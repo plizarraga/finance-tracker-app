@@ -1,9 +1,12 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { type AccountCheck, type Closing, type ClosingAccount, type Movement } from "contract";
+import { auditedBatch, PERSON } from "../../core/audit/audit.ts";
 import { undoneAfter } from "../assistants/assistant-changes.ts";
 import { ACCOUNT_BALANCE, MOVEMENT_EFFECT } from "../accounts/accounts.repository.ts";
 import { creditLimitSql } from "../cards/cards.repository.ts";
 import { IS_EDITABLE, MOVEMENT_COLUMNS } from "../movements/movements.repository.ts";
+import { ANSWER_RECONCILED } from "./answer-reconciled.ts";
+import { ANSWER_AUDIT, answerId, MONTH_AUDIT } from "./closing-audit.ts";
 import { monthIsOpen } from "./closed-months.ts";
 
 /*
@@ -37,8 +40,6 @@ const PENDING = `COALESCE(ca.pending_ids, (
     ORDER BY pc.month DESC LIMIT 1)) p
   WHERE EXISTS (SELECT 1 FROM movements m WHERE ${IN_ACCOUNT} AND m.id = p.value)))`;
 const EXPECTED = expectedSql(PENDING);
-/** La respuesta guardada cuadraba al darla: `saveAccountCheck` deja iguales las dos horas solo entonces. */
-const ANSWER_RECONCILED = "COALESCE(ca.reconciled_at = ca.updated_at, 0)";
 
 const ACCOUNTS_OF_MONTH = `accounts a LEFT JOIN closing_accounts ca
   ON ca.user_id = ?1 AND ca.account_id = a.id AND ca.month = ?2`;
@@ -122,17 +123,24 @@ export async function saveAccountCheck(
     WHERE a.user_id = ?1 AND a.id = ?2 AND a.archived_at IS NULL AND ${monthIsOpen("?3")}
       AND ${bankSql("?4", "?5")} IS NOT NULL
       AND (SELECT COUNT(*) FROM movements m WHERE ${pendingIn("?6")}) = json_array_length(?6)) AS n`;
-  const [, saved] = await db.batch([
-    db
-      .prepare(
-        `INSERT INTO month_closings (user_id, month, created_at, updated_at)
+  const [, saved] = await auditedBatch(
+    db,
+    {
+      userId,
+      actor: PERSON,
+      scopes: [{ target: ANSWER_AUDIT, ids: [answerId(month, accountId)] }],
+    },
+    [
+      db
+        .prepare(
+          `INSERT INTO month_closings (user_id, month, created_at, updated_at)
          SELECT ?1, ?3, n.now, n.now FROM ${checkable}
          WHERE true ON CONFLICT DO NOTHING`,
-      )
-      .bind(...values),
-    db
-      .prepare(
-        `INSERT INTO closing_accounts (user_id, account_id, month, answered_cents, answered_date,
+        )
+        .bind(...values),
+      db
+        .prepare(
+          `INSERT INTO closing_accounts (user_id, account_id, month, answered_cents, answered_date,
            pending_ids, reconciled_date, reconciled_at, created_at, updated_at)
          SELECT ?1, n.id, ?3, ?4, ?5, ?6, CASE WHEN n.matches THEN ?5 END,
            CASE WHEN n.matches THEN n.now END, n.now, n.now
@@ -147,9 +155,10 @@ export async function saveAccountCheck(
              THEN MAX(excluded.updated_at, COALESCE(closing_accounts.reconciled_at + 1, 0))
              ELSE excluded.updated_at END
          RETURNING account_id`,
-      )
-      .bind(...values),
-  ]);
+        )
+        .bind(...values),
+    ],
+  );
   return Boolean(saved?.results.length);
 }
 
@@ -169,47 +178,55 @@ export async function closeMonth(
   month: string,
   today: string,
 ): Promise<boolean> {
-  const [, closed] = await db.batch([
-    db
-      .prepare(
-        `UPDATE closing_accounts SET closed_cents = n.cents
+  const [, closed] = await auditedBatch(
+    db,
+    { userId, actor: PERSON, scopes: [{ target: MONTH_AUDIT, ids: [month], action: "close" }] },
+    [
+      db
+        .prepare(
+          `UPDATE closing_accounts SET closed_cents = n.cents
          FROM (SELECT a.id, ${BANK} AS cents FROM ${ACCOUNTS_OF_MONTH}
                WHERE a.user_id = ?1 AND a.archived_at IS NULL) AS n
          WHERE closing_accounts.user_id = ?1 AND closing_accounts.month = ?2
            AND closing_accounts.account_id = n.id AND ${CLOSABLE}`,
-      )
-      .bind(userId, month, today),
-    db
-      .prepare(
-        `UPDATE month_closings SET closed_at = ?4, updated_at = ?4
+        )
+        .bind(userId, month, today),
+      db
+        .prepare(
+          `UPDATE month_closings SET closed_at = ?4, updated_at = ?4
          WHERE user_id = ?1 AND month = ?2 AND ${CLOSABLE}
          RETURNING month`,
-      )
-      .bind(userId, month, today, Date.now()),
-  ]);
+        )
+        .bind(userId, month, today, Date.now()),
+    ],
+  );
   return Boolean(closed?.results.length);
 }
 
 /** Solo el último cerrado. Las respuestas se quedan; lo que cuadró se vuelve a calcular. */
 export async function reopenMonth(db: D1Database, userId: string, month: string): Promise<boolean> {
-  const [reopened] = await db.batch([
-    db
-      .prepare(
-        `UPDATE month_closings SET closed_at = NULL, updated_at = ?3
+  const [reopened] = await auditedBatch(
+    db,
+    { userId, actor: PERSON, scopes: [{ target: MONTH_AUDIT, ids: [month], action: "reopen" }] },
+    [
+      db
+        .prepare(
+          `UPDATE month_closings SET closed_at = NULL, updated_at = ?3
          WHERE user_id = ?1 AND month = ?2 AND closed_at IS NOT NULL
            AND ${monthIsOpen(`date(?2 || '-01', '+1 month')`)}
          RETURNING month`,
-      )
-      .bind(userId, month, Date.now()),
-    db
-      .prepare(
-        `UPDATE closing_accounts SET closed_cents = NULL
+        )
+        .bind(userId, month, Date.now()),
+      db
+        .prepare(
+          `UPDATE closing_accounts SET closed_cents = NULL
          WHERE user_id = ?1 AND month = ?2 AND EXISTS (
            SELECT 1 FROM month_closings c
            WHERE c.user_id = ?1 AND c.month = ?2 AND c.closed_at IS NULL)`,
-      )
-      .bind(userId, month),
-  ]);
+        )
+        .bind(userId, month),
+    ],
+  );
   return Boolean(reopened?.results.length);
 }
 

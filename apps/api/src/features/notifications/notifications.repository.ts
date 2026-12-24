@@ -57,11 +57,13 @@ export async function savePreferences(
   const flag = (value: boolean | undefined) => (value === undefined ? null : Number(value));
   await db
     .prepare(
-      `INSERT INTO notification_preferences (user_id, templates, card_payments, month_closing, assistants)
-       VALUES (?1, COALESCE(?2, 1), COALESCE(?3, 1), COALESCE(?4, 1), COALESCE(?5, 1))
+      `INSERT INTO notification_preferences (user_id, templates, card_payments, month_closing, assistants,
+         created_at, updated_at)
+       VALUES (?1, COALESCE(?2, 1), COALESCE(?3, 1), COALESCE(?4, 1), COALESCE(?5, 1), ?6, ?6)
        ON CONFLICT (user_id) DO UPDATE SET
          templates = COALESCE(?2, templates), card_payments = COALESCE(?3, card_payments),
-         month_closing = COALESCE(?4, month_closing), assistants = COALESCE(?5, assistants)`,
+         month_closing = COALESCE(?4, month_closing), assistants = COALESCE(?5, assistants),
+         updated_at = excluded.updated_at`,
     )
     .bind(
       userId,
@@ -69,6 +71,7 @@ export async function savePreferences(
       flag(change.cardPayments),
       flag(change.monthClosing),
       flag(change.assistants),
+      Date.now(),
     )
     .run();
 }

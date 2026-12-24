@@ -7,6 +7,8 @@ import {
   type NewAssistant,
   type TokenTerm,
 } from "contract";
+import { personWriter } from "../../core/audit/audit.ts";
+import { ASSISTANT_AUDIT } from "./assistant-audit.ts";
 
 /** Quién hace la petición en `/mcp`, sin importar cómo se autenticó. */
 export type AssistantIdentity = Pick<Assistant, "id" | "name" | "canRecord" | "timeZone"> & {
@@ -37,6 +39,9 @@ export async function findAssistants(db: D1Database, userId: string): Promise<As
 const DAY_MS = 24 * 60 * 60 * 1000;
 const expiryOf = (now: number, term: TokenTerm) => term && now + term * DAY_MS;
 
+/** Todas las escrituras son de la persona y quedan en la bitácora. */
+const writeAudited = personWriter<AssistantRow>(ASSISTANT_AUDIT);
+
 type WriteResult = { written: boolean; current: Assistant | undefined };
 
 /** `current` es lo que quedó con ese `id`, se haya escrito o no. Falta si no existe o se eliminó. */
@@ -48,7 +53,7 @@ export async function insertAssistant(
   tokenHash: string,
 ): Promise<WriteResult> {
   const now = Date.now();
-  const [inserted, found] = await db.batch<AssistantRow>([
+  const [inserted, found] = await writeAudited(db, userId, id, [
     db
       .prepare(
         `INSERT INTO assistants (user_id, id, name, token_hash, can_record, time_zone,
@@ -78,7 +83,7 @@ export async function updateAssistant(
   id: string,
   { name, canRecord }: AssistantChange,
 ): Promise<WriteResult> {
-  const [updated, found] = await db.batch<AssistantRow>([
+  const [updated, found] = await writeAudited(db, userId, id, [
     db
       .prepare(
         `UPDATE assistants SET name = COALESCE(?3, name), can_record = COALESCE(?4, can_record),
@@ -109,17 +114,31 @@ export async function replaceToken(
   tokenHash: string,
 ): Promise<WriteResult> {
   const now = Date.now();
-  const [updated, found] = await db.batch<AssistantRow>([
-    db
-      .prepare(
-        `UPDATE assistants SET token_hash = ?4, token_version = token_version + 1,
+  const [updated, found] = await writeAudited(
+    db,
+    userId,
+    id,
+    [
+      db
+        .prepare(
+          `UPDATE assistants SET token_hash = ?4, token_version = token_version + 1,
            expires_in_days = ?5, expires_at = ?6, updated_at = ?7
          WHERE user_id = ?1 AND id = ?2 AND token_version = ?3 AND revoked_at IS NULL
          RETURNING id`,
-      )
-      .bind(userId, id, tokenVersion, tokenHash, expiresInDays, expiryOf(now, expiresInDays), now),
-    selectOne(db, userId, id),
-  ]);
+        )
+        .bind(
+          userId,
+          id,
+          tokenVersion,
+          tokenHash,
+          expiresInDays,
+          expiryOf(now, expiresInDays),
+          now,
+        ),
+      selectOne(db, userId, id),
+    ],
+    "change_token",
+  );
   return result(updated, found);
 }
 
@@ -129,15 +148,21 @@ export async function revokeAssistant(
   userId: string,
   id: string,
 ): Promise<Assistant | undefined> {
-  const [, found] = await db.batch<AssistantRow>([
-    db
-      .prepare(
-        `UPDATE assistants SET revoked_at = ?3, updated_at = ?3
+  const [, found] = await writeAudited(
+    db,
+    userId,
+    id,
+    [
+      db
+        .prepare(
+          `UPDATE assistants SET revoked_at = ?3, updated_at = ?3
          WHERE user_id = ?1 AND id = ?2 AND revoked_at IS NULL`,
-      )
-      .bind(userId, id, Date.now()),
-    selectOne(db, userId, id),
-  ]);
+        )
+        .bind(userId, id, Date.now()),
+      selectOne(db, userId, id),
+    ],
+    "disconnect",
+  );
   return result(undefined, found).current;
 }
 
@@ -147,7 +172,7 @@ export async function deleteAssistant(
   userId: string,
   id: string,
 ): Promise<Assistant | undefined> {
-  const [, found] = await db.batch<AssistantRow>([
+  const [, found] = await writeAudited(db, userId, id, [
     db
       .prepare(
         `UPDATE assistants SET deleted_at = ?3, updated_at = ?3
@@ -176,6 +201,7 @@ export async function identifyAssistant(
     .first<AssistantRow & { userId: string }>();
   if (!row) return undefined;
   const { id, name, userId, canRecord, timeZone, lastUsedAt } = row;
+  // Sin bitácora: cambia solo, con el uso, y nadie lo edita (ADR 0014).
   if (lastUsedAt === null || lastUsedAt <= now - ASSISTANT_USE_INTERVAL_MS) {
     await db
       .prepare("UPDATE assistants SET last_used_at = ?3 WHERE user_id = ?1 AND id = ?2")

@@ -33,6 +33,7 @@ App personal de finanzas, en uso desde el 1-ene-2027. Registrar en el teléfono 
 | Guardar algo en el teléfono, o tocar el alta desde Registrar | `docs/adr/0011` |
 | Tocar `/mcp`, los asistentes o lo que pueden hacer | `docs/adr/0012` |
 | Tocar los avisos, sus textos o la tarea de cada hora | `docs/adr/0013` |
+| Escribir en movimientos, cuentas, categorías, plantillas, tarjetas, cierres o asistentes, o tocar la bitácora | `docs/adr/0014` |
 | Implementar en un worktree, o lanzar un agente que lo haga | `docs/agents/worktree-implementer.md` |
 
 Una decisión nueva, difícil de revertir y que sorprendería a quien lea el código, va en un ADR; una regla que se revisa en cada diff, en `CODING_STANDARDS.md`. Aquí solo queda lo que hace falta en toda sesión.
@@ -45,6 +46,7 @@ Una decisión nueva, difícil de revertir y que sorprendería a quien lea el có
 - `pnpm dev`, `pnpm preview` (build servido por el Worker, con service worker), `pnpm check:fix`, `pnpm typecheck`, `pnpm test`, `pnpm test:e2e`, `pnpm db:check`. El resto, en el README.
 - Una sola prueba: `pnpm --filter api test <archivo>` o `pnpm --filter web test <archivo>`.
 - Al cambiar `apps/api/src/core/database/schema.ts`: `pnpm db:generate` y `pnpm db:migrate:local`.
+- `pnpm ci:wait <PR | commit>` espera la CI y dice cómo quedó: úsalo después de un push o antes de integrar, en vez de una espera propia con `gh`. Si eres un agente, córrelo en segundo plano.
 - `pnpm demo:seed local` llena la app con datos inventados.
 - `deploy:*`, `user:create staging|production`, `demo:seed staging` e `import:apply staging|production` tocan ambientes reales. `deploy:production` solo publica el commit de `origin/main` con el check `check` en verde y un tag `vMAYOR.MENOR.PARCHE` en `origin`.
 

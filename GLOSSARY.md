@@ -181,6 +181,10 @@ _Avoid_: release, build
 
 ### Historia
 
+**Bitácora**:
+El registro de cada cambio a los datos de la persona: quién lo hizo (ella, un asistente o la importación), qué cambió, y cómo era antes y después. Solo se le añade: nada de ahí se corrige ni se borra. No es la lista de lo que hizo un asistente, que solo tiene sus cambios y sirve para deshacerlos.
+_Avoid_: historial, auditoría, log
+
 **Importado**:
 Lo que vino de Notion, a diferencia de lo registrado en la app.
 _Avoid_: migrado, sincronizado
