@@ -20,6 +20,8 @@ export type Notice = {
   message: NoticeContent;
   ttlSeconds: number;
   urgency: "normal" | "high";
+  /** El número para el ícono de la app; sin él, el ícono se queda como estaba. */
+  bubble?: number | undefined;
 };
 
 export const testNotice = (): Notice => ({

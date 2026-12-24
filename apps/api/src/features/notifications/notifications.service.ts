@@ -2,6 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import type { NotificationSettings, PushDevice } from "contract";
 import type { Vapid } from "../../core/web-push/vapid.ts";
 import { deliver } from "./deliver.ts";
+import { findBubbles } from "./icon-bubble.ts";
 import { testNotice } from "./notices.ts";
 import {
   deviceExpired,
@@ -48,7 +49,9 @@ export async function sendTestNotice(
   if (!vapid) throw notificationsUnavailable();
   const device = await findDevice(db, session);
   if (!device) throw deviceNotActive();
-  const outcome = await deliver(db, vapid, device, testNotice());
+  const bubbleOf = await findBubbles(db, [device], new Date());
+  const notice = { ...testNotice(), bubble: bubbleOf(device) };
+  const outcome = await deliver(db, vapid, device, notice);
   if (outcome === "gone") throw deviceExpired();
   if (outcome === "failed") throw pushFailed();
 }

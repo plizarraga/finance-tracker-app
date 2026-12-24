@@ -39,6 +39,18 @@ El mensaje es un push declarativo (`web_push: 8030`): el navegador que lo entien
 - La dirección tiene que ser completa. El origen sale de `VAPID_SUBJECT`, que ya es el de la app en cada ambiente, porque la tarea de cada hora no tiene petición. Si no coincide, los avisos abren otro sitio.
 - Donde navega el navegador, tocar un aviso con la app ya en esa pantalla puede recargarla y perder lo que se escribía. El service worker, en cambio, solo la enfoca.
 
+## El número en el ícono viaja con los avisos
+
+El ícono de la app instalada lleva la misma burbuja que Registrar: cuántas plantillas tocan, el día del dispositivo. Solo en los dispositivos con avisos y con el de plantillas encendido, porque iOS pide el mismo permiso y así no hace falta otro interruptor. No es un monto ni una nota: no rompe la regla de lo que se ve con el dispositivo bloqueado.
+
+Lo pone la app al usarla, y lo trae cualquier aviso. No se manda un push solo para actualizarlo, porque cada push tiene que enseñar un aviso: con la app cerrada puede quedarse atrasado. Se borra con cero, al cerrar la sesión y al apagar los avisos del dispositivo o el de plantillas. Este último vale en todos los dispositivos, pero los demás no lo borran hasta que se abre la app en ellos.
+
+- «Cero» no es «no se sabe»: mientras las plantillas o los avisos cargan, o si fallan sin datos, la app no toca el ícono. Borraría un número correcto que puso un aviso.
+- Lo registrado sin conexión solo lo descuenta la app. Un aviso cuenta lo que hay en el servidor, y la app lo corrige al volver a ella.
+- `app_badge` va dos veces en el mensaje, arriba y dentro de `notification`: el código de WebKit lo lee arriba y su documentación lo pone dentro. Siempre es un entero de cero en adelante, o no va: con otro valor, también `null`, WebKit rechaza el mensaje entero y no saldría el aviso. Falta confirmar en un iPhone cuál usa.
+- Como con el aviso, si el navegador entendió el mensaje, el número lo pone él; si no, el service worker. Uno ilegible se ignora y el aviso se enseña igual.
+- Si contar falla al avisar de un asistente o al mandar el de prueba, el aviso sale sin número. En la tarea del día esa cuenta decide también si hay aviso de plantillas: si falla, no se decide nada y lo intenta la hora siguiente.
+
 ## Envío propio, con WebCrypto
 
 Cifrar (RFC 8291) y firmar (RFC 8292) son unas cien líneas en `core/web-push`, comprobadas con el ejemplo del RFC. Evita una dependencia que tendría en sus manos las llaves y los textos.

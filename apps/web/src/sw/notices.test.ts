@@ -1,5 +1,6 @@
 import type { PushMessage } from "contract";
-import { describe, expect, test, vi } from "vite-plus/test";
+import { afterEach, describe, expect, test, vi } from "vite-plus/test";
+import { iconBadge, removeIconBadge } from "../test/icon-badge.ts";
 import { addressOf, openNotice, readNotice, showPush } from "./notices.ts";
 
 const ORIGIN = "https://app.example.com";
@@ -45,6 +46,82 @@ describe("al llegar un push", () => {
     await showPush({ data: null }, tray);
 
     expect(tray.showNotification).toHaveBeenCalledExactlyOnceWith("Finanzas", expect.anything());
+  });
+});
+
+describe("el número del ícono al llegar un push", () => {
+  afterEach(removeIconBadge);
+  const buildTray = () => ({ showNotification: vi.fn(async (_title: string) => {}) });
+  const pushWith = (message: Record<string, unknown>) => ({
+    data: { text: () => JSON.stringify({ notification: CLOSING, ...message }) },
+  });
+
+  test.each([
+    ["en el mensaje", { app_badge: 3 }],
+    ["dentro del aviso", { notification: { ...CLOSING, app_badge: 3 } }],
+    ["en un mensaje declarativo", { web_push: 8030, app_badge: 3 }],
+  ])("lo pone si viene %s", async (_case, message) => {
+    const icon = iconBadge();
+
+    await showPush(pushWith(message), buildTray());
+
+    expect(icon.shown).toBe(3);
+  });
+
+  test("con cero lo borra", async () => {
+    const icon = iconBadge({ shown: 3 });
+
+    await showPush(pushWith({ app_badge: 0 }), buildTray());
+
+    expect(icon.shown).toBeUndefined();
+  });
+
+  test.each([undefined, null, -1, 1.5, "3", "x", true, {}, 1e300])(
+    "con %j lo deja como estaba y enseña el aviso",
+    async (app_badge) => {
+      const icon = iconBadge({ shown: 2 });
+      const tray = buildTray();
+
+      await showPush(pushWith({ app_badge }), tray);
+
+      expect(icon.shown).toBe(2);
+      expect(tray.showNotification).toHaveBeenCalledOnce();
+    },
+  );
+
+  test("si el navegador ya entendió el aviso, lo pone él", async () => {
+    const icon = iconBadge();
+
+    await showPush({ notification: {}, ...pushWith({ app_badge: 3 }) }, buildTray());
+
+    expect(icon.set).not.toHaveBeenCalled();
+  });
+
+  test("un mensaje ilegible no lo toca", async () => {
+    const icon = iconBadge({ shown: 2 });
+
+    await showPush({ data: { text: () => "{" } }, buildTray());
+
+    expect(icon.shown).toBe(2);
+  });
+
+  test("si el navegador no lo tiene, enseña el aviso", async () => {
+    const tray = buildTray();
+
+    await showPush(pushWith({ app_badge: 3 }), tray);
+
+    expect(tray.showNotification).toHaveBeenCalledOnce();
+  });
+
+  test("si el navegador lo rechaza, el aviso no falla", async () => {
+    const icon = iconBadge();
+    icon.set.mockRejectedValue(new DOMException("No", "NotAllowedError"));
+    const tray = buildTray();
+
+    await showPush(pushWith({ app_badge: 3 }), tray);
+
+    expect(icon.set).toHaveBeenCalledOnce();
+    expect(tray.showNotification).toHaveBeenCalledOnce();
   });
 });
 

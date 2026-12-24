@@ -1,5 +1,6 @@
 import type { PushMessage } from "contract";
 import { REGISTER_PATH } from "../core/config/paths.ts";
+import { showIconBadge } from "../core/pwa/icon-badge.ts";
 import { SERVER_ROUTES } from "./server-routes.ts";
 
 /** Lo que se le pide a `showNotification`. */
@@ -36,11 +37,15 @@ const GENERIC = {
   tag: "generic",
 };
 
-type Unchecked = Partial<Record<keyof PushMessage["notification"], unknown>>;
+type Unchecked<T> = Partial<Record<keyof T, unknown>>;
+type UncheckedMessage = {
+  app_badge?: unknown;
+  notification?: Unchecked<PushMessage["notification"]> | null;
+};
 
-function parse(text: string | undefined): Unchecked | undefined {
+function parse(text: string | undefined): UncheckedMessage | undefined {
   try {
-    return JSON.parse(text ?? "null")?.notification ?? undefined;
+    return JSON.parse(text ?? "null") ?? undefined;
   } catch {
     return undefined;
   }
@@ -51,7 +56,7 @@ const isText = (value: unknown): value is string =>
 
 /** El aviso de ese mensaje. Uno ilegible también da un aviso: iOS quita el permiso si un push no enseña nada. */
 export function readNotice(text: string | undefined): Notice {
-  const sent = parse(text);
+  const sent = parse(text)?.notification;
   const { title, body, navigate, tag } =
     sent && isText(sent.title) && isText(sent.body)
       ? { title: sent.title, body: sent.body, navigate: sent.navigate, tag: sent.tag }
@@ -68,14 +73,27 @@ export function readNotice(text: string | undefined): Notice {
   };
 }
 
+const isCount = (value: unknown): value is number =>
+  Number.isSafeInteger(value) && Number(value) >= 0;
+
+/** El número para el ícono, de cualquiera de los dos lugares donde viaja. Uno ilegible es como si no viniera. */
+function readBadge(text: string | undefined): number | undefined {
+  const message = parse(text);
+  return [message?.app_badge, message?.notification?.app_badge].find(isCount);
+}
+
 /**
  * Enseña el aviso de ese push, salvo que el navegador ya lo haya entendido: el del service worker sustituiría al suyo, y
- * tocarlo volvería a depender de `openNotice`, que en iOS enfoca la app sin llevarla a la dirección (ADR 0013).
+ * tocarlo volvería a depender de `openNotice`, que en iOS enfoca la app sin llevarla a la dirección (ADR 0013). El
+ * número del ícono lo pone quien enseña el aviso.
  */
 export async function showPush({ notification, data }: ReceivedPush, tray: NoticeTray) {
   if (notification) return;
-  const { title, options } = readNotice(data?.text());
+  const text = data?.text();
+  const { title, options } = readNotice(text);
   await tray.showNotification(title, options);
+  const badge = readBadge(text);
+  if (badge !== undefined) await showIconBadge(badge);
 }
 
 /** La dirección completa de la app a la que lleva `url`. El inicio, si es de otro sitio o si la contesta el servidor. */

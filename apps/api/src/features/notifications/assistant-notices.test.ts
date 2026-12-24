@@ -35,6 +35,7 @@ test("registrar avisa quién fue, sin decir qué ni cuánto", async () => {
       navigate: "https://app.example.com/movimientos",
       tag: `assistant-${claude.id}`,
       lang: "es",
+      app_badge: 0,
     },
   ]);
 });
