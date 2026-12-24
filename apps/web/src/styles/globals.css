@@ -30,9 +30,10 @@
   --icon: light-dark(#f0f1f6, #242a3d);
   --skeleton: light-dark(#e2e5ed, #242a3d);
   --segment: light-dark(#e5e8f0, #242a3d);
-  /* `--background` oscurecido por el `backdrop` de `sheet.tsx`. */
+  /* Lo que oscurece la pantalla detrás de una hoja, y cómo queda `--background` debajo. */
+  --scrim: light-dark(rgb(8 10 22 / 0.5), rgb(0 0 0 / 0.62));
   --background-behind-sheet: light-dark(#7c7e86, #040509);
-  --switch-off: light-dark(#8a94a6, #5a6377);
+  --switch-off: light-dark(#8a94a6, #616b80);
   --notice: light-dark(#020520, #f5f7ff);
   --notice-foreground: light-dark(#fcfcfc, #0b0d17);
   --notice-action: light-dark(#b6cbfd, #1d4fd8);
@@ -85,6 +86,7 @@
   --color-icon: var(--icon);
   --color-skeleton: var(--skeleton);
   --color-segment: var(--segment);
+  --color-scrim: var(--scrim);
   --color-switch-off: var(--switch-off);
   --color-notice: var(--notice);
   --color-notice-foreground: var(--notice-foreground);

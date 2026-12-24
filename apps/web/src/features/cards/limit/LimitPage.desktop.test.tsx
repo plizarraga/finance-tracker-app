@@ -78,16 +78,31 @@ test.each([
   expect(bodies("limit")).toEqual([]);
 });
 
-test("al salir del campo se lee con su signo y sus miles, y al volver se corrige sin ellos", async () => {
+test("los miles se separan al salir, y al volver siguen hasta que se escribe", async () => {
   await openLimit();
   await fill(LIMIT, "60000");
-
+  const typed = await valueOf(LIMIT);
   await userEvent.tab();
-  const read = await valueOf(LIMIT);
   await userEvent.click(await field(LIMIT));
+  const back = await valueOf(LIMIT);
 
-  expect(read).toBe("$60,000.00");
-  expect(await valueOf(LIMIT)).toBe("$60000");
+  await userEvent.keyboard("{End}{Backspace}");
+
+  expect([typed, back, await valueOf(LIMIT)]).toEqual(["$60000", "$60,000.00", "$60000.0"]);
+});
+
+test("al corregir en medio, el cursor sigue en su lugar aunque se quiten las comas", async () => {
+  await openLimit();
+  await fill(LIMIT, "60000");
+  await userEvent.tab();
+
+  // «$60,0|00.00»
+  await userEvent.type(await field(LIMIT), "12", {
+    initialSelectionStart: 5,
+    initialSelectionEnd: 5,
+  });
+
+  expect(await valueOf(LIMIT)).toBe("$6001200.00");
 });
 
 test("si la API lo rechaza se ve por qué y se conserva lo escrito", async () => {
