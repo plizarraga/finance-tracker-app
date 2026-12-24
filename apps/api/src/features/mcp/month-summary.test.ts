@@ -130,7 +130,9 @@ test("una categoría habitual cuyo gasto cayó en el mes anterior aparece como f
   const body = await summaryOf(MONTH);
 
   expect(body).toMatchObject({
-    summary: expect.stringContaining("No aparece 1 categoría habitual."),
+    summary: expect.stringContaining(
+      "No aparece 1 categoría habitual: «Renta» (último gasto: $990.00 el 30 de octubre de 2026; puede ser el de noviembre de 2026, adelantado).",
+    ),
     missing_habitual_categories: [
       {
         category_id: rent,
@@ -141,6 +143,74 @@ test("una categoría habitual cuyo gasto cayó en el mes anterior aparece como f
       },
     ],
   });
+});
+
+test.each([
+  { date: "2026-10-28", early: false },
+  { date: "2026-10-29", early: true },
+])(
+  "un último gasto del $date puede ser el del mes, adelantado: $early",
+  async ({ date, early }) => {
+    await spendIn(NINE_BEFORE, {});
+    await my.create(my.expense({ date }));
+
+    const { summary } = await summaryOf(MONTH);
+
+    expect(summary).toContain("(último gasto: ");
+    expect(String(summary).includes("puede ser el de noviembre de 2026, adelantado")).toBe(early);
+  },
+);
+
+test("la frase nombra juntas dos categorías que faltan, cada una con su último gasto", async () => {
+  const rent = await my.category("Renta");
+  await spendIn(NINE_BEFORE, { cents: 1_000 });
+  await spendIn(NINE_BEFORE, { categoryId: rent, cents: 90_000 });
+
+  const body = await summaryOf(MONTH);
+
+  expect(body).toMatchObject({
+    summary: expect.stringContaining(
+      "No aparecen 2 categorías habituales: «Renta» (último gasto: $900.00 el 5 de octubre de 2026) y «Comida» (último gasto: $10.00 el 5 de octubre de 2026).",
+    ),
+  });
+});
+
+test.each([
+  { incomeCents: 150_000, balance: "$300.00", net: "300.00" },
+  { incomeCents: 100_000, balance: "-$200.00", net: "-200.00" },
+])("la frase dice el balance con su monto: $balance", async ({ incomeCents, balance, net }) => {
+  await my.create(my.income({ date: "2026-11-15", cents: incomeCents }));
+  await my.create(my.expense({ date: "2026-11-05", cents: 120_000 }));
+
+  const body = await summaryOf(MONTH);
+
+  expect(body).toMatchObject({ net, summary: expect.stringContaining(`; balance: ${balance}.`) });
+});
+
+test("cuenta todos los gastos y los ingresos del mes, no solo los que se listan", async () => {
+  const gym = await my.category("Gimnasio");
+  const dates = ["2026-11-01", "2026-11-05", "2026-11-10", "2026-11-30"];
+  await Promise.all(
+    dates.flatMap((date) => [
+      my.create(my.expense({ date })),
+      my.create(my.expense({ date, categoryId: gym })),
+    ]),
+  );
+  await my.create(my.income({ date: "2026-11-15" }));
+  await my.create(my.income({ date: "2026-11-30" }));
+  await my.create(my.transfer({ date: "2026-11-15" }));
+  await my.create(my.adjustment({ date: "2026-11-15" }));
+  await my.create(my.expense({ date: "2026-10-31" }));
+
+  const body = await summaryOf(MONTH);
+
+  expect(body).toMatchObject({ expense_count: 8, income_count: 2 });
+});
+
+test("la herramienta dice cómo se llama net, para quien no lee las instrucciones", async () => {
+  const tool = (await mcp.tools()).find(({ name }) => name === "get_month_summary");
+
+  expect(tool?.description).toMatch(/- net: .*«balance»/);
 });
 
 test("con más de un año de historia reparte todo entre doce meses, también lo que se gastó en menos", async () => {
@@ -208,7 +278,7 @@ test("una categoría habitual con gasto en el mes no falta, y un ingreso habitua
   expect(body).toMatchObject({ missing_habitual_categories: [] });
 });
 
-test("de más de cinco habituales lista las de mayor promedio y la frase dice cuántas son", async () => {
+test("de más de cinco habituales lista las de mayor promedio y la frase nombra tres y cuántas son", async () => {
   for (const [name, cents] of [
     ["Agua", 1_000],
     ["Renta", 6_000],
@@ -223,7 +293,9 @@ test("de más de cinco habituales lista las de mayor promedio y la frase dice cu
   const body = await summaryOf(MONTH);
 
   expect(body).toMatchObject({
-    summary: expect.stringContaining("No aparecen 6 categorías habituales."),
+    summary: expect.stringContaining(
+      "No aparecen 6 categorías habituales: «Renta» (último gasto: $60.00 el 5 de octubre de 2026), «Escuela» (último gasto: $50.00 el 5 de octubre de 2026), «Seguro» (último gasto: $40.00 el 5 de octubre de 2026) y 3 más.",
+    ),
     missing_habitual_categories: ["Renta", "Escuela", "Seguro", "Luz", "Gas"].map((category) => ({
       category,
     })),
@@ -241,15 +313,16 @@ test("una categoría habitual ya archivada se lista marcada", async () => {
   });
 });
 
-test("el mes en curso lo dice, y lo habitual todavía no aparece", async () => {
+test("el mes en curso lo dice, y lo habitual solo todavía no aparece, aunque su último gasto sea reciente", async () => {
   await spendIn([MONTH, ...NINE_BEFORE], {});
+  await my.create(my.expense({ date: "2026-11-30", cents: 3_000 }));
 
   const body = await summaryOf("2026-12");
 
   expect(body).toMatchObject({
     in_progress: true,
     summary:
-      "Diciembre de 2026, sin terminar: entraron $0.00 y se gastaron $0.00. Todavía no aparece 1 categoría habitual.",
+      "Diciembre de 2026, sin terminar: ingresos de $0.00 y gastos de $0.00; balance: $0.00. Todavía no aparece 1 categoría habitual: «Comida» (último gasto: $30.00 el 30 de noviembre de 2026).",
     missing_habitual_categories: [{ category: "Comida" }],
   });
 });
@@ -259,7 +332,7 @@ test("un mes que ya pasó no está en curso", async () => {
 
   expect(body).toMatchObject({
     in_progress: false,
-    summary: "Noviembre de 2026: entraron $0.00 y se gastaron $0.00.",
+    summary: "Noviembre de 2026: ingresos de $0.00 y gastos de $0.00; balance: $0.00.",
   });
 });
 
@@ -271,7 +344,8 @@ test("un mes que todavía no empieza no se compara ni le falta nada", async () =
 
   expect(body).toMatchObject({
     in_progress: false,
-    summary: "Enero de 2027 todavía no empieza: entraron $0.00 y se gastaron $0.00.",
+    summary:
+      "Enero de 2027 todavía no empieza: ingresos de $0.00 y gastos de $0.00; balance: $0.00.",
     monthly_averages: { expenses: null, income: null },
     missing_habitual_categories: [],
   });
