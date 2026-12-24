@@ -322,7 +322,7 @@ test("el mes en curso lo dice, y lo habitual solo todavía no aparece, aunque su
   expect(body).toMatchObject({
     in_progress: true,
     summary:
-      "Diciembre de 2026, sin terminar: ingresos de $0.00 y gastos de $0.00; balance: $0.00. Todavía no aparece 1 categoría habitual: «Comida» (último gasto: $30.00 el 30 de noviembre de 2026).",
+      "Diciembre de 2026, sin terminar: ingresos de $0.00 y gastos de $0.00; balance: $0.00. Aún no aparece 1 categoría habitual: «Comida» (último gasto: $30.00 el 30 de noviembre de 2026).",
     missing_habitual_categories: [{ category: "Comida" }],
   });
 });
@@ -344,8 +344,7 @@ test("un mes que todavía no empieza no se compara ni le falta nada", async () =
 
   expect(body).toMatchObject({
     in_progress: false,
-    summary:
-      "Enero de 2027 todavía no empieza: ingresos de $0.00 y gastos de $0.00; balance: $0.00.",
+    summary: "Enero de 2027 aún no empieza: ingresos de $0.00 y gastos de $0.00; balance: $0.00.",
     monthly_averages: { expenses: null, income: null },
     missing_habitual_categories: [],
   });
