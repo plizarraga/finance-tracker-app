@@ -1,12 +1,14 @@
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { NOTIFICATIONS_PATH, SETTINGS_PATH } from "@/features/settings/settings-path";
 import { alerts, button, follow, tap, title } from "@/test/actions";
 import { openApp } from "@/test/open-app";
+import { saveEmptyData } from "@/test/saved-data";
 import { signedInApi, USER } from "@/test/signed-in-api";
 import { fail, type Handler, held, offline, stubApi } from "@/test/stub-api";
 import { inTurn } from "./device.ts";
+import { DEVICE_CHOICE_KEY, saveChoice } from "./device-choice.ts";
 import { notificationsApi } from "./test/notifications-api.ts";
 import {
   appleBrowser,
@@ -50,7 +52,10 @@ function openActive(change?: Record<string, Handler>) {
   return browser;
 }
 
-afterEach(removePushBrowser);
+afterEach(() => {
+  vi.useRealTimers();
+  removePushBrowser();
+});
 
 test("se entra desde Preferencias", async () => {
   pushBrowser();
@@ -228,6 +233,41 @@ describe("este dispositivo", () => {
     expect(browser.subscription).toBeDefined();
   });
 
+  test("si se pierde la confirmación después de guardarlo, lo quita", async () => {
+    const browser = pushBrowser();
+    const api = notificationsApi();
+    let isSaved = false;
+    openPage(api, {
+      "/session": () => (isSaved ? offline() : { user: USER }),
+      "PUT /notifications/device": (...sent) => {
+        isSaved = true;
+        return api.handlers["PUT /notifications/device"]!(...sent);
+      },
+    });
+
+    await tapSwitch(HERE);
+
+    expect(await settled(HERE)).toBe(false);
+    expect(api.state.settings.deviceActive).toBe(false);
+    expect(browser.subscription).toBeUndefined();
+  });
+
+  test("con una sesión de hace rato, si otra persona entró en otra pestaña, no lo enciende para ella", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    pushBrowser();
+    let email = USER.email;
+    const requests = openPage(undefined, { "/session": () => ({ user: { ...USER, email } }) });
+    await toggle(HERE);
+    email = "otra@example.com";
+    vi.setSystemTime(Date.now() + 10 * 60_000);
+
+    await tapSwitch(HERE);
+
+    expect(await settled(HERE)).toBe(false);
+    expect(alerts()).toEqual(["La sesión cambió. Vuelve a intentar."]);
+    expect(requests).not.toContain("PUT /notifications/device");
+  });
+
   test("si el navegador no logra suscribirse, regresa y lo dice", async () => {
     const browser = pushBrowser();
     browser.subscribe.mockRejectedValue(new DOMException("push service error", "AbortError"));
@@ -272,6 +312,110 @@ describe("este dispositivo", () => {
     expect((await toggle(HERE)).checked).toBe(false);
     expect(browser.requestPermission).not.toHaveBeenCalled();
   });
+});
+
+describe("antes de que se confirme la sesión", () => {
+  beforeEach(saveEmptyData);
+
+  /** La pantalla abierta con datos guardados. `session` es lo que contesta la sesión, o que no contesta. */
+  const openUnconfirmed = (api: Api, session: Handler) =>
+    openPage(api, { "/templates": () => ({ templates: [] }), "/session": session });
+
+  test("encenderlo pide el permiso al tocar, sin esperar a la sesión", async () => {
+    const browser = pushBrowser();
+    openUnconfirmed(notificationsApi(), held().respond);
+
+    await tapSwitch(HERE);
+
+    expect(browser.requestPermission).toHaveBeenCalledOnce();
+  });
+
+  test("encenderlo espera a la sesión y queda encendido", async () => {
+    pushBrowser();
+    const api = notificationsApi();
+    const session = held({ user: USER });
+    openUnconfirmed(api, session.respond);
+
+    await tapSwitch(HERE);
+    await session.release();
+
+    expect(await settled(HERE)).toBe(true);
+    expect(alerts()).toEqual([]);
+    expect(api.state.settings.deviceActive).toBe(true);
+  });
+
+  test("apagarlo espera a la sesión y no se vuelve a encender al confirmarse", async () => {
+    await saveChoice(USER.email, true);
+    const browser = pushBrowser({ permission: "granted", subscribedWith: PUBLIC_KEY });
+    const api = notificationsApi({ deviceActive: true });
+    const session = held({ user: USER });
+    openUnconfirmed(api, session.respond);
+
+    await tapSwitch(HERE);
+    await session.release();
+    await settled(HERE);
+    await inTurn(async () => {});
+
+    expect(await settled(HERE)).toBe(false);
+    expect(api.state.settings.deviceActive).toBe(false);
+    expect(browser.subscription).toBeUndefined();
+  });
+
+  test("un tipo de aviso se ve como quedó", async () => {
+    pushBrowser();
+    const api = notificationsApi();
+    openUnconfirmed(api, held().respond);
+
+    await tapSwitch(TEMPLATES);
+
+    expect(await settled(TEMPLATES)).toBe(false);
+    expect(api.state.settings.preferences.templates).toBe(false);
+  });
+
+  test("si la persona no da permiso, lo dice sin esperar a la sesión", async () => {
+    pushBrowser({ answer: "default" });
+    openUnconfirmed(notificationsApi(), held().respond);
+
+    await tapSwitch(HERE);
+
+    expect(await settled(HERE)).toBe(false);
+    expect(alerts()).toEqual(["Falta tu permiso. Vuelve a intentar y elige «Permitir»."]);
+  });
+
+  const UNCONFIRMED: [string, boolean, Parameters<typeof pushBrowser>[0]][] = [
+    ["encender", false, {}],
+    ["apagar", true, { permission: "granted", subscribedWith: PUBLIC_KEY }],
+  ];
+
+  test.each(UNCONFIRMED)(
+    "si no se puede confirmar al %s, regresa y lo dice",
+    async (_action, deviceActive, options) => {
+      pushBrowser(options);
+      openUnconfirmed(notificationsApi({ deviceActive }), offline);
+
+      await tapSwitch(HERE);
+
+      expect(await settled(HERE)).toBe(deviceActive);
+      expect(alerts()).toEqual(["No hay conexión. Revisa tu internet y vuelve a intentar."]);
+    },
+  );
+
+  test.each(UNCONFIRMED)(
+    "si no se puede confirmar al %s, no cambia nada",
+    async (_action, deviceActive, options) => {
+      await saveChoice(USER.email, deviceActive);
+      const choice = localStorage.getItem(DEVICE_CHOICE_KEY);
+      const browser = pushBrowser(options);
+      const requests = openUnconfirmed(notificationsApi({ deviceActive }), offline);
+
+      await tapSwitch(HERE);
+      await settled(HERE);
+
+      expect(requests.filter((request) => request.includes("/device"))).toEqual([]);
+      expect(browser.subscribe).not.toHaveBeenCalled();
+      expect(localStorage.getItem(DEVICE_CHOICE_KEY)).toBe(choice);
+    },
+  );
 });
 
 describe("cuando aquí no se puede", () => {

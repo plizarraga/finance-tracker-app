@@ -21,11 +21,14 @@ test.use({ serviceWorkers: "allow" });
 const here = (page: Page) => page.getByRole("switch", { name: "Recibir en este dispositivo" });
 const closing = (page: Page) => page.getByRole("switch", { name: "Cierre de mes" });
 
-/** Lo toca y espera a que quede guardado. */
+/**
+ * Lo toca y espera a que quede guardado. Las dos cosas se miran a la vez: mientras se guarda ya se ve como se pidió,
+ * y si falla regresa.
+ */
 async function toggle(page: Page, control: typeof here, isOn: boolean) {
   await control(page).click();
-  await expect(control(page)).toBeChecked({ checked: isOn });
-  await expect(control(page)).not.toHaveAttribute("aria-busy", "true");
+  const saved = page.locator(`[aria-busy="false"][aria-checked="${isOn}"]`);
+  await expect(control(page).and(saved)).toBeVisible();
 }
 
 test("se activa, se elige qué avisos, sigue igual al recargar y se apaga", async ({
@@ -50,6 +53,33 @@ test("se activa, se elige qué avisos, sigue igual al recargar y se apaga", asyn
   await page.reload();
   await expect(closing(page)).toBeChecked();
   await expect(here(page)).not.toBeChecked();
+});
+
+test("encenderlo antes de que se confirme la sesión espera, y sigue así al recargar", async ({
+  page,
+  context,
+}) => {
+  await stubPermission(context, "default");
+  await stubPushSubscription(context);
+  await openControlled(page, PATH);
+  await expect(here(page)).not.toBeChecked();
+  let confirm = () => {};
+  const confirmed = new Promise<void>((resolve) => (confirm = resolve));
+  await page.route("**/api/v1/session", async (route) => {
+    await confirmed;
+    await route.continue();
+  });
+  await page.reload();
+
+  await here(page).click();
+  await expect(page.getByText("Activando…")).toBeVisible();
+  confirm();
+  await expect(page.getByText("Llegan aunque la app esté cerrada.")).toBeVisible();
+  await page.reload();
+  await expect(here(page)).toBeChecked();
+
+  // Queda como estaba: las pruebas comparten la base.
+  await toggle(page, here, false);
 });
 
 test("con el permiso bloqueado explica qué hacer y no ofrece el interruptor", async ({
