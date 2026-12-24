@@ -3,6 +3,7 @@ import { createMovementSchema } from "contract";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { buildAccount } from "@/features/accounts/test/account.factory";
 import { signIn } from "@/features/auth/test/login-form";
+import { signOut } from "@/features/auth/test/sign-out";
 import { buildCategory } from "@/features/categories/test/category.factory";
 import { buildTemplate } from "@/features/templates/test/template.factory";
 import { resumeAt, tap, title } from "@/test/actions";
@@ -119,7 +120,7 @@ test("se borra al cerrar sesión", async () => {
   stubApi({ ...API, "POST /auth/sign-out": () => undefined });
   openApp("/cuentas/ajustes");
 
-  await tap("Cerrar sesión");
+  await signOut();
 
   expect(await title("Inicia sesión")).toBeTruthy();
   expect(saved()).toBe("");

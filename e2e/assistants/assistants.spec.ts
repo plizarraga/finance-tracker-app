@@ -44,9 +44,9 @@ test("conecta un asistente, lo deja registrar, deshace lo que hizo, le cambia el
   await button(page, "Listo").click();
   await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
 
-  await button(page, "Copiar valor de Authorization").click();
-  await expect(button(page, "Copiado: valor de Authorization")).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`Bearer ${token}`);
+  await button(page, "Copiar token").click();
+  await expect(button(page, "Copiado: token")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(token);
   expect(page.url()).not.toContain(token);
   await button(page, "Listo").click();
   const permission = page.getByRole("switch", { name: `${NAME} puede escribir` });

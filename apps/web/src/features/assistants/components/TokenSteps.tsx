@@ -9,13 +9,13 @@ import { useCopy } from "../hooks/useCopy.ts";
 import { LeaveGuard } from "./LeaveGuard.tsx";
 
 const CLAUDE_CONNECTORS_URL = "https://claude.ai/customize/connectors";
+const CHATGPT_PLUGINS_URL = "https://chatgpt.com/plugins";
 
-type Copied = "address" | "token" | "header";
+type Copied = "address" | "token";
 
 const ANNOUNCEMENTS: Record<Copied, string> = {
   address: "Dirección copiada",
   token: "Token copiado",
-  header: "Valor copiado",
 };
 
 type Props = {
@@ -33,8 +33,8 @@ export function TokenSteps({ token, fallback, isReplacement = false }: Props) {
   const { copied, failed, copy } = useCopy<Copied>();
   const goBack = useGoBack(fallback);
 
-  const copyToken = async (what: Copied, text: string) => {
-    if (await copy(what, text)) setIsSaved(true);
+  const copyToken = async () => {
+    if (await copy("token", token)) setIsSaved(true);
   };
 
   return (
@@ -56,7 +56,7 @@ export function TokenSteps({ token, fallback, isReplacement = false }: Props) {
           label="Token"
           action="token"
           isCopied={copied === "token"}
-          onCopy={() => void copyToken("token", token)}
+          onCopy={() => void copyToken()}
           onManualCopy={() => setIsSaved(true)}
         >
           {token}
@@ -73,23 +73,14 @@ export function TokenSteps({ token, fallback, isReplacement = false }: Props) {
           <ClaudeSteps isReplacement={isReplacement} />
         </Card>
       </Section>
-      <Section title="En n8n u otro cliente MCP">
-        <Card className="divide-y-0 py-4 text-secondary-foreground">
-          <p>
-            Usa la misma dirección y pega este valor en la cabecera{" "}
-            <code className="font-mono text-[15px]">Authorization</code>.
-          </p>
-          <Button
-            className="mt-3 bg-icon"
-            aria-label={
-              copied === "header"
-                ? "Copiado: valor de Authorization"
-                : "Copiar valor de Authorization"
-            }
-            onClick={() => void copyToken("header", `Bearer ${token}`)}
-          >
-            {copied === "header" ? "Copiado" : "Copiar valor"}
-          </Button>
+      <Section title="En ChatGPT">
+        <Card>
+          <ChatGptSteps />
+        </Card>
+      </Section>
+      <Section title="En Muse">
+        <Card>
+          <MuseSteps />
         </Card>
       </Section>
       <div className="mt-auto pt-6 md:mt-4">
@@ -110,28 +101,54 @@ export function TokenSteps({ token, fallback, isReplacement = false }: Props) {
 
 /** Claude no deja editar la autenticación de un conector guardado: cambiar el token es quitarlo y agregarlo otra vez. */
 const ClaudeSteps = ({ isReplacement }: { isReplacement: boolean }) => (
+  <Steps note="Después funciona también en la app de escritorio.">
+    <li>
+      Abre los conectores en la web de Claude, no en su app de escritorio.
+      <WebLink href={CLAUDE_CONNECTORS_URL}>Abrir conectores</WebLink>
+    </li>
+    {isReplacement && <li>Quita el conector que ya tienes: su token no se puede editar.</li>}
+    <li>Toca «+ Add» y «Add custom connector», pega la dirección y toca «Continue».</li>
+    <li>En «Sign-in method» elige «API key», no OAuth, y pega solo el token.</li>
+    <li>En «Send as» elige «Authorization: Bearer» y toca «Add».</li>
+  </Steps>
+);
+
+const ChatGptSteps = () => (
+  <Steps note="Después funciona también con Dot.">
+    <li>
+      Abre los plugins en la web de ChatGPT, no en su app de escritorio.
+      <WebLink href={CHATGPT_PLUGINS_URL}>Abrir plugins</WebLink>
+    </li>
+    <li>Toca «+» y «Add custom MCP server», y pega la dirección.</li>
+    <li>En la autenticación elige «API key», de tipo «Bearer».</li>
+    <li>Pega solo el token en la ventana que se abre.</li>
+  </Steps>
+);
+
+const MuseSteps = () => (
+  <Steps>
+    <li>Pídele en el chat conectar un servidor MCP y dale la dirección.</li>
+    <li>Como autenticación responde «Bearer token».</li>
+    <li>Pega solo el token en la pantalla segura que abre, nunca en el chat.</li>
+  </Steps>
+);
+
+const Steps = ({ note, children }: { note?: string; children: ReactNode }) => (
   <div className="py-4 text-secondary-foreground">
-    <ol className="list-decimal space-y-2 pl-5">
-      <li>
-        Abre los conectores en la web de Claude, no en su app de escritorio.
-        <Button asChild className="mt-2 mb-1 flex w-fit bg-icon">
-          {/* En otra pestaña: aquí el token solo se ve una vez. */}
-          <a href={CLAUDE_CONNECTORS_URL} target="_blank" rel="noopener noreferrer">
-            Abrir conectores
-            <ExternalLink aria-hidden className="size-4" strokeWidth={1.8} />
-            <span className="sr-only">en otra pestaña</span>
-          </a>
-        </Button>
-      </li>
-      {isReplacement && <li>Quita el conector que ya tienes: su token no se puede editar.</li>}
-      <li>Toca «+ Add» y «Add custom connector», pega la dirección y toca «Continue».</li>
-      <li>En «Sign-in method» elige «API key», no OAuth, y pega solo el token.</li>
-      <li>En «Send as» elige «Authorization: Bearer» y toca «Add».</li>
-    </ol>
-    <p className="mt-3 text-sm text-muted-foreground">
-      Después funciona también en la app de escritorio.
-    </p>
+    <ol className="list-decimal space-y-2 pl-5">{children}</ol>
+    {note && <p className="mt-3 text-sm text-muted-foreground">{note}</p>}
   </div>
+);
+
+/** Abre en otra pestaña: aquí el token solo se ve una vez. */
+const WebLink = ({ href, children }: { href: string; children: ReactNode }) => (
+  <Button asChild className="mt-2 mb-1 flex w-fit bg-icon">
+    <a href={href} target="_blank" rel="noopener noreferrer">
+      {children}
+      <ExternalLink aria-hidden className="size-4" strokeWidth={1.8} />
+      <span className="sr-only">en otra pestaña</span>
+    </a>
+  </Button>
 );
 
 type CopyableProps = {

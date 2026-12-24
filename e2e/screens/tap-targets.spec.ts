@@ -150,6 +150,7 @@ const seeToken = async (page: Page) => {
   await page.route(/\/api\/v1\/assistants$/, (route) =>
     route.fulfill({ status: 201, json: { assistant: {}, token: `ftmcp_${"x".repeat(43)}` } }),
   );
+  await page.getByLabel("Nombre").fill("Claude");
   await page.getByRole("button", { name: "Conectar", exact: true }).click();
   await expect(page.getByText(/^ftmcp_/)).toBeVisible();
 };
@@ -234,6 +235,13 @@ const openRejectedPhone = async (page: Page) => {
 const goToAccounts = async (page: Page) => {
   await page.getByRole("link", { name: "Cuentas" }).click();
   await expect(page.getByRole("link", { name: "No incluye 1 por enviar." })).toBeVisible();
+};
+
+const SETTINGS = { path: "/cuentas/ajustes", ready: button("Cerrar sesión") };
+const THEME: Screen = {
+  name: "Apariencia",
+  path: "/cuentas/ajustes/tema",
+  ready: (page) => page.getByRole("radiogroup", { name: "Apariencia" }),
 };
 
 const SCREENS: Screen[] = [
@@ -541,16 +549,18 @@ const SCREENS: Screen[] = [
       await openSheet(/^Reabrir /)(page);
     },
   },
+  { name: "Preferencias", ...SETTINGS },
   {
-    name: "Ajustes",
-    path: "/cuentas/ajustes",
-    ready: (page) => page.getByRole("button", { name: "Cerrar sesión" }),
+    name: "Preferencias con asistentes desconectados",
+    ...SETTINGS,
+    open: async (page) => {
+      await showAssistant(page, DISCONNECTED);
+      await page.reload();
+      await expect(page.getByRole("link", { name: /^Asistentes 1 desconectado/ })).toBeVisible();
+    },
   },
-  {
-    name: "Tema",
-    path: "/cuentas/ajustes/tema",
-    ready: (page) => page.getByRole("radiogroup", { name: "Tema" }),
-  },
+  { name: "Pregunta antes de cerrar sesión", ...SETTINGS, open: openSheet("Cerrar sesión") },
+  THEME,
   {
     name: "Notificaciones",
     path: "/cuentas/ajustes/notificaciones",
@@ -587,10 +597,7 @@ const SCREENS: Screen[] = [
   {
     name: "Conectar asistente con errores",
     ...CONNECT,
-    open: async (page) => {
-      await page.getByLabel("Nombre").fill("");
-      await submitWithErrors("Conectar", ["Escribe un nombre."])(page);
-    },
+    open: submitWithErrors("Conectar", ["Escribe un nombre."]),
   },
   { name: "Token del asistente", ...CONNECT, open: seeToken },
   {
@@ -741,6 +748,8 @@ const DESKTOP_SCREENS: Screen[] = [
   },
   { name: "Cuentas", path: "/cuentas", ready: button(/^Nómina/) },
   { name: "Registrar", path: "/registrar", ready: button(/^Celular/) },
+  { name: "Preferencias", ...SETTINGS },
+  THEME,
 ];
 
 const LOGIN = { path: "/login", ready: heading("Inicia sesión") };

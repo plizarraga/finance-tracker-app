@@ -34,7 +34,7 @@ export function WideTaskLayout() {
 }
 
 /**
- * El armazón: contenido en una columna y las tres pestañas abajo. En la computadora la barra va arriba, y una pantalla
+ * El armazón: contenido en una columna y las cuatro pestañas abajo. En la computadora la barra va arriba, y una pantalla
  * que necesita más ancho lo pide con `data-wide`.
  */
 export function AppLayout() {

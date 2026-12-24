@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { alerts, button, follow, link, tap, tapInSheet, tapTwice, title } from "@/test/actions";
-import { choose, errorOf, fill, optionsOf, valueOf } from "@/test/fields";
+import { choose, errorOf, field, fill, optionsOf, valueOf } from "@/test/fields";
 import { openApp } from "@/test/open-app";
 import { fail, held, offline, shortenTimeouts } from "@/test/stub-api";
 import { ASSISTANTS_PATH, CONNECT_PATH } from "../assistant-paths.ts";
@@ -15,10 +15,11 @@ const LEAVE = "¿Salir sin copiar el token?";
 const LEAVE_EARLY = "¿Salir antes de ver el token?";
 const OFFLINE = "No hay conexión. Revisa tu internet y vuelve a intentar.";
 
-/** Conecta uno con el nombre propuesto y espera su token. */
+/** Conecta uno llamado Claude y espera su token. */
 async function connect() {
   const router = openApp(ASSISTANTS_PATH);
   await follow("Conectar otro");
+  await fill("Nombre", "Claude");
   await tap("Conectar");
   await screen.findByText(TOKEN);
   return router;
@@ -35,6 +36,7 @@ async function startConnecting() {
   };
   const router = openApp(ASSISTANTS_PATH);
   await follow("Conectar otro");
+  await fill("Nombre", "Claude");
   await tap("Conectar");
   await button("Conectando…");
   return { router, arrive: answer.release };
@@ -47,15 +49,16 @@ function asksBeforeUnload() {
   return event.defaultPrevented;
 }
 
-test("propone el nombre y manda la zona horaria del dispositivo sin preguntarla", async () => {
+test("el nombre empieza vacío, con un ejemplo, y al conectar se manda la zona horaria del dispositivo sin preguntarla", async () => {
   const { sent } = assistantApi();
   openApp(CONNECT_PATH);
-  const proposed = await valueOf("Nombre");
+  const { value, placeholder } = await field("Nombre");
+  await fill("Nombre", "Claude");
 
   await tap("Conectar");
   await screen.findByText(TOKEN);
 
-  expect(proposed).toBe("Claude");
+  expect({ value, placeholder }).toEqual({ value: "", placeholder: "Claude, Muse…" });
   expect(sent.created).toEqual([
     {
       id: expect.any(String),
@@ -81,6 +84,7 @@ test.each([
 ])("con «%s» se manda ese plazo", async (option, expiresInDays) => {
   const { sent } = assistantApi();
   openApp(CONNECT_PATH);
+  await fill("Nombre", "Claude");
   await choose("Caducidad", option);
 
   await tap("Conectar");
@@ -89,10 +93,10 @@ test.each([
   expect(sent.created).toMatchObject([{ expiresInDays }]);
 });
 
-test("sin nombre no se conecta", async () => {
+test.each(["", " "])("sin nombre («%s») no se conecta", async (name) => {
   const { sent } = assistantApi();
   openApp(CONNECT_PATH);
-  await fill("Nombre", " ");
+  if (name) await fill("Nombre", name);
 
   await tap("Conectar");
 
@@ -109,6 +113,7 @@ test("dos toques en Conectar crean uno solo", async () => {
     return create(...args);
   };
   openApp(CONNECT_PATH);
+  await fill("Nombre", "Claude");
 
   await tapTwice("Conectar");
   await button("Conectando…");
@@ -121,7 +126,6 @@ test("dos toques en Conectar crean uno solo", async () => {
 test.each([
   ["Copiar dirección", `${window.location.origin}/mcp`, "Dirección copiada"],
   ["Copiar token", TOKEN, "Token copiado"],
-  ["Copiar valor de Authorization", `Bearer ${TOKEN}`, "Valor copiado"],
 ])("«%s» lo pone en el portapapeles y lo anuncia", async (name, copied, announced) => {
   userEvent.setup();
   assistantApi();
@@ -230,6 +234,7 @@ test("si falla la conexión se sale sin que pregunte", async () => {
   answers.create = offline;
   openApp(ASSISTANTS_PATH);
   await follow("Conectar otro");
+  await fill("Nombre", "Claude");
   await tap("Conectar");
   await screen.findByRole("alert");
 
@@ -248,34 +253,34 @@ test("copiar el token a mano cuenta: se sale sin que pregunte", async () => {
   expect(await title("Asistentes")).toBeTruthy();
 });
 
-test("el valor para otro cliente va aparte de los pasos de Claude, y copiarlo cuenta como guardado", async () => {
-  userEvent.setup();
-  assistantApi();
-  await connect();
-  const claude = screen.getByRole("region", { name: "En Claude" });
-  const others = screen.getByRole("region", { name: "En n8n u otro cliente MCP" });
-  const copyValue = { name: "Copiar valor de Authorization" };
-  expect(within(claude).queryByRole("button", copyValue)).toBeNull();
-  await userEvent.click(within(others).getByRole("button", copyValue));
-  await screen.findByRole("button", { name: "Copiado: valor de Authorization" });
-
-  await tap("Listo");
-
-  expect(await title("Asistentes")).toBeTruthy();
-});
-
-test("los pasos de Claude llevan a su web en otra pestaña y piden «API key»", async () => {
+test.each([
+  ["En Claude", /^Abrir conectores/, "https://claude.ai/customize/connectors"],
+  ["En ChatGPT", /^Abrir plugins/, "https://chatgpt.com/plugins"],
+])("los pasos «%s» llevan a su web en otra pestaña", async (section, name, url) => {
   assistantApi();
   await connect();
 
-  const claude = screen.getByRole("region", { name: "En Claude" });
-  const web = within(claude).getByRole<HTMLAnchorElement>("link", { name: /^Abrir conectores/ });
+  const steps = screen.getByRole("region", { name: section });
+  const web = within(steps).getByRole<HTMLAnchorElement>("link", { name });
 
-  expect(web.href).toBe("https://claude.ai/customize/connectors");
+  expect(web.href).toBe(url);
   expect(web.target).toBe("_blank");
   expect(web.relList.contains("noopener")).toBe(true);
-  expect(claude.textContent).toContain("«API key»");
-  expect(claude.textContent).not.toContain("Quita el conector");
+});
+
+test.each([
+  ["En Claude", "«API key»"],
+  ["En ChatGPT", "«Bearer»"],
+  ["En Muse", "«Bearer token»"],
+])("los pasos «%s» dicen qué autenticación elegir y piden solo el token", async (name, auth) => {
+  assistantApi();
+  await connect();
+
+  const steps = screen.getByRole("region", { name });
+
+  expect(steps.textContent).toContain(auth);
+  expect(steps.textContent).toMatch(/pega solo el token/i);
+  expect(steps.textContent).not.toContain("Quita el conector");
 });
 
 test("copiar la dirección no cuenta como haber copiado el token", async () => {
@@ -294,6 +299,7 @@ test("ya copiado, «Listo» regresa a la lista con el asistente nuevo", async ()
   assistantApi({ assistants: [] });
   openApp(ASSISTANTS_PATH);
   await follow("Conectar un asistente");
+  await fill("Nombre", "Claude");
   await tap("Conectar");
   await tap("Copiar token");
 
@@ -349,7 +355,7 @@ test("reabrir la pantalla no vuelve a enseñar el token", async () => {
 
   await router.navigate(CONNECT_PATH);
 
-  expect(await valueOf("Nombre")).toBe("Claude");
+  expect(await valueOf("Nombre")).toBe("");
   expect(screen.queryByText(TOKEN)).toBeNull();
 });
 
@@ -358,6 +364,7 @@ test("si falla lo dice, y reintentar manda el mismo id", async () => {
   const { create } = answers;
   answers.create = offline;
   openApp(CONNECT_PATH);
+  await fill("Nombre", "Claude");
   await tap("Conectar");
   await screen.findByRole("alert");
   answers.create = create;
@@ -378,6 +385,7 @@ async function connectLosingTheAnswer() {
     return offline();
   };
   openApp(CONNECT_PATH);
+  await fill("Nombre", "Claude");
   await tap("Conectar");
   await screen.findByRole("alert");
   api.answers.create = () => ({ assistant: api.saved.assistants[0], token: null });
@@ -397,13 +405,13 @@ test("si la respuesta se perdió, reintentar cambia ese token por uno que sí se
 test("si la respuesta se perdió y se cambió lo escrito, reintentar deja lo último", async () => {
   const { answers, saved, sent } = await connectLosingTheAnswer();
   answers.create = () => fail(409, "Ese id ya se usó.", "id_already_used");
-  await fill("Nombre", "n8n");
+  await fill("Nombre", "Muse");
   await choose("Caducidad", "Nunca");
 
   await tap("Conectar");
 
   expect(await screen.findByText(NEW_TOKEN)).toBeTruthy();
-  expect(saved.assistants).toMatchObject([{ name: "n8n" }]);
+  expect(saved.assistants).toMatchObject([{ name: "Muse" }]);
   expect(sent.tokens).toEqual([{ tokenVersion: 1, expiresInDays: null }]);
 });
 

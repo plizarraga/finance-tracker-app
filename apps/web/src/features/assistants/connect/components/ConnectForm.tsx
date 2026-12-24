@@ -14,7 +14,7 @@ import { DEFAULT_TERM, parseTerm } from "../../utils/term.ts";
 export function ConnectForm({ onToken }: { onToken: (token: string) => void }) {
   // Uno por formulario abierto: reintentar no crea otro.
   const [id] = useState(() => crypto.randomUUID());
-  const form = useForm({ defaultValues: { name: "Claude", term: DEFAULT_TERM } });
+  const form = useForm({ defaultValues: { name: "", term: DEFAULT_TERM } });
   const { errors } = form.formState;
   const { connect } = useAssistantActions();
   const { isPending, run } = useFormAction({ form, isRepeatable: true });
@@ -35,7 +35,14 @@ export function ConnectForm({ onToken }: { onToken: (token: string) => void }) {
             validate: (name) => name.trim() !== "" || "Escribe un nombre.",
           })}
         >
-          {(input) => <input {...input} autoComplete="off" maxLength={MAX_ASSISTANT_NAME_LENGTH} />}
+          {(input) => (
+            <input
+              {...input}
+              autoComplete="off"
+              maxLength={MAX_ASSISTANT_NAME_LENGTH}
+              placeholder="Claude, Muse…"
+            />
+          )}
         </FieldRow>
         <TermRow field={form.register("term")} />
       </Card>
