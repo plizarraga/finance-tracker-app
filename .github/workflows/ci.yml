@@ -34,7 +34,44 @@ jobs:
       - run: pnpm db:check
       - run: pnpm build
 
-  test:
+  test-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter contract --filter web test
+
+  # La API es lo que más tarda: va en dos máquinas, cada una con la mitad de los archivos. Al cambiar el número de partes,
+  # cambia también el de `--shard`.
+  test-api:
+    strategy:
+      # Si una parte falla, la otra termina: se ven todas las fallas en una corrida.
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter api test --shard=${{ matrix.shard }}/2
+
+  e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -47,23 +84,11 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test
-
-  e2e:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
       - run: pnpm --filter e2e exec playwright install --with-deps --only-shell chromium
+      # Su límite es menor que el del job: al vencer, el paso falla y la traza se sube. Si venciera el del job, contaría
+      # como cancelado y `failure()` no correría.
       - run: pnpm test:e2e
+        timeout-minutes: 12
       # Cada intento guarda la suya: al repetir el job no se pierde la traza de la primera falla.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -74,13 +99,16 @@ jobs:
           # Si falló algo antes de las pruebas, no hay nada que subir.
           if-no-files-found: ignore
 
-  # El único nombre que consulta `deploy:production`. Un job nuevo se agrega a `needs`.
+  # El único nombre que consulta `deploy:production`. Un job nuevo se agrega a `needs`; una matriz cuenta como uno.
   check:
-    needs: [static, test, e2e]
+    needs: [static, test-web, test-api, e2e]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
-      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
-        run: exit 1
+      # Pide `success` en todos en vez de buscar fallas: si GitHub no consigue máquina, el resultado es `abandoned`, que no
+      # está documentado.
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: jq --exit-status 'map_values(.result) | ., all(.[]; . == "success")' <<< "$NEEDS"
