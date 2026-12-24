@@ -45,7 +45,7 @@ export function DisconnectedAssistant({ assistant: { id, name } }: { assistant: 
       {sheet === SHEET && (
         <ConfirmSheet
           title={`¿Eliminar «${name}»?`}
-          consequence="Sale de la lista. No se puede recuperar. Lo que registró se queda con su nombre y todavía lo puedes deshacer."
+          consequence="Sale de la lista. No se puede recuperar. Lo que registró se queda con su nombre y aún lo puedes deshacer."
           action="Eliminar"
           onConfirm={() => closeThen(() => mutate(id))}
           onClose={close}

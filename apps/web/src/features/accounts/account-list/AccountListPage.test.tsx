@@ -51,13 +51,13 @@ test("la tarjeta lleva a su pantalla y dice hasta cuándo pagar si su corte tien
 
   const card = await link(/Tarjeta/);
 
-  expect(card.textContent).toBe("TarjetaPaga antes del 31 dic −$8,430.00");
+  expect(card.textContent).toBe("TarjetaPaga a más tardar el 31 dic −$8,430.00");
   expect(card.getAttribute("href")).toBe("/cuentas/tarjetas/1");
 });
 
 test.each([
-  ["si la fecha para pagar ya pasó, lo dice", "2026-12-21", "La fecha para pagar era el 21 dic"],
-  ["el último día todavía pide pagar", "2026-12-22", "Paga antes del 22 dic"],
+  ["si la fecha límite ya pasó, lo dice", "2026-12-21", "La fecha límite era el 21 dic"],
+  ["el último día todavía pide pagar", "2026-12-22", "Paga a más tardar el 22 dic"],
 ])("%s", async (_title, paymentDueDate, text) => {
   openAccounts(() => [{ ...CARD, paymentDueDate }]);
 
@@ -126,7 +126,7 @@ test("desde su hoja se archiva al confirmar, una sola vez aunque se toque dos ve
 
   await userEvent.dblClick(await sheetButton("¿Archivar «Nómina»?", "Archivar cuenta"));
 
-  expect(await screen.findByText("Se archivó Nómina")).toBeTruthy();
+  expect(await screen.findByText("Se archivó «Nómina»")).toBeTruthy();
   expect(requests.filter((one) => one === ARCHIVE)).toHaveLength(1);
 });
 

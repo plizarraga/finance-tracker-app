@@ -34,7 +34,7 @@ test("en la tarjeta se pregunta el crédito disponible", async () => {
   const api = closingApi({ accounts: [CARD] });
   openApp(PAGE);
 
-  await answer("¿Cuánto crédito disponible tienes hoy en Azul?", "50000");
+  await answer("¿Cuánto crédito disponible tienes hoy en «Azul»?", "50000");
 
   expect(await screen.findByText("Cuadra al centavo")).toBeTruthy();
   expect(api.bodies("check")).toEqual([
@@ -70,14 +70,14 @@ test("si no se supo el límite de la tarjeta, se puede reintentar", async () => 
 
   await tap("Reintentar");
 
-  expect(await screen.findByRole("heading", { name: "Falta el límite de Azul" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Falta el límite de «Azul»" })).toBeTruthy();
 });
 
 describe("al cambiar el día con el crédito disponible a medio escribir", () => {
   const AFTER_MIDNIGHT = new Date("2027-01-02T00:05:00");
   const creditField = (name: string) =>
     screen.findByRole<HTMLInputElement>("textbox", {
-      name: `¿Cuánto crédito disponible tienes hoy en ${name}?`,
+      name: `¿Cuánto crédito disponible tienes hoy en «${name}»?`,
     });
 
   test.each([
@@ -114,7 +114,7 @@ test("al pasar a una tarjeta sin límite, el foco va a lo que falta", async () =
 
   await tap("Azul");
 
-  const heading = await screen.findByRole("heading", { name: "Falta el límite de Azul" });
+  const heading = await screen.findByRole("heading", { name: "Falta el límite de «Azul»" });
   expect(document.activeElement).toBe(heading);
 });
 
@@ -122,9 +122,9 @@ test("un texto que no es un monto se dice en el campo y no se manda", async () =
   const api = closingApi({ accounts: [NOMINA] });
   openApp(PAGE);
 
-  await answer("¿Cuánto hay hoy en Nómina?", "mil");
+  await answer("¿Cuánto hay hoy en «Nómina»?", "mil");
 
-  expect(await screen.findByText("Escribe una cantidad, como 1,250.50.")).toBeTruthy();
+  expect(await screen.findByText("Escribe un monto, como 1,250.50.")).toBeTruthy();
   expect(api.bodies("check")).toEqual([]);
 });
 
@@ -135,7 +135,7 @@ test.each([
   const api = closingApi({ accounts: [NOMINA] });
   openApp(PAGE);
 
-  await answer("¿Cuánto hay hoy en Nómina?", typed);
+  await answer("¿Cuánto hay hoy en «Nómina»?", typed);
 
   expect(await screen.findByText(difference)).toBeTruthy();
   expect(api.bodies("check")[0]).toMatchObject({ answeredCents });
@@ -184,10 +184,10 @@ test("lo que rechaza la API queda ligado al campo", async () => {
   api.failNext("check", () => fail(409, "Diciembre ya está cerrado."));
   openApp(PAGE);
 
-  await answer("¿Cuánto hay hoy en Nómina?", "10");
+  await answer("¿Cuánto hay hoy en «Nómina»?", "10");
 
   const alert = await screen.findByRole("alert");
-  const field = screen.getByRole("textbox", { name: "¿Cuánto hay hoy en Nómina?" });
+  const field = screen.getByRole("textbox", { name: "¿Cuánto hay hoy en «Nómina»?" });
   expect(alert.textContent).toBe("Diciembre ya está cerrado.");
   expect(field.getAttribute("aria-describedby")).toBe(alert.id);
 });

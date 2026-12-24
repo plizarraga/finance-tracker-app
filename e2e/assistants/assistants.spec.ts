@@ -78,7 +78,7 @@ test("conecta un asistente, lo deja registrar, deshace lo que hizo, le cambia el
   const change = page.getByRole("listitem").filter({ hasText: "Pan de prueba" });
   await expect(change).toContainText(`${NAME} registró`);
   await button(page, "Deshacer Pan de prueba").click();
-  await button(page, "Borrar gasto").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Deshacer" }).click();
   await expect(change).toContainText("Deshecho");
   await page.goto("/movimientos");
   await expect(page.getByRole("listitem").first()).toBeVisible();

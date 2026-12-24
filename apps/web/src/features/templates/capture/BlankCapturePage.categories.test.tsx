@@ -76,7 +76,7 @@ test("si no hay ninguna con ese nombre lo dice", async () => {
 
   await userEvent.type(await screen.findByLabelText("Buscar categoría"), "macia");
 
-  expect(await screen.findByText("Ninguna categoría se llama así.")).toBeTruthy();
+  expect(await screen.findByText("Nada coincide con «macia».")).toBeTruthy();
   expect(await sheetOptions("¿En qué fue?")).toEqual([]);
 });
 

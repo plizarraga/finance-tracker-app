@@ -53,7 +53,7 @@ export function DeviceCard({ publicKey, deviceActive, isSubscribed }: Props) {
     switchDevice.reset();
     sendTest.mutate();
   }
-  const saving = isOn ? "Activando…" : "Apagando…";
+  const saving = isOn ? "Activando…" : "Desactivando…";
   const saved = isOn ? "Llegan aunque la app esté cerrada." : "Aquí no llega ningún aviso.";
 
   return (

@@ -46,7 +46,7 @@ export function DateSheet({ today, value, min, onSelect, onClose }: Props) {
           field={form.register("date", {
             validate: (date) => {
               if (!date) return "Elige una fecha.";
-              if (date > max) return "Todavía no llega ese día.";
+              if (date > max) return "Aún no llega ese día.";
               // Al teclearla, el año puede quedar a medias, como 0002.
               const first = min ?? "2000-01-01";
               return date >= first || `Elige del ${fullDate(first, today)} en adelante.`;

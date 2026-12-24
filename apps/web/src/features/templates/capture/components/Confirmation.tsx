@@ -94,7 +94,7 @@ function statusOf(queued: QueuedMovement | undefined) {
     return {
       icon: CircleAlert,
       tone: "text-destructive",
-      title: "Sin enviar",
+      title: "No se pudo enviar",
       detail: `No se pudo enviar. ${queued.rejection.message} Corrígelo desde Registrar.`,
     };
   }
@@ -102,6 +102,6 @@ function statusOf(queued: QueuedMovement | undefined) {
     icon: Smartphone,
     tone: "text-secondary-foreground",
     title: "Por enviar",
-    detail: "Quedó en el teléfono. Se enviará solo en cuanto se pueda.",
+    detail: "Quedó en el teléfono. Se va a enviar solo en cuanto se pueda.",
   };
 }

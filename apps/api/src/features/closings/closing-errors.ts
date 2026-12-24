@@ -20,11 +20,11 @@ export const monthNotFinished = (month: string) =>
   new ApiError(
     422,
     "month_not_finished",
-    `${monthLabel(month)} todavía no termina. Ciérralo a partir del día 1 del mes siguiente.`,
+    `${monthLabel(month)} aún no termina. Ciérralo a partir del día 1 del mes siguiente.`,
   );
 
 export const monthNotStarted = (month: string) =>
-  new ApiError(422, "month_not_started", `${monthLabel(month)} todavía no empieza.`);
+  new ApiError(422, "month_not_started", `${monthLabel(month)} aún no empieza.`);
 
 export const accountsNotReconciled = (names: string[]) =>
   new ApiError(

@@ -9,8 +9,8 @@ export function lossOnSignOut({ queue, isUndoing }: OutboxState): string {
   const lost = queue.filter(isUnsent).length;
   if (lost > 0) {
     return lost === 1
-      ? "1 está por enviarse y se va a perder: no quedará en tus cuentas."
-      : `${lost} están por enviarse y se van a perder: no quedarán en tus cuentas.`;
+      ? "1 está por enviarse y se va a perder: no va a quedar en tus cuentas."
+      : `${lost} están por enviarse y se van a perder: no van a quedar en tus cuentas.`;
   }
   return isUndoing ? "Falta borrar algo que deshiciste, y puede quedarse en tus cuentas." : "";
 }
@@ -26,8 +26,8 @@ export function unsentAtLogin({ queue, isOwnerless }: OutboxState): string {
       : `${unsent} No se sabe de quién son, así que se borran al entrar.`;
   }
   return isOne
-    ? `${unsent} Entra con el mismo correo y se enviará solo. Si entra otra persona, se borra.`
-    : `${unsent} Entra con el mismo correo y se enviarán solos. Si entra otra persona, se borran.`;
+    ? `${unsent} Entra con el mismo correo y se va a enviar solo. Si entra otra persona, se borra.`
+    : `${unsent} Entra con el mismo correo y se van a enviar solos. Si entra otra persona, se borran.`;
 }
 
 /** La línea de Registrar. Vacía si no hay nada que decir. */
@@ -36,7 +36,7 @@ export function statusLine({ queue, isOffline, isAllSent }: OutboxState): string
   const rejected = count(queue, "rejected");
   const waiting = count(queue, "waiting");
   if (queue.length === 0) {
-    if (isOffline) return "Sin conexión. Lo que registres se enviará después.";
+    if (isOffline) return "Sin conexión. Lo que registres se va a enviar después.";
     return isAllSent ? "Ya se envió todo." : "";
   }
   return [
@@ -52,4 +52,4 @@ export function statusLine({ queue, isOffline, isAllSent }: OutboxState): string
 }
 
 const sentLater = (waiting: number) =>
-  waiting === 1 ? "1 se enviará después." : `${waiting} se enviarán después.`;
+  waiting === 1 ? "1 se va a enviar después." : `${waiting} se van a enviar después.`;

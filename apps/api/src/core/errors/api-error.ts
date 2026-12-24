@@ -9,7 +9,7 @@ const DEFAULTS: Record<number, [code: string, message: string]> = {
   403: ["forbidden", "No tienes permiso para hacer esto."],
   404: ["not_found", "No existe lo que buscas."],
   413: ["payload_too_large", "La petición es demasiado grande."],
-  429: ["too_many_attempts", "Demasiados intentos. Espera un minuto y vuelve a probar."],
+  429: ["too_many_attempts", "Demasiados intentos. Espera un minuto y vuelve a intentar."],
 };
 
 const FALLBACK = ["internal_error", "Algo falló de nuestro lado. Vuelve a intentar."] as const;

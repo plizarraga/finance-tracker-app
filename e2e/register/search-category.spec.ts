@@ -27,7 +27,7 @@ test("con muchas categorías se busca la que se quiere en la hoja", async ({ pag
   await expect(options).toHaveText(["Farmacia de la esquina"]);
   expect((await search.boundingBox())?.y).toBe(top);
   await search.fill("macia");
-  await expect(sheet.getByText("Ninguna categoría se llama así.")).toBeVisible();
+  await expect(sheet.getByText("Nada coincide con «macia».")).toBeVisible();
   expect((await search.boundingBox())?.y).toBe(top);
   await sheet.getByRole("button", { name: "Borrar búsqueda" }).click();
   await search.fill("masc");

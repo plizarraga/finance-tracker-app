@@ -22,14 +22,14 @@ afterEach(() => {
 
 async function openCapture(options?: CardApiOptions) {
   const opened = openCard(options);
-  await follow("Comparar con Azul");
-  await title("Corte de Azul");
+  await follow("Comparar con «Azul»");
+  await title("Corte de «Azul»");
   return opened;
 }
 
-test("el día límite es una fila y se guarda con el monto", async () => {
+test("la fecha límite es una fila y se guarda con el monto", async () => {
   const { bodies } = await openCapture();
-  expect(await screen.findByRole("button", { name: /^Paga antes del: / })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: /^Fecha límite: / })).toBeTruthy();
 
   await fill("Monto", "4519");
   await tap("Guardar");
@@ -64,6 +64,6 @@ test("si el banco pide menos, las compras en proceso siguen con el mismo encabez
 
   expect(await title("Compras en proceso")).toBeTruthy();
   expect(
-    screen.getByText(/^Azul pide \$180\.00 menos\. ¿Qué compra seguía en proceso/),
+    screen.getByText(/^«Azul» pide \$180\.00 menos\. ¿Qué compra seguía en proceso/),
   ).toBeTruthy();
 });

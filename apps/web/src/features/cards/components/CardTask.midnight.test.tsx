@@ -185,7 +185,7 @@ test("guardar el corte anterior no lo deja como el vigente", async () => {
   await tap("Guardar");
 
   await screen.findByText(/No se pudo actualizar/);
-  expect(await link("Comparar con Azul")).toBeTruthy();
+  expect(await link("Comparar con «Azul»")).toBeTruthy();
 });
 
 test("lo tecleado para una tarjeta no pasa a otra", async () => {

@@ -42,7 +42,7 @@ export function AssistantForm({ assistant }: { assistant: Assistant }) {
             <p className="mt-1 mb-4 text-secondary-foreground">
               {expiry.state === "expired"
                 ? "Ya no puede entrar. Cambia su token para que vuelva a funcionar."
-                : "Después ya no podrá entrar. Cambia su token antes para que no deje de funcionar."}
+                : "Después ya no va a poder entrar. Cambia su token antes para que no deje de funcionar."}
             </p>
             <Button asChild variant="primary">
               <Link to={assistantTokenPath(id)}>Cambiar token</Link>
@@ -84,7 +84,7 @@ export function AssistantForm({ assistant }: { assistant: Assistant }) {
         destructive={{
           title: `¿Desconectar «${name}»?`,
           consequence:
-            "Deja de entrar en este momento. Lo que registró se queda. Para volver a usarlo tendrás que conectarlo de nuevo.",
+            "Deja de entrar en este momento. Lo que registró se queda. Para volver a usarlo vas a tener que conectarlo de nuevo.",
           action: "Desconectar",
           onConfirm: () => run(() => disconnect(id)),
         }}

@@ -26,7 +26,7 @@ const LIMIT = "Nuevo límite";
 async function openLimit(options?: CardApiOptions) {
   const opened = openCard(options);
   await follow(/Disponible de/);
-  await title("Límite de Azul");
+  await title("Límite de «Azul»");
   return opened;
 }
 
@@ -74,7 +74,7 @@ test.each([
 
   await userEvent.type(await field(LIMIT), `${text}{Enter}`);
 
-  expect(await title("Límite de Azul")).toBeTruthy();
+  expect(await title("Límite de «Azul»")).toBeTruthy();
   expect(bodies("limit")).toEqual([]);
 });
 

@@ -15,7 +15,7 @@ async function openPurchases() {
   const opened = await openCapture({ statementAfter: ASKS_LESS });
   await typeAmount("4339");
   await tap("Guardar");
-  await title("Azul pide $180.00 menos");
+  await title("«Azul» pide $180.00 menos");
   return opened;
 }
 

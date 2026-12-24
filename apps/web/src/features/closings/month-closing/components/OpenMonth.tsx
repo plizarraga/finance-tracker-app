@@ -53,7 +53,7 @@ export function OpenMonth(props: Props) {
       onClick={() => onSelect(next.accountId)}
       className="sm:w-80"
     >
-      <span className="truncate px-4">Seguir con {next.account.name}</span>
+      <span className="truncate px-4">Seguir con «{next.account.name}»</span>
     </Button>
   ) : (
     <Button

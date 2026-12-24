@@ -235,7 +235,7 @@ test("sin meses anteriores lo dice, y las categorías van sin promedio", async (
   openApp("/mes?mes=2024-01");
 
   expect(
-    await screen.findByText("Todavía no hay meses anteriores con gastos para comparar."),
+    await screen.findByText("Aún no hay meses anteriores con gastos para comparar."),
   ).toBeTruthy();
   expect(screen.queryByText(/en promedio/)).toBeNull();
 });

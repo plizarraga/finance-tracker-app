@@ -25,7 +25,8 @@ export function nextHint(
 
 /** Lo que se pregunta de una pista. Nada se hace hasta tocar `confirm`. */
 export function hintQuestion(hint: ClosingHint, { account, names, today }: Context): HintQuestion {
-  const title = (movement: Movement) => describeMovement(movement, names).title;
+  const title = (movement: Movement) => `«${describeMovement(movement, names).title}»`;
+  const accountName = `«${account.name}»`;
   const about = (movement: Movement) =>
     `Es de ${formatMoney(movement.cents)}, del ${fullDate(movement.date, today)}`;
 
@@ -33,7 +34,7 @@ export function hintQuestion(hint: ClosingHint, { account, names, today }: Conte
     const usual =
       hint.usualCents === null ? undefined : `Suele dar ${formatMoney(hint.usualCents)}`;
     return {
-      title: `¿${account.name} te dio un rendimiento?`,
+      title: `¿${accountName} te dio un rendimiento?`,
       detail:
         usual &&
         usual + (hint.unusual ? ": revisa que no falte algo más antes de registrarlo." : "."),
@@ -45,7 +46,7 @@ export function hintQuestion(hint: ClosingHint, { account, names, today }: Conte
   switch (hint.kind) {
     case "appeared":
       return {
-        title: `¿${title(first)} ya aparece en ${account.name}?`,
+        title: `¿${title(first)} ya aparece en ${accountName}?`,
         detail: `${about(first)}. Lo apartaste porque el banco aún no lo mostraba.`,
         confirm: "Sí, ya aparece",
       };
@@ -61,17 +62,19 @@ export function hintQuestion(hint: ClosingHint, { account, names, today }: Conte
         confirm: isSameDay ? "Sí, borrar uno" : `Sí, borrar el del ${shortDate(extra.date)}`,
       };
     }
-    case "other_account":
+    case "other_account": {
+      const current = names.get(first[hint.action.field] ?? "");
       return {
-        title: moveQuestion(first, title(first), hint.action.field, account.name),
-        detail: `${about(first)}, y está en ${names.get(first[hint.action.field] ?? "") ?? "otra cuenta"}.`,
-        confirm: `Sí, cambiar a ${account.name}`,
+        title: moveQuestion(first, title(first), hint.action.field, accountName),
+        detail: `${about(first)}, y está en ${current ? `«${current}»` : "otra cuenta"}.`,
+        confirm: `Sí, cambiar a ${accountName}`,
       };
+    }
     case "in_transit":
       return {
-        title: `¿${title(first)} todavía no aparece en ${account.name}?`,
+        title: `¿${title(first)} aún no aparece en ${accountName}?`,
         detail: `${about(first)}. Si es así, no hay nada que corregir.`,
-        confirm: "Todavía no aparece",
+        confirm: "Aún no aparece",
       };
   }
 }

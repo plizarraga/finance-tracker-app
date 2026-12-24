@@ -5,7 +5,7 @@ import { signedInClient } from "../../test/client.ts";
 import { importMovements } from "./test/import-movements.ts";
 import { createLedger, type Ledger } from "./test/ledger.ts";
 
-const HEADER = "Fecha,Tipo,Nombre,Categoría,Cuenta,Cuenta destino,Monto,Nota";
+const HEADER = "Fecha,Tipo,Nombre,Categoría,Cuenta,Cuenta de destino,Monto,Nota";
 const BOM = "\uFEFF";
 
 let my: Ledger;

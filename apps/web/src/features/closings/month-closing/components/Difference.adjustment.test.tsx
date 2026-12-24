@@ -19,7 +19,7 @@ vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 beforeEach(startClosingDay);
 afterEach(endClosingDay);
 
-const QUESTION = "¿Cuánto hay hoy en Nómina?";
+const QUESTION = "¿Cuánto hay hoy en «Nómina»?";
 
 /** El reloj de la prueba también mueve los temporizadores. */
 const fakeTimers = () =>

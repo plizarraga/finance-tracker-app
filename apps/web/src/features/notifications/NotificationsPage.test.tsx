@@ -126,7 +126,8 @@ describe("este dispositivo", () => {
       {
         status: 422,
         code: "too_many_devices",
-        message: "Ya tienes avisos en 10 dispositivos. Apágalos en alguno para activarlos aquí.",
+        message:
+          "Ya tienes avisos en 10 dispositivos. Desactívalos en alguno para activarlos aquí.",
       },
     ],
   ])(

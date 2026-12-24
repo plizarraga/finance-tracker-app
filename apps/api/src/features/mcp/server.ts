@@ -11,7 +11,7 @@ export type Caller = Omit<ToolContext, "today">;
 export function buildServer(caller: Caller): McpServer {
   const { assistant } = caller;
   const server = new McpServer(
-    { name: "finance-tracker", title: "Finance Tracker", version: "1.0.0" },
+    { name: "finance-tracker", title: "Finanzas", version: "1.0.0" },
     { instructions: INSTRUCTIONS },
   );
   const context = { ...caller, today: localDateIn(new Date(), assistant.timeZone) };

@@ -90,7 +90,7 @@ function MonthContent({ view, onDone }: { view: ClosingView; onDone: () => void 
     return (
       <div className="mx-auto w-full max-w-[1040px] px-4">
         <EmptyState title="No hay cuentas que cuadrar">
-          Agrega o restaura una en Tú → Cuentas y categorías.
+          Crea o restaura una en Tú → Cuentas y categorías.
         </EmptyState>
       </div>
     );

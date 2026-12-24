@@ -22,7 +22,7 @@ afterEach(() => {
 async function openPayment(transfers = [LAST_PAYMENT]) {
   const opened = openCard({ card: buildCard({ currentStatement: BALANCED }), transfers });
   await follow("Ya la pagué");
-  await title("Pago de Azul");
+  await title("Pago de «Azul»");
   return opened;
 }
 

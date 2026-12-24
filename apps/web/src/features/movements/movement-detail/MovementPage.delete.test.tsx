@@ -30,7 +30,7 @@ test("se borra y vuelve a la lista, que lo dice", async () => {
   await tapInSheet(QUESTION, "Borrar gasto");
 
   expect(await title("Movimientos")).toBeTruthy();
-  expect(await screen.findByText("Se borró Despensa")).toBeTruthy();
+  expect(await screen.findByText("Se borró «Despensa»")).toBeTruthy();
   expect(sent).toEqual([{ method: "DELETE", id: GROCERIES.id, body: undefined }]);
 });
 
@@ -93,17 +93,17 @@ test("confirmar con un doble toque lo borra una sola vez", async () => {
 
   await userEvent.dblClick(await sheetButton(QUESTION, "Borrar gasto"));
 
-  expect(await screen.findByText("Se borró Despensa")).toBeTruthy();
+  expect(await screen.findByText("Se borró «Despensa»")).toBeTruthy();
   expect(sent).toEqual([{ method: "DELETE", id: GROCERIES.id, body: undefined }]);
 });
 
 test.each<[string, Partial<Movement>, string]>([
-  ["Borrar gasto", {}, "Deja de contar en el saldo de Nómina y en tus sumas."],
-  ["Borrar ingreso", { type: "income" }, "Deja de contar en el saldo de Nómina y en tus sumas."],
+  ["Borrar gasto", {}, "Deja de contar en el saldo de «Nómina» y en tus sumas."],
+  ["Borrar ingreso", { type: "income" }, "Deja de contar en el saldo de «Nómina» y en tus sumas."],
   [
     "Borrar transferencia",
     { type: "transfer", categoryId: null, toAccountId: testId(102) },
-    "Deja de contar en los saldos de Nómina y Efectivo.",
+    "Deja de contar en los saldos de «Nómina» y «Efectivo».",
   ],
 ])("«%s» pregunta por su nombre y dice qué cambia", async (name, change, description) => {
   movementApi({ movement: { ...GROCERIES, ...change } });

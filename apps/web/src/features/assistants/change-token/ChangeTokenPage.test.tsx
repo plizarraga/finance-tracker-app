@@ -20,7 +20,7 @@ async function changeToken() {
   await tapInSheet(CHANGE, "Cambiar token");
 }
 
-test("antes de cambiarlo dice que dejará de funcionar hasta pegar el nuevo", async () => {
+test("antes de cambiarlo dice que va a dejar de funcionar hasta pegar el nuevo", async () => {
   const { sent } = assistantApi();
   openApp(assistantPath(CLAUDE.id));
   await follow("Cambiar token");
@@ -28,7 +28,7 @@ test("antes de cambiarlo dice que dejará de funcionar hasta pegar el nuevo", as
   await tap("Cambiar token");
   const sheet = await screen.findByRole("dialog", { name: CHANGE });
 
-  expect(sheet.textContent).toContain("dejará de funcionar hasta que le pegues el nuevo");
+  expect(sheet.textContent).toContain("va a dejar de funcionar hasta que le pegues el nuevo");
   expect(sent.tokens).toEqual([]);
 });
 

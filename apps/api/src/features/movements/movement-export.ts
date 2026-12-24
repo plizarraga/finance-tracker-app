@@ -20,7 +20,7 @@ const HEADER = [
   "Nombre",
   "Categoría",
   "Cuenta",
-  "Cuenta destino",
+  "Cuenta de destino",
   "Monto",
   "Nota",
 ].join(",");

@@ -7,8 +7,8 @@ import { RowError } from "./RowError.tsx";
 
 const TEXTS: Record<NotificationKind, { label: string; detail: string }> = {
   templates: { label: "Plantillas que tocan hoy", detail: "Las que esperan que las registres" },
-  cardPayments: { label: "Pago de la tarjeta", detail: "Tres días antes y el día límite" },
-  monthClosing: { label: "Cierre de mes", detail: "El día 1, y el 5 si sigue pendiente" },
+  cardPayments: { label: "Pago de la tarjeta", detail: "Tres días antes y en la fecha límite" },
+  monthClosing: { label: "Cierre de mes", detail: "El día 1, y el 5 si sigue sin cerrar" },
   assistants: { label: "Registros de tus asistentes", detail: "Cuando uno guarda algo" },
 };
 
