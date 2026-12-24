@@ -5,7 +5,7 @@ import { errorMessage } from "@/core/http/client";
 import { Card } from "@/shared/components/Card";
 import { ConfirmSheet } from "@/shared/components/ConfirmSheet";
 import { EmptyState } from "@/shared/components/EmptyState";
-import { FormError } from "@/shared/components/FormError";
+import { FormFooter } from "@/shared/components/FormFooter";
 import { NavRow } from "@/shared/components/NavRow";
 import { useGoBack } from "@/shared/hooks/useGoBack";
 import { useSheet } from "@/shared/hooks/useSheet";
@@ -30,8 +30,7 @@ export function DisconnectedAssistant({ assistant: { id, name } }: { assistant: 
       <Card as="ul" className="mt-6">
         <NavRow to={assistantChangesPath(id)} title="Lo que ha hecho" />
       </Card>
-      <div className="mt-auto pt-4 md:mt-4">
-        <FormError message={error ? errorMessage(error) : undefined} />
+      <FormFooter error={error ? errorMessage(error) : undefined}>
         <Button
           type="button"
           variant="destructive"
@@ -42,7 +41,7 @@ export function DisconnectedAssistant({ assistant: { id, name } }: { assistant: 
         >
           {isPending ? "Eliminando…" : "Eliminar"}
         </Button>
-      </div>
+      </FormFooter>
       {sheet === SHEET && (
         <ConfirmSheet
           title={`¿Eliminar «${name}»?`}

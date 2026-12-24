@@ -13,7 +13,9 @@ import { TaskTitle } from "../components/TaskTitle.tsx";
 
 /** El límite que el banco acaba de dar. Aplica desde hoy. */
 export function LimitPage() {
-  return <CardTask>{(view) => <Limit view={view} />}</CardTask>;
+  return (
+    <CardTask title={(card) => `Límite de ${card}`}>{(view) => <Limit view={view} />}</CardTask>
+  );
 }
 
 function Limit({ view: { account, card, today } }: { view: CardView }) {
@@ -31,14 +33,18 @@ function Limit({ view: { account, card, today } }: { view: CardView }) {
     if (cents > 0) run(() => setLimit(queryClient, { id: account.id, today }, cents));
   });
 
+  const isFirst = limitCents === null;
+  const note = isFirst
+    ? "Viene en tu estado de cuenta como límite de crédito"
+    : `Hoy es de ${formatMoney(limitCents)}`;
   return (
     <>
-      <TaskTitle title={limitCents === null ? "¿Cuál es tu límite?" : "¿Cuál es tu nuevo límite?"}>
-        {limitCents === null
-          ? "Viene en tu estado de cuenta como límite de crédito"
-          : `Hoy es de ${formatMoney(limitCents)}`}
+      <TaskTitle title={isFirst ? "¿Cuál es tu límite?" : "¿Cuál es tu nuevo límite?"}>
+        {note}
       </TaskTitle>
       <AmountEntry
+        label={isFirst ? "Límite" : "Nuevo límite"}
+        note={note}
         amount={amount}
         onChange={(next) => form.setValue("amount", next)}
         error={form.formState.errors.root?.server?.message}

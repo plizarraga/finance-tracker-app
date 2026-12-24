@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/shared/components/Card";
 import { FieldRow } from "@/shared/components/FieldRow";
-import { FormError } from "@/shared/components/FormError";
+import { FormFooter } from "@/shared/components/FormFooter";
 import { useFormAction } from "@/shared/hooks/useFormAction";
 import { useAssistantActions } from "../../api/useAssistantActions.ts";
 import { LeaveGuard } from "../../components/LeaveGuard.tsx";
@@ -50,12 +50,11 @@ export function ConnectForm({ onToken }: { onToken: (token: string) => void }) {
         Va a poder consultar tus cuentas y movimientos. El permiso para registrar se lo das después,
         si quieres.
       </p>
-      <div className="mt-auto pt-4 md:mt-4">
-        <FormError message={errors.root?.server?.message} />
+      <FormFooter error={errors.root?.server?.message}>
         <Button type="submit" variant="primary" disabled={isPending} className="mb-2">
           {isPending ? "Conectando…" : "Conectar"}
         </Button>
-      </div>
+      </FormFooter>
       {isPending && (
         <LeaveGuard
           title="¿Salir antes de ver el token?"

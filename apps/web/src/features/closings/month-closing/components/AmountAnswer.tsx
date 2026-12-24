@@ -4,6 +4,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AmountEntry } from "@/shared/components/AmountEntry";
+import { TogglePill } from "@/shared/components/TogglePill";
 import { useFormAction } from "@/shared/hooks/useFormAction";
 import { cn } from "@/shared/utils/cn";
 import { keypadCents } from "@/shared/utils/keypad";
@@ -147,13 +148,11 @@ export function AmountAnswer(props: Props) {
           onSubmit={submitKeypad}
         >
           {canBeNegative && (
-            <Button
-              aria-pressed={isNegative}
-              onClick={() => setValue("isNegative", !isNegative)}
-              className={cn(isNegative && "border-primary bg-primary-soft text-primary")}
-            >
-              Está en negativo
-            </Button>
+            <TogglePill
+              label="Está en negativo"
+              checked={isNegative}
+              onChange={(next) => setValue("isNegative", next)}
+            />
           )}
         </AmountEntry>
       );

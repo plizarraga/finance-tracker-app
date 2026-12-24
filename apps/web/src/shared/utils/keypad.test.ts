@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { type Key, keypadCents, keypadLabel, keypadText, pressKey } from "./keypad.ts";
+import { type Key, keypadCents, keypadFrom, keypadLabel, keypadText, pressKey } from "./keypad.ts";
 
 const type = (keys: string, from = "") =>
   keys.split("").reduce((text, key) => pressKey(text, key as Key), from);
@@ -38,4 +38,14 @@ test("un monto ya guardado se muestra sin decimales de sobra", () => {
   expect(keypadText(30_000)).toBe("300");
   expect(keypadText(5_750)).toBe("57.50");
   expect(keypadText(null)).toBe("");
+});
+
+test.each([
+  ["con signo y miles, como se copia de un estado de cuenta", "$1,234.50", "1234.50"],
+  ["con espacios", " 845 ", "845"],
+  ["con letras", "845 pesos", "845"],
+  ["con más de lo que cabe", "1234567890.999", "123456789.99"],
+  ["sin números", "abc", ""],
+])("un texto %s se queda en lo que se podría teclear", (_title, text, expected) => {
+  expect(keypadFrom(text)).toBe(expected);
 });

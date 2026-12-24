@@ -11,10 +11,12 @@ import { EmptyState } from "@/shared/components/EmptyState";
 import { FormSkeleton } from "@/shared/components/FormSkeleton";
 import { LoadError } from "@/shared/components/LoadError";
 import { Screen } from "@/shared/components/Screen";
+import { useIsDesktop } from "@/shared/hooks/useMediaQuery";
 import { useToday } from "@/shared/hooks/useToday";
 import { combineQueries } from "@/shared/utils/combine-queries";
 import { useOutbox } from "../outbox/useOutbox.ts";
 import type { BlankCaptureState } from "../template-paths.ts";
+import { blankTitle } from "./blank-title.ts";
 import { CaptureFlow } from "./components/CaptureFlow.tsx";
 
 /** Registra algo que no tiene plantilla, o corrige uno que no se pudo enviar. */
@@ -25,6 +27,7 @@ export function BlankCapturePage() {
   const [corrected] = useState(() => queue.find(({ id }) => id === correct));
   const accounts = useAccountNames();
   const categories = useQuery(categoriesQuery);
+  const isDesktop = useIsDesktop();
   // El orden de las categorías se pide desde aquí, para que su hoja abra lista.
   useRankedCategories(useToday());
   const { error, ...retry } = combineQueries([accounts, categories]);
@@ -50,7 +53,11 @@ export function BlankCapturePage() {
   }
   return (
     <Screen
-      title={MOVEMENT_TYPE_LABELS[corrected?.content.type ?? start?.type ?? "expense"]}
+      title={
+        isDesktop
+          ? blankTitle(corrected !== undefined)
+          : MOVEMENT_TYPE_LABELS[corrected?.content.type ?? start?.type ?? "expense"]
+      }
       back={<BackButton fallback={start?.returnTo ?? REGISTER_PATH} />}
     >
       {error ? (

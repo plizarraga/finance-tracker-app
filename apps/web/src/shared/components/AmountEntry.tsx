@@ -1,10 +1,17 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { AmountFigure } from "@/shared/components/AmountFigure";
+import { AmountRow } from "@/shared/components/AmountRow";
+import { Card } from "@/shared/components/Card";
+import { FormFooter } from "@/shared/components/FormFooter";
 import { Keypad } from "@/shared/components/Keypad";
+import { useIsDesktop } from "@/shared/hooks/useMediaQuery";
 import { cn } from "@/shared/utils/cn";
 
 type Props = {
+  /** Qué monto es y de dónde sale: en la computadora van en su fila. En el teléfono ya lo dice el título. */
+  label?: string;
+  note?: string;
   /** Tal como se teclea: «845.». */
   amount: string;
   isNegative?: boolean;
@@ -26,11 +33,48 @@ type Props = {
   onSubmit: () => void;
 };
 
-/** Un monto con su teclado y Guardar abajo. */
-export function AmountEntry(props: Props) {
+/** Un monto, lo que lo acompaña y Guardar. En el teléfono se teclea en pantalla; en la computadora es un formulario. */
+export const AmountEntry = (props: Props) =>
+  useIsDesktop() ? <AmountForm {...props} /> : <AmountKeypad {...props} />;
+
+function AmountForm(props: Props) {
+  const { label = "Monto", note, amount, isNegative, onChange, onSubmit } = props;
+  const { children, fields, notes = [], error, isPending } = props;
+  return (
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+      className="mt-3"
+    >
+      <Card>
+        <AmountRow
+          label={label}
+          note={note}
+          amount={amount}
+          isNegative={isNegative}
+          isReadOnly={isPending}
+          onChange={onChange}
+        />
+        {fields}
+        {children}
+      </Card>
+      {notes.map((text) => (
+        <p key={text} className="mt-3 px-2 text-sm text-secondary-foreground">
+          {text}
+        </p>
+      ))}
+      <FormFooter error={error}>
+        <SubmitButton {...props} type="submit" />
+      </FormFooter>
+    </form>
+  );
+}
+
+function AmountKeypad(props: Props) {
   const { amount, isNegative, onChange, children, fields, notes = [], error, onSubmit } = props;
-  const { isPending, isEmpty, missingLabel } = props;
-  const { submitLabel = "Guardar", pendingLabel = "Guardando…" } = props;
   return (
     <>
       <div
@@ -51,25 +95,36 @@ export function AmountEntry(props: Props) {
           </p>
         ))}
       </div>
-      <Keypad amount={amount} onChange={onChange} onEnter={onSubmit} isDisabled={isPending} />
+      <Keypad amount={amount} onChange={onChange} onEnter={onSubmit} isDisabled={props.isPending} />
       <div className="mt-4">
         {error && (
           <p role="alert" className="pb-3 text-center text-sm text-destructive">
             {error}
           </p>
         )}
-        <Button
-          variant="primary"
-          disabled={isPending}
-          aria-disabled={isEmpty || undefined}
-          onClick={onSubmit}
-          className={cn(
-            (isEmpty || missingLabel) && "border-border bg-segment text-secondary-foreground",
-          )}
-        >
-          {isPending ? pendingLabel : (missingLabel ?? submitLabel)}
-        </Button>
+        <SubmitButton {...props} type="button" onClick={onSubmit} />
       </div>
     </>
+  );
+}
+
+type SubmitProps = Props & { type: "submit" | "button"; onClick?: () => void };
+
+function SubmitButton(props: SubmitProps) {
+  const { type, onClick, isPending, isEmpty, missingLabel } = props;
+  const { submitLabel = "Guardar", pendingLabel = "Guardando…" } = props;
+  return (
+    <Button
+      type={type}
+      variant="primary"
+      disabled={isPending}
+      aria-disabled={isEmpty || undefined}
+      onClick={onClick}
+      className={cn(
+        (isEmpty || missingLabel) && "border-border bg-segment text-secondary-foreground",
+      )}
+    >
+      {isPending ? pendingLabel : (missingLabel ?? submitLabel)}
+    </Button>
   );
 }

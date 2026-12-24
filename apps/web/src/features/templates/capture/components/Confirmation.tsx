@@ -40,7 +40,7 @@ export function Confirmation(props: Props) {
   return (
     <>
       <title>{`${title} · Finanzas`}</title>
-      <div className="flex flex-1 flex-col items-center justify-center text-center">
+      <div className="flex flex-1 flex-col items-center justify-center text-center lg:pt-14 lg:pb-8">
         <Icon aria-hidden className={cn("size-10", tone)} strokeWidth={1.8} />
         <h1
           ref={heading}

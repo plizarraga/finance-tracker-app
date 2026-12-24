@@ -25,7 +25,9 @@ import { statementStatus } from "../statement-status.ts";
 
 /** El banco pide menos: qué compras seguían en proceso el día del corte. */
 export function PurchasesPage() {
-  return <CardTask>{(view) => <Purchases view={view} />}</CardTask>;
+  return (
+    <CardTask title={() => "Compras en proceso"}>{(view) => <Purchases view={view} />}</CardTask>
+  );
 }
 
 function Purchases({ view }: { view: CardView }) {
@@ -85,12 +87,14 @@ function ChoosePurchases({ view, statement, excessCents, onSaving }: Props) {
     });
   });
 
+  const asked = `${account.name} pide ${formatMoney(excessCents)} menos`;
+  const question = `¿Qué compra seguía en proceso el día del corte? Se queda con su fecha y se paga ${
+    nextDueDate ? `en ${monthName(nextDueDate).toLowerCase()}` : "en el siguiente corte"
+  }.`;
   return (
     <form noValidate onSubmit={submit} className="flex flex-1 flex-col">
-      <TaskTitle title={`${account.name} pide ${formatMoney(excessCents)} menos`}>
-        {`¿Qué compra seguía en proceso el día del corte? Se queda con su fecha y se paga ${
-          nextDueDate ? `en ${monthName(nextDueDate).toLowerCase()}` : "en el siguiente corte"
-        }.`}
+      <TaskTitle title={asked} onDesktop={`${asked}. ${question}`}>
+        {question}
       </TaskTitle>
       <div className="mt-5 flex-1">
         <Card>
@@ -125,7 +129,7 @@ function ChoosePurchases({ view, statement, excessCents, onSaving }: Props) {
           })}
         </Card>
       </div>
-      <div className="sticky bottom-0 -mx-4 mt-4 bg-background px-4 pt-3">
+      <div className="sticky bottom-0 -mx-4 mt-4 bg-background px-4 pt-3 lg:static">
         <FormError message={form.formState.errors.root?.server?.message} />
         <p aria-live="polite" className="mb-4 text-center text-secondary-foreground">
           {selectionText(selection)}

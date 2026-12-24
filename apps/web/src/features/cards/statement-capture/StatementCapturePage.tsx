@@ -3,13 +3,12 @@ import type { CardStatement } from "contract";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Navigate, useNavigate } from "react-router";
-import { Button } from "@/components/ui/button";
 import { Pill } from "@/shared/components/Pill";
+import { TogglePill } from "@/shared/components/TogglePill";
 import { useFormAction } from "@/shared/hooks/useFormAction";
 import { useFrozen } from "@/shared/hooks/useFrozen";
 import { useGoBack } from "@/shared/hooks/useGoBack";
 import { useSheet } from "@/shared/hooks/useSheet";
-import { cn } from "@/shared/utils/cn";
 import { fullDate, shortDate } from "@/shared/utils/dates";
 import { keypadCents, keypadText } from "@/shared/utils/keypad";
 import { captureStatement } from "../api/card-writes.ts";
@@ -23,7 +22,7 @@ import { TaskTitle } from "../components/TaskTitle.tsx";
 /** Lo que pide el banco en el último corte: capturarlo o corregirlo. */
 export function StatementCapturePage() {
   return (
-    <CardTask>
+    <CardTask title={(card) => `Corte de ${card}`}>
       {(view) =>
         view.statement ? (
           <CaptureStatement view={view} statement={view.statement} />
@@ -81,12 +80,12 @@ function CaptureStatement(props: { view: CardView; statement: CardStatement }) {
     });
   });
 
+  const note = `«Pago para no generar intereses» en tu estado de cuenta del ${fullDate(date, today)}`;
   return (
     <>
-      <TaskTitle title={`¿Cuánto te pide ${account.name}?`}>
-        {`«Pago para no generar intereses» en tu estado de cuenta del ${fullDate(date, today)}`}
-      </TaskTitle>
+      <TaskTitle title={`¿Cuánto te pide ${account.name}?`}>{note}</TaskTitle>
       <AmountEntry
+        note={note}
         amount={amount}
         isNegative={isInFavor}
         onChange={(next) => setValue("amount", next)}
@@ -100,17 +99,16 @@ function CaptureStatement(props: { view: CardView; statement: CardStatement }) {
         }}
       >
         <Pill
+          row={{ label: "Paga antes del", value: shortDate(dueDate) }}
           error={errors.dueDate?.message}
           onClick={() => open("dueDate")}
         >{`Paga antes del ${shortDate(dueDate)}`}</Pill>
         {canBeInFavor && (
-          <Button
-            aria-pressed={isInFavor}
-            onClick={() => setValue("isInFavor", !isInFavor)}
-            className={cn(isInFavor && "border-primary bg-primary-soft text-primary")}
-          >
-            Es saldo a mi favor
-          </Button>
+          <TogglePill
+            label="Es saldo a mi favor"
+            checked={isInFavor}
+            onChange={(next) => setValue("isInFavor", next)}
+          />
         )}
       </AmountEntry>
       {sheet === "dueDate" && (

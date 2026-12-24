@@ -45,3 +45,15 @@ test.each([
 
   expect(current).toEqual([(await bar()).getByRole("link", { name })]);
 });
+
+test.each([
+  ["/registrar/otro", "Registrar"],
+  ["/registrar/plantillas/nueva", "Plantillas"],
+  ["/cuentas/ajustes/asistentes/conectar", "Tú"],
+])("el formulario de %s conserva la barra, con %s marcada", async (path, name) => {
+  openApp(path);
+
+  const current = (await bar()).getAllByRole("link", { current: "page" });
+
+  expect(current).toEqual([(await bar()).getByRole("link", { name })]);
+});

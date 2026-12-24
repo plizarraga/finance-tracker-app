@@ -6,16 +6,23 @@ import { useIsDesktop } from "@/shared/hooks/useMediaQuery";
 import { TabBar } from "./TabBar.tsx";
 import { TopBar } from "./TopBar.tsx";
 
-/** Lo mismo sin pestañas, para un formulario: abajo va su botón de Guardar. */
+/**
+ * Lo mismo sin pestañas, para un formulario: abajo va su botón de Guardar. En la computadora sí conserva la barra, y
+ * lo que en el teléfono se reparte en el alto de la pantalla mide aquí lo suyo: el contenedor ya no es flexible.
+ */
 export function FormLayout() {
   useNoticeScreen();
+  const isDesktop = useIsDesktop();
   return (
-    <PageContainer className="flex flex-col pb-[max(32px,env(safe-area-inset-bottom))]">
-      {/* `UpdateNotice` se esconde mientras está: taparía el botón de abajo. */}
-      <div data-task className="contents">
-        <Outlet />
-      </div>
-    </PageContainer>
+    <>
+      {isDesktop && <TopBar />}
+      <PageContainer className="flex flex-col pb-[max(32px,env(safe-area-inset-bottom))] lg:block lg:min-h-0">
+        {/* `UpdateNotice` se esconde mientras está: taparía el botón de abajo. */}
+        <div data-task className="contents">
+          <Outlet />
+        </div>
+      </PageContainer>
+    </>
   );
 }
 
