@@ -14,10 +14,12 @@ type Options = {
  * `stubApi({ ...signedInApi({ accounts: () => [CARD] }), "/templates": … })`.
  */
 export const signedInApi = ({ accounts = () => [], categories = () => [] }: Options = {}): Record<
-  "/session" | "/accounts" | "/categories",
+  "/session" | "/profile/photo" | "/accounts" | "/categories",
   Handler
 > => ({
   "/session": () => ({ user: USER }),
+  // Sin foto.
+  "/profile/photo": () => undefined,
   "/accounts": () => {
     const answer = accounts();
     return answer instanceof Response ? answer : { accounts: answer };

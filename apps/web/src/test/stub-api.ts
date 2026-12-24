@@ -18,17 +18,21 @@ export function stubApi(handlers: Record<string, Handler>) {
     const [id = ""] = /[0-9a-f-]{36}/.exec(path) ?? [];
     const handler = handlers[method + path] ?? handlers[method + path.replace(id, ":id")];
     if (!handler) throw new Error(`La prueba no esperaba ${method}${path}`);
-    const sent = method ? await request.text() : "";
-    const answer = handler(
-      Object.fromEntries(searchParams),
-      sent ? JSON.parse(sent) : undefined,
-      id,
-    );
+    const answer = handler(Object.fromEntries(searchParams), await sentIn(request), id);
     const body = await Promise.race([answer, aborted(request.signal)]);
     if (body instanceof Response) return body;
     return body === undefined ? new Response(null, { status: 204 }) : Response.json(body);
   });
   return requests;
+}
+
+/** Lo que se mandó: el JSON ya leído, o los bytes si es un archivo. */
+async function sentIn(request: Request): Promise<unknown> {
+  if (request.method === "GET") return undefined;
+  if (request.headers.get("content-type")?.startsWith("image/"))
+    return new Uint8Array(await request.arrayBuffer());
+  const text = await request.text();
+  return text ? JSON.parse(text) : undefined;
 }
 
 /** Como `fetch`: al cancelar la petición deja de esperar la respuesta. */

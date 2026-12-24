@@ -55,6 +55,18 @@ test("la hoja dice de qué es, y su subtítulo la describe", () => {
   expect(screen.getByRole("dialog", { name: "Nómina", description: "Banco" })).toBeTruthy();
 });
 
+test("el gesto de volver o Escape la cierran, pero no cancelar el selector de archivos de adentro", () => {
+  const onClose = openSheet();
+  const cancel = () => new Event("cancel", { bubbles: true });
+
+  fireEvent(screen.getByRole("textbox", { name: "Nombre" }), cancel());
+  const afterInside = onClose.mock.calls.length;
+  fireEvent(screen.getByRole("dialog"), cancel());
+
+  expect(afterInside).toBe(0);
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
 test("deslizar hacia abajo desde el título la cierra una sola vez", () => {
   const onClose = openSheet();
 

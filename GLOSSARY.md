@@ -167,6 +167,12 @@ _Avoid_: notificación, alerta, recordatorio
 El navegador o la app instalada donde la persona activó los avisos. Dura lo que su sesión.
 _Avoid_: suscripción, teléfono
 
+### Persona
+
+**Foto de perfil**:
+La imagen con que la persona se reconoce en la app. Es una sola, cuadrada, y va donde irían sus iniciales. Solo la ve ella: los asistentes no.
+_Avoid_: avatar, imagen de perfil
+
 ### Historia
 
 **Importado**:

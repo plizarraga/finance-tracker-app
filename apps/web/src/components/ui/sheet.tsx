@@ -39,6 +39,8 @@ export function Sheet({ title, subtitle, onClose, search, children }: Props) {
       aria-labelledby={titleId}
       aria-describedby={subtitle ? `${titleId}-subtitle` : undefined}
       onCancel={(event) => {
+        // Cerrar el selector de archivos de un campo de la hoja también avisa con `cancel`, y ese aviso sube hasta aquí.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         onClose();
       }}

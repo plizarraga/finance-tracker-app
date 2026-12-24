@@ -10,7 +10,7 @@ vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 function open(path: string, session?: Handler) {
   localStorage.setItem(
     "saved-data",
-    JSON.stringify({ version: 1, accounts: [], categories: [], templates: [] }),
+    JSON.stringify({ version: 2, accounts: [], categories: [], templates: [] }),
   );
   stubApi({
     ...signedInApi(),

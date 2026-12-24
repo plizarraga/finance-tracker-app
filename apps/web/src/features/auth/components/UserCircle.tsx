@@ -1,4 +1,6 @@
 import { UserRound } from "lucide-react";
+import { useState } from "react";
+import { usePhoto } from "@/features/profile/api/photo.queries";
 import { cn } from "@/shared/utils/cn";
 import { useUserName } from "../api/session.queries.ts";
 import { initialsOf } from "../initials.ts";
@@ -10,21 +12,37 @@ const SIZES = {
 };
 
 /**
- * La persona de la sesión, en un círculo con sus iniciales. Es adorno: quién es, o a dónde lleva, va en texto. Mientras
- * llega la sesión se ve vacío y del mismo tamaño, para que nada se mueva.
+ * La persona de la sesión, en un círculo con su foto o, si no tiene o no se puede pintar, sus iniciales. Es
+ * adorno: quién es, o a dónde lleva, va en texto. Mientras llega la sesión se ve vacío y del mismo tamaño,
+ * para que nada se mueva.
  */
 export function UserCircle({ size }: { size: keyof typeof SIZES }) {
   const name = useUserName();
+  const photo = usePhoto();
+  const [broken, setBroken] = useState<string>();
+  const src = photo === broken ? undefined : photo;
   const initials = name === undefined ? "" : initialsOf(name);
   return (
     <span
       aria-hidden
       className={cn(
         "flex shrink-0 items-center justify-center rounded-full bg-muted-foreground leading-none font-semibold text-card in-[[aria-current=page]]:bg-primary",
+        // La foto tapa el color que marca la pestaña abierta: en su lugar lleva un aro.
+        src &&
+          "in-[[aria-current=page]]:ring-2 in-[[aria-current=page]]:ring-primary in-[[aria-current=page]]:ring-offset-2 in-[[aria-current=page]]:ring-offset-card",
         SIZES[size],
       )}
     >
-      {name !== undefined && (initials || <UserRound className="size-3/5" strokeWidth={2} />)}
+      {src ? (
+        <img
+          src={src}
+          alt=""
+          className="size-full rounded-full object-cover"
+          onError={() => setBroken(src)}
+        />
+      ) : (
+        name !== undefined && (initials || <UserRound className="size-3/5" strokeWidth={2} />)
+      )}
     </span>
   );
 }

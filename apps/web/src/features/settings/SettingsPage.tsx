@@ -1,9 +1,7 @@
 import { ASSISTANTS_PATH } from "@/features/assistants/assistant-paths";
 import { DisconnectedCount } from "@/features/assistants/components/DisconnectedCount";
-import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/core/http/client";
-import { useSignOut, useUserName } from "@/features/auth/api/session.queries";
-import { UserCircle } from "@/features/auth/components/UserCircle";
+import { useSignOut } from "@/features/auth/api/session.queries";
 import { lossOnSignOut } from "@/features/templates/outbox/queue-phrases";
 import { useOutbox } from "@/features/templates/outbox/useOutbox";
 import { Card } from "@/shared/components/Card";
@@ -12,6 +10,7 @@ import { FormError } from "@/shared/components/FormError";
 import { NavRow } from "@/shared/components/NavRow";
 import { Screen } from "@/shared/components/Screen";
 import { useSheet } from "@/shared/hooks/useSheet";
+import { Person } from "./components/Person.tsx";
 import { CATALOG_PATH, NOTIFICATIONS_PATH, THEME_PATH } from "./settings-path.ts";
 import { currentTheme, THEMES } from "./theme/theme.ts";
 
@@ -53,22 +52,5 @@ export function SettingsPage() {
         />
       )}
     </Screen>
-  );
-}
-
-/** De quién es la sesión. Su nombre tiene su lugar desde antes de llegar, para que las filas no se muevan. */
-function Person() {
-  const name = useUserName();
-  return (
-    <div className="flex flex-col items-center gap-3 pt-4">
-      <UserCircle size="page" />
-      {name === undefined ? (
-        <Skeleton className="h-7 w-36" />
-      ) : (
-        <p className="min-h-7 max-w-full px-2 text-center text-xl leading-7 font-semibold text-heading wrap-anywhere">
-          {name}
-        </p>
-      )}
-    </div>
   );
 }
