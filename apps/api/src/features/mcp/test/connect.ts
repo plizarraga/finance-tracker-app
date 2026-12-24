@@ -49,15 +49,27 @@ export async function connect(
     }),
   );
 
+  const reply = async (name: string, args: Record<string, unknown> = {}) => {
+    const { content, isError = false } = await client.callTool({ name, arguments: args });
+    const [block, ...others] = content;
+    if (block?.type !== "text" || others.length > 0) {
+      throw new Error(`«${name}» no respondió con un solo bloque de texto`);
+    }
+    return { isError, text: block.text };
+  };
+
   return {
     tools: async () => (await client.listTools()).tools,
     toolNames: async () => (await client.listTools()).tools.map(({ name }) => name).sort(),
-    /** Llama una herramienta. `T` es lo que la prueba espera leer; un error trae `error`. */
+    /** Llama una herramienta y da el texto tal como lo recibe el asistente. */
+    reply,
+    /** Llama una herramienta y lee sus datos. `T` es lo que la prueba espera leer; un error trae `error`. */
     async use<T = Record<string, unknown>>(name: string, args: Record<string, unknown> = {}) {
-      const { content, isError = false } = await client.callTool({ name, arguments: args });
-      const [block] = content;
-      if (block?.type !== "text") throw new Error(`«${name}» no respondió con texto`);
-      return { isError, body: JSON.parse(block.text) as T & { summary?: string } };
+      const { isError, text } = await reply(name, args);
+      return { isError, body: dataOf(text) as T & { summary?: string } };
     },
   };
 }
+
+/** Los datos van en la última línea, con o sin una indicación antes. */
+export const dataOf = (text: string): unknown => JSON.parse(text.slice(text.lastIndexOf("\n") + 1));

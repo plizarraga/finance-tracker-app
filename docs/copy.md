@@ -71,7 +71,7 @@ El mismo acto lleva el mismo verbo en el botón, la confirmación y el resultado
 
 ## Respuestas de un asistente
 
-La app escribe la frase (`summary`) y el asistente la dice primero y tal cual, para que todos respondan con las mismas palabras. Lo que agregue va después, con el mismo tono: sin emojis, sin felicitar ni regañar y sin consejos de dinero que no le pidan.
+La app escribe la frase (`summary`) y el asistente la dice primero y tal cual, para que todos respondan con las mismas palabras. Lo que agregue va después, con el mismo tono: sin emojis, sin felicitar ni regañar y sin consejos de dinero que no le pidan. La app lo pide en cada respuesta, junto a la frase.
 
 | Respuesta | Qué va fijo, en este orden | Ejemplo |
 | --- | --- | --- |
@@ -79,5 +79,7 @@ La app escribe la frase (`summary`) y el asistente la dice primero y tal cual, p
 | Registrar, corregir o deshacer | Qué pasó, el monto y la fecha, el saldo que queda y, con plantilla, de qué fecha contó. Al deshacer, solo qué pasó y el saldo | «Tacos guardado. $123.45 el 2 de abril. «Débito» queda en $876.55.» |
 | Lo que viene | Lo que falta registrar, las plantillas sin monto y las tarjetas por pagar. Después, la lista por fecha | «Enero de 2027: por registrar $8,450.50 de gastos y 1 plantilla sin monto; $300.00 por pagar en «Tarjeta».» |
 | Cuadrar una cuenta | Si cuadra o por cuánto no. Después, las pistas como preguntas y qué hacer en la app | «En «Débito» el banco tiene $50.00 más que la app.» |
+
+Después de la frase de un mes van solo lo que hace engañoso al balance, si lo hay, y una gráfica de gastos por categoría, con los montos completos, como en la frase. El asistente no opina sobre cómo le fue a la persona, y dice que el mes «cerró» solo si está cerrado en la app.
 
 El mes en curso no se compara: dice cuánto llevas y cuánto es un mes completo.

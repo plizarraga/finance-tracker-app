@@ -24,7 +24,7 @@ Lo que `code-review` comprueba en un diff y las pruebas, los tipos o el lint no 
 - Las sumas las hace la base. Una consulta nueva sobre una tabla que crece se agrega a la prueba de planes de su dominio (`<dominio>.plans.test.ts`).
 - D1 admite 100 parámetros por sentencia: varias filas van en un solo parámetro JSON con `json_each`. Sus patrones `LIKE` llegan a 50 bytes: se busca con `instr`.
 - Cada dominio define sus errores en `<dominio>-errors.ts`, con código en inglés y un mensaje en español que le dice a la persona qué hacer. `core/errors` solo tiene los generales.
-- En las herramientas de `/mcp`, `summary` se le lee tal cual a la persona: sigue `docs/copy.md`, y los demás campos son datos con su formato fijo. Lo que cambie en su sección «Respuestas de un asistente» se cambia en `instructions.ts` en el mismo PR.
+- En las herramientas de `/mcp`, `summary` se le lee tal cual a la persona: sigue `docs/copy.md`, y los demás campos son datos con su formato fijo. Lo que cambie en su sección «Respuestas de un asistente» se cambia en `instructions.ts` en el mismo PR. Una herramienta cuya frase es para la persona lo declara con `tellFirst`, que también dice qué va después.
 - Los logs llevan nombre y mensaje del error, nunca el objeto completo: puede traer datos.
 
 ### Base de datos
