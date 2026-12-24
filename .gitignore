@@ -10,9 +10,11 @@ coverage/
 .vite/
 .playwright-cli/
 test-results/
+e2e/.captures/
 .codegraph/
 .DS_Store
 # Exportaciones de Notion, estados de cuenta y cualquier dato real: nunca se suben
 /data/
 *.csv
 *.sqlite
+scripts/design-system/.out/

@@ -35,11 +35,13 @@ App personal de finanzas, en uso desde el 1-ene-2027. Registrar en el teléfono 
 | Tocar `/mcp`, los asistentes o lo que pueden hacer | `docs/adr/0012` |
 | Tocar los avisos, sus textos o la tarea de cada hora | `docs/adr/0013` |
 | Escribir en movimientos, cuentas, categorías, plantillas, tarjetas, cierres o asistentes, o tocar la bitácora | `docs/adr/0014` |
+| Crear una pantalla, o agregar, quitar o reacomodar elementos en una | `docs/agents/design.md` |
 | Implementar en un worktree, o lanzar un agente que lo haga | `docs/agents/worktree-implementer.md` |
 
 Una decisión nueva, difícil de revertir y que sorprendería a quien lea el código, va en un ADR; una regla que se revisa en cada diff, en `CODING_STANDARDS.md`. Aquí solo queda lo que hace falta en toda sesión.
 
 ## Siempre
+- Una pantalla nueva, o un cambio que agrega, quita o reacomoda elementos, se aprueba en el lienzo antes de programarse. Textos, colores ya definidos y errores van directo al código.
 - Nunca se suben datos reales, correos ni secretos: ni en tests, ni en ejemplos, ni en documentación. Los datos de prueba son inventados.
 - Identificadores, tablas y archivos en inglés; interfaz, comentarios y commits en español. Conventional Commits, sin atribución a IA.
 

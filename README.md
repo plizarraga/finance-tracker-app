@@ -27,6 +27,8 @@ Esos puertos son los del checkout principal. Cada worktree tiene los suyos, fijo
 | `pnpm test` | Pruebas; la API corre en el runtime de Workers con una D1 local. Esta y `pnpm test:e2e` corren de a una entre todos los worktrees: la segunda espera su turno |
 | `pnpm test:e2e` | Construye la web y la recorre con Playwright sobre una D1 local recién hecha, que se borra al terminar. La primera vez: `pnpm --filter e2e exec playwright install --only-shell chromium` |
 | `pnpm build` | Construye la web en `apps/web/dist` |
+| `pnpm design:captures` | Toma cada pantalla y recorrido, en claro y oscuro, con datos inventados; quedan en `e2e/.captures/`. Para qué sirven: `docs/agents/design.md` |
+| `pnpm design:bundle` | Arma los componentes reales de la app para el Design System, en `scripts/design-system/.out/` |
 | `pnpm db:generate` | Genera la migración al cambiar `schema.ts` |
 | `pnpm db:check` | Falla si el esquema y las migraciones difieren |
 | `pnpm vapid:keys https://<dominio>` | Genera llaves para los avisos y las imprime, también la privada |
