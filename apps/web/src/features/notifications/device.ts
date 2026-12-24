@@ -5,6 +5,13 @@ import { removeDevice, saveDevice } from "./api/device-writes.ts";
 /** Lo que falló en el navegador, con su mensaje para la persona. */
 export class DeviceError extends Error {}
 
+/** El servidor contestó que la sesión es de otra persona o que ya terminó. */
+export class SessionChangedError extends DeviceError {
+  constructor() {
+    super("La sesión cambió. Vuelve a intentar.");
+  }
+}
+
 /** Si este navegador puede recibir avisos y, si no, por qué. */
 export type DeviceSupport = "ready" | "blocked" | "needs-install" | "unsupported";
 
@@ -92,8 +99,10 @@ type Activation = {
   publicKey: string;
   /** Si el servidor tiene activo este dispositivo. */
   deviceActive: boolean;
-  /** Falla si la sesión ya no es de quien los enciende. */
+  /** Falla con `SessionChangedError` si la sesión ya no es de quien los enciende, y con otro error si no se supo. */
   confirmSession: () => Promise<void>;
+  /** Si ya se mandó a guardar y no se pudo saber de quién es la sesión, se queda en vez de quitarse. */
+  keepIfUnconfirmed?: boolean;
 };
 
 const inBrowser = async <T>(action: () => Promise<T>): Promise<T> => {
@@ -134,6 +143,7 @@ async function subscribe({ publicKey, deviceActive, confirmSession }: Activation
 /**
  * Suscribe este navegador y lo guarda en la sesión. Repetirlo renueva la dirección y la zona. La sesión se confirma
  * justo antes de guardarlo y otra vez después: si cambió en medio, quedaría activo para otra persona y se quita.
+ * Si no se pudo saber, también, salvo con `keepIfUnconfirmed`.
  */
 export async function activateDevice(activation: Activation): Promise<NotificationSettings> {
   const subscription = await subscribe(activation);
@@ -156,6 +166,7 @@ export async function activateDevice(activation: Activation): Promise<Notificati
   try {
     await activation.confirmSession();
   } catch (error) {
+    if (activation.keepIfUnconfirmed && !(error instanceof SessionChangedError)) return saving;
     await deactivateDevice().catch(unsubscribe);
     throw error;
   }

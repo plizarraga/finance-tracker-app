@@ -1,5 +1,5 @@
 import { type QueryClient, queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
-import type { NotificationKind, NotificationSettings } from "contract";
+import type { NotificationKind, NotificationSettings, SessionUser } from "contract";
 import { ApiError, api, send } from "@/core/http/client";
 import { sessionQuery } from "@/features/auth/api/session.queries";
 import { activateDevice, deactivateDevice, inTurn, subscribedKey, unsubscribe } from "../device.ts";
@@ -23,7 +23,8 @@ export async function updateSettings(
 ): Promise<void> {
   // Una lectura que venía en camino traería lo de antes.
   await queryClient.cancelQueries(notificationsQuery);
-  if (!queryClient.getQueryData(sessionQuery.queryKey)) return;
+  // Solo sin sesión: mientras no se confirma (`undefined`), lo que se guardó también se enseña.
+  if (queryClient.getQueryData(sessionQuery.queryKey) === null) return;
   queryClient.setQueryData(
     notificationsQuery.queryKey,
     (settings) =>
@@ -35,14 +36,24 @@ export async function updateSettings(
   );
 }
 
+/**
+ * Quien toca. La app se pinta antes de que se confirme la sesión, y entonces se espera. Si ya hay alguien, vale quien
+ * estaba al tocar aunque sea de hace rato: al pedirla otra vez podría contestar otra persona, que no tocó nada.
+ */
+async function personAtTap(queryClient: QueryClient): Promise<SessionUser | null> {
+  const user = queryClient.getQueryData(sessionQuery.queryKey);
+  return user === undefined ? queryClient.fetchQuery(sessionQuery) : user;
+}
+
 /** Enciende o apaga los avisos aquí. `permission` es la respuesta de la persona, pedida en el mismo toque. */
 export function useSwitchDevice(device: { publicKey: string; deviceActive: boolean }) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ isOn, permission }: { isOn: boolean; permission?: Promise<void> }) => {
       // Quien lo tocó: mientras se guarda, la sesión puede pasar a otra persona.
-      const email = queryClient.getQueryData(sessionQuery.queryKey)?.email;
-      await permission;
+      // A la vez: el permiso puede negarse mientras se espera la sesión.
+      const [user] = await Promise.all([personAtTap(queryClient), permission]);
+      const email = user?.email;
       return inTurn(async () => {
         if (!isOn) {
           // Antes de pedirlo: aunque se pierda la respuesta, no se vuelve a encender solo.

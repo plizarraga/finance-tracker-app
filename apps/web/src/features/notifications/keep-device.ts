@@ -50,6 +50,8 @@ async function reactivate(queryClient: QueryClient, email: string) {
         publicKey,
         deviceActive,
         confirmSession: () => confirmSession(queryClient, email),
+        // Ya le llegaban: quitarlos por un corte la dejaría sin avisos, y quizá sin motivo para abrir la app.
+        keepIfUnconfirmed: deviceActive,
       });
       await updateSettings(queryClient, { deviceActive: saved.deviceActive });
     } finally {

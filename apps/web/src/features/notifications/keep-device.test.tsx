@@ -8,7 +8,7 @@ import { REGISTER_PATH } from "@/core/config/paths";
 import { follow, tap, title } from "@/test/actions";
 import { openApp } from "@/test/open-app";
 import { signedInApi, USER } from "@/test/signed-in-api";
-import { fail, type Handler, held, stubApi } from "@/test/stub-api";
+import { fail, type Handler, held, offline, stubApi } from "@/test/stub-api";
 import { inTurn } from "./device.ts";
 import { saveChoice } from "./device-choice.ts";
 import { notificationsApi } from "./test/notifications-api.ts";
@@ -103,6 +103,70 @@ describe("al abrir la app con la sesión iniciada", () => {
         return api.handlers["PUT /notifications/device"]!(...sent);
       },
     });
+
+    openApp(REGISTER_PATH);
+
+    await untilSaved(api);
+    await untilIdle();
+    expect(api.state.settings.deviceActive).toBe(false);
+    expect(browser.subscription).toBeUndefined();
+  });
+
+  /** Desde que se manda a guardar el dispositivo, la sesión contesta `answer`. `save` es lo que contesta guardarlo. */
+  function confirmingWith(
+    api: Api,
+    answer: Handler,
+    save = api.handlers["PUT /notifications/device"]!,
+  ) {
+    let isSaved = false;
+    return signedIn(api, {
+      "/session": (...sent) => (isSaved ? answer(...sent) : { user: USER }),
+      "PUT /notifications/device": (...sent) => {
+        isSaved = true;
+        return save(...sent);
+      },
+    });
+  }
+
+  test.each<[string, Handler, Handler?]>([
+    ["se pierde la confirmación", offline],
+    ["la confirmación falla en el servidor", () => fail(500)],
+    ["se pierden la respuesta y la confirmación", offline, offline],
+  ])("ya activo, si al renovarlo %s, se queda encendido", async (_case, answer, save) => {
+    const browser = pushBrowser({ permission: "granted", subscribedWith: PUBLIC_KEY });
+    const { subscription } = browser;
+    const api = notificationsApi({ deviceActive: true });
+    const requests = confirmingWith(api, answer, save);
+
+    openApp(NOTIFICATIONS_PATH);
+
+    await waitFor(() => expect(devicesSaved(requests)).toHaveLength(1));
+    await untilIdle();
+    expect((await here()).checked).toBe(true);
+    expect(requests).not.toContain("DELETE /notifications/device");
+    expect(browser.subscription).toBe(subscription);
+  });
+
+  test.each<[string, Handler]>([
+    ["es de otra persona", () => ({ user: { ...USER, email: "otra@example.com" } })],
+    ["ya terminó", () => fail(401)],
+  ])("ya activo, si al renovarlo la sesión %s, lo quita", async (_case, answer) => {
+    const browser = pushBrowser({ permission: "granted", subscribedWith: PUBLIC_KEY });
+    const api = notificationsApi({ deviceActive: true });
+    const requests = confirmingWith(api, answer);
+
+    openApp(REGISTER_PATH);
+
+    await untilSaved(api);
+    await untilIdle();
+    expect(requests).toContain("DELETE /notifications/device");
+    expect(browser.subscription).toBeUndefined();
+  });
+
+  test("al activarlo por primera vez, si se pierde la confirmación, lo quita", async () => {
+    const browser = pushBrowser({ permission: "granted" });
+    const api = notificationsApi();
+    confirmingWith(api, offline);
 
     openApp(REGISTER_PATH);
 
