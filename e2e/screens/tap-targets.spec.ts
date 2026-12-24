@@ -162,7 +162,7 @@ const openAssistant = async (page: Page) => {
 /** Desde la lista, con el asistente sembrado en otro estado. */
 const showingAssistant = (changes: object, then: (page: Page) => Promise<void>) => ({
   path: "/cuentas/ajustes",
-  ready: heading("Preferencias"),
+  ready: heading("Tú"),
   open: async (page: Page) => {
     await showAssistant(page, changes);
     await page.getByRole("link", { name: "Asistentes" }).click();
@@ -331,7 +331,7 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       await queuePhone(page);
       await goToAccounts(page);
-      await page.getByRole("link", { name: "Preferencias" }).click();
+      await page.getByRole("link", { name: "Tú" }).click();
       await openSheet("Cerrar sesión")(page);
     },
   },
@@ -601,7 +601,7 @@ const SCREENS: Screen[] = [
   {
     name: "Asistentes con un nombre larguísimo",
     path: "/cuentas/ajustes",
-    ready: heading("Preferencias"),
+    ready: heading("Tú"),
     open: async (page) => {
       await showAssistant(page, { name: LONG_NAME });
       await page.getByRole("link", { name: "Asistentes" }).click();
@@ -611,7 +611,7 @@ const SCREENS: Screen[] = [
   {
     name: "Permiso para registrar",
     path: "/cuentas/ajustes",
-    ready: heading("Preferencias"),
+    ready: heading("Tú"),
     open: async (page) => {
       await showAssistant(page, { canRecord: false });
       await page.getByRole("link", { name: "Asistentes" }).click();

@@ -10,7 +10,7 @@ const TABS: { to: string; label: string; icon?: LucideIcon }[] = [
   { to: REGISTER_PATH, label: "Registrar", icon: CirclePlus },
   { to: "/movimientos", label: "Movimientos", icon: List },
   { to: "/cuentas", label: "Cuentas", icon: Wallet },
-  { to: SETTINGS_PATH, label: "Preferencias" },
+  { to: SETTINGS_PATH, label: "Tú" },
 ];
 const PATHS = TABS.map(({ to }) => to);
 

@@ -8,9 +8,9 @@ import { Card } from "@/shared/components/Card";
 import { ConfirmSheet } from "@/shared/components/ConfirmSheet";
 import { FormError } from "@/shared/components/FormError";
 import { NavRow } from "@/shared/components/NavRow";
-import { Screen } from "@/shared/components/Screen";
 import { useSheet } from "@/shared/hooks/useSheet";
 import { Person } from "./components/Person.tsx";
+import { releaseLine } from "./release.ts";
 import { CATALOG_PATH, NOTIFICATIONS_PATH, THEME_PATH } from "./settings-path.ts";
 import { currentTheme, THEMES } from "./theme/theme.ts";
 
@@ -24,7 +24,10 @@ export function SettingsPage() {
   const { sheet, open, close, closeThen } = useSheet();
   const theme = THEMES.find((option) => option.theme === currentTheme());
   return (
-    <Screen title="Preferencias">
+    <>
+      <title>Tú · Finanzas</title>
+      {/* La foto y el nombre ya dicen qué pantalla es: el título solo se lee en voz alta. */}
+      <h1 className="sr-only">Tú</h1>
       <Person />
       <Card as="ul" className="mt-6">
         <NavRow to={THEME_PATH} title="Apariencia" detail={theme?.label} />
@@ -42,6 +45,7 @@ export function SettingsPage() {
         {signOut.isPending ? "Cerrando sesión…" : "Cerrar sesión"}
       </button>
       <FormError message={signOut.error ? errorMessage(signOut.error) : undefined} />
+      <p className="mt-6 text-center text-sm text-muted-foreground">{releaseLine()}</p>
       {sheet === SIGN_OUT && (
         <ConfirmSheet
           title="¿Cerrar sesión?"
@@ -51,6 +55,6 @@ export function SettingsPage() {
           onClose={close}
         />
       )}
-    </Screen>
+    </>
   );
 }

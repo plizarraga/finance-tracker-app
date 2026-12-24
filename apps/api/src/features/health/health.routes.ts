@@ -6,5 +6,6 @@ export const healthRoutes = new Hono<AppEnv>().get("/", (c) =>
     status: "ok",
     environment: c.env.ENVIRONMENT,
     commit: c.env.COMMIT_SHA ?? "desconocido",
+    version: c.env.APP_VERSION ?? null,
   }),
 );

@@ -173,6 +173,12 @@ _Avoid_: suscripción, teléfono
 La imagen con que la persona se reconoce en la app. Es una sola, cuadrada, y va donde irían sus iniciales. Solo la ve ella: los asistentes no.
 _Avoid_: avatar, imagen de perfil
 
+### La app
+
+**Versión**:
+El número con que se publica la app en producción, como `v1.0.0`. Es un tag de git en un commit.
+_Avoid_: release, build
+
 ### Historia
 
 **Importado**:

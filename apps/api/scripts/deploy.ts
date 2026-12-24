@@ -9,6 +9,8 @@ import {
   isServing,
   isTransientFailure,
   publishedOrigin,
+  tagProblem,
+  versionOf,
   type CheckRun,
 } from "./deploy-rules.ts";
 
@@ -68,13 +70,29 @@ function requireCheckedMain(): void {
   if (problem) throw new Error(`No se desplegó: el check \`check\` de ${head} ${problem}`);
 }
 
+/**
+ * La versión de HEAD según los tags de `origin`. Se traen aparte de los locales: uno que solo existe aquí no cuenta, y uno
+ * local con el mismo nombre no estorba.
+ */
+function readVersion(): string | undefined {
+  const refs = "refs/origin-tags";
+  read("git", "fetch", "--quiet", "--prune", "--no-tags", "origin", `+refs/tags/*:${refs}/*`);
+  const format = "%(refname:lstrip=2) %(ahead-behind:HEAD)";
+  return versionOf(read("git", "for-each-ref", "--merged", "HEAD", `--format=${format}`, refs));
+}
+
 /** Publica y devuelve la dirección, que Wrangler arma con la configuración del ambiente. */
-async function publish(environment: string, commit: string): Promise<string | undefined> {
+async function publish(
+  environment: string,
+  commit: string,
+  version: string | undefined,
+): Promise<string | undefined> {
+  const vars = [`COMMIT_SHA:${commit}`, ...(version ? [`APP_VERSION:${version}`] : [])];
   const dir = mkdtempSync(join(tmpdir(), "deploy-"));
   try {
     const file = join(dir, "output.ndjson");
     await retrying(() =>
-      wrangler(["deploy", "--env", environment, "--var", `COMMIT_SHA:${commit}`], {
+      wrangler(["deploy", "--env", environment, ...vars.flatMap((value) => ["--var", value])], {
         env: { WRANGLER_OUTPUT_FILE_PATH: file },
       }),
     );
@@ -114,8 +132,20 @@ async function main() {
   }
   if (environment === "production") requireCheckedMain();
   const commit = read("git", "rev-parse", "--short", "HEAD");
+  const version = readVersion();
+  const problem = environment === "production" ? tagProblem(version) : undefined;
+  if (problem) throw new Error(`No se desplegó: ${commit} ${problem}`);
 
-  execFileSync("pnpm", ["--workspace-root", "build"], { stdio: "inherit" });
+  execFileSync("pnpm", ["--workspace-root", "build"], {
+    stdio: "inherit",
+    // La web los graba (`release.ts`): dice lo que corre en el teléfono, no lo que ya publicó el servidor.
+    env: {
+      ...process.env,
+      VITE_APP_ENVIRONMENT: environment,
+      VITE_APP_COMMIT: commit,
+      VITE_APP_VERSION: version ?? "",
+    },
+  });
 
   const bookmark = await retrying(() => readBookmark(environment));
   console.log(
@@ -128,12 +158,12 @@ async function main() {
     }),
   );
 
-  const origin = await publish(environment, commit);
+  const origin = await publish(environment, commit, version);
   if (!origin) throw new Error("Wrangler no dijo dónde publicó: revisa arriba si se canceló.");
   const url = `${origin}/health`;
   console.log(`Esperando a que ${url} responda con ${commit}…`);
   await waitForHealth(url, { environment, commit });
-  console.log(`Publicado en ${environment}: ${commit}.`);
+  console.log(`Publicado en ${environment}: ${version ? `${version}, ` : ""}${commit}.`);
 }
 
 try {

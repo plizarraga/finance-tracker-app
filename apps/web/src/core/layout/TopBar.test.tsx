@@ -27,7 +27,7 @@ test("en la computadora la barra trae Mes y Plantillas, y la app sigue abriendo 
     "Cuentas",
     "Plantillas",
     "Registrar",
-    "Preferencias",
+    "Tú",
   ]);
 });
 
@@ -35,9 +35,9 @@ test.each([
   ["/registrar", "Registrar"],
   ["/registrar/plantillas", "Plantillas"],
   ["/cuentas", "Cuentas"],
-  ["/cuentas/ajustes", "Preferencias"],
-  ["/cuentas/ajustes/tema", "Preferencias"],
-  ["/cuentas/ajustes/asistentes", "Preferencias"],
+  ["/cuentas/ajustes", "Tú"],
+  ["/cuentas/ajustes/tema", "Tú"],
+  ["/cuentas/ajustes/asistentes", "Tú"],
 ])("en %s la única marcada como actual es %s", async (path, name) => {
   openApp(path);
 

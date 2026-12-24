@@ -35,7 +35,7 @@ export function TopBar() {
         </Link>
       </Button>
       <Button asChild variant="icon" className="ml-2">
-        <Link to={SETTINGS_PATH} aria-label="Preferencias" aria-current={markAt(SETTINGS_PATH)}>
+        <Link to={SETTINGS_PATH} aria-label="Tú" aria-current={markAt(SETTINGS_PATH)}>
           <UserCircle size="bar" />
         </Link>
       </Button>

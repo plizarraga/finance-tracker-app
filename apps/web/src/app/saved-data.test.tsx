@@ -107,7 +107,7 @@ test("en el teléfono no queda ningún saldo ni el correo", async () => {
   expect(text).not.toContain(USER.email);
 });
 
-const tab = () => screen.findByRole("link", { name: "Preferencias" });
+const tab = () => screen.findByRole("link", { name: "Tú" });
 /** Lo que ya no se puede pedir: solo queda lo del teléfono. */
 const NO_NETWORK = Object.fromEntries(Object.keys(API).map((path) => [path, offline]));
 /** Abre la app una vez, con foto y con conexión, y la cierra. */
@@ -138,7 +138,7 @@ test("la segunda vez, sin foto, la pestaña ya trae las iniciales", async () => 
 
   openApp("/registrar");
 
-  expect((await tab()).textContent).toBe("PPreferencias");
+  expect((await tab()).textContent).toBe("PTú");
 });
 
 test("la foto que se quita en Preferencias se quita también del teléfono", async () => {

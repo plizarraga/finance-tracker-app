@@ -39,7 +39,7 @@ pnpm dev                 # app en http://localhost:5173, API en http://localhost
 
 ## Conectar un asistente
 
-Un asistente (Claude, ChatGPT o Muse) consulta las cuentas y, si se lo permites, registra. Se conecta en la app, en Preferencias → Asistentes. Cómo conectarlo, qué pedirle y qué hacer si falla: [docs/assistants.md](docs/assistants.md).
+Un asistente (Claude, ChatGPT o Muse) consulta las cuentas y, si se lo permites, registra. Se conecta en la app, en Tú → Asistentes. Cómo conectarlo, qué pedirle y qué hacer si falla: [docs/assistants.md](docs/assistants.md).
 
 ## Importar de Notion
 
@@ -87,9 +87,29 @@ node apps/api/scripts/vapid-keys.ts https://<dominio> | pnpm --filter api exec w
 
 Generarlas otra vez obliga a activar los avisos de nuevo en cada dispositivo. En local van en `apps/api/.dev.vars`. Qué se avisa y cómo se apaga: [ADR 0013](docs/adr/0013-notifications-belong-to-a-session.md).
 
-Después basta `pnpm deploy:staging` o `pnpm deploy:production`: construye la web, imprime el marcador de D1, aplica las migraciones, publica y espera a que `GET /health` responda con ese commit. Producción solo acepta el commit de `origin/main` con el check `check` de la CI en verde, y para leerlo usa `gh` con la sesión iniciada.
+Después basta `pnpm deploy:staging` o `pnpm deploy:production`: construye la web, imprime el marcador de D1, aplica las migraciones, publica y espera a que `GET /health` responda con ese commit. Producción solo acepta el commit de `origin/main` con el check `check` de la CI en verde (para leerlo usa `gh` con la sesión iniciada) y con su tag de versión en `origin`.
+
+Qué versión corre lo dicen el pie de la pestaña Tú, para lo instalado en ese dispositivo, y `GET /health`, para el servidor. El pie dice el ambiente, el último tag y el commit; en `/health`, `v1.0.0+3` son 3 commits después de `v1.0.0`. Un build que no es de un despliegue dice «Local».
 
 - **Si `/health` no coincide:** el Worker ya se publicó y volver a desplegar no lo arregla. Revisa [cloudflarestatus.com](https://www.cloudflarestatus.com) y abre `/health` de nuevo en unos minutos.
 - **Si una migración salió mal:** corre el comando `wrangler d1 time-travel restore` que se imprimió antes de migrar. Se pierde todo lo registrado después de ese punto, y el código publicado no cambia.
 
 Iniciar sesión gasta unos 160 ms de CPU por el cifrado de la contraseña, así que la cuenta de Cloudflare necesita Workers Paid: el plan gratuito corta a los 10 ms.
+
+### Publicar una versión
+
+1. Con el cambio en `main` y su CI en verde, mira la última: `git ls-remote --tags origin`.
+2. Elige el número, `vMAYOR.MENOR.PARCHE`. La primera es `v1.0.0`.
+   - **PARCHE**: solo arreglos (`v1.0.0` → `v1.0.1`).
+   - **MENOR**: algo nuevo o distinto en la app (`v1.0.1` → `v1.1.0`).
+   - **MAYOR**: obliga a hacer algo al actualizar, como volver a conectar los asistentes (`v1.1.0` → `v2.0.0`).
+3. Crea el tag, súbelo y publica desde ese commit:
+
+```bash
+git switch main && git pull
+git tag v1.1.0 origin/main
+git push origin v1.1.0
+pnpm deploy:production
+```
+
+Si el commit tiene varios tags de versión, vale el mayor. Los tags con otra forma no cuentan. Uno ya publicado no se mueve: otro cambio lleva otro número.

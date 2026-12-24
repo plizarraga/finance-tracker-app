@@ -9,7 +9,7 @@ for (const width of [320, 390]) {
     }) => {
       await page.goto("/cuentas/ajustes");
       const tabs = page.getByRole("navigation", { name: "Principal" }).getByRole("link");
-      await expect(tabs).toHaveText(["Registrar", "Movimientos", "Cuentas", /Preferencias$/]);
+      await expect(tabs).toHaveText(["Registrar", "Movimientos", "Cuentas", /Tú$/]);
       await page.evaluate(() => document.fonts.ready);
 
       const labels = await tabs.evaluateAll((links) =>
@@ -28,7 +28,7 @@ for (const width of [320, 390]) {
       );
 
       expect(labels).toEqual(
-        ["Registrar", "Movimientos", "Cuentas", "Preferencias"].map((name) => ({
+        ["Registrar", "Movimientos", "Cuentas", "Tú"].map((name) => ({
           name,
           lines: 1,
           fits: true,

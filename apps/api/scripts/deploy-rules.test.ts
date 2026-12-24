@@ -4,6 +4,8 @@ import {
   isServing,
   isTransientFailure,
   publishedOrigin,
+  tagProblem,
+  versionOf,
   type CheckRun,
 } from "./deploy-rules.ts";
 
@@ -80,4 +82,45 @@ test.each([
   const serving = isServing(health, EXPECTED);
 
   expect(serving).toBe(expected);
+});
+
+test.each([
+  ["la del tag del commit", "v1.0.0 0 0", "v1.0.0"],
+  ["la última y cuántos commits lleva desde ella", "v1.0.0 0 5\nv1.1.0 0 3", "v1.1.0+3"],
+  ["la mayor si el commit tiene varias", "v1.9.0 0 0\nv1.10.0 0 0\nv1.2.0 0 0", "v1.10.0"],
+  ["la del commit aunque antes haya una mayor", "v1.0.1 0 0\nv2.0.0 0 4", "v1.0.1"],
+])("la versión es %s", (_, tags, expected) => {
+  const version = versionOf(tags);
+
+  expect(version).toBe(expected);
+});
+
+test.each([
+  ["no hay ninguno", ""],
+  ["le falta el parche", "v1.0 0 0"],
+  ["no empieza con v", "1.0.0 0 0"],
+  ["es una versión previa", "v1.0.0-beta 0 0"],
+  ["lleva ceros de más", "v01.0.0 0 0"],
+  ["es otra cosa", "respaldo 0 0"],
+])("un tag de otra forma no es una versión: %s", (_, tags) => {
+  const version = versionOf(tags);
+
+  expect(version).toBeUndefined();
+});
+
+test("un commit con su versión se puede publicar en producción", () => {
+  const problem = tagProblem("v1.0.0");
+
+  expect(problem).toBeUndefined();
+});
+
+test.each([
+  ["no hay ninguna versión", undefined, "Todavía no hay ninguna"],
+  ["el commit lleva cambios desde la última", "v1.0.0+3", "La última es v1.0.0"],
+])("producción rechaza si %s, y dice cómo crear el tag", (_, version, last) => {
+  const problem = tagProblem(version);
+
+  expect(problem).toContain(last);
+  expect(problem).toContain("git tag vMAYOR.MENOR.PARCHE origin/main");
+  expect(problem).toContain("git push origin vMAYOR.MENOR.PARCHE");
 });

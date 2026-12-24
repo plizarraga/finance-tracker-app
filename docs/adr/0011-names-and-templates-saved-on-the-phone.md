@@ -1,6 +1,6 @@
 # En el teléfono se guardan nombres, plantillas, la foto de perfil y lo que falta por enviar, nunca saldos ni historial
 
-Registrar es lo primero que se ve y se abre muchas veces al día: esperar a la red cada vez la haría lenta, y sin red no serviría. La app guarda en `localStorage` los nombres de cuentas, las categorías y las plantillas, se pinta con eso y lo confirma en segundo plano. Van también el nombre de la persona y su foto de perfil, para que la pestaña de Preferencias no cambie al abrir ni se quede vacía sin red. Lo que el ADR 0007 deja fuera sigue fuera: ningún saldo, historial ni correo queda ahí.
+Registrar es lo primero que se ve y se abre muchas veces al día: esperar a la red cada vez la haría lenta, y sin red no serviría. La app guarda en `localStorage` los nombres de cuentas, las categorías y las plantillas, se pinta con eso y lo confirma en segundo plano. Van también el nombre de la persona y su foto de perfil, para que la pestaña Tú no cambie al abrir ni se quede vacía sin red. Lo que el ADR 0007 deja fuera sigue fuera: ningún saldo, historial ni correo queda ahí.
 
 Lo que se registra desde Registrar se guarda primero en el teléfono y luego se manda (`features/templates/outbox`), siempre con el mismo `id`, el mismo contenido y la fecha en que se registró, hasta que el servidor contesta. Repetirlo es seguro por el ADR 0002 y la plantilla avanza una sola vez por el ADR 0004: no hizo falta cambiar la API. Lo demás (tarjeta, cierre, cuentas, catálogo, editar, borrar, y registrar desde esas pantallas) sigue pidiendo red.
 
