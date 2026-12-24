@@ -2,8 +2,9 @@ import { expect, type Page, test } from "@playwright/test";
 import {
   archiveCategory,
   createCategory,
-  deleteMovement,
   readMovementIds,
+  rememberData,
+  restoreAfterEach,
 } from "../support/api.ts";
 
 // Sin red, la app solo abre si el service worker ya la guardó.
@@ -28,16 +29,7 @@ async function captureGroceries(page: Page) {
   await button(page, "Listo").click();
 }
 
-/** Los movimientos que ya había, si la prueba guarda otros. */
-let before: string[] | undefined;
-test.afterEach(async ({ page }) => {
-  if (!before) return;
-  const kept = before;
-  before = undefined;
-  for (const id of await readMovementIds(page)) {
-    if (!kept.includes(id)) await deleteMovement(page, id);
-  }
-});
+restoreAfterEach(rememberData);
 
 test("sin red registra dos, se puede cerrar y abrir la app, y al volver se guardan esos dos", async ({
   page,
@@ -45,7 +37,6 @@ test("sin red registra dos, se puede cerrar y abrir la app, y al volver se guard
 }) => {
   await openInstalled(page);
   const saved = await readMovementIds(page);
-  before = saved;
   await context.setOffline(true);
   await button(page, /^Celular/).click();
   await expect(page.getByText("Celular, $300 quedó en el teléfono")).toBeVisible();

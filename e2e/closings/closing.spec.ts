@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
-import { formatCents, parseCents } from "contract";
+import { type Closing, formatCents, parseCents } from "contract";
+import { post, read, rememberData, restoreAfterEach } from "../support/api.ts";
 
 const LIMIT_CENTS = 5_000_000;
 const button = (page: Page, name: string | RegExp) =>
@@ -17,6 +18,27 @@ async function answer(page: Page, question: string, cents: number) {
   await page.keyboard.type(formatCents(cents).replaceAll(",", ""));
   await button(page, "Comprobar").click();
 }
+
+const readClosedMonths = async (page: Page) =>
+  (await read<{ closings: Omit<Closing, "accounts">[] }>(page, "/closings")).closings
+    .filter(({ closedAt }) => closedAt !== null)
+    .map(({ month }) => month);
+
+/**
+ * Deja la base como estaba, menos las respuestas del cierre: la API no las borra y queda a medias. Por eso esta prueba no
+ * se puede repetir en la misma base.
+ */
+restoreAfterEach(async (page) => {
+  const restoreData = await rememberData(page);
+  const before = await readClosedMonths(page);
+  return async () => {
+    // Primero: en un mes cerrado no se puede reponer lo borrado.
+    for (const month of await readClosedMonths(page)) {
+      if (!before.includes(month)) await post(page, `/closings/${month}/reopen`);
+    }
+    await restoreData();
+  };
+});
 
 test("cuadra las cuentas, corrige un duplicado, cierra el mes y lo reabre", async ({ page }) => {
   test.setTimeout(60_000);

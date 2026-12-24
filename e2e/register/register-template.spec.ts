@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { loseFirstResponse } from "../support/api.ts";
+import { loseFirstResponse, rememberData, restoreAfterEach } from "../support/api.ts";
+
+restoreAfterEach(rememberData);
 
 test("registra con una plantilla de un toque y lo deshace", async ({ page }) => {
   await page.goto("/registrar");
@@ -52,7 +54,7 @@ test("si tocaba hoy y se pierde la respuesta, al abrir la app se manda sola y qu
   await page.goto("/movimientos");
   const charges = page.getByRole("listitem").filter({ hasText: "Celular" });
   await expect(charges).toHaveCount(1);
-  // Borrarlo la deja como estaba, para las demás pruebas.
+  // Borrarlo la deja como estaba.
   await charges.click();
   await page.getByRole("button", { name: "Borrar gasto" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Borrar gasto" }).click();
@@ -92,7 +94,7 @@ test("adelantar una a la que le falta más de una semana la pasa a la siguiente,
   await page.goto("/registrar/plantillas");
   await expect(insurance).not.toHaveText(before);
 
-  // Borrarlo la deja como estaba, para las demás pruebas.
+  // Borrarlo la deja como estaba.
   await page.goto("/movimientos");
   await page.getByRole("listitem").filter({ hasText: "Seguro del departamento" }).first().click();
   await page.getByRole("button", { name: "Borrar gasto" }).click();
