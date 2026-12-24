@@ -16,12 +16,13 @@ import { SAVED_DATA_KEY } from "./saved-data.ts";
 
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
+const TEMPLATES = { "/templates": () => ({ templates: [buildTemplate({ name: "Celular" })] }) };
 const API: Record<string, Handler> = {
   ...signedInApi({
     accounts: () => [buildAccount({ id: testId(101), name: "Nómina", balanceCents: 987_654 })],
     categories: () => [buildCategory({ id: testId(201), name: "Servicios" })],
   }),
-  "/templates": () => ({ templates: [buildTemplate({ name: "Celular" })] }),
+  ...TEMPLATES,
 };
 const never = () => new Promise(() => {});
 const NOTHING_ARRIVES = { "/accounts": never, "/categories": never, "/templates": never };
@@ -143,7 +144,7 @@ test("la segunda vez, sin foto, la pestaña ya trae las iniciales", async () => 
 
 test("la foto que se quita en Preferencias se quita también del teléfono", async () => {
   await openOnceWithPhoto();
-  stubApi({ ...API, ...photoApi(PHOTO).handlers });
+  stubApi({ ...API, ...photoApi(PHOTO).handlers, ...TEMPLATES });
   openApp("/cuentas/ajustes");
   await tap("Editar foto");
   await tapInSheet("Foto de perfil", "Quitar foto");

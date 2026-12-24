@@ -162,7 +162,7 @@ test("al salir de la pantalla el aviso se va", async () => {
   await follow("Movimientos");
   await title("Movimientos");
 
-  await follow("Registrar");
+  await follow(/^Registrar/);
 
   expect(await link("Ver todas")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
@@ -175,7 +175,7 @@ test("al volver a la pantalla las listas se piden otra vez", async () => {
   await follow("Movimientos");
   await title("Movimientos");
 
-  await follow("Registrar");
+  await follow(/^Registrar/);
 
   expect(await link("Ver todas")).toBeTruthy();
   expect(requests.filter((request) => request === "/accounts").length).toBeGreaterThan(1);
