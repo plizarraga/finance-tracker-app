@@ -15,18 +15,26 @@ type Props = {
 };
 
 /**
- * El monto cuando es el dato principal: un campo que admite lo mismo que `Keypad`. Los miles se separan al salir:
- * mientras se escribe moverían el cursor.
+ * El monto cuando es el dato principal: un campo que admite lo mismo que `Keypad`. Los miles se separan hasta que se
+ * empieza a escribir, y otra vez al salir: mientras se escribe moverían el cursor.
  */
 export function AmountRow({ label, note, amount, isNegative, isReadOnly, onChange }: Props) {
   const input = useRef<HTMLInputElement>(null);
-  const [isFocused, setIsFocused] = useState(false);
+  /** Dónde queda el cursor cuando lo primero que se escribe quita las comas de los miles. */
+  const caret = useRef(0);
+  const [isTyping, setIsTyping] = useState(false);
 
   useEffect(() => input.current?.focus({ preventScroll: true }), []);
-  // Al entrar cambia lo que dice el campo: se selecciona ya cambiado, y lo primero que se escribe lo reemplaza.
   useLayoutEffect(() => {
-    if (isFocused) input.current?.select();
-  }, [isFocused]);
+    if (isTyping) input.current?.setSelectionRange(caret.current, caret.current);
+  }, [isTyping]);
+
+  const type = ({ value, selectionStart }: HTMLInputElement) => {
+    const before = keypadFrom(value.slice(0, selectionStart ?? value.length));
+    caret.current = (isNegative ? 2 : 1) + before.length;
+    setIsTyping(true);
+    onChange(keypadFrom(value));
+  };
 
   const cents = keypadCents(amount);
   const typed = `${isNegative ? "−" : ""}$${amount}`;
@@ -42,10 +50,11 @@ export function AmountRow({ label, note, amount, isNegative, isReadOnly, onChang
           autoComplete="off"
           placeholder="$0.00"
           readOnly={isReadOnly}
-          value={amount && (isFocused ? typed : read)}
-          onChange={(event) => onChange(keypadFrom(event.target.value))}
-          onFocus={() => setIsFocused(true)}
-          onBlur={() => setIsFocused(false)}
+          value={amount && (isTyping ? typed : read)}
+          onChange={(event) => type(event.target)}
+          // Lo primero que se escribe reemplaza lo que había.
+          onFocus={(event) => event.target.select()}
+          onBlur={() => setIsTyping(false)}
           className={cn(
             className,
             "text-[28px] font-semibold tracking-[-0.5px] text-heading",

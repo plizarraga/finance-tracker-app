@@ -44,7 +44,7 @@ export function Sheet({ title, subtitle, onClose, search, children }: Props) {
         event.preventDefault();
         onClose();
       }}
-      className="fixed inset-0 m-0 h-dvh border-0 max-h-none w-full max-w-none flex-col justify-end bg-transparent text-foreground backdrop:bg-[rgb(8_10_22/0.5)] backdrop:backdrop-blur-[6px] open:flex dark:backdrop:bg-[rgb(0_0_0/0.62)]"
+      className="fixed inset-0 m-0 h-dvh border-0 max-h-none w-full max-w-none flex-col justify-end bg-transparent text-foreground backdrop:bg-scrim backdrop:backdrop-blur-[6px] open:flex"
     >
       <div
         ref={panel}
