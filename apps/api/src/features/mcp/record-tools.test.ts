@@ -353,7 +353,6 @@ test("una plantilla a la que le falta más de una semana se registra sin adelant
   expect(await my.names()).toEqual(["Celular"]);
 });
 
-/** Hoy es 2 de abril. */
 const COUNTED = "Cuenta como la del";
 const NOT_COUNTED = "No cuenta como la de ninguna fecha; la siguiente es la del";
 test.each([
@@ -430,6 +429,30 @@ test("si falta más, cuenta como la siguiente cuando la persona lo dice; repetir
   expect(await templates.nextDateOf(id)).toBe("2026-04-30");
   expect(await my.names()).toEqual([]);
 });
+
+test.each([
+  ["se borró", (templates: ReturnType<typeof templatesOf>, id: string) => templates.remove(id)],
+  [
+    "ya no se repite",
+    (templates: ReturnType<typeof templatesOf>, id: string) =>
+      templates.edit(id, templates.template({ repeatMonths: null, nextDate: null })),
+  ],
+])(
+  "si la plantilla %s después, repetir la clave sigue diciendo de qué fecha contó",
+  async (_, change) => {
+    const templates = templatesOf(my);
+    const { id } = await templates.createMonthly("2026-04-01");
+    const request = { idempotency_key: uniqueId(), template_id: id };
+    await mcp.use("record_with_template", request);
+    await change(templates, id);
+
+    const { body } = await mcp.use("record_with_template", request);
+
+    expect(body).toMatchObject({ already_recorded: true, covered_date: "2026-04-01" });
+    expect(body.summary).toMatch(/ Cuenta como la del 2026-04-01\.$/);
+    expect(body).not.toHaveProperty("next_date");
+  },
+);
 
 test("decir que no es la siguiente es igual que no decirlo", async () => {
   const { id } = await templatesOf(my).createMonthly("2026-04-30");

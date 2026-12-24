@@ -1,6 +1,7 @@
 import {
   type Account,
   coveredDate,
+  EARLY_DAYS,
   type Movement,
   type MovementInput,
   type NewMovement,
@@ -43,7 +44,7 @@ const viewBalances = (accounts: Account[]) =>
     balance: toPesos(balanceCents),
   }));
 
-/** De qué fecha de su plantilla contó el movimiento y cuál sigue. Nada, si la plantilla no se repite o ya no está. */
+/** De qué fecha de su plantilla contó el movimiento y cuál sigue. La siguiente falta si ya no se repite o se borró. */
 async function templateDates(
   { db, assistant }: ToolContext,
   { templateId, templateDueDate }: Pick<Movement, "templateId" | "templateDueDate">,
@@ -52,13 +53,16 @@ async function templateDates(
   const nextDate = (await findTemplates(db, assistant.userId)).find(
     ({ id }) => id === templateId,
   )?.nextDate;
-  if (!nextDate) return undefined;
+  if (!nextDate && !templateDueDate) return undefined;
   const covered = templateDueDate
     ? `Cuenta como la del ${templateDueDate}`
     : "No cuenta como la de ninguna fecha";
   return {
-    said: `${covered}; la siguiente es la del ${nextDate}.`,
-    fields: { ...(templateDueDate && { covered_date: templateDueDate }), next_date: nextDate },
+    said: `${covered}${nextDate ? `; la siguiente es la del ${nextDate}` : ""}.`,
+    fields: {
+      ...(templateDueDate && { covered_date: templateDueDate }),
+      ...(nextDate && { next_date: nextDate }),
+    },
   };
 }
 
@@ -236,8 +240,7 @@ function changed(
 const recordWithTemplate = defineTool({
   name: "record_with_template",
   title: "Registrar con plantilla",
-  description:
-    "Registra un movimiento con los datos de una plantilla. Manda solo lo que esta vez sea distinto. Si la plantilla tiene `amount` nulo, `amount` es obligatorio. Si ya tocaba o le faltan 7 días o menos, cuenta como la de esa fecha y la plantilla avanza a la siguiente. Si falta más, no cuenta, salvo que la persona diga que es la siguiente: manda `for_next_date`. El movimiento conserva el día en que se hizo. El resumen dice de qué fecha contó.",
+  description: `Registra un movimiento con los datos de una plantilla. Manda solo lo que esta vez sea distinto. Si la plantilla tiene \`amount\` nulo, \`amount\` es obligatorio. Si ya tocaba o le faltan ${EARLY_DAYS} días o menos, cuenta como la de esa fecha y la plantilla avanza a la siguiente. Si falta más, no cuenta, salvo que la persona diga que es la siguiente: manda \`for_next_date\`. El movimiento conserva el día en que se hizo. El resumen dice de qué fecha contó.`,
   effect: "add",
   input: z.strictObject({
     idempotency_key: keyField,
@@ -247,7 +250,7 @@ const recordWithTemplate = defineTool({
       .boolean()
       .optional()
       .describe(
-        "`true` solo si la persona dice que es la de la siguiente fecha, aunque falten más de 7 días. Ejemplo: ya pagó la renta del mes que entra.",
+        `\`true\` solo si la persona dice que es la de la siguiente fecha, aunque falten más de ${EARLY_DAYS} días. Ejemplo: ya pagó la renta del mes que entra. Cumple la fecha \`next_date\` de la plantilla: si no es la que dijo la persona, por ejemplo porque hay una atrasada, pregúntale antes de registrar.`,
       ),
     ...changeFields,
   }),

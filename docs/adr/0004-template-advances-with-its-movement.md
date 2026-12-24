@@ -9,7 +9,7 @@ La plantilla solo avanza si el movimiento trae en `templateDueDate` la fecha que
 - Si ya tocaba o faltan 7 días o menos, cuenta como la de esa fecha.
 - Si falta más, no cuenta, salvo que la persona lo diga: una opción en el formulario o `for_next_date` en `record_with_template`.
 
-El movimiento conserva el día en que se hizo. La API no aplica la regla de los 7 días: acepta cualquier fecha que sea la que toca, porque lo registrado sin conexión puede llegar días después.
+El movimiento conserva el día en que se hizo. La API no aplica la regla de los 7 días, porque lo registrado sin conexión puede llegar días después: acepta cualquier fecha que no esté ya registrada, y la plantilla solo avanza si es la que toca.
 
 ## Consecuencias
 

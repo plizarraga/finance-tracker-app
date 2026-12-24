@@ -27,7 +27,7 @@ export const fallsOnAnchor = (date: string, anchorDay: number): boolean =>
   nextDueDate(date, 0, anchorDay) === date;
 
 /** Hasta cuántos días antes de su fecha se entiende, sin decirlo, que registrar una plantilla es adelantarla. */
-const EARLY_DAYS = 7;
+export const EARLY_DAYS = 7;
 
 /**
  * La fecha que se da por cumplida al registrar hoy la plantilla: la que ya tocaba o la que está por tocar. Si
