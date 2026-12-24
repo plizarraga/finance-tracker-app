@@ -7,6 +7,9 @@ import {
   type PurchaseMove,
   type StatementCapture,
 } from "contract";
+import { auditedBatch, PERSON } from "../../core/audit/audit.ts";
+import { MOVEMENT_AUDIT } from "../movements/movement-audit.ts";
+import { cardDateId, CREDIT_LIMIT_AUDIT, STATEMENT_AUDIT } from "./card-audit.ts";
 import { EFFECTIVE_STATEMENT, NATURAL_STATEMENT } from "./statement-date.ts";
 
 /** El límite de la tarjeta `a` que valía el día `date`. `?1` es el usuario. */
@@ -52,7 +55,7 @@ export async function saveCreditLimit(
   accountId: string,
   { fromDate, cents }: CreditLimit,
 ): Promise<boolean> {
-  const saved = await db
+  const save = db
     .prepare(
       `INSERT INTO credit_limits (user_id, account_id, from_date, cents, created_at, updated_at)
        SELECT ?1, a.id, ?3, ?4, ?5, ?5 FROM accounts a
@@ -61,9 +64,14 @@ export async function saveCreditLimit(
          DO UPDATE SET cents = excluded.cents, updated_at = excluded.updated_at
        RETURNING from_date`,
     )
-    .bind(userId, accountId, fromDate, cents, Date.now())
-    .first();
-  return saved !== null;
+    .bind(userId, accountId, fromDate, cents, Date.now());
+  const ids = [cardDateId(accountId, fromDate)];
+  const [saved] = await auditedBatch(
+    db,
+    { userId, actor: PERSON, scopes: [{ target: CREDIT_LIMIT_AUDIT, ids }] },
+    [save],
+  );
+  return Boolean(saved?.results.length);
 }
 
 export async function deleteCreditLimit(
@@ -72,10 +80,13 @@ export async function deleteCreditLimit(
   accountId: string,
   fromDate: string,
 ): Promise<void> {
-  await db
+  const remove = db
     .prepare("DELETE FROM credit_limits WHERE user_id = ?1 AND account_id = ?2 AND from_date = ?3")
-    .bind(userId, accountId, fromDate)
-    .run();
+    .bind(userId, accountId, fromDate);
+  const ids = [cardDateId(accountId, fromDate)];
+  await auditedBatch(db, { userId, actor: PERSON, scopes: [{ target: CREDIT_LIMIT_AUDIT, ids }] }, [
+    remove,
+  ]);
 }
 
 type StatementFigures = {
@@ -164,7 +175,7 @@ export async function saveStatement(
   date: string,
   { bankCents, dueDate }: Captured,
 ): Promise<boolean> {
-  const saved = await db
+  const save = db
     .prepare(
       `INSERT INTO card_statements (user_id, account_id, statement_date, bank_cents, due_date,
          created_at, updated_at)
@@ -176,9 +187,14 @@ export async function saveStatement(
          updated_at = excluded.updated_at
        RETURNING statement_date`,
     )
-    .bind(userId, accountId, date, bankCents, dueDate, Date.now())
-    .first();
-  return saved !== null;
+    .bind(userId, accountId, date, bankCents, dueDate, Date.now());
+  const ids = [cardDateId(accountId, date)];
+  const [saved] = await auditedBatch(
+    db,
+    { userId, actor: PERSON, scopes: [{ target: STATEMENT_AUDIT, ids }] },
+    [save],
+  );
+  return Boolean(saved?.results.length);
 }
 
 /**
@@ -197,7 +213,8 @@ export async function movePurchases(
     AND m.account_id = a.id AND m.date >= a.opening_date AND m.type IN ('expense', 'transfer')
     AND (?4 IS NULL OR (${NATURAL_STATEMENT} = ?5
       AND (m.statement_date IS NULL OR m.statement_date = ?4)))`;
-  const { results } = await db
+  const ids = [...new Set(movementIds)];
+  const move = db
     .prepare(
       `UPDATE movements AS u SET statement_date = ?4
        FROM (SELECT m.id FROM accounts a JOIN movements m ON ${allowed}
@@ -207,13 +224,15 @@ export async function movePurchases(
        WHERE u.user_id = ?1 AND u.id = n.id
        RETURNING id`,
     )
-    .bind(
+    .bind(userId, accountId, JSON.stringify(ids), to === "next" ? nextDate : null, date);
+  const [moved] = await auditedBatch(
+    db,
+    {
       userId,
-      accountId,
-      JSON.stringify([...new Set(movementIds)]),
-      to === "next" ? nextDate : null,
-      date,
-    )
-    .all();
-  return results.length > 0;
+      actor: PERSON,
+      scopes: [{ target: MOVEMENT_AUDIT, ids, action: "move_statement" }],
+    },
+    [move],
+  );
+  return Boolean(moved?.results.length);
 }

@@ -14,7 +14,7 @@ const accountKey = (email: string) => `account:${email.toLowerCase()}`;
 export async function tryConsumeAttempt(db: D1Database, email: string): Promise<boolean> {
   const count = await db
     .prepare(
-      `INSERT INTO rate_limit (id, key, count, last_request) VALUES (?1, ?2, 1, ?3)
+      `INSERT INTO rate_limit (id, key, count, last_request, created_at) VALUES (?1, ?2, 1, ?3, ?3)
        ON CONFLICT (key) DO UPDATE SET
          count = CASE WHEN ?3 - last_request >= ?4 THEN 1 ELSE count + 1 END,
          last_request = CASE WHEN ?3 - last_request >= ?4 THEN ?3 ELSE last_request END

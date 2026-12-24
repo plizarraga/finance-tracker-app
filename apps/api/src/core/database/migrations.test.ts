@@ -42,6 +42,7 @@ test.each([
   ["notifications", {}],
   ["assistant_token_lifecycle", {}],
   ["profile_photo", {}],
+  ["audit_log", {}],
 ])(
   "la migración %s se aplica sobre una base con datos y no los cambia",
   async (name, newColumns) => {
@@ -119,4 +120,61 @@ test.each([
   const update = env.DB.prepare(`UPDATE assistants SET ${change} WHERE id = ?`).bind(id).run();
 
   await expect(update).resolves.toMatchObject({ success: true });
+});
+
+/** Una fila en cada tabla que ganó fechas, escrita como lo hace el Worker de antes de agregarlas. */
+const UNDATED_ROWS = [
+  "INSERT INTO rate_limit (id, key, count, last_request) VALUES ('r', 'cuenta', 1, 5)",
+  "INSERT INTO notification_preferences (user_id) VALUES ('u')",
+  `INSERT INTO session (id, user_id, token, expires_at, created_at, updated_at)
+   VALUES ('s', 'u', 'inventado', 0, 0, 0)`,
+  `INSERT INTO push_devices (session_id, user_id, endpoint, p256dh, auth, time_zone, created_at, updated_at)
+   VALUES ('s', 'u', 'https://push.example.com/1', 'p', 'a', 'America/Hermosillo', 0, 0)`,
+  "INSERT INTO pending_notices (session_id, notice) VALUES ('s', 'templates')",
+  "INSERT INTO profile_photos (user_id, jpeg) VALUES ('u', X'FFD8FF')",
+];
+const writeUndated = () => env.DB.batch(UNDATED_ROWS.map((sql) => env.DB.prepare(sql)));
+
+/** Las fechas de esas filas, que nadie sabe. */
+const UNKNOWN_DATES = {
+  rate_limit: [{ created_at: null, count: 1 }],
+  notification_preferences: [{ created_at: null, updated_at: null, templates: 1 }],
+  pending_notices: [{ created_at: null, notice: "templates" }],
+  profile_photos: [{ created_at: null, updated_at: null, user_id: "u" }],
+};
+const undatedRows = async () => {
+  const tables = Object.keys(UNKNOWN_DATES);
+  const results = await env.DB.batch(
+    tables.map((table) => env.DB.prepare(`SELECT * FROM ${table}`)),
+  );
+  return Object.fromEntries(tables.map((table, i) => [table, results[i]?.results]));
+};
+
+test("lo que ya existía se queda sin fecha de creación, en vez de con una inventada", async () => {
+  await prepareBefore("audit_log");
+  await writeUndated();
+
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+
+  expect(await undatedRows()).toMatchObject(UNKNOWN_DATES);
+});
+
+test("el Worker de antes puede seguir escribiendo con la base ya migrada", async () => {
+  await env.DB.prepare(ROWS[0] ?? "").run();
+
+  await writeUndated();
+
+  expect(await undatedRows()).toMatchObject(UNKNOWN_DATES);
+});
+
+test("toda tabla dice cuándo se creó cada fila", async () => {
+  // `audit_drafts` siempre está vacía fuera de un `batch`; las demás no son de la app.
+  const { results } = await env.DB.prepare(
+    `SELECT name FROM sqlite_master
+     WHERE type = 'table' AND name NOT IN ('audit_drafts', 'd1_migrations')
+       AND name NOT LIKE 'sqlite%' AND substr(name, 1, 3) <> '_cf'
+       AND sql NOT LIKE '%created_at%'`,
+  ).all();
+
+  expect(results).toEqual([]);
 });

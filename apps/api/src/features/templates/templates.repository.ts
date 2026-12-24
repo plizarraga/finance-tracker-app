@@ -1,6 +1,8 @@
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
 import type { Template } from "contract";
+import { type AuditAction, personWriter } from "../../core/audit/audit.ts";
 import { referencesAllowed } from "../movements/movement-references.ts";
+import { TEMPLATE_AUDIT } from "./template-audit.ts";
 import { nextDueDateSql } from "./template-schedule.ts";
 
 /** Lo que la persona decide de una plantilla, con las tres referencias siempre presentes. */
@@ -58,13 +60,24 @@ const contentValues = (
 
 type WriteResult = { written: boolean; current: Template | undefined };
 
+/** Todas las escrituras son de la persona y quedan en la bitácora. */
+const writeAudited = personWriter<TemplateRow>(TEMPLATE_AUDIT);
+
 /** `current` es lo que quedó con ese `id`, se haya escrito o no. */
 async function writeAndRead(
   db: D1Database,
+  userId: string,
+  id: string,
   write: D1PreparedStatement,
-  read: D1PreparedStatement,
+  action?: AuditAction,
 ): Promise<WriteResult> {
-  const [written, found] = await db.batch<TemplateRow>([write, read]);
+  const [written, found] = await writeAudited(
+    db,
+    userId,
+    id,
+    [write, selectOne(db, userId, id)],
+    action,
+  );
   const row = found?.results[0];
   return { written: Boolean(written?.results.length), current: row && toTemplate(row) };
 }
@@ -91,7 +104,7 @@ export function insertTemplate(
        ON CONFLICT (user_id, id) DO NOTHING RETURNING id`,
     )
     .bind(...contentValues(userId, id, template, anchorDay), lastUsedAt);
-  return writeAndRead(db, insert, selectOne(db, userId, id));
+  return writeAndRead(db, userId, id, insert);
 }
 
 /** Sin `anchorDay`, solo cambia con la fecha: un 28 de febrero que viene de un 31 lo conserva. */
@@ -115,7 +128,7 @@ export function updateTemplate(
        RETURNING id`,
     )
     .bind(...contentValues(userId, id, template, anchorDay));
-  return writeAndRead(db, update, selectOne(db, userId, id));
+  return writeAndRead(db, userId, id, update);
 }
 
 /** Avanza solo si `dueDate` sigue siendo la siguiente. */
@@ -132,13 +145,13 @@ export function advanceTemplate(
        RETURNING id`,
     )
     .bind(userId, id, dueDate, Date.now());
-  return writeAndRead(db, advance, selectOne(db, userId, id));
+  return writeAndRead(db, userId, id, advance, "skip");
 }
 
 /** Borrar lo que ya no existe no es error. */
 export async function deleteTemplate(db: D1Database, userId: string, id: string): Promise<void> {
-  await db
+  const remove = db
     .prepare("DELETE FROM templates AS t WHERE t.user_id = ?1 AND t.id = ?2")
-    .bind(userId, id)
-    .run();
+    .bind(userId, id);
+  await writeAndRead(db, userId, id, remove);
 }

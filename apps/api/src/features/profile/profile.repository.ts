@@ -15,10 +15,10 @@ export async function findPhoto(
 export async function savePhoto(db: D1Database, userId: string, jpeg: ArrayBuffer): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO profile_photos (user_id, jpeg) VALUES (?1, ?2)
-       ON CONFLICT (user_id) DO UPDATE SET jpeg = excluded.jpeg`,
+      `INSERT INTO profile_photos (user_id, jpeg, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)
+       ON CONFLICT (user_id) DO UPDATE SET jpeg = excluded.jpeg, updated_at = excluded.updated_at`,
     )
-    .bind(userId, jpeg)
+    .bind(userId, jpeg, Date.now())
     .run();
 }
 

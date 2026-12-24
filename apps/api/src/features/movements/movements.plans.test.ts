@@ -8,7 +8,7 @@ import { exportMovements } from "./movement-export.ts";
 import { findMovements, sumMovements } from "./movements.repository.ts";
 import { createLedger, type Ledger } from "./test/ledger.ts";
 
-const TABLES = ["movements", "templates"];
+const TABLES = ["movements", "templates", "audit_logs", "audit_drafts"];
 /** Con los alias que usan sus consultas. */
 const TABLES_AND_ALIASES = [...TABLES, "m", "t"];
 

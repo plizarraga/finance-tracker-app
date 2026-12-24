@@ -18,12 +18,20 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+import type { AuditAction, AuditActor, AuditTargetType } from "../audit/audit.ts";
 
 // Tablas y campos que exige Better Auth 1.7. Los nombres de las propiedades son los suyos.
 const timestamps = {
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 };
+
+/**
+ * Cuándo se creó o cambió la fila, en las tablas que nacieron sin esas columnas (`0008`). `NULL` es que no se sabe: la fila
+ * es anterior, o la escribió el Worker de antes mientras se publicaba el nuevo.
+ */
+const addedCreatedAt = () => integer("created_at", { mode: "timestamp_ms" });
+const addedUpdatedAt = () => integer("updated_at", { mode: "timestamp_ms" });
 
 export const user = sqliteTable("user", {
   id: text("id").primaryKey(),
@@ -92,6 +100,9 @@ export const rateLimit = sqliteTable(
     key: text("key").notNull().unique(),
     count: integer("count").notNull(),
     lastRequest: integer("last_request").notNull(),
+    // Sin `updated_at`: es un contador temporal que también maneja Better Auth, y se borra al pasar su ventana.
+    // Better Auth no la conoce y arma su `INSERT` con este esquema: la pone Drizzle.
+    createdAt: addedCreatedAt().$defaultFn(() => new Date()),
   },
   (t) => [index("rate_limit_last_request_idx").on(t.lastRequest)],
 );
@@ -501,6 +512,8 @@ export const notificationPreferences = sqliteTable("notification_preferences", {
   cardPayments: integer("card_payments", { mode: "boolean" }).notNull().default(true),
   monthClosing: integer("month_closing", { mode: "boolean" }).notNull().default(true),
   assistants: integer("assistants", { mode: "boolean" }).notNull().default(true),
+  createdAt: addedCreatedAt(),
+  updatedAt: addedUpdatedAt(),
 });
 
 /** Los avisos que se decidieron a las 9:00 y aún no salen. Uno que se está mandando ya no está aquí. */
@@ -512,6 +525,7 @@ export const pendingNotices = sqliteTable(
       .references(() => pushDevices.sessionId, { onDelete: "cascade" }),
     /** El `tag` del aviso: dice cuál es, también entre dos tarjetas. */
     notice: text("notice").notNull(),
+    createdAt: addedCreatedAt(),
   },
   (t) => [primaryKey({ columns: [t.sessionId, t.notice] })],
 );
@@ -525,6 +539,8 @@ export const profilePhotos = sqliteTable(
   {
     userId: userId().primaryKey(),
     jpeg: blob("jpeg", { mode: "buffer" }).notNull(),
+    createdAt: addedCreatedAt(),
+    updatedAt: addedUpdatedAt(),
   },
   () => [
     check(
@@ -532,4 +548,51 @@ export const profilePhotos = sqliteTable(
       sql`typeof(jpeg) = 'blob' AND length(jpeg) <= ${sql.raw(String(MAX_BODY_BYTES))}`,
     ),
   ],
+);
+
+/**
+ * La bitácora: quién hizo cada cambio, a qué y cómo era antes y después (ADR 0014). Solo se le añade: dos triggers, que
+ * Drizzle no conoce, rechazan `UPDATE` y `DELETE`. Rehacer la tabla los perdería. La escribe `core/audit`.
+ */
+export const auditLogs = sqliteTable(
+  "audit_logs",
+  {
+    id: text("id").notNull(),
+    userId: userId(),
+    actorType: text("actor_type").$type<AuditActor["type"]>().notNull(),
+    /** Qué asistente fue; nulo si no fue uno. Sin llave foránea, como el objeto: la fila vale aunque ellos ya no estén. */
+    actorId: text("actor_id"),
+    action: text("action").$type<AuditAction>().notNull(),
+    targetType: text("target_type").$type<AuditTargetType>().notNull(),
+    /** Con llave compuesta, sus partes unidas con `/`. */
+    targetId: text("target_id").notNull(),
+    /** El objeto en JSON, sin secretos. Falta el de antes si se creó, y el de después si se borró. */
+    beforeState: text("before_state"),
+    afterState: text("after_state"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    index("audit_logs_user_target_idx").on(t.userId, t.targetType, t.targetId, t.createdAt),
+    check("audit_logs_actor", sql`(actor_type = 'assistant') = (actor_id IS NOT NULL)`),
+    check(
+      "audit_logs_states",
+      sql`before_state IS NOT after_state AND json_valid(COALESCE(before_state, '{}')) AND json_valid(COALESCE(after_state, '{}'))`,
+    ),
+  ],
+);
+
+/**
+ * Cómo era cada objeto antes de la escritura en curso. Cada `batch` borra lo suyo al terminar, así que desde fuera
+ * siempre está vacía; por eso no lleva fecha.
+ */
+export const auditDrafts = sqliteTable(
+  "audit_drafts",
+  {
+    userId: userId(),
+    targetType: text("target_type").$type<AuditTargetType>().notNull(),
+    targetId: text("target_id").notNull(),
+    beforeState: text("before_state").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.targetType, t.targetId] })],
 );
