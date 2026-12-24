@@ -101,6 +101,10 @@ _Avoid_: etiqueta, rubro
 Una categoría de gasto que no se puede dejar de pagar.
 _Avoid_: fijo, necesario
 
+**Habitual**:
+Una categoría con gasto en al menos 9 de los 12 meses anteriores al que se mira. Si en ese mes no aparece, algo se pagó en otro mes, falta registrarlo o dejó de pagarse.
+_Avoid_: recurrente, fijo, esencial, que es la que no se puede dejar de pagar
+
 **Archivar**:
 Dejar de ofrecer una cuenta o categoría para movimientos nuevos sin tocar su historia. Se deshace al restaurarla.
 _Avoid_: borrar, desactivar
@@ -122,6 +126,10 @@ _Avoid_: fecha del movimiento, vencimiento
 **Saltar**:
 Pasar una plantilla a su siguiente fecha sin registrar un movimiento.
 _Avoid_: omitir, posponer
+
+**Adelantar**:
+Registrar una plantilla antes de la fecha que tocaba y darla por cumplida. Si falta una semana o menos se entiende que es la de esa fecha; si falta más, la persona lo dice. El movimiento cuenta el día que se hace, no el que tocaba.
+_Avoid_: prepagar, anticipar; saltar, que no registra nada
 
 **Fijar**:
 Poner una plantilla antes que las demás que no tocan hoy.
