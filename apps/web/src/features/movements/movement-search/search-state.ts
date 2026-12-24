@@ -74,13 +74,7 @@ export function filtersOf(search: Search): MovementFilters {
 }
 
 /** Una descarga: lo que dice su botón y cómo se llama el archivo. */
-export type ExportFile = { label: string; fileName: string };
-
-/** `today` queda en el nombre: el historial sigue creciendo. */
-export const historyExport = (today: string): ExportFile => ({
-  label: "Descargar todo el historial",
-  fileName: `movimientos-historial-al-${today}.csv`,
-});
+type ExportFile = { label: string; fileName: string };
 
 /** `label` es lo buscado, como se lee. */
 export function exportOf(search: Search, label: string | undefined): ExportFile {

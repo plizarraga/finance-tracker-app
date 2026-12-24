@@ -2,7 +2,7 @@ import { useLocation } from "react-router";
 import { LoadError } from "@/shared/components/LoadError";
 import { PeriodHeader } from "../components/PeriodHeader.tsx";
 import { SearchField } from "./components/SearchField.tsx";
-import { ExportButtons } from "./components/ExportButtons.tsx";
+import { ExportButton } from "./components/ExportButton.tsx";
 import { TableResults, TableSkeleton } from "./components/TableResults.tsx";
 import { TableSummary } from "./components/TableSummary.tsx";
 import { useSettledResults } from "./hooks/useResults.ts";
@@ -37,7 +37,7 @@ export function MovementTablePage() {
         <div className="w-2/5 shrink-0">
           <SearchField value={text} focusOnOpen={false} onSearch={onSearch} />
         </div>
-        {shown && !error && <ExportButtons key={searchPath(shown.search)} {...shown} />}
+        {shown && !error && <ExportButton key={searchPath(shown.search)} {...shown} />}
       </div>
       {error ? (
         <div className="max-w-sm">
