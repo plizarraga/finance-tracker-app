@@ -38,7 +38,10 @@ export default defineConfig({
   webServer: {
     command: `node ../../e2e/support/serve.ts ${PORT}`,
     cwd: api,
-    env: { PATH: `${wrangler}${delimiter}${process.env.PATH ?? ""}` },
+    env: {
+      PATH: `${wrangler}${delimiter}${process.env.PATH ?? ""}`,
+      WRANGLER_HIDE_BANNER: "true",
+    },
     url: `${baseURL}/health`,
     timeout: 60_000,
     gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
