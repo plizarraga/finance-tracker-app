@@ -13,6 +13,8 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   // Todas usan la misma base: en paralelo, una registraría lo que otra está mirando.
   workers: 1,
+  // No corre nada a la vez: hace que `--shard` reparta por prueba. Por archivo, casi todas caen en la misma parte.
+  fullyParallel: true,
   timeout: 20_000,
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
   use: {

@@ -50,7 +50,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter contract --filter web test
 
-  # La API es lo que más tarda: va en dos máquinas, cada una con la mitad de los archivos. Al cambiar el número de partes,
+  # La API va en dos máquinas, cada una con la mitad de los archivos. Al cambiar el número de partes,
   # cambia también el de `--shard`.
   test-api:
     strategy:
@@ -72,7 +72,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter api test --shard=${{ matrix.shard }}/2
 
+  # Lo que más tarda: en serie pasaba de 9 minutos. Para otra parte basta agregarla a la matriz.
   e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -86,15 +91,17 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter e2e exec playwright install --with-deps --only-shell chromium
+      # No usa `pnpm test:e2e`: su candado es para varios worktrees en una máquina, y no pasa `--shard` a Playwright.
+      - run: pnpm build
       # Su límite es menor que el del job: al vencer, el paso falla y la traza se sube. Si venciera el del job, contaría
       # como cancelado y `failure()` no correría.
-      - run: pnpm test:e2e
+      - run: pnpm --filter e2e e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         timeout-minutes: 12
       # Cada intento guarda la suya: al repetir el job no se pierde la traza de la primera falla.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-test-results-${{ github.run_attempt }}
+          name: e2e-test-results-${{ matrix.shard }}-${{ github.run_attempt }}
           path: e2e/test-results/
           retention-days: 7
           # Si falló algo antes de las pruebas, no hay nada que subir.
