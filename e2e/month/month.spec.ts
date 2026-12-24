@@ -45,7 +45,7 @@ test("descarga en CSV los movimientos del mes que se ve", async ({ page }) => {
   expect(file.suggestedFilename()).toMatch(new RegExp(`^movimientos-${month}-[a-z]+\\.csv$`));
   const csv = await readFile(await file.path(), "utf8");
   const [header, ...rows] = csv.trimEnd().split("\r\n");
-  expect(header).toBe("\uFEFFFecha,Tipo,Nombre,Categoría,Cuenta,Cuenta destino,Monto,Nota");
+  expect(header).toBe("\uFEFFFecha,Tipo,Nombre,Categoría,Cuenta,Cuenta de destino,Monto,Nota");
   expect(rows.filter((row) => !row.startsWith(month))).toEqual([]);
   // Lo gastado en el archivo es el total que dice la pantalla.
   const expenses = amountsOf(rows.filter((row) => row.split(",")[1] === "Gasto"));

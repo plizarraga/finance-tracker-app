@@ -34,7 +34,7 @@ export function CapturePage() {
   return (
     <Screen title={template?.name ?? "Registrar"} back={<BackButton fallback={REGISTER_PATH} />}>
       {templates.data && !template && !templates.isFetching && !error ? (
-        <EmptyState title="Esta plantilla ya no existe">
+        <EmptyState title="Esta plantilla no existe">
           Vuelve a Registrar para elegir otra.
         </EmptyState>
       ) : error ? (

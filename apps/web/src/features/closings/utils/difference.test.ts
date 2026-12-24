@@ -54,6 +54,6 @@ test.each([
     500,
     { type: "transfer", accountId: "", toAccountId: "tarjeta" },
   ],
-] as const)("si %s, «Agregar el que falta» abre %s", (_when, _what, account, cents, expected) => {
+] as const)("si %s, «Registrar el que falta» abre %s", (_when, _what, account, cents, expected) => {
   expect(missingMovement(account, cents)).toEqual({ ...expected, cents: 500 });
 });

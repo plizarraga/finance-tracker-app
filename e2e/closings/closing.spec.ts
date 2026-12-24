@@ -33,28 +33,32 @@ test("cuadra las cuentas, corrige un duplicado, cierra el mes y lo reabre", asyn
   await expect(page.getByRole("heading", { name: /^Cierre de/ })).toBeVisible();
   const month = /\d{4}-\d\d/.exec(page.url())?.[0];
 
-  await answer(page, "¿Cuánto hay hoy en Nómina?", payroll);
+  await answer(page, "¿Cuánto hay hoy en «Nómina»?", payroll);
   await expect(page.getByText("Cuadra al centavo")).toBeVisible();
-  await button(page, "Seguir con Efectivo").click();
+  await button(page, "Seguir con «Efectivo»").click();
 
   // Un café de $57 quedó registrado dos veces.
   await answer(page, "¿Cuánto efectivo tienes hoy?", cash + 5_700);
-  await expect(page.getByText("¿Registraste dos veces Café de la esquina?")).toBeVisible();
+  await expect(page.getByText("¿Registraste dos veces «Café de la esquina»?")).toBeVisible();
   await button(page, "Sí, borrar uno").click();
   await expect(page.getByRole("dialog", { name: "¿Borrar «Café de la esquina»?" })).toBeVisible();
   await button(page, "Borrar gasto").click();
   await expect(page.getByText("Cuadra al centavo")).toBeVisible();
-  await button(page, "Seguir con Vales de despensa").click();
+  await button(page, "Seguir con «Vales de despensa»").click();
 
   // Salir a la mitad no pierde lo que ya cuadró.
   await button(page, "Seguir después").click();
   await expect(page.getByText(/^El cierre de .+ está a medias$/)).toBeVisible();
   await start.click();
-  await answer(page, "¿Cuánto hay hoy en Vales de despensa?", vouchers);
-  await button(page, "Seguir con Inversión a plazo").click();
-  await answer(page, "¿Cuánto hay hoy en Inversión a plazo?", investment);
-  await button(page, "Seguir con Tarjeta Azul").click();
-  await answer(page, "¿Cuánto crédito disponible tienes hoy en Tarjeta Azul?", LIMIT_CENTS + card);
+  await answer(page, "¿Cuánto hay hoy en «Vales de despensa»?", vouchers);
+  await button(page, "Seguir con «Inversión a plazo»").click();
+  await answer(page, "¿Cuánto hay hoy en «Inversión a plazo»?", investment);
+  await button(page, "Seguir con «Tarjeta Azul»").click();
+  await answer(
+    page,
+    "¿Cuánto crédito disponible tienes hoy en «Tarjeta Azul»?",
+    LIMIT_CENTS + card,
+  );
   await button(page, /^Cerrar /).click();
   await expect(page.getByRole("heading", { name: /quedó cerrado$/ })).toBeVisible();
   await expect(page.getByText("Tus 5 cuentas cuadran con el banco y el efectivo.")).toBeVisible();

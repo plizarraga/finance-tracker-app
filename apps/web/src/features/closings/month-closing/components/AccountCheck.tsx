@@ -157,7 +157,7 @@ function MissingLimit({ account }: { account: ClosingRow["account"] }) {
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   return (
     <>
-      <StepHeading ref={heading}>{`Falta el límite de ${account.name}`}</StepHeading>
+      <StepHeading ref={heading}>{`Falta el límite de «${account.name}»`}</StepHeading>
       <p className="mt-1.5 mb-8 px-2 leading-[1.4] text-secondary-foreground">
         Con el límite y tu crédito disponible se sabe cuánto debes.
       </p>

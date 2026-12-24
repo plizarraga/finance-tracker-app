@@ -50,7 +50,7 @@ test("sin red registra dos, se puede cerrar y abrir la app, y al volver se guard
   await button(page, /^Celular/).click();
   await expect(page.getByText("Celular, $300 quedó en el teléfono")).toBeVisible();
   await captureGroceries(page);
-  const status = button(page, "Sin conexión. 2 se enviarán después.");
+  const status = button(page, "Sin conexión. 2 se van a enviar después.");
   await expect(status).toBeVisible();
 
   await page.reload();

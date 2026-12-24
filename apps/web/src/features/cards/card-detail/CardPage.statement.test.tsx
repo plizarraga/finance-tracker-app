@@ -18,7 +18,9 @@ test("cuadrada y con un pago parcial, dice cuánto falta, hasta cuándo y ofrece
   });
 
   expect(await screen.findByText("$4,000.00")).toBeTruthy();
-  expect(screen.getByText("Paga antes del 31 de diciembre para no generar intereses")).toBeTruthy();
+  expect(
+    screen.getByText("Paga a más tardar el 31 de diciembre para no generar intereses"),
+  ).toBeTruthy();
   expect(await link("Ya la pagué")).toBeTruthy();
 });
 
@@ -104,7 +106,7 @@ test("si el banco pide más dice cuánto y ofrece agregar la que falta", async (
   openCard({ card: buildCard({ currentStatement: ASKS_MORE }) });
 
   expect(await screen.findByText(/Pide \$100.00 más/)).toBeTruthy();
-  expect(await link("Agregar la que falta")).toBeTruthy();
+  expect(await link("Registrar la que falta")).toBeTruthy();
 });
 
 test("una compra pasada se regresa a su corte", async () => {
@@ -115,7 +117,7 @@ test("una compra pasada se regresa a su corte", async () => {
 
   await tap("Regresar Taxi a este corte");
 
-  expect(await screen.findByText("Taxi volvió a este corte")).toBeTruthy();
+  expect(await screen.findByText("«Taxi» volvió a este corte")).toBeTruthy();
   expect(await screen.findByText(/Pide \$180.00 menos/)).toBeTruthy();
   expect(api.bodies("move")).toEqual([{ movementIds: [TAXI.id], to: "own" }]);
 });

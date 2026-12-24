@@ -15,7 +15,7 @@ vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 afterEach(() => vi.useRealTimers());
 
 const MUSE = buildAssistant({ id: testId(2), name: "Muse", canRecord: true });
-const GRANT = "¿Dejar que Claude escriba?";
+const GRANT = "¿Dejar que «Claude» escriba?";
 
 const permission = (name: string) =>
   screen.findByRole<HTMLInputElement>("switch", { name: `${name} puede escribir` });
@@ -99,7 +99,7 @@ test("si no se pudo, el interruptor regresa y lo dice", async () => {
 
   await waitFor(() =>
     expect(alerts()).toEqual([
-      "No se cambió el permiso de Muse. No hay conexión. Revisa tu internet y vuelve a intentar.",
+      "No se cambió el permiso de «Muse». No hay conexión. Revisa tu internet y vuelve a intentar.",
     ]),
   );
   expect((await permission("Muse")).checked).toBe(true);
@@ -117,7 +117,7 @@ test("si se desconectó en otra pestaña lo dice y sale de la lista", async () =
 
   await waitFor(() => expect(screen.queryByRole("switch")).toBeNull());
   expect(alerts()).toEqual([
-    "No se cambió el permiso de Muse. Ya está desconectado; para volver a usarlo, conecta otro.",
+    "No se cambió el permiso de «Muse». Ya está desconectado; para volver a usarlo, conecta otro.",
   ]);
 });
 

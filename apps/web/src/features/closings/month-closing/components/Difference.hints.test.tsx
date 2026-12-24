@@ -29,7 +29,7 @@ vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 beforeEach(startClosingDay);
 afterEach(endClosingDay);
 
-const QUESTION = "¿Cuánto hay hoy en Nómina?";
+const QUESTION = "¿Cuánto hay hoy en «Nómina»?";
 
 describe("un duplicado", () => {
   const TWIN = { ...TAXI, id: testId(3) };
@@ -84,7 +84,7 @@ describe("un duplicado", () => {
     await answer(QUESTION, "9820");
     await tap("Sí, borrar uno");
     await tap("Borrar gasto");
-    await screen.findByText("No se borró Taxi.");
+    await screen.findByText("No se borró «Taxi».");
 
     await tap("Reintentar");
 
@@ -101,10 +101,10 @@ test("un movimiento de otra cuenta se cambia al confirmarlo", async () => {
   });
   openApp(PAGE);
   await answer(QUESTION, "9909.50");
-  await screen.findByText("¿Pagaste Comida corrida con Nómina?");
+  await screen.findByText("¿Pagaste «Comida corrida» con «Nómina»?");
   const sentBefore = api.bodies("edit");
 
-  await tap("Sí, cambiar a Nómina");
+  await tap("Sí, cambiar a «Nómina»");
 
   expect(await screen.findByText("Cuadra al centavo")).toBeTruthy();
   expect(sentBefore).toEqual([]);
@@ -120,7 +120,7 @@ describe("«No es ese»", () => {
     });
     openApp(PAGE);
     await answer(QUESTION, "9000");
-    await screen.findByText("¿Comida corrida todavía no aparece en Nómina?");
+    await screen.findByText("¿«Comida corrida» aún no aparece en «Nómina»?");
   };
 
   test("pasa a la siguiente pista", async () => {
@@ -128,7 +128,7 @@ describe("«No es ese»", () => {
 
     await tap("No es ese");
 
-    expect(await screen.findByText("¿Taxi todavía no aparece en Nómina?")).toBeTruthy();
+    expect(await screen.findByText("¿«Taxi» aún no aparece en «Nómina»?")).toBeTruthy();
   });
 
   test("después de la última deja solo la lista", async () => {
@@ -165,7 +165,7 @@ describe("si no se pudieron buscar las pistas", () => {
 
     await tap("Reintentar");
 
-    expect(await screen.findByText("¿Comida corrida todavía no aparece en Nómina?")).toBeTruthy();
+    expect(await screen.findByText("¿«Comida corrida» aún no aparece en «Nómina»?")).toBeTruthy();
   });
 });
 

@@ -185,7 +185,7 @@ export function Difference({ view, row, sheets }: Props) {
           disabled={!isConfirmed}
           onClick={addMissing}
         >
-          Agregar el que falta
+          Registrar el que falta
         </Button>
         <Button
           variant="text"
@@ -208,7 +208,7 @@ export function Difference({ view, row, sheets }: Props) {
       {sheet === "adjustment" && (
         <ActionSheet
           title={`¿Registrar un ajuste de ${formatMoney(Math.abs(differenceCents))}?`}
-          message={`La app quedará igual que ${account.kind === "cash" ? "tu efectivo" : account.name}. No cuenta como gasto ni ingreso: si después encuentras lo que era, borra el ajuste y regístralo.`}
+          message={`La app va a quedar igual que ${account.kind === "cash" ? "tu efectivo" : `«${account.name}»`}. No cuenta como gasto ni ingreso: si después encuentras lo que era, borra el ajuste y regístralo.`}
           confirm="Registrar ajuste"
           running="Registrando…"
           isDisabled={!isConfirmed}

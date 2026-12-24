@@ -13,7 +13,7 @@ export function compareMonth({ month, today, cents, average }: Month): {
   const isCurrent = month === today.slice(0, 7);
   const soFar = `Es lo que ${isCurrent ? "llevas gastado" : "gastaste"} en ${name}.`;
   if (!average) {
-    return { phrase: soFar, detail: "Todavía no hay meses anteriores con gastos para comparar." };
+    return { phrase: soFar, detail: "Aún no hay meses anteriores con gastos para comparar." };
   }
   const money = formatMoney(average.cents);
   const isOnly = average.months === 1;

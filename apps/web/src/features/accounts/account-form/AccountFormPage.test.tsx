@@ -127,7 +127,7 @@ test("sin nombre o con un monto que no es cantidad lo dice junto a cada campo", 
 
   await waitFor(() => expect(alerts()).toHaveLength(2));
   expect(await errorOf("Nombre")).toBe("Escribe un nombre.");
-  expect(await errorOf("Saldo inicial")).toBe("Escribe una cantidad, como 1,250.50.");
+  expect(await errorOf("Saldo inicial")).toBe("Escribe un monto, como 1,250.50.");
 });
 
 test("con campos por corregir no se manda, y el foco va al primero", async () => {

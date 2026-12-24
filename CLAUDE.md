@@ -20,6 +20,7 @@ App personal de finanzas, en uso desde el 1-ene-2027. Registrar en el teléfono 
 | --- | --- |
 | Escribir o revisar código: capas, consultas, formularios, pruebas | `CODING_STANDARDS.md` |
 | Nombrar algo del dominio, en código, interfaz o issues | `GLOSSARY.md` |
+| Escribir o cambiar un texto que ve la persona: pantallas, avisos, errores, asistentes | `docs/copy.md` |
 | Cambiar saldos o el esquema de movimientos | `docs/adr/0001` |
 | Crear una tabla, una llave o un alta | `docs/adr/0002` |
 | Escribir en D1 con una regla que mira otras filas | `docs/adr/0003` |

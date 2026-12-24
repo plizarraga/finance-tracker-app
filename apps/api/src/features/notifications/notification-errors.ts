@@ -19,7 +19,7 @@ export const tooManyDevices = () =>
   new ApiError(
     422,
     "too_many_devices",
-    `Ya tienes avisos en ${MAX_PUSH_DEVICES} dispositivos. Apágalos en alguno para activarlos aquí.`,
+    `Ya tienes avisos en ${MAX_PUSH_DEVICES} dispositivos. Desactívalos en alguno para activarlos aquí.`,
   );
 
 export const deviceNotActive = () =>

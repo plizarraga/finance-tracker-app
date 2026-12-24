@@ -96,7 +96,7 @@ test("al confirmar queda deshecho y ya no se ofrece", async () => {
   openApp(CHANGES_PATH);
   await tap("Deshacer Despensa");
 
-  await tapInSheet(UNDO_CREATE, "Borrar gasto");
+  await tapInSheet(UNDO_CREATE, "Deshacer");
 
   await waitFor(async () => expect((await row("Despensa")).textContent).toContain("Deshecho"));
   expect(screen.queryByRole("button", { name: "Deshacer Despensa" })).toBeNull();

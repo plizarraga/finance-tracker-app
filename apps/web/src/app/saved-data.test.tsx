@@ -228,7 +228,9 @@ test("si la sesión vence, se borra lo guardado menos lo que está por enviarse"
 test("al pedir la sesión dice que hay algo por enviar, sin decir qué", async () => {
   await expireWithUnsent();
 
-  expect(await screen.findByText(/^Hay 1 movimiento por enviar .+ se enviará solo\./)).toBeTruthy();
+  expect(
+    await screen.findByText(/^Hay 1 movimiento por enviar .+ se va a enviar solo\./),
+  ).toBeTruthy();
   expect(screen.queryByText(/Celular/)).toBeNull();
 });
 
@@ -256,7 +258,7 @@ test("si no se sabe de quién es lo que falta por enviar, al pedir la sesión di
   expect(
     await screen.findByText(/^Hay 1 movimiento por enviar .+ se borra al entrar\.$/),
   ).toBeTruthy();
-  expect(screen.queryByText(/se enviará/)).toBeNull();
+  expect(screen.queryByText(/se va a enviar/)).toBeNull();
 });
 
 test("si no se sabe de quién es, al entrar cualquiera se borra y no se envía", async () => {

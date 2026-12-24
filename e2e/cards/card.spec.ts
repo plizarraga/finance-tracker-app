@@ -9,7 +9,7 @@ test("compara el corte, pasa la compra en proceso, paga y lo deshace", async ({ 
   await page.goto("/cuentas");
   const cardLink = page.getByRole("link", { name: /^Tarjeta Azul/ });
   await expect(cardLink).toBeVisible();
-  await expect(cardLink).not.toContainText("Paga antes del");
+  await expect(cardLink).not.toContainText("Paga a más tardar el");
   await cardLink.click();
 
   const asked = page.locator("p", { hasText: /^\$[\d,]+\.\d\d$/ });
@@ -17,12 +17,12 @@ test("compara el corte, pasa la compra en proceso, paga y lo deshace", async ({ 
   const askedCents = parseCents(await asked.first().innerText()) ?? 0;
 
   // El banco no ha visto el taxi del día del corte, que costó $180.
-  await page.getByRole("link", { name: "Comparar con Tarjeta Azul" }).click();
+  await page.getByRole("link", { name: "Comparar con «Tarjeta Azul»" }).click();
   await expect(button(page, "Punto decimal")).toBeVisible();
   await page.keyboard.type(formatCents(askedCents - 18_000));
   await page.keyboard.press("Enter");
   await expect(
-    page.getByRole("heading", { name: "Tarjeta Azul pide $180.00 menos" }),
+    page.getByRole("heading", { name: "«Tarjeta Azul» pide $180.00 menos" }),
   ).toBeVisible();
   await expect(button(page, /^Taxi de regreso/)).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Con esto cuadra al centavo")).toBeVisible();
@@ -33,7 +33,7 @@ test("compara el corte, pasa la compra en proceso, paga y lo deshace", async ({ 
   await expect(button(page, "Regresar Taxi de regreso a este corte")).toBeVisible();
   const debt = await row(page, "Debes en total").innerText();
   await page.goto("/cuentas");
-  await expect(cardLink).toContainText("Paga antes del");
+  await expect(cardLink).toContainText("Paga a más tardar el");
   await cardLink.click();
 
   // La cuenta sale del pago anterior.

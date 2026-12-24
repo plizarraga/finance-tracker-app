@@ -90,7 +90,7 @@ describe("30 intentos fallidos contra una cuenta desde varias IP", () => {
     expect(res.headers.getSetCookie()).toEqual([]);
     expect(await blockOf(res)).toEqual({
       code: "too_many_attempts",
-      message: "Demasiados intentos. Espera un minuto y vuelve a probar.",
+      message: "Demasiados intentos. Espera un minuto y vuelve a intentar.",
       waits: true,
     });
   });

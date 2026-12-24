@@ -23,7 +23,7 @@ vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 beforeEach(startClosingDay);
 afterEach(endClosingDay);
 
-const QUESTION = "¿Cuánto hay hoy en Nómina?";
+const QUESTION = "¿Cuánto hay hoy en «Nómina»?";
 
 test("marcar en la lista solo ayuda a buscar: no manda nada", async () => {
   const api = closingApi({ accounts: [NOMINA], movements: [LUNCH, TAXI] });

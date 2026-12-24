@@ -8,7 +8,7 @@ export const sameAccount = () =>
   new ApiError(422, "same_account", "Una transferencia necesita dos cuentas distintas.");
 
 export const dateInFuture = () =>
-  new ApiError(422, "date_in_future", "La fecha todavía no llega. Elige hoy o un día anterior.");
+  new ApiError(422, "date_in_future", "La fecha aún no llega. Elige hoy o un día anterior.");
 
 export const dateBeforeOpening = ({ name, openingDate }: Account) =>
   new ApiError(

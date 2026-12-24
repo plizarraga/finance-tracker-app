@@ -20,7 +20,7 @@ export function TemplateSheet({ template, actions, onClose, canPin = false }: Pr
   const go = (path: string) => void navigate(path, { replace: true });
   return (
     <Sheet title={name} onClose={onClose}>
-      <SheetAction label="Cambiar monto o fecha" onClick={() => go(capturePath(id))} />
+      <SheetAction label="Registrar con otro monto o fecha" onClick={() => go(capturePath(id))} />
       {nextDate && (
         <SheetAction
           label="Saltar esta vez"

@@ -51,7 +51,7 @@ function Changes({ assistantId }: { assistantId: string | undefined }) {
   if (changes.length === 0) {
     return (
       <EmptyState title="Aún no hay nada">
-        Aquí vas a ver lo que registren y corrijan los asistentes, y podrás deshacerlo.
+        Aquí vas a ver lo que registren y corrijan los asistentes, y lo vas a poder deshacer.
       </EmptyState>
     );
   }

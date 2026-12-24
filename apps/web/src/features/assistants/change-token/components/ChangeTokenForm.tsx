@@ -37,7 +37,7 @@ export function ChangeTokenForm({ assistant, onToken }: Props) {
       className="mt-3 flex flex-1 flex-col"
     >
       <p className="mb-4 px-2 text-secondary-foreground">
-        Te da un token nuevo para {name}, por si perdiste el que tiene, alguien más lo vio o va a
+        Te da un token nuevo para «{name}», por si perdiste el que tiene, alguien más lo vio o va a
         caducar. Conserva su permiso y lo que ha hecho.
       </p>
       <Card>
@@ -57,7 +57,7 @@ export function ChangeTokenForm({ assistant, onToken }: Props) {
       {sheet === SHEET && (
         <ConfirmSheet
           title={`¿Cambiar el token de «${name}»?`}
-          consequence="El de ahora deja de servir en este momento. El asistente dejará de funcionar hasta que le pegues el nuevo."
+          consequence="El de ahora deja de servir en este momento. El asistente va a dejar de funcionar hasta que le pegues el nuevo."
           action="Cambiar token"
           onConfirm={() => closeThen(() => void change())}
           onClose={close}
@@ -66,7 +66,7 @@ export function ChangeTokenForm({ assistant, onToken }: Props) {
       {isPending && (
         <LeaveGuard
           title="¿Salir antes de ver el token?"
-          consequence="El anterior quizá ya no sirve y el nuevo solo se ve una vez. Si sales ahora, tendrás que cambiarlo otra vez."
+          consequence="El anterior quizá ya no sirve y el nuevo solo se ve una vez. Si sales ahora, vas a tener que cambiarlo otra vez."
           action="Salir sin verlo"
         />
       )}

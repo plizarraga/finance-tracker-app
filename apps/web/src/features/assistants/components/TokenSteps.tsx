@@ -91,7 +91,7 @@ export function TokenSteps({ token, fallback, isReplacement = false }: Props) {
       {!isSaved && (
         <LeaveGuard
           title="¿Salir sin copiar el token?"
-          consequence="No se vuelve a ver. Si te hace falta, tendrás que cambiarlo por otro."
+          consequence="No se vuelve a ver. Si te hace falta, vas a tener que cambiarlo por otro."
           action="Salir sin copiarlo"
         />
       )}

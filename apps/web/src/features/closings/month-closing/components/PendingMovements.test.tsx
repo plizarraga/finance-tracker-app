@@ -26,7 +26,7 @@ vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 beforeEach(startClosingDay);
 afterEach(endClosingDay);
 
-const QUESTION = "¿Cuánto hay hoy en Nómina?";
+const QUESTION = "¿Cuánto hay hoy en «Nómina»?";
 const pendings = () => screen.findByRole("region", { name: "Aún no aparecen en tu banco" });
 const hint = () => screen.findByRole("region", { name: "Una pista" });
 
@@ -44,7 +44,7 @@ describe("con un movimiento que el banco aún no muestra", () => {
     openUnseen();
     await answer(QUESTION, "10000");
 
-    await tap("Todavía no aparece");
+    await tap("Aún no aparece");
 
     expect(await screen.findByText("Cuadra al centavo")).toBeTruthy();
     expect((await pendings()).textContent).toContain("Comida corrida");
@@ -53,7 +53,7 @@ describe("con un movimiento que el banco aún no muestra", () => {
   test("cuando aparece vuelve a contar", async () => {
     openUnseen();
     await answer(QUESTION, "10000");
-    await tap("Todavía no aparece");
+    await tap("Aún no aparece");
 
     await tap("Ya aparece: Comida corrida");
 
@@ -88,7 +88,7 @@ describe("lo que sigue pendiente del cierre anterior", () => {
     const api = openInherited();
 
     await tap("Ya aparece: Comida corrida");
-    await screen.findByText("Comida corrida ya cuenta");
+    await screen.findByText("«Comida corrida» ya cuenta");
 
     expect(screen.queryByRole("region", { name: "Aún no aparecen en tu banco" })).toBeNull();
     expect(api.bodies("check")).toEqual([]);
@@ -143,7 +143,7 @@ describe("si el banco ya cobró un pendiente", () => {
   test("pregunta si ya aparece, sin afirmar que falta registrar algo", async () => {
     await openAppeared();
 
-    expect((await hint()).textContent).toContain("¿Comida corrida ya aparece en Nómina?");
+    expect((await hint()).textContent).toContain("¿«Comida corrida» ya aparece en «Nómina»?");
     expect(screen.getByText("No cuadra por $90.50")).toBeTruthy();
     expect(screen.queryByText(/por registrar/)).toBeNull();
   });

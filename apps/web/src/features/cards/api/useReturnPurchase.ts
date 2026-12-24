@@ -13,8 +13,8 @@ export function useReturnPurchase(card: CardKey, date: string) {
     notice.start({
       key: `return:${id}`,
       running: "Regresando…",
-      done: `${name} volvió a este corte`,
-      failed: `No se regresó ${name}.`,
+      done: `«${name}» volvió a este corte`,
+      failed: `No se regresó «${name}».`,
       run: () => move("own"),
       undo: () => move("next"),
     });
