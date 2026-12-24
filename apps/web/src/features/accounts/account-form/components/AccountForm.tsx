@@ -165,7 +165,7 @@ export function AccountForm({ account }: { account?: Account }) {
             render={({ field }) => (
               <SwitchRow
                 label="Da rendimientos"
-                detail="Tu dinero gana intereses ahí"
+                detail="Al cerrar el mes, la app te propone registrar lo que ganaste"
                 checked={field.value}
                 onChange={field.onChange}
               />
