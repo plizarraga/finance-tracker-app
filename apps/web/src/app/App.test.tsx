@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter } from "react-router";
 import { expect, test, vi } from "vite-plus/test";
 import { sessionApi } from "@/features/auth/test/session-api";
+import { signOut } from "@/features/auth/test/sign-out";
 import { alerts, button, follow, link, tap, title } from "@/test/actions";
 import { openApp } from "@/test/open-app";
 import { App } from "./App.tsx";
@@ -9,11 +10,12 @@ import { RouteError } from "./router/RouteError.tsx";
 
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
-test("abre en Registrar, con las tres pestañas", async () => {
+test("abre en Registrar, con las cuatro pestañas", async () => {
   sessionApi({ isSignedIn: true });
 
   openApp("/");
   const nav = within(await screen.findByRole("navigation", { name: "Principal" }));
+  await nav.findByText("P");
   const tabs = nav.getAllByRole("link");
 
   expect(await title("¿Qué registras?")).toBeTruthy();
@@ -21,6 +23,7 @@ test("abre en Registrar, con las tres pestañas", async () => {
     "Registrar",
     "Movimientos",
     "Cuentas",
+    "PPreferencias",
   ]);
 });
 
@@ -37,12 +40,12 @@ test.each(["Movimientos", "Cuentas"])(
   },
 );
 
-test("se cierra sesión desde el engrane de Cuentas", async () => {
+test("se cierra sesión desde la pestaña Preferencias", async () => {
   const { session } = sessionApi({ isSignedIn: true });
-  openApp("/cuentas");
+  openApp("/registrar");
   await follow("Preferencias");
 
-  await tap("Cerrar sesión");
+  await signOut();
 
   expect(await title("Inicia sesión")).toBeTruthy();
   expect(session.isSignedIn).toBe(false);
@@ -54,7 +57,7 @@ test("si no se pudo cerrar la sesión, lo dice y la deja abierta", async () => {
   await button("Cerrar sesión");
   session.isOnline = false;
 
-  await tap("Cerrar sesión");
+  await signOut();
 
   await waitFor(() => expect(alerts()).toEqual([expect.stringContaining("No hay conexión")]));
   expect(await title("Preferencias")).toBeTruthy();

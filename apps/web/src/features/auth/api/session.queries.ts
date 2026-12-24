@@ -1,5 +1,11 @@
 import type { Credentials, SessionUser } from "contract";
-import { queryOptions, skipToken, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { ApiError, api, send } from "@/core/http/client";
 
 /** `null` es «sin sesión»; un error es que no se pudo saber. */
@@ -18,6 +24,16 @@ export const sessionQuery = queryOptions({
   queryFn: fetchSession,
   staleTime: 60_000,
 });
+
+/**
+ * El nombre de la persona. `undefined` mientras no se sabe; vacío si no se pudo saber. Solo lee lo que ya pidió
+ * `RequireSession`, sin volver a pedirlo en cada pantalla.
+ */
+export function useUserName(): string | undefined {
+  const { data, errorUpdateCount } = useQuery({ ...sessionQuery, enabled: false });
+  // La cuenta de errores no vuelve a cero al reintentar: así no se alterna entre no saber y no poder.
+  return data?.name ?? (errorUpdateCount > 0 ? "" : undefined);
+}
 
 /** Al abrir había datos guardados de una sesión: se pueden enseñar mientras se confirma que sigue valiendo. */
 export const restoredQuery = queryOptions<boolean>({ queryKey: ["restored"], queryFn: skipToken });

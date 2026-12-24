@@ -2,6 +2,7 @@ import { Check } from "lucide-react";
 import { useState } from "react";
 import { BackButton } from "@/shared/components/BackButton";
 import { Card } from "@/shared/components/Card";
+import { IconCircle } from "@/shared/components/IconCircle";
 import { RowText } from "@/shared/components/RowText";
 import { Screen } from "@/shared/components/Screen";
 import { SETTINGS_PATH } from "../settings-path.ts";
@@ -16,13 +17,14 @@ export function ThemePage() {
   }
 
   return (
-    <Screen title="Tema" back={<BackButton fallback={SETTINGS_PATH} />}>
-      <Card role="radiogroup" aria-label="Tema" className="mt-3">
-        {THEMES.map(({ theme, label, detail }) => (
+    <Screen title="Apariencia" back={<BackButton fallback={SETTINGS_PATH} />}>
+      <Card role="radiogroup" aria-label="Apariencia" className="mt-3">
+        {THEMES.map(({ theme, label, detail, icon }) => (
           <label
             key={theme}
-            className="relative flex min-h-17 cursor-pointer items-center justify-between gap-4 transition-opacity active:opacity-55 has-focus-visible:rounded-lg has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary"
+            className="relative flex min-h-17 cursor-pointer items-center gap-3 transition-opacity active:opacity-55 has-focus-visible:rounded-lg has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary"
           >
+            <IconCircle icon={icon} />
             <RowText title={label} detail={detail} />
             <input
               type="radio"
