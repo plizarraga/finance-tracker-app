@@ -41,7 +41,7 @@ test("arriba dice de quién es la sesión y abajo están las filas en orden", as
 
   expect(await screen.findByText("Prueba")).toBeTruthy();
   expect(await rows()).toEqual([
-    "AparienciaConfiguración del teléfono ",
+    "AparienciaConfiguración del sistema ",
     "Cuentas y categorías ",
     "Notificaciones ",
     "Asistentes ",

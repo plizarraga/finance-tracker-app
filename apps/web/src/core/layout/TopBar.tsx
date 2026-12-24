@@ -29,14 +29,14 @@ export function TopBar() {
           {label}
         </Link>
       ))}
-      <Button asChild variant="icon" className="ml-auto">
-        <Link to={SETTINGS_PATH} aria-label="Preferencias" aria-current={markAt(SETTINGS_PATH)}>
-          <UserCircle size="bar" />
-        </Link>
-      </Button>
-      <Button asChild variant="primary" className="ml-2 w-auto px-7">
+      <Button asChild variant="primary" className="ml-auto w-auto px-7">
         <Link to={REGISTER_PATH} aria-current={markAt(REGISTER_PATH)}>
           Registrar
+        </Link>
+      </Button>
+      <Button asChild variant="icon" className="ml-2">
+        <Link to={SETTINGS_PATH} aria-label="Preferencias" aria-current={markAt(SETTINGS_PATH)}>
+          <UserCircle size="bar" />
         </Link>
       </Button>
     </nav>

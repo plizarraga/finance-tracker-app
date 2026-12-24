@@ -26,8 +26,8 @@ test("en la computadora la barra trae Mes y Plantillas, y la app sigue abriendo 
     "Movimientos",
     "Cuentas",
     "Plantillas",
-    "Preferencias",
     "Registrar",
+    "Preferencias",
   ]);
 });
 

@@ -1,4 +1,4 @@
-import { type LucideIcon, Moon, Smartphone, Sun } from "lucide-react";
+import { type LucideIcon, MonitorSmartphone, Moon, Sun } from "lucide-react";
 
 export type Theme = "auto" | "light" | "dark";
 
@@ -14,9 +14,9 @@ export const THEMES: { theme: Theme; label: string; detail?: string; icon: Lucid
   { theme: "dark", label: "Modo oscuro", icon: Moon },
   {
     theme: "auto",
-    label: "Configuración del teléfono",
-    detail: "La aplicación usará la misma configuración de tu teléfono",
-    icon: Smartphone,
+    label: "Configuración del sistema",
+    detail: "La aplicación usará la misma configuración de tu sistema",
+    icon: MonitorSmartphone,
   },
 ];
 

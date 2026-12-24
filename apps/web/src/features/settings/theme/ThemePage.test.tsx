@@ -103,13 +103,13 @@ describe("en Preferencias", () => {
   };
   const choose = async (name: string) => userEvent.click(await option(name));
 
-  test("sin haber elegido, está puesta la configuración del teléfono", async () => {
+  test("sin haber elegido, está puesta la configuración del sistema", async () => {
     openApp(THEME_PATH);
 
-    expect(await chosen()).toEqual(["Configuración del teléfono"]);
+    expect(await chosen()).toEqual(["Configuración del sistema"]);
   });
 
-  test("ofrece claro, oscuro y seguir al teléfono, que explica qué hace", async () => {
+  test("ofrece claro, oscuro y seguir al sistema, que explica qué hace", async () => {
     openApp(THEME_PATH);
     await title("Apariencia");
 
@@ -118,7 +118,7 @@ describe("en Preferencias", () => {
     expect(options.map((one) => one.closest("label")?.textContent)).toEqual([
       "Modo claro",
       "Modo oscuro",
-      "Configuración del teléfonoLa aplicación usará la misma configuración de tu teléfono",
+      "Configuración del sistemaLa aplicación usará la misma configuración de tu sistema",
     ]);
   });
 
@@ -140,11 +140,11 @@ describe("en Preferencias", () => {
     expect(painted()).toEqual(DARK);
   });
 
-  test("se puede volver a la configuración del teléfono, y también se recuerda", async () => {
+  test("se puede volver a la configuración del sistema, y también se recuerda", async () => {
     openApp(THEME_PATH);
     await choose("Modo oscuro");
 
-    await choose("Configuración del teléfono");
+    await choose("Configuración del sistema");
     const now = painted();
     loadTheme();
 
