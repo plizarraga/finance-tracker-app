@@ -53,8 +53,8 @@ function Assistants() {
         </p>
       ) : (
         <EmptyState title={hasHistory ? "No hay asistentes conectados" : "Aún no hay asistentes"}>
-          Conecta Claude, n8n u otro asistente para preguntarle por tus cuentas y, si se lo
-          permites, registrar con él.
+          Conecta Claude, ChatGPT o Muse para preguntarle por tus cuentas y, si se lo permites,
+          registrar con él.
         </EmptyState>
       )}
       <AssistantRows assistants={query.data} />

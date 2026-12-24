@@ -67,7 +67,7 @@ test("desde un asistente solo se ve lo suyo", async () => {
   const other = buildAssistantChange({
     id: testId(303),
     assistantId: testId(2),
-    assistantName: "n8n",
+    assistantName: "Muse",
     after: buildSnapshot({ name: "Gasolina" }),
   });
   assistantApi({ changes: [CREATED, other] });

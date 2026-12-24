@@ -121,7 +121,6 @@ test("dos toques en Conectar crean uno solo", async () => {
 test.each([
   ["Copiar dirección", `${window.location.origin}/mcp`, "Dirección copiada"],
   ["Copiar token", TOKEN, "Token copiado"],
-  ["Copiar valor de Authorization", `Bearer ${TOKEN}`, "Valor copiado"],
 ])("«%s» lo pone en el portapapeles y lo anuncia", async (name, copied, announced) => {
   userEvent.setup();
   assistantApi();
@@ -248,34 +247,34 @@ test("copiar el token a mano cuenta: se sale sin que pregunte", async () => {
   expect(await title("Asistentes")).toBeTruthy();
 });
 
-test("el valor para otro cliente va aparte de los pasos de Claude, y copiarlo cuenta como guardado", async () => {
-  userEvent.setup();
-  assistantApi();
-  await connect();
-  const claude = screen.getByRole("region", { name: "En Claude" });
-  const others = screen.getByRole("region", { name: "En n8n u otro cliente MCP" });
-  const copyValue = { name: "Copiar valor de Authorization" };
-  expect(within(claude).queryByRole("button", copyValue)).toBeNull();
-  await userEvent.click(within(others).getByRole("button", copyValue));
-  await screen.findByRole("button", { name: "Copiado: valor de Authorization" });
-
-  await tap("Listo");
-
-  expect(await title("Asistentes")).toBeTruthy();
-});
-
-test("los pasos de Claude llevan a su web en otra pestaña y piden «API key»", async () => {
+test.each([
+  ["En Claude", /^Abrir conectores/, "https://claude.ai/customize/connectors"],
+  ["En ChatGPT", /^Abrir plugins/, "https://chatgpt.com/plugins"],
+])("los pasos «%s» llevan a su web en otra pestaña", async (section, name, url) => {
   assistantApi();
   await connect();
 
-  const claude = screen.getByRole("region", { name: "En Claude" });
-  const web = within(claude).getByRole<HTMLAnchorElement>("link", { name: /^Abrir conectores/ });
+  const steps = screen.getByRole("region", { name: section });
+  const web = within(steps).getByRole<HTMLAnchorElement>("link", { name });
 
-  expect(web.href).toBe("https://claude.ai/customize/connectors");
+  expect(web.href).toBe(url);
   expect(web.target).toBe("_blank");
   expect(web.relList.contains("noopener")).toBe(true);
-  expect(claude.textContent).toContain("«API key»");
-  expect(claude.textContent).not.toContain("Quita el conector");
+});
+
+test.each([
+  ["En Claude", "«API key»"],
+  ["En ChatGPT", "«Bearer»"],
+  ["En Muse", "«Bearer token»"],
+])("los pasos «%s» dicen qué autenticación elegir y piden solo el token", async (name, auth) => {
+  assistantApi();
+  await connect();
+
+  const steps = screen.getByRole("region", { name });
+
+  expect(steps.textContent).toContain(auth);
+  expect(steps.textContent).toMatch(/pega solo el token/i);
+  expect(steps.textContent).not.toContain("Quita el conector");
 });
 
 test("copiar la dirección no cuenta como haber copiado el token", async () => {
@@ -397,13 +396,13 @@ test("si la respuesta se perdió, reintentar cambia ese token por uno que sí se
 test("si la respuesta se perdió y se cambió lo escrito, reintentar deja lo último", async () => {
   const { answers, saved, sent } = await connectLosingTheAnswer();
   answers.create = () => fail(409, "Ese id ya se usó.", "id_already_used");
-  await fill("Nombre", "n8n");
+  await fill("Nombre", "Muse");
   await choose("Caducidad", "Nunca");
 
   await tap("Conectar");
 
   expect(await screen.findByText(NEW_TOKEN)).toBeTruthy();
-  expect(saved.assistants).toMatchObject([{ name: "n8n" }]);
+  expect(saved.assistants).toMatchObject([{ name: "Muse" }]);
   expect(sent.tokens).toEqual([{ tokenVersion: 1, expiresInDays: null }]);
 });
 
