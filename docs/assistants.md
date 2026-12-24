@@ -30,6 +30,15 @@ Agrégalo desde la web, no desde la app de escritorio: ahí puede no dejarte ele
 claude mcp add --transport http finanzas https://<dominio>/mcp --header "Authorization: Bearer <token>"
 ```
 
+### Muse, de Meta
+
+No tiene una pantalla para agregar conectores: se lo pides en el chat y te guía.
+
+1. Escríbele que quieres conectar un servidor MCP.
+2. Cuando pida la dirección, dale `https://<dominio>/mcp`.
+3. Cuando pida el método de autenticación, responde «Bearer token».
+4. Pega el token solo en la pantalla segura que abre para la credencial, nunca en el chat. Al terminar, Muse verifica la conexión.
+
 ### n8n u otro cliente MCP
 
 La misma dirección, con la cabecera `Authorization: Bearer <token>`. El botón «Copiar valor» copia `Bearer <token>`. El transporte es HTTP («streamable HTTP»). Un cliente que solo acepte OAuth no puede entrar.
