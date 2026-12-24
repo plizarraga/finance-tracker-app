@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { restoreNotifications } from "../support/api.ts";
 import {
   deliverNotice,
   deliverPush,
@@ -31,6 +32,9 @@ async function toggle(page: Page, control: typeof here, isOn: boolean) {
   await expect(control(page).and(saved)).toBeVisible();
 }
 
+// Queda como estaba: las pruebas comparten la base y la sesión.
+test.afterEach(({ page }) => restoreNotifications(page));
+
 test("se activa, se elige qué avisos, sigue igual al recargar y se apaga", async ({
   page,
   context,
@@ -47,7 +51,6 @@ test("se activa, se elige qué avisos, sigue igual al recargar y se apaga", asyn
   await expect(closing(page)).not.toBeChecked();
   await expect(page.getByRole("button", { name: "Enviar uno de prueba" })).toBeVisible();
 
-  // Queda como estaba: las pruebas comparten la base.
   await toggle(page, closing, true);
   await toggle(page, here, false);
   await page.reload();
@@ -77,9 +80,6 @@ test("encenderlo antes de que se confirme la sesión espera, y sigue así al rec
   await expect(page.getByText("Llegan aunque la app esté cerrada.")).toBeVisible();
   await page.reload();
   await expect(here(page)).toBeChecked();
-
-  // Queda como estaba: las pruebas comparten la base.
-  await toggle(page, here, false);
 });
 
 test("con el permiso bloqueado explica qué hacer y no ofrece el interruptor", async ({

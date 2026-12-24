@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import { formatCents, parseCents } from "contract";
+import { settle } from "../support/settle.ts";
 
 test.use({ viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false });
 
@@ -96,10 +97,12 @@ for (const width of [320, 390, 1280]) {
       const next = button(page, "Mes siguiente");
       await page.goto("/mes?mes=2025-05");
       await expect(periodHeading(page)).toHaveText("Mayo de 2025");
+      await settle(page);
       const short = await next.boundingBox();
 
       await page.goto("/mes?mes=2025-09");
       await expect(periodHeading(page)).toHaveText("Septiembre de 2025");
+      await settle(page);
 
       expect(await next.boundingBox()).toEqual(short);
       expect(

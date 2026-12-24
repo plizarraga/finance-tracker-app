@@ -2,9 +2,14 @@ import { expect, test } from "@playwright/test";
 import { archiveCategory, createCategory } from "../support/api.ts";
 import { findTargetProblems } from "../support/tap-targets.ts";
 
+/** Las categorías de más: las demás pruebas cuentan con las de siempre. */
+const created: string[] = [];
+test.afterEach(async ({ page }) => {
+  for (const id of created.splice(0)) await archiveCategory(page, id);
+});
+
 test("con muchas categorías se busca la que se quiere en la hoja", async ({ page }) => {
   await page.goto("/registrar");
-  const created: string[] = [];
   for (const name of ["Farmacia de la esquina", "Mascotas", "Papelería", "Estacionamiento"]) {
     created.push(await createCategory(page, name));
   }
@@ -34,7 +39,4 @@ test("con muchas categorías se busca la que se quiere en la hoja", async ({ pag
   await options.click();
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Categoría: Mascotas" })).toBeVisible();
-
-  // Las demás pruebas cuentan con las de siempre.
-  for (const id of created) await archiveCategory(page, id);
 });

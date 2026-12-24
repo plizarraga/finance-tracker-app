@@ -46,6 +46,20 @@ export async function removePhoto(page: Page) {
   expect(response.ok()).toBe(true);
 }
 
+/** Deja los avisos como al empezar: el de cierre de mes encendido y este dispositivo sin ellos. */
+export async function restoreNotifications(page: Page) {
+  const { origin } = new URL(page.url());
+  const url = `${origin}/api/v1/notifications`;
+  const headers = { origin };
+  const saved = await page.request.patch(`${url}/preferences`, {
+    headers,
+    data: { monthClosing: true },
+  });
+  expect(saved.ok()).toBe(true);
+  const removed = await page.request.delete(`${url}/device`, { headers });
+  expect(removed.ok()).toBe(true);
+}
+
 /** Hace como si la persona ya tuviera esa foto, sin guardarla. */
 export const showPhoto = (page: Page, body: Buffer) =>
   page.route("**/api/v1/profile/photo", (route) =>

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { settle } from "../support/settle.ts";
 
 test.use({
   viewport: { width: 1440, height: 900 },
@@ -36,6 +37,7 @@ const amountOf = (page: Page) => boxOf(page.getByText(/^\$[\d,]+\.\d\d$/).first(
 async function openWithData(page: Page, screen: string) {
   await page.goto(`${screen}?mes=${MONTH}`);
   await expect(page.getByText(/^Gastaste .+ que tu promedio\.$|^\d+ gastos en /)).toBeVisible();
+  await settle(page);
 }
 
 test("entre Mes y Movimientos, el monto, el periodo y las orillas no se mueven, haya datos o no", async ({
@@ -56,6 +58,7 @@ test("entre Mes y Movimientos, el monto, el periodo y las orillas no se mueven, 
   for (const screen of SCREENS) {
     await page.goto(`${screen}?mes=${MONTH}`);
     await expect(page.getByText(/^Sin .+ en septiembre$/)).toBeVisible();
+    await settle(page);
     await look(`${screen} vacío`);
   }
 
@@ -92,6 +95,7 @@ for (const screen of SCREENS) {
 
     await page.goto(`${screen}?mes=${MONTH}`);
     await expect(page.getByText(/^(Cargando el mes|Buscando)$/)).toBeAttached();
+    await settle(page);
     expect(await frameOf(page)).toEqual(settled);
 
     fail();
