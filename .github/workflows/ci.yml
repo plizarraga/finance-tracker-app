@@ -32,6 +32,7 @@ jobs:
       - run: pnpm check
       - run: pnpm typecheck
       - run: pnpm db:check
+      - run: pnpm test:scripts
       - run: pnpm build
 
   test-web:
