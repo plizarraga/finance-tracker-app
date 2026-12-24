@@ -23,8 +23,9 @@ import { findTemplates } from "../templates/templates.repository.ts";
 import { balanceField, dateField, idField } from "./fields.ts";
 import { viewHint } from "./hint-views.ts";
 import { LISTED, readMonthSummary } from "./month-summary.ts";
-import { findCardsToPay, findMonthToClose } from "./upcoming.ts";
 import { defineTool, type ToolContext } from "./tool.ts";
+import { readUpcomingMonth } from "./upcoming-month.ts";
+import { findCardsToPay, findMonthToClose, viewCardToPay } from "./upcoming.ts";
 import { type Catalog, inWords, nameIn, readCatalog, viewMovement, viewTemplate } from "./views.ts";
 
 const counted = (count: number, one: string, many: string) =>
@@ -264,10 +265,21 @@ const UPCOMING_DAYS = 7;
 const getUpcoming = defineTool({
   name: "get_upcoming",
   title: "Ver lo que toca",
-  description: `Lo que la persona tiene por hacer: plantillas que ya tocaban, las de los próximos ${UPCOMING_DAYS} días, tarjetas por pagar y el mes que falta cerrar. Cerrar el mes solo se hace en la app.`,
+  description: `Lo que la persona tiene por hacer: plantillas que ya tocaban, las de los próximos ${UPCOMING_DAYS} días, tarjetas por pagar y el mes que falta cerrar. Cerrar el mes solo se hace en la app.
+Con \`month\`, en cambio, lo que falta por registrar y por pagar en ese mes:
+- totals: lo que suman sus plantillas, cada tipo aparte; una transferencia no es gasto. No es el total del mes: lo ya registrado no entra (eso lo da get_month_summary), ni lo que no tiene plantilla con fecha.
+- templates: las que se suman. \`date\` es el día que toca en ese mes; \`next_date\`, la siguiente fecha de la plantilla, que puede ser de un mes anterior.
+- templates_without_amount: tocan ese mes y no se suman, porque su monto se sabe al registrar. No lo estimes: dilo aparte.
+- cards_to_pay: lo que falta pagar del último corte, si vence ese mes; sin fecha de pago capturada, se supone el último día del mes del corte. No se suma, porque puede haber una plantilla para ese mismo pago. Los cortes que aún no llegan no aparecen.
+- En un mes anterior al de hoy solo queda lo que no se registró.`,
   effect: "read",
-  input: z.strictObject({}),
-  run: async ({ db, assistant: { userId }, today }) => {
+  input: z.strictObject({
+    month: monthSchema
+      .optional()
+      .describe("Mes «YYYY-MM». Si falta, lo pendiente de hoy y de los próximos días."),
+  }),
+  run: async ({ db, assistant: { userId }, today }, { month }) => {
+    if (month) return readUpcomingMonth(db, userId, { month, today });
     const [templates, catalog] = await Promise.all([
       findTemplates(db, userId),
       readCatalog(db, userId),
@@ -297,13 +309,7 @@ const getUpcoming = defineTool({
       summary: todo.length > 0 ? `${todo.join("; ")}.` : "No hay nada por hacer.",
       due_templates: due,
       upcoming_templates: upcoming,
-      cards_to_pay: cards.map(({ account, statementDate, remainingCents, dueDate }) => ({
-        account_id: account.id,
-        account: account.name,
-        statement_date: statementDate,
-        amount: toPesos(remainingCents),
-        due_date: dueDate,
-      })),
+      cards_to_pay: cards.map(viewCardToPay),
       month_to_close: monthToClose,
     };
   },
