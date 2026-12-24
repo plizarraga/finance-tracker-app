@@ -1,4 +1,4 @@
-import { Trash2 } from "lucide-react";
+import { Camera, Trash2 } from "lucide-react";
 import { useId, useRef } from "react";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -30,11 +30,15 @@ export function Person() {
         aria-label="Foto de perfil"
         aria-haspopup="dialog"
         aria-describedby={change.error ? errorId : undefined}
-        className="rounded-full transition-opacity active:opacity-55 disabled:opacity-55"
+        className="relative rounded-full transition-opacity active:opacity-55 disabled:opacity-55"
         disabled={change.isPending}
         onClick={() => open(MENU)}
       >
         <UserCircle size="page" />
+        {/* Dice que la foto se puede tocar para cambiarla. */}
+        <span className="absolute -right-1 -bottom-1 flex size-8 items-center justify-center rounded-full border-2 border-background bg-primary text-card">
+          <Camera aria-hidden className="size-4" strokeWidth={2} />
+        </span>
       </button>
       {name === undefined ? (
         <Skeleton className="h-7 w-36" />
