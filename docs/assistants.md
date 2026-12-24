@@ -17,9 +17,12 @@ En la app: Cuentas → Preferencias → Asistentes → Conectar un asistente (o 
 
 ### Claude, en la app o en la web
 
-1. Abre Configuración, Conectores y agrega un conector personalizado.
-2. Pega la dirección: `https://<dominio>/mcp`.
-3. En «Request headers» agrega `Authorization` y pega lo que copia el botón «Copiar valor». Si te pide una «API key», pega solo el token y elige «Authorization: Bearer».
+Agrégalo desde la web, no desde la app de escritorio: ahí puede no dejarte elegir la autenticación. Una vez agregado funciona en las dos.
+
+1. Abre [claude.ai/customize/connectors](https://claude.ai/customize/connectors).
+2. Toca «+ Add» y «Add custom connector», pega la dirección `https://<dominio>/mcp` y toca «Continue».
+3. En «Sign-in method» elige «API key», no OAuth, y pega solo el token.
+4. En «Send as» elige «Authorization: Bearer» y toca «Add».
 
 ### Claude Code
 
@@ -29,7 +32,7 @@ claude mcp add --transport http finanzas https://<dominio>/mcp --header "Authori
 
 ### n8n u otro cliente MCP
 
-La misma dirección y la misma cabecera: `Authorization: Bearer <token>`. El transporte es HTTP («streamable HTTP»). Un cliente que solo acepte OAuth no puede entrar.
+La misma dirección, con la cabecera `Authorization: Bearer <token>`. El botón «Copiar valor» copia `Bearer <token>`. El transporte es HTTP («streamable HTTP»). Un cliente que solo acepte OAuth no puede entrar.
 
 ### Comprobar que funciona
 
@@ -50,7 +53,9 @@ Al cuadrar da la diferencia y pistas, pero no corrige nada. En una tarjeta de cr
 
 ## Dejar que registre
 
-Empieza solo consultando. Para que registre, enciende su interruptor en la lista de Asistentes; se apaga ahí mismo.
+Empieza en «Solo lectura». Para que registre, enciende su interruptor en la lista de Asistentes y queda en «Lectura y escritura»; se apaga ahí mismo.
+
+Apagar el interruptor no lo desconecta: sigue viendo tus datos. Para que deje de verlos, usa «Desconectar».
 
 | Para | Ejemplo |
 | --- | --- |
@@ -68,7 +73,7 @@ Lo que registró o corrigió está en «Lo que han hecho», y ahí mismo lo pued
 
 Toca el nombre del asistente en la lista.
 
-- **Cambiar token:** si caducó, se perdió o alguien pudo verlo. El anterior deja de servir en ese momento; pega el nuevo en el asistente.
+- **Cambiar token:** si caducó, se perdió o alguien pudo verlo. El anterior deja de servir en ese momento; pega el nuevo en el asistente. En Claude no se puede editar: quita el conector y [agrégalo otra vez](#claude-en-la-app-o-en-la-web) con el token nuevo.
 - **Desconectar:** deja de entrar para siempre. Lo que registró se queda. Quita también el conector en el asistente.
 
 ## Si algo falla
@@ -76,7 +81,10 @@ Toca el nombre del asistente en la lista.
 | Qué pasa | Qué hacer |
 | --- | --- |
 | Error 401 o «no autorizado» | El token está mal copiado, caducó, se cambió o el asistente está desconectado. Revisa su pantalla; si sigue conectado, usa «Cambiar token» |
-| No ofrece registrar | Enciende su interruptor. Si sigue igual, abre un chat nuevo o reconecta el conector |
-| Claude no deja cambiar la cabecera | Quita el conector y agrégalo otra vez con el token nuevo |
+| «Couldn't register with the sign-in service» | El conector de Claude quedó con OAuth. Quítalo y agrégalo desde la web con «API key» |
+| No ofrece registrar | Está en «Solo lectura»: enciende su interruptor. Si sigue igual, abre un chat nuevo o reconecta el conector |
+| Claude no deja elegir «API key» | Agrega el conector desde la web, no desde la app de escritorio |
+| Claude no deja cambiar el token | Quita el conector y agrégalo otra vez con el token nuevo |
+| Lo apagué y sigue viendo mis datos | El interruptor solo quita la escritura. Usa «Desconectar» |
 | No deja deshacer | El movimiento cambió después. Corrígelo en la app |
 | Una cifra no coincide con la app | Pregúntale qué fechas, cuentas y categorías usó. Las transferencias y los ajustes no cuentan como gasto |

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { alerts, button, follow, link, tap, tapInSheet, tapTwice, title } from "@/test/actions";
@@ -246,6 +246,36 @@ test("copiar el token a mano cuenta: se sale sin que pregunte", async () => {
   await tap("Listo");
 
   expect(await title("Asistentes")).toBeTruthy();
+});
+
+test("el valor para otro cliente va aparte de los pasos de Claude, y copiarlo cuenta como guardado", async () => {
+  userEvent.setup();
+  assistantApi();
+  await connect();
+  const claude = screen.getByRole("region", { name: "En Claude" });
+  const others = screen.getByRole("region", { name: "En n8n u otro cliente MCP" });
+  const copyValue = { name: "Copiar valor de Authorization" };
+  expect(within(claude).queryByRole("button", copyValue)).toBeNull();
+  await userEvent.click(within(others).getByRole("button", copyValue));
+  await screen.findByRole("button", { name: "Copiado: valor de Authorization" });
+
+  await tap("Listo");
+
+  expect(await title("Asistentes")).toBeTruthy();
+});
+
+test("los pasos de Claude llevan a su web en otra pestaña y piden «API key»", async () => {
+  assistantApi();
+  await connect();
+
+  const claude = screen.getByRole("region", { name: "En Claude" });
+  const web = within(claude).getByRole<HTMLAnchorElement>("link", { name: /^Abrir conectores/ });
+
+  expect(web.href).toBe("https://claude.ai/customize/connectors");
+  expect(web.target).toBe("_blank");
+  expect(web.relList.contains("noopener")).toBe(true);
+  expect(claude.textContent).toContain("«API key»");
+  expect(claude.textContent).not.toContain("Quita el conector");
 });
 
 test("copiar la dirección no cuenta como haber copiado el token", async () => {

@@ -133,6 +133,10 @@ _Avoid_: favorita
 Un programa al que la persona deja consultar sus cuentas y, si se lo permite, registrar por ella. Cada uno entra con su propio token, que se ve solo al conectarlo o al cambiarlo.
 _Avoid_: bot, agente, integración
 
+**Permiso** (de un asistente):
+Lo que puede hacer: «Solo lectura», consultar, o «Lectura y escritura», también registrar, corregir y deshacer lo suyo. Empieza en solo lectura. Quitarle la escritura no lo desconecta: sigue viendo los datos.
+_Avoid_: solo consulta, encender o apagar un asistente
+
 **Desconectar** (un asistente):
 Dejar de aceptar su token para siempre. Sigue en la lista, aparte, y lo que registró se queda.
 _Avoid_: revocar, borrar

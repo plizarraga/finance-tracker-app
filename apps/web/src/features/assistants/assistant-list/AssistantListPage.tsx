@@ -16,7 +16,7 @@ import { CHANGES_PATH, CONNECT_PATH } from "../assistant-paths.ts";
 import { AssistantRows } from "./components/AssistantRows.tsx";
 import { DisconnectedRows } from "./components/DisconnectedRows.tsx";
 
-/** Los asistentes conectados, si cada uno puede registrar y, aparte, los desconectados. */
+/** Los asistentes conectados, el permiso de cada uno y, aparte, los desconectados. */
 export function AssistantListPage() {
   return (
     <Screen title="Asistentes" back={<BackButton fallback={SETTINGS_PATH} />}>
@@ -48,7 +48,8 @@ function Assistants() {
     <>
       {isAnyConnected ? (
         <p className="mt-4 px-2 text-secondary-foreground">
-          Los conectados pueden consultar. Enciende a los que también pueden registrar.
+          Todos pueden leer tus cuentas. Enciende el interruptor para que uno también pueda
+          escribir.
         </p>
       ) : (
         <EmptyState title={hasHistory ? "No hay asistentes conectados" : "Aún no hay asistentes"}>

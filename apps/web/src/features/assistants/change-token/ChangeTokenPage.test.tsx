@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { alerts, button, follow, tap, tapInSheet, title } from "@/test/actions";
@@ -73,6 +73,22 @@ test("al cambiarlo lo anuncia, y salir sin copiarlo pregunta antes", async () =>
 
   expect(await screen.findByRole("dialog", { name: LEAVE })).toBeTruthy();
   expect(announced).toContain("Token cambiado. Copia el nuevo.");
+});
+
+test("en Claude pide quitar el conector y agregarlo otra vez con el token nuevo", async () => {
+  assistantApi();
+  openApp(assistantTokenPath(CLAUDE.id));
+  await changeToken();
+  await screen.findByText(NEW_TOKEN);
+
+  const claude = screen.getByRole("region", { name: "En Claude" });
+  const steps = within(claude)
+    .getAllByRole("listitem")
+    .map(({ textContent }) => textContent);
+
+  expect(steps[1]).toContain("Quita el conector");
+  expect(steps[2]).toContain("«Add custom connector»");
+  expect(steps[3]).toContain("«API key»");
 });
 
 test("ya copiado, «Listo» regresa al asistente y el token no queda en la pantalla", async () => {

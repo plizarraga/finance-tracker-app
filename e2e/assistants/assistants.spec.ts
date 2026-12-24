@@ -31,17 +31,30 @@ test("conecta un asistente, lo deja registrar, deshace lo que hizo, le cambia el
   const token = await connect(page);
   const { origin } = new URL(page.url());
   await expect(page.getByText(`${origin}/mcp`)).toBeVisible();
+
+  // Abrir Claude en otra pestaña no pregunta ni quita el token de la vista; salir sin copiarlo sí pregunta.
+  await context.route("https://claude.ai/**", (route) => route.fulfill({ body: "Claude" }));
+  const opened = context.waitForEvent("page");
+  await page.getByRole("link", { name: /^Abrir conectores/ }).click();
+  const claude = await opened;
+  await expect(claude).toHaveURL("https://claude.ai/customize/connectors");
+  await claude.close();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText(token)).toBeVisible();
+  await button(page, "Listo").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
+
   await button(page, "Copiar valor de Authorization").click();
   await expect(button(page, "Copiado: valor de Authorization")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`Bearer ${token}`);
   expect(page.url()).not.toContain(token);
   await button(page, "Listo").click();
-  const permission = page.getByRole("switch", { name: `${NAME} puede registrar` });
+  const permission = page.getByRole("switch", { name: `${NAME} puede escribir` });
   await expect(permission).not.toBeChecked();
   expect(await readBrowserStorage(page)).not.toContain(token);
   expect(logs.join("\n")).not.toContain(token);
 
-  // Empieza solo consultando.
+  // Empieza en solo lectura.
   const { accounts } = (await callTool(origin, token, "list_accounts")).reply;
   const { categories } = (await callTool(origin, token, "list_categories")).reply;
   const expense = {
@@ -55,7 +68,7 @@ test("conecta un asistente, lo deja registrar, deshace lo que hizo, le cambia el
   expect(refused.reply.error).toBeDefined();
 
   await permission.click();
-  await button(page, "Dejar que registre").click();
+  await button(page, "Dejar que escriba").click();
   await expect(permission).toBeChecked();
   const recorded = await callTool(origin, token, "record_expense", expense);
   expect(recorded.reply.summary).toContain("Guardado: Pan de prueba");

@@ -1,3 +1,4 @@
+import { ExternalLink } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/shared/components/Card";
@@ -6,6 +7,8 @@ import { Section } from "@/shared/components/Section";
 import { useGoBack } from "@/shared/hooks/useGoBack";
 import { useCopy } from "../hooks/useCopy.ts";
 import { LeaveGuard } from "./LeaveGuard.tsx";
+
+const CLAUDE_CONNECTORS_URL = "https://claude.ai/customize/connectors";
 
 type Copied = "address" | "token" | "header";
 
@@ -19,7 +22,7 @@ type Props = {
   token: string;
   /** A dónde va «Listo» si no hay pantalla anterior. */
   fallback: string;
-  /** Reemplaza al de un asistente que ya está puesto: se cambia el valor, no se agrega otro conector. */
+  /** Reemplaza al de un asistente que ya está puesto: en Claude hay que quitar antes su conector. */
   isReplacement?: boolean;
 };
 
@@ -34,7 +37,6 @@ export function TokenSteps({ token, fallback, isReplacement = false }: Props) {
     if (await copy(what, text)) setIsSaved(true);
   };
 
-  const Steps = isReplacement ? ReplaceSteps : ConnectSteps;
   return (
     <div className="mt-3 flex flex-1 flex-col">
       <p className="px-2 text-secondary-foreground">
@@ -68,26 +70,28 @@ export function TokenSteps({ token, fallback, isReplacement = false }: Props) {
       )}
       <Section title="En Claude">
         <Card>
-          <ol className="list-decimal space-y-2 py-4 pl-5 text-secondary-foreground">
-            <Steps>
-              <Button
-                className="mt-2 mb-1 flex bg-icon"
-                aria-label={
-                  copied === "header"
-                    ? "Copiado: valor de Authorization"
-                    : "Copiar valor de Authorization"
-                }
-                onClick={() => void copyToken("header", `Bearer ${token}`)}
-              >
-                {copied === "header" ? "Copiado" : "Copiar valor"}
-              </Button>
-            </Steps>
-          </ol>
+          <ClaudeSteps isReplacement={isReplacement} />
         </Card>
       </Section>
-      <p className="mt-3 px-2 text-sm text-muted-foreground">
-        En n8n u otro cliente MCP van la misma dirección y la misma cabecera.
-      </p>
+      <Section title="En n8n u otro cliente MCP">
+        <Card className="divide-y-0 py-4 text-secondary-foreground">
+          <p>
+            Usa la misma dirección y pega este valor en la cabecera{" "}
+            <code className="font-mono text-[15px]">Authorization</code>.
+          </p>
+          <Button
+            className="mt-3 bg-icon"
+            aria-label={
+              copied === "header"
+                ? "Copiado: valor de Authorization"
+                : "Copiar valor de Authorization"
+            }
+            onClick={() => void copyToken("header", `Bearer ${token}`)}
+          >
+            {copied === "header" ? "Copiado" : "Copiar valor"}
+          </Button>
+        </Card>
+      </Section>
       <div className="mt-auto pt-6 md:mt-4">
         <Button variant="primary" className="mb-2" onClick={goBack}>
           Listo
@@ -104,32 +108,30 @@ export function TokenSteps({ token, fallback, isReplacement = false }: Props) {
   );
 }
 
-const AUTHORIZATION = <code className="font-mono text-[15px]">Authorization</code>;
-
-/** `children` es el botón que copia el valor de la cabecera. */
-const ConnectSteps = ({ children }: { children: ReactNode }) => (
-  <>
-    <li>Abre Configuración, Conectores y agrega un conector personalizado.</li>
-    <li>Pega la dirección.</li>
-    <li>
-      En «Request headers» agrega {AUTHORIZATION} con este valor; si te pide una «API key», pega
-      solo el token y elige «Authorization: Bearer».
-      {children}
-    </li>
-  </>
-);
-
-/** Igual, para un asistente que ya está puesto. */
-const ReplaceSteps = ({ children }: { children: ReactNode }) => (
-  <>
-    <li>Abre Configuración, Conectores y edita el que ya tienes con esta dirección.</li>
-    <li>
-      En «Request headers» cambia el valor de {AUTHORIZATION} por este; si te pide una «API key»,
-      pega solo el token y elige «Authorization: Bearer».
-      {children}
-    </li>
-    <li>Si no te deja cambiarlo, quita el conector y agrégalo otra vez.</li>
-  </>
+/** Claude no deja editar la autenticación de un conector guardado: cambiar el token es quitarlo y agregarlo otra vez. */
+const ClaudeSteps = ({ isReplacement }: { isReplacement: boolean }) => (
+  <div className="py-4 text-secondary-foreground">
+    <ol className="list-decimal space-y-2 pl-5">
+      <li>
+        Abre los conectores en la web de Claude, no en su app de escritorio.
+        <Button asChild className="mt-2 mb-1 flex w-fit bg-icon">
+          {/* En otra pestaña: aquí el token solo se ve una vez. */}
+          <a href={CLAUDE_CONNECTORS_URL} target="_blank" rel="noopener noreferrer">
+            Abrir conectores
+            <ExternalLink aria-hidden className="size-4" strokeWidth={1.8} />
+            <span className="sr-only">en otra pestaña</span>
+          </a>
+        </Button>
+      </li>
+      {isReplacement && <li>Quita el conector que ya tienes: su token no se puede editar.</li>}
+      <li>Toca «+ Add» y «Add custom connector», pega la dirección y toca «Continue».</li>
+      <li>En «Sign-in method» elige «API key», no OAuth, y pega solo el token.</li>
+      <li>En «Send as» elige «Authorization: Bearer» y toca «Add».</li>
+    </ol>
+    <p className="mt-3 text-sm text-muted-foreground">
+      Después funciona también en la app de escritorio.
+    </p>
+  </div>
 );
 
 type CopyableProps = {

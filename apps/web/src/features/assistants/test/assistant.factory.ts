@@ -1,6 +1,6 @@
 import type { Assistant } from "contract";
 
-/** Un asistente conectado que solo consulta y todavía no se usa, con un token que no caduca. */
+/** Un asistente conectado de solo lectura que todavía no se usa, con un token que no caduca. */
 export const buildAssistant = (
   change: Pick<Assistant, "id" | "name"> & Partial<Assistant>,
 ): Assistant => ({
