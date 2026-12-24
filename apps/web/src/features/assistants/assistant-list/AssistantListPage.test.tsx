@@ -14,7 +14,7 @@ import { buildAssistant } from "../test/assistant.factory.ts";
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 afterEach(() => vi.useRealTimers());
 
-const N8N = buildAssistant({ id: testId(2), name: "n8n", canRecord: true });
+const MUSE = buildAssistant({ id: testId(2), name: "Muse", canRecord: true });
 const GRANT = "¿Dejar que Claude escriba?";
 
 const permission = (name: string) =>
@@ -22,16 +22,16 @@ const permission = (name: string) =>
 const toggle = async (name: string) => userEvent.click(await permission(name));
 
 test("se entra desde Preferencias y cada asistente dice si es de solo lectura o de lectura y escritura", async () => {
-  assistantApi({ assistants: [CLAUDE, N8N] });
+  assistantApi({ assistants: [CLAUDE, MUSE] });
   openApp(SETTINGS_PATH);
 
   await follow("Asistentes");
 
   expect(await title("Asistentes")).toBeTruthy();
   expect((await permission("Claude")).checked).toBe(false);
-  expect((await permission("n8n")).checked).toBe(true);
+  expect((await permission("Muse")).checked).toBe(true);
   expect(await link(/^Claude.*Solo lectura/)).toBeTruthy();
-  expect(await link(/^n8n.*Lectura y escritura/)).toBeTruthy();
+  expect(await link(/^Muse.*Lectura y escritura/)).toBeTruthy();
 });
 
 test("encender explica qué permite, y sin confirmar no manda nada", async () => {
@@ -70,54 +70,54 @@ test("«Cancelar» lo deja apagado", async () => {
 });
 
 test("apagar no pregunta", async () => {
-  const { sent } = assistantApi({ assistants: [N8N] });
+  const { sent } = assistantApi({ assistants: [MUSE] });
   openApp(ASSISTANTS_PATH);
 
-  await toggle("n8n");
+  await toggle("Muse");
 
-  expect(await link(/^n8n.*Solo lectura/)).toBeTruthy();
+  expect(await link(/^Muse.*Solo lectura/)).toBeTruthy();
   expect(sent.edited).toEqual([{ canRecord: false }]);
 });
 
 test("mientras se guarda lo dice y no se puede volver a tocar", async () => {
-  const { answers } = assistantApi({ assistants: [N8N] });
+  const { answers } = assistantApi({ assistants: [MUSE] });
   answers.edit = held({}).respond;
   openApp(ASSISTANTS_PATH);
 
-  await toggle("n8n");
+  await toggle("Muse");
 
-  expect(await link(/^n8n.*Guardando…/)).toBeTruthy();
-  expect((await permission("n8n")).disabled).toBe(true);
+  expect(await link(/^Muse.*Guardando…/)).toBeTruthy();
+  expect((await permission("Muse")).disabled).toBe(true);
 });
 
 test("si no se pudo, el interruptor regresa y lo dice", async () => {
-  const { answers } = assistantApi({ assistants: [N8N] });
+  const { answers } = assistantApi({ assistants: [MUSE] });
   answers.edit = offline;
   openApp(ASSISTANTS_PATH);
 
-  await toggle("n8n");
+  await toggle("Muse");
 
   await waitFor(() =>
     expect(alerts()).toEqual([
-      "No se cambió el permiso de n8n. No hay conexión. Revisa tu internet y vuelve a intentar.",
+      "No se cambió el permiso de Muse. No hay conexión. Revisa tu internet y vuelve a intentar.",
     ]),
   );
-  expect((await permission("n8n")).checked).toBe(true);
+  expect((await permission("Muse")).checked).toBe(true);
 });
 
 test("si se desconectó en otra pestaña lo dice y sale de la lista", async () => {
-  const { answers, saved } = assistantApi({ assistants: [N8N] });
+  const { answers, saved } = assistantApi({ assistants: [MUSE] });
   openApp(ASSISTANTS_PATH);
-  await permission("n8n");
-  saved.assistants = [{ ...N8N, revokedAt: 1 }];
+  await permission("Muse");
+  saved.assistants = [{ ...MUSE, revokedAt: 1 }];
   answers.edit = () =>
     fail(422, "Ya está desconectado; para volver a usarlo, conecta otro.", "assistant_revoked");
 
-  await toggle("n8n");
+  await toggle("Muse");
 
   await waitFor(() => expect(screen.queryByRole("switch")).toBeNull());
   expect(alerts()).toEqual([
-    "No se cambió el permiso de n8n. Ya está desconectado; para volver a usarlo, conecta otro.",
+    "No se cambió el permiso de Muse. Ya está desconectado; para volver a usarlo, conecta otro.",
   ]);
 });
 
@@ -133,13 +133,13 @@ test("si nunca hubo asistentes explica para qué sirven y ofrece conectar uno", 
 
 test("los desconectados salen aparte, sin interruptor y con la fecha en que se desconectaron", async () => {
   const revokedAt = new Date(2020, 2, 10, 12).getTime();
-  assistantApi({ assistants: [CLAUDE, { ...N8N, revokedAt }] });
+  assistantApi({ assistants: [CLAUDE, { ...MUSE, revokedAt }] });
 
   openApp(ASSISTANTS_PATH);
 
   const section = await screen.findByRole("region", { name: "Desconectados" });
   expect(
-    within(section).getByRole("link", { name: /^n8n.*Desconectado el 10 mar 2020/ }),
+    within(section).getByRole("link", { name: /^Muse.*Desconectado el 10 mar 2020/ }),
   ).toBeTruthy();
   expect(screen.getAllByRole("switch")).toHaveLength(1);
 });
