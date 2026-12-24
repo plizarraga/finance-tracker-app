@@ -1,16 +1,18 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { alerts, button, tap, typeAmount } from "@/test/actions";
-import { fail } from "@/test/stub-api";
+import { fillStorage } from "@/test/full-storage";
+import { fail, offline } from "@/test/stub-api";
 import { onDesktop } from "@/test/viewport";
 import { openCapture } from "../test/capture-page.ts";
+import { watchButtons } from "../test/watch-buttons.ts";
 import { NOON, PHONE_DUE, RENT_FAR, RENT_SOON, TODAY } from "../test/december-templates.ts";
 
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
 beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: NOON }));
 afterEach(() => {
-  vi.useRealTimers();
+  vi.useRealTimers().restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -96,21 +98,14 @@ test("mientras se guarda, la opción no pasa a la fecha que sigue", async () => 
   const { bodies, holdNextRecord } = await openCapture(RENT_FAR);
   const release = holdNextRecord();
   await tap(OPTION);
-  const seen = new Set<string | null>();
-  const watch = new MutationObserver(() => {
-    for (const one of screen.queryAllByRole("button", { name: /^Es la del/ })) {
-      seen.add(one.textContent);
-    }
-  });
-  watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+  const stopWatching = watchButtons(/^Es la del/);
 
   await tap("Guardar");
   await waitFor(() => expect(bodies("record")).toHaveLength(1));
   release();
   await button("Listo");
-  watch.disconnect();
 
-  expect([...seen]).toEqual([OPTION]);
+  expect(stopWatching()).toEqual([OPTION]);
 });
 
 test("si esa fecha ya se registró en otro lado, lo dice y se puede quitar la opción", async () => {
@@ -124,9 +119,50 @@ test("si esa fecha ya se registró en otro lado, lo dice y se puede quitar la op
   const errors = alerts();
 
   await tap(OPTION);
+  const errorsAfterChange = alerts();
   await tap("Guardar");
 
   expect(await button("Listo")).toBeTruthy();
   expect(errors).toEqual(["Esa fecha ya está registrada."]);
+  expect(errorsAfterChange).toEqual([]);
   expect(bodies("record")[1]).not.toHaveProperty("templateDueDate");
+});
+
+test("si la fecha que tocaba ya se registró en otro lado, guardar otra vez no la vuelve a mandar", async () => {
+  const { bodies, answerNext, changeTemplates } = await openCapture(PHONE_DUE);
+  answerNext("record", () => {
+    changeTemplates([{ ...PHONE_DUE, nextDate: "2027-01-22" }]);
+    return fail(409, "Esa fecha ya está registrada.", "template_already_recorded");
+  });
+  await tap("Guardar");
+  // La plantilla ya se volvió a leer.
+  await button("Es la del 22 de enero");
+
+  await tap("Guardar");
+
+  expect(await button("Listo")).toBeTruthy();
+  const [first, second] = bodies("record");
+  expect(first).toMatchObject({ templateDueDate: TODAY });
+  expect(second).toMatchObject({ id: first?.id, date: TODAY });
+  expect(second).not.toHaveProperty("templateDueDate");
+});
+
+test("sin saber si llegó, la opción no cambia y «Reintentar» manda la misma fecha", async () => {
+  const { bodies, answerNext } = await openCapture(RENT_FAR);
+  fillStorage();
+  answerNext("record", offline);
+  await tap(OPTION);
+  await tap("Guardar");
+  await button("Reintentar");
+
+  await tap(OPTION);
+  const pressed = await isPressed();
+  await tap("Reintentar");
+
+  expect(await button("Listo")).toBeTruthy();
+  expect(pressed).toBe("true");
+  expect(screen.getByText(OPTION)).toBeTruthy();
+  const [first] = bodies("record");
+  expect(first).toMatchObject({ templateDueDate: "2027-01-01" });
+  expect(bodies("record")).toEqual([first, first]);
 });

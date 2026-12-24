@@ -132,10 +132,14 @@ export function CaptureForm(props: Props) {
   const farDate = typed.earlyDate || (coveredDate(nextDate, today) ? "" : (nextDate ?? ""));
   // La plantilla avanza antes de que se cierre el formulario: al guardar se queda la que se veía.
   const [savingDate, setSavingDate] = useState("");
-  const optionDate = isPending ? savingDate : farDate;
+  // Sin saber si llegó tampoco cambia: corregir uno que ya está no cambia qué fecha cumple.
+  const optionDate = isPending || isUnsaved ? savingDate : farDate;
 
   /** Lo que se elige de nuevo ya no tiene el error de antes. */
-  function choose(field: "categoryId" | "accountId" | "toAccountId" | "date", value: string) {
+  function choose(
+    field: "categoryId" | "accountId" | "toAccountId" | "date" | "earlyDate",
+    value: string,
+  ) {
     setValue(field, value);
     form.clearErrors();
   }
@@ -242,7 +246,8 @@ export function CaptureForm(props: Props) {
               <TogglePill
                 label={earlyLabel(optionDate, today)}
                 checked={typed.earlyDate !== ""}
-                onChange={(isEarly) => setValue("earlyDate", isEarly ? optionDate : "")}
+                isBusy={isUnsaved}
+                onChange={(isEarly) => choose("earlyDate", isEarly ? optionDate : "")}
               />
             )}
           </>

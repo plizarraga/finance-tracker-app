@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { MOVEMENT_TYPE_LABELS } from "contract";
 import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
-import { isUnresolved } from "@/core/http/client";
+import { isRejection, isUnresolved } from "@/core/http/client";
 import { useActionNotice } from "@/core/notice/ActionNoticeProvider";
 import { shortMoney } from "@/shared/utils/money";
 import {
@@ -34,11 +34,11 @@ export function useNewMovement({ titleOf, noteOf, writer, id: knownId }: Options
   const notice = useActionNotice();
   const [newId] = useState(() => knownId ?? crypto.randomUUID());
   const [isUnsaved, setIsUnsaved] = useState(false);
-  const attempt = useRef<SavedMovement & { key: string }>(undefined);
+  const attempt = useRef<SavedMovement & { key?: string }>(undefined);
   const inFlight = useRef<Promise<SaveResult>>(undefined);
   const isOnScreen = useRef(true);
 
-  /** `key` es lo que hay en el formulario: si no cambió, se manda otra vez lo mismo, aunque ya sea otro día. */
+  /** `key` es lo que hay en el formulario: si no cambió y no se sabe si llegó, se manda otra vez lo mismo, aunque ya sea otro día. */
   async function save(key: string, contentOf: () => MovementContent) {
     if (attempt.current?.key !== key) {
       const id = attempt.current?.id ?? newId;
@@ -51,6 +51,8 @@ export function useNewMovement({ titleOf, noteOf, writer, id: knownId }: Options
       await inFlight.current;
     } catch (error) {
       setIsUnsaved(isUnresolved(error));
+      // No se aceptó: la próxima vez se arma otra vez, con el mismo `id`. La plantilla pudo haber avanzado.
+      if (isRejection(error)) attempt.current = { id, content };
       throw error;
     } finally {
       inFlight.current = undefined;

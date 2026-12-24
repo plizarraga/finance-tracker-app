@@ -23,9 +23,9 @@ export function everyMonths(months: number): string {
 export const dueDateOf = ({ nextDate }: Pick<Template, "nextDate">, today: string) =>
   nextDate !== null && nextDate <= today ? nextDate : undefined;
 
-/** «Es la del 1 de enero», con el año solo si falta un año o más. */
+/** «Es la del 1 de enero», con el año solo si es otro y falta más de medio año. */
 export const earlyLabel = (dueDate: string, today: string) =>
-  `Es la del ${fullDate(dueDate, daysBetween(today, dueDate) < 365 ? dueDate : today)}`;
+  `Es la del ${fullDate(dueDate, daysBetween(today, dueDate) > 180 ? today : dueDate)}`;
 
 /** Lo mismo, de un movimiento que cumple una fecha que aún no llega. */
 export const earlyNote = ({ templateDueDate }: MovementContent, today: string) =>
