@@ -1,7 +1,7 @@
 import { type QueryClient, queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { NotificationKind, NotificationSettings } from "contract";
 import { ApiError, api, send } from "@/core/http/client";
-import { sessionQuery } from "@/features/auth/api/session.queries";
+import { knownOrFetchedSession, sessionQuery } from "@/features/auth/api/session.queries";
 import { activateDevice, deactivateDevice, inTurn, subscribedKey, unsubscribe } from "../device.ts";
 import { saveChoice } from "../device-choice.ts";
 import { confirmSession } from "./confirm-session.ts";
@@ -23,7 +23,8 @@ export async function updateSettings(
 ): Promise<void> {
   // Una lectura que venía en camino traería lo de antes.
   await queryClient.cancelQueries(notificationsQuery);
-  if (!queryClient.getQueryData(sessionQuery.queryKey)) return;
+  // Solo sin sesión: mientras no se confirma (`undefined`), lo que se guardó también se enseña.
+  if (queryClient.getQueryData(sessionQuery.queryKey) === null) return;
   queryClient.setQueryData(
     notificationsQuery.queryKey,
     (settings) =>
@@ -40,9 +41,10 @@ export function useSwitchDevice(device: { publicKey: string; deviceActive: boole
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ isOn, permission }: { isOn: boolean; permission?: Promise<void> }) => {
-      // Quien lo tocó: mientras se guarda, la sesión puede pasar a otra persona.
-      const email = queryClient.getQueryData(sessionQuery.queryKey)?.email;
-      await permission;
+      // Vale quien estaba al tocar: si se pidiera otra vez, podría contestar otra persona, que no tocó nada. Se
+      // espera a la vez que el permiso, que puede negarse mientras tanto.
+      const [user] = await Promise.all([knownOrFetchedSession(queryClient), permission]);
+      const email = user?.email;
       return inTurn(async () => {
         if (!isOn) {
           // Antes de pedirlo: aunque se pierda la respuesta, no se vuelve a encender solo.

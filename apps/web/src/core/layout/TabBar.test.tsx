@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vite-plus/test";
 import { openApp } from "@/test/open-app";
+import { saveEmptyData } from "@/test/saved-data";
 import { signedInApi } from "@/test/signed-in-api";
 import { fail, type Handler, held, stubApi } from "@/test/stub-api";
 
@@ -8,10 +9,7 @@ vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
 /** Abre la app en esa dirección, con lo que responde la API al pedir la sesión. */
 function open(path: string, session?: Handler) {
-  localStorage.setItem(
-    "saved-data",
-    JSON.stringify({ version: 2, accounts: [], categories: [], templates: [] }),
-  );
+  saveEmptyData();
   stubApi({
     ...signedInApi(),
     "/templates": () => ({ templates: [] }),

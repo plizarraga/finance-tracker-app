@@ -1,7 +1,7 @@
 import { isCancelledError, type QueryClient } from "@tanstack/react-query";
 import type { SessionUser } from "contract";
 import { ApiError, isRejection } from "@/core/http/client";
-import { sessionQuery } from "@/features/auth/api/session.queries";
+import { knownOrFetchedSession, sessionQuery } from "@/features/auth/api/session.queries";
 import {
   createMovement,
   deleteMovement,
@@ -227,11 +227,10 @@ function createOutbox(queryClient: QueryClient) {
 
   async function run() {
     try {
-      const user = queryClient.getQueryData(sessionQuery.queryKey);
       // Con la sesión sin confirmar no se manda: puede haber entrado otra persona.
-      const confirmed = user === undefined ? await queryClient.fetchQuery(sessionQuery) : user;
-      if (!confirmed) return;
-      await claim(confirmed);
+      const user = await knownOrFetchedSession(queryClient);
+      if (!user) return;
+      await claim(user);
       do {
         isAskedAgain = false;
         await thenRefresh(queryClient, sendAll());
