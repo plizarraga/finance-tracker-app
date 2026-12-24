@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import {
   addDays,
+  coveredDate,
   createMovementSchema,
   createTemplateSchema,
   nextDueDate,
@@ -61,6 +62,30 @@ describe("siguiente fecha", () => {
       expect(misplaced).toEqual([]);
     },
   );
+});
+
+describe("fecha que cumple", () => {
+  test.each([
+    ["ya tocaba", "2026-12-20", "2026-12-24", "2026-12-20"],
+    ["toca hoy", "2026-12-24", "2026-12-24", "2026-12-24"],
+    ["falta un día", "2026-12-25", "2026-12-24", "2026-12-25"],
+    ["faltan 7 días, y son de otro año", "2027-01-01", "2026-12-25", "2027-01-01"],
+    ["faltan 7 días, y son de otro mes", "2027-02-28", "2027-02-21", "2027-02-28"],
+    ["faltan 7 días para el 31", "2027-03-31", "2027-03-24", "2027-03-31"],
+    ["faltan 8 días", "2027-01-01", "2026-12-24", undefined],
+    ["faltan 8 días para el 31", "2027-03-31", "2027-03-23", undefined],
+    ["no tiene fecha", null, "2026-12-24", undefined],
+  ])("si %s (%s, y hoy es %s), registrarla cumple %s", (_, nextDate, today, expected) => {
+    expect(coveredDate(nextDate, today)).toBe(expected);
+  });
+
+  test.each([
+    ["faltan 8 días", "2027-01-01", "2027-01-01"],
+    ["falta casi un año", "2027-12-01", "2027-12-01"],
+    ["no tiene fecha", null, undefined],
+  ])("si %s y la persona dice que es la siguiente, cuenta como esa", (_, nextDate, expected) => {
+    expect(coveredDate(nextDate, "2026-12-24", true)).toBe(expected);
+  });
 });
 
 describe("orden", () => {
