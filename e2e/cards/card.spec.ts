@@ -1,9 +1,37 @@
 import { expect, type Page, test } from "@playwright/test";
-import { formatCents, parseCents } from "contract";
+import { type Account, type Card, formatCents, localDate, parseCents } from "contract";
+import { post, read, rememberData, stopWriting } from "../support/api.ts";
 
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole("button", { name, exact: typeof name === "string" });
 const row = (page: Page, label: string) => page.getByRole("listitem").filter({ hasText: label });
+
+/** El corte de «Tarjeta Azul», y dónde está en la API. */
+async function readStatement(page: Page) {
+  const { accounts } = await read<{ accounts: Account[] }>(page, "/accounts");
+  const id = accounts.find(({ name }) => name === "Tarjeta Azul")?.id;
+  const card = await read<Card>(page, `/cards/${id}?today=${localDate(new Date())}`);
+  const { date, movedPurchases } = card.currentStatement ?? { date: "", movedPurchases: [] };
+  return { path: `/cards/${id}/statements/${date}`, moved: movedPurchases.map(({ id }) => id) };
+}
+
+/**
+ * Deja la base como estaba, menos lo que pidió el banco: la API no lo borra. Por eso esta prueba no se puede repetir en
+ * la misma base.
+ */
+let restore = async () => {};
+test.beforeEach(async ({ page }) => {
+  const restoreData = await rememberData(page);
+  const before = await readStatement(page);
+  restore = async () => {
+    await stopWriting(page);
+    const { path, moved } = await readStatement(page);
+    const movementIds = moved.filter((id) => !before.moved.includes(id));
+    if (movementIds.length > 0) await post(page, `${path}/purchases`, { movementIds, to: "own" });
+    await restoreData();
+  };
+});
+test.afterEach(() => restore());
 
 test("compara el corte, pasa la compra en proceso, paga y lo deshace", async ({ page }) => {
   await page.goto("/cuentas");

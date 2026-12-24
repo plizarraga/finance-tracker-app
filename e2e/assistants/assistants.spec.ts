@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
+import type { Assistant, AssistantMovementChange } from "contract";
+import { post, read, remove, stopWriting } from "../support/api.ts";
 import { readBrowserStorage } from "../support/browser-storage.ts";
 import { callTool } from "../support/mcp.ts";
 
@@ -18,11 +20,39 @@ async function connect(page: Page): Promise<string> {
   return readToken(page);
 }
 
+const readAssistants = async (page: Page) =>
+  (await read<{ assistants: Assistant[] }>(page, "/assistants")).assistants;
+
+/** Deja la base como estaba, menos el historial de lo que hizo, que se conserva a propósito. */
+let restore = async () => {};
+test.beforeEach(async ({ page }) => {
+  const before = (await readAssistants(page)).map(({ id }) => id);
+  restore = async () => {
+    await stopWriting(page);
+    for (const { id } of await readAssistants(page)) {
+      if (before.includes(id)) continue;
+      await post(page, `/assistants/${id}/revoke`);
+      const { changes } = await read<{ changes: AssistantMovementChange[] }>(
+        page,
+        `/assistants/changes?assistantId=${id}`,
+      );
+      for (const change of changes) {
+        if (change.undoneAt === null)
+          await post(page, `/assistants/${id}/changes/${change.id}/undo`);
+      }
+      await remove(page, `/assistants/${id}`);
+    }
+  };
+});
+test.afterEach(() => restore());
+
 test("conecta un asistente, lo deja registrar, deshace lo que hizo, le cambia el token y lo elimina", async ({
   page,
   context,
 }) => {
   test.setTimeout(90_000);
+  // Distinto cada vez: lo que hizo un asistente se queda en su historial aunque se elimine.
+  const bread = `Pan de prueba ${randomUUID().slice(0, 8)}`;
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const logs: string[] = [];
   page.on("console", (message) => logs.push(message.text()));
@@ -59,7 +89,7 @@ test("conecta un asistente, lo deja registrar, deshace lo que hizo, le cambia el
   const { categories } = (await callTool(origin, token, "list_categories")).reply;
   const expense = {
     idempotency_key: randomUUID(),
-    name: "Pan de prueba",
+    name: bread,
     amount: "43.50",
     account_id: accounts?.find(({ name }) => name === "Efectivo")?.id,
     category_id: categories?.find(({ name }) => name === "Restaurantes")?.id,
@@ -71,18 +101,18 @@ test("conecta un asistente, lo deja registrar, deshace lo que hizo, le cambia el
   await button(page, "Dejar que escriba").click();
   await expect(permission).toBeChecked();
   const recorded = await callTool(origin, token, "record_expense", expense);
-  expect(recorded.reply.summary).toContain("Guardado: Pan de prueba");
+  expect(recorded.reply.summary).toContain(`Guardado: ${bread}`);
 
   // La persona ve lo que registró y lo deshace.
   await page.getByRole("link", { name: "Lo que han hecho" }).click();
-  const change = page.getByRole("listitem").filter({ hasText: "Pan de prueba" });
+  const change = page.getByRole("listitem").filter({ hasText: bread });
   await expect(change).toContainText(`${NAME} registró`);
-  await button(page, "Deshacer Pan de prueba").click();
+  await button(page, `Deshacer ${bread}`).click();
   await page.getByRole("dialog").getByRole("button", { name: "Deshacer" }).click();
   await expect(change).toContainText("Deshecho");
   await page.goto("/movimientos");
   await expect(page.getByRole("listitem").first()).toBeVisible();
-  await expect(page.getByText("Pan de prueba")).toHaveCount(0);
+  await expect(page.getByText(bread)).toHaveCount(0);
 
   // Con el token cambiado solo entra el nuevo.
   await page.goto("/cuentas/ajustes/asistentes");
