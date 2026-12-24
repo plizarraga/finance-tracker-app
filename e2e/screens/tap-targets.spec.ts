@@ -385,6 +385,16 @@ const SCREENS: Screen[] = [
       await openSheet(/cambiar nombre$/)(page);
     },
   },
+  {
+    name: "Adelantar una plantilla",
+    path: "/registrar/plantillas",
+    ready: button(/^Seguro del departamento/),
+    open: async (page) => {
+      await page.getByRole("button", { name: "Opciones de Seguro del departamento" }).click();
+      await page.getByRole("button", { name: "Cambiar monto o fecha" }).click();
+      await expect(page.getByRole("button", { name: /^Es la del/ })).toBeVisible();
+    },
+  },
   { name: "Otro", ...OTHER, open: typeAmount },
   { name: "Tipo en Otro", ...OTHER, open: openSheet(/^Gasto/) },
   { name: "Categorías en Otro", ...OTHER, open: openSheet("Categoría") },

@@ -1,3 +1,4 @@
+import { addDays } from "./local-date.ts";
 import type { Template } from "./templates.schema.ts";
 
 export const TEMPLATE_TYPES = ["expense", "income", "transfer"] as const;
@@ -24,6 +25,20 @@ export function nextDueDate(dueDate: string, repeatMonths: number, anchorDay: nu
 /** `date` puede venir del día elegido `anchorDay`: es ese o, si el mes no lo tiene, el último. */
 export const fallsOnAnchor = (date: string, anchorDay: number): boolean =>
   nextDueDate(date, 0, anchorDay) === date;
+
+/** Hasta cuántos días antes de su fecha se entiende, sin decirlo, que registrar una plantilla es adelantarla. */
+export const EARLY_DAYS = 7;
+
+/**
+ * La fecha que se da por cumplida al registrar hoy la plantilla: la que ya tocaba o la que está por tocar. Si
+ * falta más, ninguna, salvo que la persona diga que es la siguiente (`isForNext`).
+ */
+export const coveredDate = (
+  nextDate: string | null,
+  today: string,
+  isForNext = false,
+): string | undefined =>
+  nextDate !== null && (isForNext || nextDate <= addDays(today, EARLY_DAYS)) ? nextDate : undefined;
 
 /**
  * Primero lo que toca hoy o está atrasado, de lo más atrasado a lo más nuevo; luego lo fijado, lo usado más

@@ -1,6 +1,5 @@
-import type { Template, TemplateInput } from "contract";
+import { coveredDate, type Template, type TemplateInput } from "contract";
 import { type MovementContent, movementInput } from "@/features/movements/api/movement-writes";
-import { dueDateOf } from "./template-phrases.ts";
 
 /** La plantilla como la pide la API: cada tipo, solo con lo suyo. */
 export function templateInput(template: Omit<Template, "id" | "lastUsedAt" | "anchorDay">) {
@@ -26,13 +25,17 @@ type Changes = Partial<
   Pick<Template, "name" | "cents" | "accountId" | "toAccountId" | "categoryId"> & { date: string }
 >;
 
-/** El movimiento que sale de una plantilla. Si ya tocaba, lleva la fecha que cumple. */
+/**
+ * El movimiento que sale de una plantilla, con la fecha que cumple: la que ya tocaba o está por tocar, o
+ * `earlyDate`, la que la persona dijo aunque falte más.
+ */
 export function movementFrom(
   template: Template,
   today: string,
   changes: Changes = {},
+  earlyDate = "",
 ): MovementContent {
-  const dueDate = dueDateOf(template, today);
+  const dueDate = earlyDate || coveredDate(template.nextDate, today);
   const { cents, ...fields } = { ...template, date: today, ...changes };
   return {
     ...movementInput({ ...fields, cents: cents ?? 0 }),

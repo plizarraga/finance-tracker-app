@@ -9,6 +9,8 @@ import {
   NOON,
   PHONE,
   PHONE_DUE,
+  RENT_FAR,
+  RENT_SOON,
   TODAY,
 } from "../test/december-templates.ts";
 import { openRegister } from "../test/register-page.ts";
@@ -36,6 +38,28 @@ test("un toque registra con fecha de hoy la que tocaba", async () => {
       templateId: PHONE_DUE.id,
       templateDueDate: TODAY,
     }),
+  ]);
+});
+
+test("un toque a una semana de su fecha la adelanta, lo dice y se queda en el día de hoy", async () => {
+  const { bodies } = openRegister([RENT_SOON]);
+
+  await tap(/^Renta/);
+
+  expect(await screen.findByText("Renta, $8,000 guardado. Es la del 29 de diciembre")).toBeTruthy();
+  expect(bodies("record")).toEqual([
+    expect.objectContaining({ date: TODAY, templateDueDate: "2026-12-29" }),
+  ]);
+});
+
+test("si falta más de una semana, un toque la registra sin adelantarla", async () => {
+  const { bodies } = openRegister([RENT_FAR]);
+
+  await tap(/^Renta/);
+
+  expect(await screen.findByText("Renta, $8,000 guardado")).toBeTruthy();
+  expect(bodies("record")).toEqual([
+    expect.not.objectContaining({ templateDueDate: expect.anything() }),
   ]);
 });
 

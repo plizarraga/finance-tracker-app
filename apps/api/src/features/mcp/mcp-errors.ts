@@ -14,6 +14,13 @@ export const templateNeedsAmount = (name: string) =>
     `La plantilla «${name}» no tiene monto fijo. Pregunta cuánto fue y mándalo en amount.`,
   );
 
+export const templateWithoutDate = (name: string) =>
+  new ApiError(
+    422,
+    "template_without_date",
+    `La plantilla «${name}» no se repite: no tiene una siguiente fecha. Quita for_next_date.`,
+  );
+
 export const adjustmentOnlyInApp = () =>
   new ApiError(422, "adjustment_only_in_app", "Los ajustes solo se cambian en la app.");
 

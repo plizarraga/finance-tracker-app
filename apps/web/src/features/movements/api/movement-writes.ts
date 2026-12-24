@@ -85,9 +85,9 @@ export const onlineWriter = (queryClient: QueryClient): MovementWriter => ({
   remove: (id) => deleteMovement(queryClient, id),
 });
 
-/** Cómo termina el aviso de lo que se registró. */
-export const savedText = (result: SaveResult) =>
-  result === "sent" ? "guardado" : "quedó en el teléfono";
+/** Cómo termina el aviso de lo que se registró. `note` es lo que además hay que saber. */
+export const savedText = (result: SaveResult, note?: string) =>
+  `${result === "sent" ? "guardado" : "quedó en el teléfono"}${note ? `. ${note}` : ""}`;
 
 /** Queda en lo ya cargado: abrirlo antes de que se actualice la lista no debe traer lo de antes. */
 export const editMovement = (queryClient: QueryClient, id: string, input: MovementInput) =>

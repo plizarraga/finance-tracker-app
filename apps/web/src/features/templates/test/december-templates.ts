@@ -30,6 +30,17 @@ export const CATEGORIES = [
 export const PHONE = buildTemplate({ name: "Celular", cents: 30_000 });
 /** Toca hoy. */
 export const PHONE_DUE = { ...PHONE, repeatMonths: 1, nextDate: TODAY, anchorDay: 22 };
+/** Toca en 7 días: registrarla hoy la adelanta. */
+export const RENT_SOON = buildTemplate({
+  id: testId(305),
+  name: "Renta",
+  cents: 800_000,
+  repeatMonths: 1,
+  nextDate: "2026-12-29",
+  anchorDay: 29,
+});
+/** Toca en 10 días: registrarla hoy no la adelanta, salvo que se diga. */
+export const RENT_FAR = { ...RENT_SOON, nextDate: "2027-01-01", anchorDay: 1 };
 export const COFFEE = buildTemplate({
   id: testId(302),
   name: "Café",

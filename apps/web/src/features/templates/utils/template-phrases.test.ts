@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { buildTemplate } from "../test/template.factory.ts";
-import { dueDateOf, repeatLabel } from "./template-phrases.ts";
+import { dueDateOf, earlyLabel, repeatLabel } from "./template-phrases.ts";
 
 const repeating = (repeatMonths: number, nextDate: string, anchorDay = Number(nextDate.slice(8))) =>
   buildTemplate({ repeatMonths, nextDate, anchorDay });
@@ -13,6 +13,16 @@ test.each([
   [24, "2027-03-14", 14, "Cada 2 años, el 14 de marzo"],
 ])("cada %i meses, con la siguiente el %s y el día %i: «%s»", (months, date, day, phrase) => {
   expect(repeatLabel(repeating(months, date, day))).toBe(phrase);
+});
+
+test.each([
+  ["2026-12-22", "2027-01-01", "Es la del 1 de enero"],
+  // 180 días y 181, ya en otro año.
+  ["2026-12-22", "2027-06-20", "Es la del 20 de junio"],
+  ["2026-12-22", "2027-06-21", "Es la del 21 de junio de 2027"],
+  ["2026-01-01", "2026-12-31", "Es la del 31 de diciembre"],
+])("vista el %s, la del %s se lee «%s»", (today, dueDate, phrase) => {
+  expect(earlyLabel(dueDate, today)).toBe(phrase);
 });
 
 test("una que no se repite no dice nada", () => {

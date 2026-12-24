@@ -72,6 +72,7 @@ Apagar el interruptor no lo desconecta: sigue viendo tus datos. Para que deje de
 | Registrar | «Registra 250 de súper con Efectivo» |
 | Pagar la tarjeta | «Pagué 3,000 de la tarjeta desde Nómina» |
 | Usar una plantilla | «Registra la renta con su plantilla» |
+| Adelantar una plantilla más de una semana | «Ya pagué la renta del mes que entra, regístrala con su plantilla» |
 | Corregir | «El súper de hoy fue de 270, corrígelo» |
 | Deshacer | «Deshaz lo último que registraste» |
 
