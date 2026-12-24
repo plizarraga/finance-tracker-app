@@ -45,6 +45,7 @@ Una decisión nueva, difícil de revertir y que sorprendería a quien lea el có
 - `pnpm dev`, `pnpm preview` (build servido por el Worker, con service worker), `pnpm check:fix`, `pnpm typecheck`, `pnpm test`, `pnpm test:e2e`, `pnpm db:check`. El resto, en el README.
 - Una sola prueba: `pnpm --filter api test <archivo>` o `pnpm --filter web test <archivo>`.
 - Al cambiar `apps/api/src/core/database/schema.ts`: `pnpm db:generate` y `pnpm db:migrate:local`.
+- `pnpm ci:wait <PR | commit>` espera la CI y dice cómo quedó: úsalo después de un push o antes de integrar, en vez de una espera propia con `gh`. Si eres un agente, córrelo en segundo plano.
 - `pnpm demo:seed local` llena la app con datos inventados.
 - `deploy:*`, `user:create staging|production`, `demo:seed staging` e `import:apply staging|production` tocan ambientes reales. `deploy:production` solo publica el commit de `origin/main` con el check `check` en verde y un tag `vMAYOR.MENOR.PARCHE` en `origin`.
 
