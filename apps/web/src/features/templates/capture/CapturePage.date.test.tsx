@@ -12,25 +12,25 @@ afterEach(() => void vi.useRealTimers());
 test("la hoja de la fecha ofrece hoy, ayer u otra", async () => {
   await openCapture(PHONE);
 
-  await tap("Hoy");
+  await tap("Fecha: Hoy");
 
   expect(await sheetOptions("¿Cuándo fue?")).toEqual(["Hoy", "Ayer", "Listo"]);
   expect(screen.getByLabelText("Otra fecha")).toBeTruthy();
 });
 
-test("elegir ayer se ve en la píldora", async () => {
+test("elegir ayer se ve en su celda", async () => {
   await openCapture(PHONE);
-  await tap("Hoy");
+  await tap("Fecha: Hoy");
 
   await tap("Ayer");
 
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(await button("Ayer")).toBeTruthy();
+  expect(await button("Fecha: Ayer")).toBeTruthy();
 });
 
 test("otro día se aplica hasta tocar «Listo», y con ese se guarda", async () => {
   const { bodies } = await openCapture(PHONE);
-  await tap("Hoy");
+  await tap("Fecha: Hoy");
   await typeDate("2026-12-18");
   await typeDate("2026-11-12");
   await tap("Listo");
@@ -44,9 +44,9 @@ test("otro día se aplica hasta tocar «Listo», y con ese se guarda", async () 
 
 test("una fecha ya elegida se puede cambiar por otro día", async () => {
   await openCapture(PHONE);
-  await tap("Hoy");
+  await tap("Fecha: Hoy");
   await tap("Ayer");
-  await tap("Ayer");
+  await tap("Fecha: Ayer");
   await typeDate("2026-11-12");
 
   await tap("Listo");
@@ -60,7 +60,7 @@ test.each([
   ["anterior a las cuentas", "2023-12-31", "Elige del 1 de enero de 2024 en adelante."],
 ])("una fecha %s no se aplica, y dice por qué", async (_, value, error) => {
   await openCapture(PHONE);
-  await tap("Hoy");
+  await tap("Fecha: Hoy");
   await typeDate(value);
 
   await tap("Listo");
@@ -71,14 +71,14 @@ test.each([
 
 test("cerrar la hoja con una fecha que no se acepta deja la que estaba", async () => {
   await openCapture(PHONE);
-  await tap("Hoy");
+  await tap("Fecha: Hoy");
   await typeDate("2023-12-31");
   await tap("Listo");
 
   await tap("Cerrar");
 
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(await button("Hoy")).toBeTruthy();
+  expect(await button("Fecha: Hoy")).toBeTruthy();
 });
 
 test("abierta desde ayer se guarda con la fecha de hoy", async () => {
@@ -94,7 +94,7 @@ test("abierta desde ayer se guarda con la fecha de hoy", async () => {
 test("una fecha elegida no cambia aunque cambie el día", async () => {
   const { bodies } = await openCapture(PHONE);
   resumeAt(new Date("2026-12-23T08:00:00"));
-  await tap("Hoy");
+  await tap("Fecha: Hoy");
   await tap("Ayer");
   resumeAt(new Date("2026-12-24T08:00:00"));
   await button(/22 dic/);

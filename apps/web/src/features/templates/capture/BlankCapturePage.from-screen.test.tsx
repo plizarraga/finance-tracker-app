@@ -86,7 +86,7 @@ test("avisa si la fecha cae después del límite", async () => {
 
 test("en la fecha límite ya no avisa", async () => {
   await openBlankFrom("/cuentas", MISSING);
-  await tap("Hoy");
+  await tap("Fecha: Hoy");
   await typeDate("2026-12-19");
 
   await tap("Listo");

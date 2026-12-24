@@ -11,6 +11,8 @@ type Props = {
   onChange: (amount: string) => void;
   /** Lo que acompaña al monto, como su fecha. */
   children?: ReactNode;
+  /** Lo que lo acompaña cuando son varios datos: ocupa todo el ancho. */
+  fields?: ReactNode;
   notes?: string[];
   /** Lo que no es de un solo campo. */
   error: string | undefined;
@@ -26,16 +28,23 @@ type Props = {
 
 /** Un monto con su teclado y Guardar abajo. */
 export function AmountEntry(props: Props) {
-  const { amount, isNegative, onChange, children, notes = [], error, onSubmit } = props;
+  const { amount, isNegative, onChange, children, fields, notes = [], error, onSubmit } = props;
   const { isPending, isEmpty, missingLabel } = props;
   const { submitLabel = "Guardar", pendingLabel = "Guardando…" } = props;
   return (
     <>
-      <div className="flex flex-1 flex-col items-center justify-center gap-6 py-4">
+      <div
+        className={cn(
+          "flex flex-1 flex-col items-center justify-center gap-6 py-4",
+          // En una pantalla baja se junta, como las teclas, para que Guardar quede a la vista.
+          fields && "gap-[clamp(12px,2.8dvh,24px)] py-[clamp(8px,1.9dvh,16px)]",
+        )}
+      >
         <AmountFigure text={amount} isNegative={isNegative} />
         {children && (
           <div className="flex max-w-full flex-wrap justify-center gap-2">{children}</div>
         )}
+        {fields}
         {notes.map((note) => (
           <p key={note} className="-mt-2 text-center text-sm text-secondary-foreground">
             {note}

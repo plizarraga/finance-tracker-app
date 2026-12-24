@@ -1,5 +1,6 @@
 import type { TemplateType } from "contract";
 import { ArrowDownToLine, ArrowLeftRight, type LucideIcon, Plus } from "lucide-react";
+import { usePreparedAccounts } from "@/features/movements/api/useProposedAccounts";
 import { ActionCircle } from "@/shared/components/ActionCircles";
 import { BLANK_CAPTURE_PATH, type BlankCaptureState } from "../template-paths.ts";
 
@@ -18,6 +19,7 @@ type Props = {
 
 /** Abre la captura con su tipo ya elegido. */
 export function CaptureCircle({ type, returnTo, isPrimary }: Props) {
+  usePreparedAccounts(type);
   const start = { type, ...(returnTo && { returnTo }) };
   return (
     <ActionCircle

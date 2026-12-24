@@ -9,7 +9,7 @@ import { type TemplateApiOptions, templateApi } from "./template-api.ts";
 export async function openCapture(template: Template) {
   const api = templateApi({ templates: [template] });
   const router = openApp("/registrar", capturePath(template.id));
-  await button("Hoy");
+  await button("Fecha: Hoy");
   return { ...api, router };
 }
 
@@ -17,21 +17,25 @@ export async function openCapture(template: Template) {
 export async function openBlank(options?: TemplateApiOptions) {
   const api = templateApi(options);
   const router = openApp("/registrar", BLANK_CAPTURE_PATH);
-  await button("Hoy");
+  await button("Fecha: Hoy");
   return { ...api, router };
 }
 
 /** Abre la captura sin plantilla desde otra pantalla, que ya sabe parte de lo que falta. */
-export async function openBlankFrom(path: string, start: BlankCaptureState["start"]) {
-  const api = templateApi();
+export async function openBlankFrom(
+  path: string,
+  start: BlankCaptureState["start"],
+  options?: TemplateApiOptions,
+) {
+  const api = templateApi(options);
   const router = openApp(path);
   await screen.findByRole("heading", { level: 1 });
   await router.navigate(BLANK_CAPTURE_PATH, { state: { start } satisfies BlankCaptureState });
-  await button("Hoy");
+  await button("Fecha: Hoy");
   return { ...api, router };
 }
 
-/** Elige la categoría con la píldora que ya la pide. */
+/** Elige la categoría con el botón que ya la pide. */
 export async function chooseCategory(name: string) {
   await tap("Elige la categoría");
   await tap(name);
