@@ -33,6 +33,7 @@ App personal de finanzas, en uso desde el 1-ene-2027. Registrar en el teléfono 
 | Guardar algo en el teléfono, o tocar el alta desde Registrar | `docs/adr/0011` |
 | Tocar `/mcp`, los asistentes o lo que pueden hacer | `docs/adr/0012` |
 | Tocar los avisos, sus textos o la tarea de cada hora | `docs/adr/0013` |
+| Escribir en movimientos, cuentas, categorías, plantillas, tarjetas, cierres o asistentes, o tocar la bitácora | `docs/adr/0014` |
 | Implementar en un worktree, o lanzar un agente que lo haga | `docs/agents/worktree-implementer.md` |
 
 Una decisión nueva, difícil de revertir y que sorprendería a quien lea el código, va en un ADR; una regla que se revisa en cada diff, en `CODING_STANDARDS.md`. Aquí solo queda lo que hace falta en toda sesión.

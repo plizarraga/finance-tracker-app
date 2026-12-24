@@ -10,8 +10,14 @@ import {
   type Template,
   type NewAccount,
 } from "contract";
+import { type AuditScope, auditedBatch } from "../../src/core/audit/audit.ts";
+import { ACCOUNT_AUDIT } from "../../src/features/accounts/account-audit.ts";
+import { cardDateId, CREDIT_LIMIT_AUDIT } from "../../src/features/cards/card-audit.ts";
+import { CATEGORY_AUDIT } from "../../src/features/categories/category-audit.ts";
 import { findLastClosedMonth, monthIsOpen } from "../../src/features/closings/closed-months.ts";
+import { MOVEMENT_AUDIT } from "../../src/features/movements/movement-audit.ts";
 import { ownSearchText, searchSql } from "../../src/features/movements/movement-search.ts";
+import { TEMPLATE_AUDIT } from "../../src/features/templates/template-audit.ts";
 import { isStableId } from "./ids.ts";
 
 export type ImportMovement = Pick<
@@ -191,8 +197,20 @@ export async function importData(
     restoreStatementDates,
     ...templates,
   ];
+  const idsOf = (rows: { id: string }[]) => rows.map(({ id }) => id);
+  const scopes: AuditScope[] = [
+    { target: ACCOUNT_AUDIT, ids: idsOf(data.accounts) },
+    { target: CATEGORY_AUDIT, ids: idsOf(data.categories) },
+    { target: TEMPLATE_AUDIT, ids: idsOf(data.templates) },
+    {
+      target: CREDIT_LIMIT_AUDIT,
+      ids: data.limits.map(({ accountId, fromDate }) => cardDateId(accountId, fromDate)),
+    },
+    // Todos, no solo los de `data`: también se borran los que ya no trae.
+    { target: MOVEMENT_AUDIT, where: "source = 'import'" },
+  ];
   try {
-    await db.batch(statements);
+    await auditedBatch(db, { userId, actor: { type: "import" }, scopes }, statements);
   } catch (cause) {
     const changed =
       (await findConflicts(db, userId, data)).length > 0 ||

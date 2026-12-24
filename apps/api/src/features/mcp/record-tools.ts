@@ -298,7 +298,10 @@ const undoChangeTool = defineTool({
   }),
   run: async (context, { change_id }) => {
     const { db, assistant } = context;
-    const { change, alreadyUndone } = await undoChange(db, assistant, change_id);
+    const { change, alreadyUndone } = await undoChange(db, assistant, change_id, {
+      type: "assistant",
+      id: assistant.id,
+    });
     if (!alreadyUndone) context.notify("undo");
     const [catalog, accounts] = await Promise.all([
       readCatalog(db, assistant.userId),

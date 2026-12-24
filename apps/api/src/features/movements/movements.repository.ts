@@ -9,6 +9,7 @@ import {
   type TotalGroup,
   searchWords,
 } from "contract";
+import { type AuditActor, auditedBatch, PERSON } from "../../core/audit/audit.ts";
 import {
   type AssistantRequest,
   assistantOfChange,
@@ -20,6 +21,7 @@ import {
 import { statementDateSql } from "../cards/statement-date.ts";
 import { monthIsOpen } from "../closings/closed-months.ts";
 import { followsDueDateSql, nextDueDateSql } from "../templates/template-schedule.ts";
+import { MOVEMENT_AUDIT } from "./movement-audit.ts";
 import { referencesAllowed } from "./movement-references.ts";
 import { ownSearchText, searchSql, wordStart } from "./movement-search.ts";
 
@@ -84,14 +86,26 @@ export type RestoredFields = { restore: boolean; statementDate: string | null };
 
 type WriteResult = { written: boolean; current: Movement | undefined };
 
+/** Quien no trae petición de asistente es la persona. */
+const actorOf = (request?: AssistantRequest): AuditActor =>
+  request ? { type: "assistant", id: request.assistantId } : PERSON;
+
+/** De quién es el movimiento, cuál y quién lo escribe. */
+type Target = { userId: string; id: string; actor: AuditActor };
+
 /** `current` es lo que quedó con ese `id`, se haya escrito o no. `before` va antes, en el mismo `batch`. */
 async function writeAndRead(
   db: D1Database,
+  { userId, id, actor }: Target,
   write: D1PreparedStatement,
-  read: D1PreparedStatement,
   before: D1PreparedStatement[] = [],
 ): Promise<WriteResult> {
-  const [written, found] = (await db.batch<Movement>([...before, write, read])).slice(-2);
+  const results = await auditedBatch<Movement>(
+    db,
+    { userId, actor, scopes: [{ target: MOVEMENT_AUDIT, ids: [id] }] },
+    [...before, write, selectOne(db, userId, id)],
+  );
+  const [written, found] = results.slice(-2);
   return { written: Boolean(written?.results.length), current: found?.results[0] };
 }
 
@@ -162,7 +176,7 @@ export function insertMovement(
        RETURNING id`,
     )
     .bind(...bound);
-  return writeAndRead(db, insert, selectOne(db, userId, id), [
+  return writeAndRead(db, { userId, id, actor: actorOf(request) }, insert, [
     ...(request
       ? [insertChange(db, values, request, { action: "create", source, after: snapshotSql("n") })]
       : []),
@@ -228,7 +242,12 @@ export function updateMovement(
       before: previousStateSql("m"),
       after: snapshotSql("n", { template: "m", statementDate: KEPT_STATEMENT }),
     });
-  return writeAndRead(db, update, selectOne(db, userId, id), history ? [history] : []);
+  return writeAndRead(
+    db,
+    { userId, id, actor: actorOf(request) },
+    update,
+    history ? [history] : [],
+  );
 }
 
 /**
@@ -253,8 +272,8 @@ export async function deleteMovement(
   const { restoreDueDate, remove } = removalSql(IS_EDITABLE);
   const { current } = await writeAndRead(
     db,
+    { userId, id, actor: PERSON },
     db.prepare(remove).bind(userId, id),
-    selectOne(db, userId, id),
     [db.prepare(restoreDueDate).bind(userId, id, Date.now())],
   );
   return current;

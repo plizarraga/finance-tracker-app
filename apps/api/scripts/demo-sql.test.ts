@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, test } from "vite-plus/test";
+import { PERSON } from "../src/core/audit/audit.ts";
 import { findAccounts } from "../src/features/accounts/accounts.repository.ts";
 import { getCard } from "../src/features/cards/cards.service.ts";
 import { findChanges } from "../src/features/assistants/assistant-changes.repository.ts";
@@ -7,6 +8,7 @@ import { undoChange } from "../src/features/assistants/assistant-records.service
 import { findAssistants } from "../src/features/assistants/assistants.repository.ts";
 import { findMovements, sumMovements } from "../src/features/movements/movements.repository.ts";
 import { findTemplates } from "../src/features/templates/templates.repository.ts";
+import { auditLogOf } from "../src/test/audit-log.ts";
 import { runSql } from "../src/test/run-sql.ts";
 import { blockersSql, buildDemoSql } from "./demo-sql.ts";
 import { buildCreateUserSql } from "./user-sql.ts";
@@ -249,6 +251,7 @@ test.each(["create", "edit"])("lo que hizo con «%s» se puede deshacer", async 
     env.DB,
     { id: change?.assistantId ?? "", userId },
     change?.id ?? "",
+    PERSON,
   );
 
   expect(undone.alreadyUndone).toBe(false);
@@ -258,13 +261,23 @@ test("repetirlo no duplica lo que hizo ni revive lo que se deshizo", async () =>
   const userId = await withUser();
   await runSql(buildDemoSql(TODAY));
   const [last] = await changesOf(userId);
-  await undoChange(env.DB, { id: last?.assistantId ?? "", userId }, last?.id ?? "");
+  await undoChange(env.DB, { id: last?.assistantId ?? "", userId }, last?.id ?? "", PERSON);
   const before = await changesOf(userId);
 
   await runSql(buildDemoSql(TODAY));
 
   expect(before).not.toHaveLength(0);
   expect(await changesOf(userId)).toEqual(before);
+});
+
+test("los datos inventados no fingen bitácora, ni al repetirlo", async () => {
+  const userId = await withUser();
+
+  await runSql(buildDemoSql(TODAY));
+  await runSql(buildDemoSql(TODAY));
+
+  expect(await count()).not.toBe(0);
+  expect(await auditLogOf({ userId })).toEqual([]);
 });
 
 test("sus propios movimientos no estorban para volver a correrlo", async () => {

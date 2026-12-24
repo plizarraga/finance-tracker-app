@@ -2,12 +2,13 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { addDays, type MovementListQuery, type MovementTotalsQuery, normalizeText } from "contract";
 import { findAccounts } from "../src/features/accounts/accounts.repository.ts";
 import { findMovements, sumMovements } from "../src/features/movements/movements.repository.ts";
+import { createMovement } from "../src/features/movements/movements.service.ts";
 import { importMovements } from "../src/features/movements/test/import-movements.ts";
 import type { ImportedMovement } from "../src/features/movements/test/imported-movement.factory.ts";
 import { explain, recordQueries } from "../src/test/record-queries.ts";
 import { withMemoryD1 } from "./memory-d1.ts";
 
-// Mide las consultas de movimientos con datos inventados, en una D1 local que vive solo en memoria.
+// Mide las consultas de movimientos, y registrar uno, con datos inventados, en una D1 local que vive solo en memoria.
 const TOTAL = 50_000;
 const FIRST_DAY = "2012-01-01";
 const DAYS = 15 * 365;
@@ -75,6 +76,18 @@ const list = (query: Partial<MovementListQuery>) => (db: D1Database, userId: str
 const month = { from: "2026-03-01", to: "2026-03-31" };
 const year = { from: "2026-01-01", to: "2026-12-31" };
 
+/** Lo que hace la app al registrar; va al final porque es lo único que escribe. */
+const register = (db: D1Database, userId: string) =>
+  createMovement(db, userId, {
+    type: "expense",
+    date: "2026-03-10",
+    cents: 12_345,
+    accountId: "cuenta-3",
+    categoryId: "categoria-9",
+    name: "Nuevo",
+    note: "",
+  });
+
 const CASES: [name: string, run: (db: D1Database, userId: string) => Promise<unknown>][] = [
   ["Sumatoria de un mes", totals(month)],
   ["Sumatoria de un año", totals(year)],
@@ -96,6 +109,7 @@ const CASES: [name: string, run: (db: D1Database, userId: string) => Promise<unk
   ["Primera página de una categoría", list({ categoryId: "categoria-9" })],
   ["Lista, búsqueda sin resultados", list({ q: "inexistente" })],
   ["Saldos de todas las cuentas", findAccounts],
+  ["Registrar un movimiento", register],
 ];
 
 await withMemoryD1(async (memory, userId) => {

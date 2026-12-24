@@ -1,5 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import type { Movement, MovementSnapshot } from "contract";
+import type { AuditActor } from "../../core/audit/audit.ts";
 import { findMovement } from "../movements/movements.repository.ts";
 import { readOnlyReason, rejectionOf } from "../movements/movements.service.ts";
 import { undoCreation, undoEdit } from "../movements/undo.repository.ts";
@@ -89,19 +90,20 @@ type Undone = { change: StoredChange; alreadyUndone: boolean };
 
 /**
  * Revierte un cambio de este asistente, si el movimiento sigue como lo dejó. Repetirlo no hace nada. Lo piden él
- * mismo o la persona, que también puede con uno desconectado.
+ * mismo o la persona, que también puede con uno desconectado: `actor` dice quién.
  */
 export async function undoChange(
   db: D1Database,
   { id: assistantId, userId }: Pick<AssistantIdentity, "id" | "userId">,
   changeId: string,
+  actor: AuditActor,
 ): Promise<Undone> {
   const change = await findChange(db, userId, assistantId, changeId);
   if (!change) throw changeNotFound();
   if (change.undoneAt !== null) return { change, alreadyUndone: true };
   const undone = change.before
-    ? await undoEdit(db, userId, change, change.before)
-    : await undoCreation(db, userId, change);
+    ? await undoEdit(db, userId, change, actor, change.before)
+    : await undoCreation(db, userId, change, actor);
   if (undone) return { change, alreadyUndone: false };
 
   const current = await findChange(db, userId, assistantId, changeId);

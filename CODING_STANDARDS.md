@@ -18,6 +18,8 @@ Lo que `code-review` comprueba en un diff y las pruebas, los tipos o el lint no 
 - Toda consulta filtra por `user_id`, y todo índice empieza por él.
 - Una regla que depende de otras filas va dentro de la sentencia que escribe, y lo atómico en un solo `batch` (ADR 0003).
 - Toda alta acepta un `id` del cliente: repetirla devuelve lo mismo y no crea otro (ADR 0002).
+- Toda escritura en movimientos, cuentas, categorías, plantillas, tarjetas, cierres o asistentes pasa por `auditedBatch` o `personWriter`, que lo usa, nunca por `db.batch` ni `.run()`, y su prueba comprueba la fila de la bitácora y que un rechazo, un reintento y un guardado igual no la dejan (ADR 0014). Lo derivado que no deja fila lo dice un comentario o ese ADR.
+- Cómo se guarda un objeto en la bitácora se define una vez, en `<dominio>-audit.ts`: una columna nueva se agrega ahí, y nunca un token, su hash, una contraseña o un correo.
 - Las sumas las hace la base. Una consulta nueva sobre una tabla que crece se agrega a la prueba de planes de su dominio (`<dominio>.plans.test.ts`).
 - D1 admite 100 parámetros por sentencia: varias filas van en un solo parámetro JSON con `json_each`. Sus patrones `LIKE` llegan a 50 bytes: se busca con `instr`.
 - Cada dominio define sus errores en `<dominio>-errors.ts`, con código en inglés y un mensaje en español que le dice a la persona qué hacer. `core/errors` solo tiene los generales.
@@ -27,6 +29,7 @@ Lo que `code-review` comprueba en un diff y las pruebas, los tipos o el lint no 
 
 - Lo que siempre debe cumplirse en una fila va como `CHECK`, sin nombrar la tabla en la condición: con ella dejaría de valer cuando Drizzle rehaga la tabla.
 - Agregar un `CHECK` a una tabla que existe la rehace: si puede ir en una columna nueva, escribe a mano el `ADD COLUMN … CHECK` y conserva el snapshot generado (como en `0006`). Si no, revisa el `INSERT ... SELECT` generado. En los dos casos, prueba la migración con filas guardadas antes (`migrations.test.ts`).
+- Toda tabla lleva `created_at`, y `updated_at` solo si sus filas se editan. Quién hizo el cambio va en la bitácora, no en una columna. Un dato nuevo de la persona que se pueda editar se suma a ella.
 - Una migración ya publicada no se edita; se agrega otra.
 
 ## Web
