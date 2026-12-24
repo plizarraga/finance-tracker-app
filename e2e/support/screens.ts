@@ -528,6 +528,14 @@ export const SCREENS: Screen[] = [
       await expect(page.getByRole("button", { name: "No es ninguna" })).toBeVisible();
     },
   },
+  {
+    name: "Tarjeta comparada",
+    ...CARD,
+    open: async (page) => {
+      await compareCard(page, AMOUNTS.more);
+      await expect(page.getByRole("link", { name: "Registrar la que falta" })).toBeVisible();
+    },
+  },
   { name: "Límite de la tarjeta", ...CARD, open: (page) => openCard(page, /^Disponible/) },
   { name: "Pago de la tarjeta", ...CARD, open: openPayment },
   {

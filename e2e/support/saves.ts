@@ -10,7 +10,7 @@ import {
   type StatementCapture,
   statementPendingCents,
 } from "contract";
-import { read } from "./api.ts";
+import { abortWrite, read } from "./api.ts";
 
 /** Una con un nombre largo, para medir la lista con poco lugar. */
 const PURCHASES = ["Café", "Súper de la semana", "Regalo de cumpleaños para toda la familia"].map(
@@ -41,13 +41,15 @@ function compare(statement: CardStatement, capture: StatementCapture): CardState
   };
 }
 
-/** La tarjeta recuerda el corte comparado mientras dure la página. */
+/** Cada tarjeta recuerda su corte comparado mientras dure la página. */
 async function simulateStatement(page: Page) {
-  let capture: StatementCapture | undefined;
-  const show = (card: Card): Card =>
-    capture && card.currentStatement
+  const captures = new Map<string, StatementCapture>();
+  const show = (card: Card): Card => {
+    const capture = captures.get(card.accountId);
+    return capture && card.currentStatement
       ? { ...card, currentStatement: compare(card.currentStatement, capture) }
       : card;
+  };
 
   await page.route(/\/api\/v1\/cards\/[\da-f-]+(\?.*)?$/, async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
@@ -56,8 +58,9 @@ async function simulateStatement(page: Page) {
   });
   await page.route(/\/api\/v1\/cards\/[\da-f-]+\/statements\/[\d-]+$/, async (route) => {
     if (route.request().method() !== "PUT") return route.fallback();
-    const [, id] = /\/cards\/([\da-f-]+)\//.exec(route.request().url()) ?? [];
-    capture = route.request().postDataJSON() as StatementCapture;
+    const [, id = ""] = /\/cards\/([\da-f-]+)\//.exec(route.request().url()) ?? [];
+    const capture = route.request().postDataJSON() as StatementCapture;
+    captures.set(id, capture);
     const card = await read<Card>(page, `/cards/${id}?today=${capture.today}`);
     await route.fulfill({ json: show(card).currentStatement });
   });
@@ -108,12 +111,11 @@ const acceptMovement = (route: Route) =>
 
 /**
  * Lo que guardan las pantallas de `screens.ts` al abrirse se contesta aquí, sin llegar a la base: la API no puede borrar
- * un corte comparado ni una respuesta del cierre. Cualquier otra escritura se corta, para que se note.
+ * un corte comparado ni una respuesta del cierre. Cualquier otra escritura se corta en el contexto, no en la página: así
+ * sigue cortada después de `page.unrouteAll`, cuando la cola del teléfono todavía puede reintentar.
  */
 export async function simulateSaves(page: Page) {
-  await page.route("**/api/v1/**", (route) =>
-    route.request().method() === "GET" ? route.fallback() : route.abort(),
-  );
+  await page.context().route("**/api/**", abortWrite);
   await page.route("**/api/v1/movements", acceptMovement);
   await simulateStatement(page);
   await simulateAnswers(page);

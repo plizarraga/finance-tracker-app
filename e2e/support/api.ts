@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 import {
   type Category,
   lastFinishedMonth,
@@ -58,14 +58,16 @@ const readTemplates = async (page: Page) =>
 const readCategories = async (page: Page) =>
   (await read<{ categories: Category[] }>(page, "/categories")).categories;
 
+/** Lo que solo lee sigue su camino; lo que guarda no sale. */
+export const abortWrite = (route: Route) =>
+  route.request().method() === "GET" ? route.fallback() : route.abort();
+
 /**
  * La app ya no guarda nada más: lo que iba en camino termina, y lo que intente después, como la cola del teléfono, no
  * sale. Va antes de restaurar: si no, algo se podría guardar cuando ya se limpió.
  */
 async function stopWriting(page: Page) {
-  await page.route("**/api/**", (route) =>
-    route.request().method() === "GET" ? route.fallback() : route.abort(),
-  );
+  await page.route("**/api/**", abortWrite);
   const writes = (await page.requests()).filter((request) => request.method() !== "GET");
   await Promise.all(writes.map((request) => request.response()));
 }
