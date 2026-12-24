@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
+import { focusOnOpen } from "@/shared/utils/focus-on-open";
 
 export type Confirmation = {
   /** «¿Borrar «Despensa»?» */
@@ -13,9 +14,6 @@ export type Confirmation = {
 };
 
 type Props = Confirmation & { onClose: () => void };
-
-/** `showModal` enfoca lo que lleva este atributo, y React no lo escribe con `autoFocus`. */
-const focusOnOpen = (button: HTMLButtonElement | null) => button?.setAttribute("autofocus", "");
 
 /** Pregunta antes de borrar o archivar. Al abrir, el foco está en Cancelar. */
 export function ConfirmSheet({ title, consequence, action, onConfirm, onClose }: Props) {

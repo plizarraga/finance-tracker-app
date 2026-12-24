@@ -1,10 +1,9 @@
-import { X } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { SearchField as Field } from "@/shared/components/SearchField";
+import { useSheet } from "@/shared/hooks/useSheet";
 import { MAX_TEXT } from "../search-state.ts";
 
 const WAIT_MS = 250;
-const LABEL = "Buscar por nombre, categoría o cuenta";
 
 type Props = {
   /** Lo que dice la dirección: el texto buscado o el nombre de la categoría o la cuenta. */
@@ -13,9 +12,11 @@ type Props = {
   onSearch: (text: string) => void;
 };
 
+/** El buscador cuyo texto vive en la dirección: espera a que se deje de escribir para cambiarla. */
 export function SearchField({ value, focusOnOpen, onSearch }: Props) {
   const [text, setText] = useState(value);
-  const input = useRef<HTMLInputElement>(null);
+  /** Con una hoja abierta la dirección es la de la hoja: cambiarla la cerraría. Lo escrito espera. */
+  const isWaiting = useSheet().sheet !== undefined;
   /** Lo último que este campo y la dirección tuvieron en común: distingue escribir de navegar. */
   const synced = useRef(value);
 
@@ -23,11 +24,6 @@ export function SearchField({ value, focusOnOpen, onSearch }: Props) {
     synced.current = next;
     onSearch(next);
   });
-  const opened = useEffectEvent(() => {
-    if (focusOnOpen) input.current?.focus({ preventScroll: true });
-  });
-
-  useEffect(() => opened(), []);
 
   // La dirección cambió desde fuera del campo: volver, o tocar una categoría.
   useEffect(() => {
@@ -37,42 +33,26 @@ export function SearchField({ value, focusOnOpen, onSearch }: Props) {
   }, [value]);
 
   useEffect(() => {
-    if (text === synced.current) return;
+    if (isWaiting || text === synced.current) return;
     const timer = setTimeout(() => search(text), WAIT_MS);
     return () => clearTimeout(timer);
-  }, [text]);
+  }, [text, isWaiting]);
 
   function clear() {
     synced.current = "";
     setText("");
     onSearch("");
-    input.current?.focus();
   }
 
   return (
-    <div
-      role="search"
-      className="flex h-13 min-w-0 flex-1 items-center rounded-full bg-card pr-0.5 pl-[18px] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary"
-    >
-      <input
-        ref={input}
-        type="search"
-        enterKeyHint="search"
-        autoComplete="off"
-        aria-label={LABEL}
-        placeholder="Nombre, categoría o cuenta"
-        maxLength={MAX_TEXT}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        // «Buscar» en el teclado del teléfono lo guarda para dejar ver los resultados.
-        onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
-        className="h-12 min-w-0 flex-1 text-ellipsis outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
-      />
-      {text && (
-        <Button variant="icon" aria-label="Borrar búsqueda" onClick={clear}>
-          <X aria-hidden className="size-5" strokeWidth={1.8} />
-        </Button>
-      )}
-    </div>
+    <Field
+      label="Buscar por nombre, categoría o cuenta"
+      placeholder="Nombre, categoría o cuenta"
+      maxLength={MAX_TEXT}
+      focusOnOpen={focusOnOpen}
+      value={text}
+      onChange={setText}
+      onClear={clear}
+    />
   );
 }

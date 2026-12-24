@@ -693,6 +693,18 @@ const SCREENS: Screen[] = [
   { name: "Categoría de ingreso", ...saved("categoría", "Sueldo") },
   { name: "Categoría archivada", ...saved("categoría", "Gimnasio", true) },
   MONTH,
+  { ...MONTH, name: "Elegir el mes", open: openSheet(/ de \d{4}$/) },
+  {
+    name: "Elegir el mes o el año al buscar",
+    path: "/movimientos/buscar?q=super",
+    ready: button("Mes anterior"),
+    open: openSheet(/ de \d{4}$/),
+  },
+  {
+    name: "Un año al buscar",
+    path: "/movimientos/buscar?q=super&ver=anio",
+    ready: button("Año anterior"),
+  },
 ];
 
 const totalReady = (page: Page) => page.getByRole("button", { name: /^Descargar .+ de \d{4}$/ });
@@ -713,6 +725,18 @@ const DESKTOP_SCREENS: Screen[] = [
     open: async (page) => {
       await page.getByRole("searchbox").fill("súper");
       await expect(page.getByRole("button", { name: /^Descargar «súper»/ })).toBeVisible();
+    },
+  },
+  {
+    name: "Elegir el mes o el año en tabla",
+    path: "/movimientos",
+    ready: totalReady,
+    open: async (page) => {
+      await page
+        .getByRole("group", { name: "Periodo" })
+        .getByRole("button", { name: / de \d{4}$/ })
+        .click();
+      await expect(page.getByRole("dialog")).toBeVisible();
     },
   },
   { name: "Cuentas", path: "/cuentas", ready: button(/^Nómina/) },
