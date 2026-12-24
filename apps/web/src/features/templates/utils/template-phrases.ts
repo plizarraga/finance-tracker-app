@@ -21,3 +21,7 @@ export function everyMonths(months: number): string {
 /** La fecha que toca registrar, si ya llegó. */
 export const dueDateOf = ({ nextDate }: Pick<Template, "nextDate">, today: string) =>
   nextDate !== null && nextDate <= today ? nextDate : undefined;
+
+/** «1 plantilla toca», «3 plantillas tocan». */
+export const dueCountLabel = (count: number) =>
+  count === 1 ? "1 plantilla toca" : `${count} plantillas tocan`;

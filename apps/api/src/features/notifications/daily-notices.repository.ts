@@ -35,19 +35,13 @@ export async function findScheduledDevices(db: D1Database, now: Date): Promise<S
   return devices?.results ?? [];
 }
 
-/** Cuántas plantillas tocan ya, sin las que no se pueden registrar por usar algo archivado. */
+/** Cuántas plantillas tocan ya. También las que usan algo archivado: se registran eligiendo otra cuenta o categoría. */
 export async function countDueTemplates(db: D1Database, people: PersonDay[]) {
   const { results } = await db
     .prepare(
       `SELECT p.user_id AS userId, p.today, COUNT(*) AS count
        FROM ${PERSON_DAYS} CROSS JOIN templates t
        WHERE t.user_id = p.user_id AND t.next_date <= p.today
-         AND NOT EXISTS (
-           SELECT 1 FROM accounts a WHERE a.user_id = t.user_id
-             AND a.id IN (t.account_id, t.to_account_id) AND a.archived_at IS NOT NULL)
-         AND NOT EXISTS (
-           SELECT 1 FROM categories c WHERE c.user_id = t.user_id AND c.id = t.category_id
-             AND c.archived_at IS NOT NULL)
        GROUP BY p.user_id, p.today`,
     )
     .bind(JSON.stringify(people))
