@@ -1,12 +1,15 @@
 import { expect, type Page, test } from "@playwright/test";
 import { answerRecords, changeResponse, showPhoto } from "../support/api.ts";
 import { drawVerticalPhoto } from "../support/picture.ts";
+import { settle } from "../support/settle.ts";
 import { findTargetProblems } from "../support/tap-targets.ts";
 
 type Screen = {
   name: string;
   path: string;
-  /** Lo que se ve cuando ya cargó. */
+  /** La respuesta simulada. Va antes de abrir la página: después, la verdadera puede llegar primero. */
+  mock?: (page: Page) => Promise<unknown>;
+  /** Lo que se ve cuando ya cargó; con una respuesta simulada, algo que solo sale con ella. */
   ready: (page: Page) => ReturnType<Page["getByRole"]>;
   /** Abre lo que se revisa encima de la pantalla. */
   open?: (page: Page) => Promise<void>;
@@ -159,20 +162,17 @@ const openAssistant = async (page: Page) => {
   await page.getByRole("link", { name: /^Claude/ }).click();
   await expect(page.getByRole("button", { name: "Desconectar" })).toBeVisible();
 };
-/** Desde la lista, con el asistente sembrado en otro estado. */
-const showingAssistant = (changes: object, then: (page: Page) => Promise<void>) => ({
-  path: "/cuentas/ajustes",
-  ready: heading("Tú"),
-  open: async (page: Page) => {
-    await showAssistant(page, changes);
-    await page.getByRole("link", { name: "Asistentes" }).click();
-    await page.getByRole("link", { name: /^Claude/ }).waitFor();
-    await then(page);
-  },
+/** La lista, con el asistente sembrado en otro estado. `seen` es lo que solo se ve en ese estado. */
+const showingAssistant = (changes: object, seen: string | RegExp) => ({
+  path: ASSISTANTS,
+  mock: (page: Page) => showAssistant(page, changes),
+  ready: (page: Page) => page.getByText(seen, { exact: true }),
 });
-const followClaude = async (page: Page) => {
+/** Abre al asistente y espera lo que solo se ve en su estado. */
+const followClaude = (seen: string | RegExp) => async (page: Page) => {
   await page.getByRole("link", { name: /^Claude/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Claude" })).toBeVisible();
+  await expect(page.getByText(seen, { exact: true })).toBeVisible();
 };
 const openChangeToken = async (page: Page) => {
   await openAssistant(page);
@@ -190,9 +190,17 @@ const seeNewToken = async (page: Page) => {
   await expect(page.getByText(/^ftmcp_/)).toBeVisible();
 };
 const DAY = 86_400_000;
-const EXPIRED = { expiresInDays: 90, expiresAt: Date.now() - DAY };
-const EXPIRING = { expiresInDays: 90, expiresAt: Date.now() + 3 * DAY };
-const DISCONNECTED = { revokedAt: Date.now() - DAY };
+const EXPIRED = showingAssistant(
+  { expiresInDays: 90, expiresAt: Date.now() - DAY },
+  "Token caducado",
+);
+const EXPIRES_SOON = /^Caduca en \d días$/;
+const EXPIRING = showingAssistant(
+  { expiresInDays: 90, expiresAt: Date.now() + 3 * DAY },
+  EXPIRES_SOON,
+);
+const DISCONNECTED = showingAssistant({ revokedAt: Date.now() - DAY }, "Desconectados");
+const followDisconnected = followClaude("Este asistente ya está desconectado");
 const CLAUDE_LISTED = { path: ASSISTANTS, ready: (page: Page) => page.getByRole("switch") };
 const HISTORY = {
   path: `${ASSISTANTS}/historial`,
@@ -587,12 +595,8 @@ const SCREENS: Screen[] = [
   { name: "Preferencias", ...SETTINGS },
   {
     name: "Preferencias con un asistente conectado",
-    ...SETTINGS,
-    open: async (page) => {
-      await showAssistant(page, {});
-      await page.reload();
-      await expect(page.getByRole("link", { name: /^Asistentes 1 conectado/ })).toBeVisible();
-    },
+    path: SETTINGS.path,
+    ready: (page) => page.getByRole("link", { name: /^Asistentes 1 conectado/ }),
   },
   ...PHOTO_SCREENS,
   { name: "Pregunta antes de cerrar sesión", ...SETTINGS, open: openSheet("Cerrar sesión") },
@@ -610,21 +614,12 @@ const SCREENS: Screen[] = [
   { name: "Asistentes", path: ASSISTANTS, ready: (page) => page.getByRole("switch") },
   {
     name: "Asistentes con un nombre larguísimo",
-    path: "/cuentas/ajustes",
-    ready: heading("Tú"),
-    open: async (page) => {
-      await showAssistant(page, { name: LONG_NAME });
-      await page.getByRole("link", { name: "Asistentes" }).click();
-      await expect(page.getByText(LONG_NAME)).toBeVisible();
-    },
+    ...showingAssistant({ name: LONG_NAME }, LONG_NAME),
   },
   {
     name: "Permiso para registrar",
-    path: "/cuentas/ajustes",
-    ready: heading("Tú"),
+    ...showingAssistant({ canRecord: false }, "Solo lectura"),
     open: async (page) => {
-      await showAssistant(page, { canRecord: false });
-      await page.getByRole("link", { name: "Asistentes" }).click();
       await page.getByRole("switch").click();
       await expect(page.getByRole("dialog")).toBeVisible();
     },
@@ -659,9 +654,9 @@ const SCREENS: Screen[] = [
       await openSheet("Desconectar")(page);
     },
   },
-  { name: "Asistentes con el token caducado", ...showingAssistant(EXPIRED, async () => {}) },
-  { name: "Asistente que caduca pronto", ...showingAssistant(EXPIRING, followClaude) },
-  { name: "Asistente con el token caducado", ...showingAssistant(EXPIRED, followClaude) },
+  { name: "Asistentes con el token caducado", ...EXPIRED },
+  { name: "Asistente que caduca pronto", ...EXPIRING, open: followClaude(EXPIRES_SOON) },
+  { name: "Asistente con el token caducado", ...EXPIRED, open: followClaude(/^Caducó /) },
   { name: "Cambiar token", ...CLAUDE_LISTED, open: openChangeToken },
   {
     name: "Pregunta antes de cambiar el token",
@@ -672,14 +667,15 @@ const SCREENS: Screen[] = [
     },
   },
   { name: "Token nuevo del asistente", ...CLAUDE_LISTED, open: seeNewToken },
-  { name: "Asistentes desconectados", ...showingAssistant(DISCONNECTED, async () => {}) },
-  { name: "Asistente desconectado", ...showingAssistant(DISCONNECTED, followClaude) },
+  { name: "Asistentes desconectados", ...DISCONNECTED },
+  { name: "Asistente desconectado", ...DISCONNECTED, open: followDisconnected },
   {
     name: "Pregunta antes de eliminar un asistente",
-    ...showingAssistant(DISCONNECTED, async (page) => {
-      await followClaude(page);
+    ...DISCONNECTED,
+    open: async (page) => {
+      await followDisconnected(page);
       await openSheet("Eliminar")(page);
-    }),
+    },
   },
   { name: "Lo que han hecho los asistentes", ...HISTORY },
   {
@@ -866,11 +862,16 @@ const SIGNED_OUT_SCREENS: Screen[] = [
   },
 ];
 
-function measure({ name, path, ready, open }: Screen) {
-  test(`${name}: todo se puede tocar`, async ({ page }) => {
-    await page.goto(path);
-    await expect(ready(page)).toBeVisible();
-    await open?.(page);
+async function openScreen(page: Page, { path, mock, ready, open }: Screen) {
+  await mock?.(page);
+  await page.goto(path);
+  await expect(ready(page)).toBeVisible();
+  await open?.(page);
+}
+
+function measure(screen: Screen) {
+  test(`${screen.name}: todo se puede tocar`, async ({ page }) => {
+    await openScreen(page, screen);
     expect(await findTargetProblems(page)).toEqual([]);
   });
 }
@@ -895,14 +896,11 @@ for (const width of [1024, 1280, 1600]) {
     test.use({ viewport: { width, height: 900 }, isMobile: false, hasTouch: false });
     DESKTOP_SCREENS.forEach(measure);
 
-    for (const { name, path, ready, open } of DESKTOP_FORMS) {
-      test(`${name}: conserva la barra y el botón sigue a los campos`, async ({ page }) => {
-        await page.goto(path);
-        await expect(ready(page)).toBeVisible();
-        await open?.(page);
+    for (const screen of DESKTOP_FORMS) {
+      test(`${screen.name}: conserva la barra y el botón sigue a los campos`, async ({ page }) => {
+        await openScreen(page, screen);
         await expect(page.getByRole("link", { name: "Movimientos" })).toBeVisible();
-        // Con la fuente de respaldo un párrafo puede ocupar otro renglón y bajar el botón.
-        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        await settle(page);
         const submit = page.locator("form").getByRole("button", { name: SUBMIT });
         const button = await submit.boundingBox();
         const title = await page.getByRole("heading", { level: 1 }).boundingBox();

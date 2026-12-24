@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { settle } from "../support/settle.ts";
 
 const CASES = [
   { link: "Gasto", labels: ["Categoría", "Cuenta", "Fecha", "Nombre"], proposed: /^Cuenta: ./ },
@@ -35,7 +36,7 @@ for (const { link, labels, proposed } of CASES) {
       await page.goto("/registrar");
       await page.getByRole("link", { name: link }).click();
       await expect(cell(page, "Fecha")).toBeVisible();
-      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      await settle(page);
       const measured = [
         ...labels.map((label) => cell(page, label)),
         page.getByLabel("Monto"),
@@ -49,6 +50,7 @@ for (const { link, labels, proposed } of CASES) {
 
       release();
       await expect(account).toBeVisible();
+      await settle(page);
 
       expect(await measure()).toEqual(before);
     });
@@ -63,6 +65,7 @@ test("con los nombres más largos la card no crece y todo cabe", async ({ page }
   // Antes de medir: un monto largo se escribe más chico y sube la card.
   await page.keyboard.type("12345.67");
   await expect(page.getByRole("button", { name: "Elige la categoría" })).toBeVisible();
+  await settle(page);
   const before = await category.boundingBox();
 
   await category.click();
@@ -70,6 +73,7 @@ test("con los nombres más largos la card no crece y todo cabe", async ({ page }
   await page.getByRole("dialog").getByRole("button", { name: LONG }).click();
 
   await expect(page.getByRole("button", { name: `Categoría: ${LONG}`, exact: true })).toBeVisible();
+  await settle(page);
   expect(await category.boundingBox()).toEqual(before);
   const overflow = () =>
     page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
