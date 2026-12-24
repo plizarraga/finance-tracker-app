@@ -13,4 +13,4 @@ export const amountText = (cents: number | null): string =>
 
 /** Para `validate`: un monto escrito, mayor que cero. */
 export const isAmount = (text: string): true | string =>
-  (parseCents(text) ?? 0) > 0 || "Escribe una cantidad, como 1,250.50.";
+  (parseCents(text) ?? 0) > 0 || "Escribe un monto, como 1,250.50.";

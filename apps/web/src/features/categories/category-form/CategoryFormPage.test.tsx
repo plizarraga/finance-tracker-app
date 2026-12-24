@@ -23,7 +23,7 @@ const essential = () => screen.findByRole<HTMLInputElement>("switch", { name: "E
 test("crea una de ingreso desde Cuentas y categorías", async () => {
   const { created } = categoryApi();
   openApp(CATALOG_PATH);
-  await follow("Categoría de ingreso");
+  await follow("Nueva categoría de ingreso");
   await fill("Nombre", "Clases");
 
   await tap("Guardar");

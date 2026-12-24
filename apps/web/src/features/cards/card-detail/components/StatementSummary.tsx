@@ -51,7 +51,7 @@ export function StatementSummary({ view, statement }: Props) {
         >
           <Button asChild variant="primary">
             <Link to={cardStatementPath(account.id)}>
-              <span className="truncate">Comparar con {account.name}</span>
+              <span className="truncate">Comparar con «{account.name}»</span>
             </Link>
           </Button>
         </CardAmount>
@@ -114,7 +114,7 @@ export function StatementSummary({ view, statement }: Props) {
             to={BLANK_CAPTURE_PATH}
             state={{ start } satisfies BlankCaptureState}
           >
-            Agregar la que falta
+            Registrar la que falta
           </ConfirmedLink>
           {pay("text")}
         </CardAmount>
@@ -167,6 +167,6 @@ function dueText({ captured, suggestedDueDate }: CardStatement, today: string): 
   if (dueDate === today) return "Hoy es el último día para pagar sin generar intereses";
   const day = fullDate(dueDate, today);
   return dueDate < today
-    ? `La fecha para pagar era el ${day}`
-    : `Paga antes del ${day} para no generar intereses`;
+    ? `La fecha límite era el ${day}`
+    : `Paga a más tardar el ${day} para no generar intereses`;
 }

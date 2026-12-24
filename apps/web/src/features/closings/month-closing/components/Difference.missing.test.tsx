@@ -22,13 +22,13 @@ vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 beforeEach(startClosingDay);
 afterEach(endClosingDay);
 
-describe("«Agregar el que falta»", () => {
+describe("«Registrar el que falta»", () => {
   test("abre Otro con lo que falta y al guardar vuelve a la cuenta ya cuadrada", async () => {
     const api = closingApi({ accounts: [NOMINA, CASH] });
     const router = openApp(pageOf(CASH.id));
     await answer("¿Cuánto efectivo tienes hoy?", "380");
 
-    await tap("Agregar el que falta");
+    await tap("Registrar el que falta");
     await tap("Elige la categoría");
     await tap("Comida");
     await tap("Guardar");
@@ -45,7 +45,7 @@ describe("«Agregar el que falta»", () => {
     openApp(PAGE);
     await answer("¿Cuánto efectivo tienes hoy?", "380");
 
-    await tap("Agregar el que falta");
+    await tap("Registrar el que falta");
 
     expect(await screen.findByText("Si fue en diciembre, cambia la fecha.")).toBeTruthy();
   });
@@ -53,9 +53,9 @@ describe("«Agregar el que falta»", () => {
   test("en la tarjeta con más disponible es un pago hacia ella", async () => {
     closingApi({ accounts: [NOMINA, CARD], movements: [{ ...LUNCH, accountId: CARD.id }] });
     openApp(pageOf(CARD.id));
-    await answer("¿Cuánto crédito disponible tienes hoy en Azul?", "50000");
+    await answer("¿Cuánto crédito disponible tienes hoy en «Azul»?", "50000");
 
-    await tap("Agregar el que falta");
+    await tap("Registrar el que falta");
 
     expect(await button("A dónde va: Azul")).toBeTruthy();
     expect(await valueOf("Monto")).toBe("$90.50");

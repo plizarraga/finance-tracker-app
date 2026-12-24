@@ -77,8 +77,8 @@ export function ChangeRow({ change, names, today, sheets }: Props) {
       {sheets.sheet === id && (
         <ConfirmSheet
           title={`¿Deshacer «${title}»?`}
-          consequence={`Se borra el ${type} de ${formatMoney(after.cents)} que registró ${assistantName}.`}
-          action={`Borrar ${type}`}
+          consequence={`Se borra el ${type} de ${formatMoney(after.cents)} que registró «${assistantName}».`}
+          action="Deshacer"
           onConfirm={() => sheets.closeThen(() => undo.mutate())}
           onClose={sheets.close}
         />

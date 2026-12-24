@@ -88,7 +88,7 @@ test("si el banco tiene de más, solo dice la diferencia", async () => {
 });
 
 test.each([
-  ["un corte que todavía recibe compras", NEXT_CUT, {}, "statement_not_finished"],
+  ["un corte que aún recibe compras", NEXT_CUT, {}, "statement_not_finished"],
   ["una fecha que no es de corte", "2026-03-14", {}, "statement_not_found"],
   ["una fecha límite anterior", CUT, { dueDate: "2026-03-14" }, "due_date_before_statement"],
 ])("no acepta %s", async (_, date, change, code) => {

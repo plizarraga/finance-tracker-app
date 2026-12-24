@@ -4,7 +4,7 @@ import { z } from "zod";
 const toCents = (text: string, context: z.RefinementCtx) => {
   const cents = parseCents(text);
   if (cents !== null) return cents;
-  context.addIssue({ code: "custom", message: "Esa cantidad es demasiado grande." });
+  context.addIssue({ code: "custom", message: "Ese monto es demasiado grande." });
   return z.NEVER;
 };
 

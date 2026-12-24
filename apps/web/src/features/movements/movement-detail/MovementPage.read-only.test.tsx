@@ -36,6 +36,6 @@ test("por un enlace sin nada cargado dice que no lo encontró, sin pedirlo", asy
 
   openApp(`/movimientos/${GROCERIES.id}`);
 
-  expect(await screen.findByText("No se encontró este movimiento")).toBeTruthy();
+  expect(await screen.findByText("Este movimiento no existe")).toBeTruthy();
   expect(requests).not.toContain(`/movements/${GROCERIES.id}`);
 });

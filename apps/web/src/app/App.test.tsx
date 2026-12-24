@@ -5,6 +5,8 @@ import { sessionApi } from "@/features/auth/test/session-api";
 import { signOut } from "@/features/auth/test/sign-out";
 import { alerts, button, follow, link, tap, title } from "@/test/actions";
 import { openApp } from "@/test/open-app";
+import { signedInApi } from "@/test/signed-in-api";
+import { fail, stubApi } from "@/test/stub-api";
 import { App } from "./App.tsx";
 import { RouteError } from "./router/RouteError.tsx";
 
@@ -69,6 +71,16 @@ test("si no hay conexión al abrir lo dice, sin sacar a la persona", async () =>
   openApp("/movimientos");
 
   expect(await title("Sin conexión")).toBeTruthy();
+});
+
+test("si el servidor responde con un error al abrir, no le echa la culpa a la conexión", async () => {
+  // Un 429: con un 500 la app repite sola unos segundos antes de decirlo.
+  stubApi({ ...signedInApi(), "/session": () => fail(429, "Demasiados intentos.") });
+
+  openApp("/movimientos");
+
+  expect(await title("No se pudo abrir la app")).toBeTruthy();
+  expect(screen.queryByText(/conexión/)).toBeNull();
 });
 
 test("al reintentar con conexión se abre la pantalla que se quería", async () => {

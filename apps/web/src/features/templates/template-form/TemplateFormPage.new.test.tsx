@@ -96,7 +96,7 @@ test("dice qué falta y no guarda", async () => {
 test("no ofrece cuentas archivadas", async () => {
   openNew();
 
-  expect(await optionsOf("Cuenta")).toEqual(["Elige una", "Nómina", "Efectivo"]);
+  expect(await optionsOf("Cuenta")).toEqual(["Elegir", "Nómina", "Efectivo"]);
 });
 
 test("cambiar el tipo olvida la categoría", async () => {
@@ -105,7 +105,7 @@ test("cambiar el tipo olvida la categoría", async () => {
 
   await choose("Tipo", "Ingreso");
 
-  expect((await field("Categoría")).textContent).toBe("Elige una");
+  expect((await field("Categoría")).textContent).toBe("Elegir");
 });
 
 test("un ingreso no ofrece categorías de gasto", async () => {

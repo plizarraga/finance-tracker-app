@@ -18,7 +18,7 @@ test("las opciones de una que toca", async () => {
   await tap("Opciones de Celular");
 
   expect(await sheetOptions("Celular")).toEqual([
-    "Cambiar monto o fecha",
+    "Registrar con otro monto o fecha",
     "Saltar esta vez",
     "Editar plantilla",
   ]);
@@ -30,7 +30,7 @@ test("«Saltar esta vez» cierra la hoja y manda la fecha que se salta", async (
 
   await tap("Saltar esta vez");
 
-  expect(await screen.findByText("Celular: se saltó esta vez")).toBeTruthy();
+  expect(await screen.findByText("«Celular»: se saltó esta vez")).toBeTruthy();
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(bodies("skip")).toEqual([{ dueDate: "2026-11-30" }]);
 });
@@ -64,7 +64,7 @@ test("si ya se había pasado en otro teléfono, dice que está al día y no ofre
 
   await tap("Saltar esta vez");
 
-  expect(await screen.findByText("Celular ya estaba al día")).toBeTruthy();
+  expect(await screen.findByText("«Celular» ya estaba al día")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
 });
 
@@ -72,7 +72,7 @@ test("deshacer un salto no pisa una fecha que cambió después", async () => {
   const { bodies, changeTemplates } = openRegister();
   await tap("Opciones de Celular");
   await tap("Saltar esta vez");
-  await screen.findByText("Celular: se saltó esta vez");
+  await screen.findByText("«Celular»: se saltó esta vez");
   changeTemplates([{ ...PHONE_DUE, nextDate: "2027-02-22" }, COFFEE]);
 
   await tap("Deshacer");

@@ -66,12 +66,12 @@ function Catalog() {
         <ActionCircle
           to={newCategoryPath("expense")}
           icon={ShoppingBag}
-          label="Categoría de gasto"
+          label="Nueva categoría de gasto"
         />
         <ActionCircle
           to={newCategoryPath("income")}
           icon={ArrowDownToLine}
-          label="Categoría de ingreso"
+          label="Nueva categoría de ingreso"
         />
       </ActionCircles>
       <Group title="Cuentas">

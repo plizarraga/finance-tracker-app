@@ -30,7 +30,6 @@ export function CategoryField({ kind, categories, current, error, field }: Props
       <ChoiceRow
         label="Categoría"
         value={chosen?.label ?? ""}
-        placeholder="Elige una"
         error={error}
         field={button}
         onClick={() => open("category")}

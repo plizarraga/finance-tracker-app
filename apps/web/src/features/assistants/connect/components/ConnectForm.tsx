@@ -58,7 +58,7 @@ export function ConnectForm({ onToken }: { onToken: (token: string) => void }) {
       {isPending && (
         <LeaveGuard
           title="¿Salir antes de ver el token?"
-          consequence="El asistente se está creando y su token solo se ve una vez. Si sales ahora, tendrás que cambiarlo desde la pantalla del asistente."
+          consequence="El asistente se está creando y su token solo se ve una vez. Si sales ahora, vas a tener que cambiarlo desde la pantalla del asistente."
           action="Salir sin verlo"
         />
       )}

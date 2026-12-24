@@ -87,7 +87,7 @@ function ChoosePurchases({ view, statement, excessCents, onSaving }: Props) {
     });
   });
 
-  const asked = `${account.name} pide ${formatMoney(excessCents)} menos`;
+  const asked = `«${account.name}» pide ${formatMoney(excessCents)} menos`;
   const question = `¿Qué compra seguía en proceso el día del corte? Se queda con su fecha y se paga ${
     nextDueDate ? `en ${monthName(nextDueDate).toLowerCase()}` : "en el siguiente corte"
   }.`;

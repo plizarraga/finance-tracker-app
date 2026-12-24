@@ -34,7 +34,7 @@ test("se borra una sola vez aunque se toque dos, y vuelve a la lista", async () 
 
   await userEvent.dblClick(await confirmation());
 
-  expect(await screen.findByText("Se borró Celular")).toBeTruthy();
+  expect(await screen.findByText("Se borró «Celular»")).toBeTruthy();
   expect(router.state.location.pathname).toBe("/registrar/plantillas");
   expect(bodies("remove")).toEqual([{ id: USED.id }]);
 });

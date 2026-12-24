@@ -87,7 +87,7 @@ test("si no hay ninguna con ese nombre lo dice", async () => {
     "telefono x",
   );
 
-  expect(await screen.findByText("No tienes una plantilla con ese nombre.")).toBeTruthy();
+  expect(await screen.findByText("Nada coincide con «telefono x».")).toBeTruthy();
 });
 
 test("borrar la búsqueda las regresa", async () => {
@@ -111,8 +111,11 @@ test("tocar una la registra igual que en Registrar", async () => {
 });
 
 test.each([
-  ["Teléfono", ["Cambiar monto o fecha", "Saltar esta vez", "Fijar arriba", "Editar plantilla"]],
-  ["Café", ["Cambiar monto o fecha", "Fijar arriba", "Editar plantilla"]],
+  [
+    "Teléfono",
+    ["Registrar con otro monto o fecha", "Saltar esta vez", "Fijar arriba", "Editar plantilla"],
+  ],
+  ["Café", ["Registrar con otro monto o fecha", "Fijar arriba", "Editar plantilla"]],
 ])("«Saltar esta vez» solo sale en las que se repiten: %s", async (name, options) => {
   openList();
 
@@ -138,7 +141,7 @@ test("fijar arriba la pone primero", async () => {
 
   await tap("Fijar arriba");
 
-  expect(await screen.findByText("Teléfono quedó arriba")).toBeTruthy();
+  expect(await screen.findByText("«Teléfono» quedó arriba")).toBeTruthy();
   await waitFor(async () => expect((await rows())[0]).toContain("Teléfono"), AFTER_HOLD);
 });
 
@@ -150,7 +153,7 @@ test("fijar arriba parte de lo más nuevo y no regresa una fecha que ya avanzó"
 
   await tap("Fijar arriba");
 
-  expect(await screen.findByText("Teléfono quedó arriba")).toBeTruthy();
+  expect(await screen.findByText("«Teléfono» quedó arriba")).toBeTruthy();
   expect(bodies("update")).toEqual([
     expect.objectContaining({ pinned: true, nextDate: "2027-01-25" }),
   ]);

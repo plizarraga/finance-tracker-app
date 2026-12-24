@@ -54,10 +54,10 @@ export function useTemplateActions(today: string) {
       notice.start({
         key: `skip:${id}`,
         running: "Saltando…",
-        done: `${name}: se saltó esta vez`,
+        done: `«${name}»: se saltó esta vez`,
         // La fecha ya había avanzado, por ejemplo en otro teléfono: deshacer regresaría una ya registrada.
-        unchanged: () => (answer?.skipped === false ? `${name} ya estaba al día` : undefined),
-        failed: `No se saltó ${name}.`,
+        unchanged: () => (answer?.skipped === false ? `«${name}» ya estaba al día` : undefined),
+        failed: `No se saltó «${name}».`,
         run: async () => {
           answer = await skipTemplate(queryClient, id, dueDate);
         },
@@ -69,7 +69,7 @@ export function useTemplateActions(today: string) {
       notice.start({
         key: `pin:${id}`,
         running: "Guardando…",
-        done: pinned ? `${name} quedó arriba` : `${name} ya no está arriba`,
+        done: pinned ? `«${name}» quedó arriba` : `«${name}» ya no está arriba`,
         failed: `No se guardó ${name}.`,
         run: () => changeTemplate(queryClient, id, () => ({ pinned })),
         undo: () => changeTemplate(queryClient, id, () => ({ pinned: !pinned })),
@@ -82,8 +82,8 @@ export function useTemplateActions(today: string) {
       return notice.start({
         key: `remove:${id}`,
         running: "Borrando…",
-        done: `Se borró ${name}`,
-        failed: `No se borró ${name}.`,
+        done: `Se borró «${name}»`,
+        failed: `No se borró «${name}».`,
         run: () => deleteTemplate(queryClient, id),
         undo: () => restoreTemplate(queryClient, template),
         showOnNext: true,

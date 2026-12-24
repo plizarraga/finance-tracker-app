@@ -16,7 +16,7 @@ const monthClosed = () => fail(422, "Diciembre ya está cerrado.", "month_closed
 test("abre Otro con la tarjeta y la diferencia, y avisa que hoy cae después del corte", async () => {
   openCard({ card: buildCard({ currentStatement: ASKS_MORE }) });
 
-  await follow("Agregar la que falta");
+  await follow("Registrar la que falta");
 
   expect(await button(/Azul/)).toBeTruthy();
   expect(await typedAmount()).toBe("$100");

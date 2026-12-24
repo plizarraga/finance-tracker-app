@@ -19,7 +19,7 @@ test("sin comparar enseña lo registrado hasta el corte y ofrece compararlo", as
     await screen.findByText("Es lo que registraste hasta el corte del 12 de diciembre"),
   ).toBeTruthy();
   expect(screen.getByText("$4,519.00")).toBeTruthy();
-  expect(await link("Comparar con Azul")).toBeTruthy();
+  expect(await link("Comparar con «Azul»")).toBeTruthy();
 });
 
 test("debajo dice lo comprado después del corte, lo que se debe y lo disponible", async () => {
@@ -113,7 +113,7 @@ test("al reintentar con éxito se ve la tarjeta", async () => {
 
   await tap("Reintentar");
 
-  expect(await link("Comparar con Azul")).toBeTruthy();
+  expect(await link("Comparar con «Azul»")).toBeTruthy();
 });
 
 test("una cuenta que no es de crédito no existe como tarjeta", async () => {

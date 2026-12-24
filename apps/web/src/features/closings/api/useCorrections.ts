@@ -59,8 +59,8 @@ export function useCorrections(key: CheckKey, { account, differenceCents }: Clos
     remove: (movement: Movement, title: string) =>
       start(`remove:${movement.id}`, {
         running: "Borrando…",
-        done: `Se borró ${title}`,
-        failed: `No se borró ${title}.`,
+        done: `Se borró «${title}»`,
+        failed: `No se borró «${title}».`,
         run: () => deleteArrived(queryClient, movement.id),
         undo: () => restoreMovement(queryClient, movement),
       }),
@@ -68,8 +68,8 @@ export function useCorrections(key: CheckKey, { account, differenceCents }: Clos
     move: (movement: Movement, field: "accountId" | "toAccountId", title: string) =>
       start(`move:${movement.id}`, {
         running: "Cambiando…",
-        done: `${title} ahora está en ${account.name}`,
-        failed: `No se cambió ${title}.`,
+        done: `«${title}» ahora está en «${account.name}»`,
+        failed: `No se cambió «${title}».`,
         run: () =>
           editMovement(
             queryClient,
@@ -82,7 +82,7 @@ export function useCorrections(key: CheckKey, { account, differenceCents }: Clos
     markPending: (movement: Movement, title: string) =>
       start(`pending:${movement.id}`, {
         running: "Apartando…",
-        done: `${title} queda pendiente`,
+        done: `«${title}» queda pendiente`,
         failed: "No se guardó.",
         run: () => setPending(queryClient, key, movement.id, true),
         undo: () => setPending(queryClient, key, movement.id, false),
@@ -91,7 +91,7 @@ export function useCorrections(key: CheckKey, { account, differenceCents }: Clos
     unmarkPending: (movementId: string, title: string) =>
       start(`appeared:${movementId}`, {
         running: "Guardando…",
-        done: `${title} ya cuenta`,
+        done: `«${title}» ya cuenta`,
         failed: "No se guardó.",
         run: () => setPending(queryClient, key, movementId, false),
         undo: () => setPending(queryClient, key, movementId, true),

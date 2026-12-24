@@ -28,7 +28,7 @@ const MINUTES_PER_DAY = 24 * 60;
 const NOTICE_MINUTE = 9 * 60;
 /** El pago de la tarjeta se avisa el mismo día y tres antes. */
 const CARD_DAYS_LEFT = [0, 3];
-/** El cierre se avisa el día 1, y el 5 si sigue pendiente. */
+/** El cierre se avisa el día 1, y el 5 si sigue sin cerrar. */
 const CLOSING_DAY = "01";
 const CLOSING_REMINDER_DAY = "05";
 /** Cuántos se mandan a la vez: un Worker no abre más de seis conexiones. */

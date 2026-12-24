@@ -12,11 +12,11 @@ export function openCard(options?: CardApiOptions) {
   return { ...api, router: openApp(PAGE) };
 }
 
-/** Abre «¿Cuánto te pide Azul?» desde la tarjeta. */
+/** Abre «¿Cuánto te pide «Azul»?» desde la tarjeta. */
 export async function openCapture(options?: CardApiOptions) {
   const opened = openCard(options);
-  await follow("Comparar con Azul");
-  await title("¿Cuánto te pide Azul?");
+  await follow("Comparar con «Azul»");
+  await title("¿Cuánto te pide «Azul»?");
   return opened;
 }
 
@@ -32,10 +32,10 @@ export async function openPayment(transfers = [LAST_PAYMENT]) {
   return opened;
 }
 
-/** Abre «Agregar la que falta» y le pone categoría: solo queda guardar. */
+/** Abre «Registrar la que falta» y le pone categoría: solo queda guardar. */
 export async function openMissingPurchase() {
   const opened = openCard({ card: buildCard({ currentStatement: ASKS_MORE }) });
-  await follow("Agregar la que falta");
+  await follow("Registrar la que falta");
   await tap("Categoría");
   await tap("Comida");
   return opened;

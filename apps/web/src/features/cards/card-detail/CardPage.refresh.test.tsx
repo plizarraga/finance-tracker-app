@@ -121,7 +121,7 @@ test("agregar la que falta tampoco se ofrece dos veces por la misma diferencia",
   await tap("Guardar");
 
   expect(await screen.findByText(/No se pudo actualizar/)).toBeTruthy();
-  expect((await button("Agregar la que falta")).disabled).toBe(true);
+  expect((await button("Registrar la que falta")).disabled).toBe(true);
 });
 
 test("al comparar, lo que falta sale de la respuesta aunque la recarga falle", async () => {

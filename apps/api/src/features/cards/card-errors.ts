@@ -29,7 +29,7 @@ export const statementNotFinished = (date: string) =>
   new ApiError(
     422,
     "statement_not_finished",
-    `El corte del ${longDate(date)} todavía recibe compras. Captúralo a partir del día siguiente.`,
+    `El corte del ${longDate(date)} aún recibe compras. Captúralo a partir del día siguiente.`,
   );
 
 export const dueDateBeforeStatement = (date: string) =>

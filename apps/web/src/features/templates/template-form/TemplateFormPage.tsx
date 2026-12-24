@@ -27,7 +27,7 @@ export function TemplateFormPage() {
   function content() {
     if (id && !template && templates.data && !templates.isFetching && !error) {
       return (
-        <EmptyState title="Esta plantilla ya no existe">
+        <EmptyState title="Esta plantilla no existe">
           Vuelve a la lista para elegir otra.
         </EmptyState>
       );

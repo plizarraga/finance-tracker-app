@@ -1,14 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Navigate, Outlet, useLocation, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
-import { errorMessage } from "@/core/http/client";
+import { ApiError, errorMessage } from "@/core/http/client";
 import { SETTINGS_PATH } from "@/features/settings/settings-path";
 import { Notice } from "@/shared/components/Notice";
 import { restoredQuery, sessionQuery } from "../api/session.queries.ts";
 import { safeReturnPath } from "../safe-return-path.ts";
 
 /**
- * Deja pasar solo con sesión. Si no se pudo saber (sin conexión), no saca a la persona. Con datos guardados
+ * Deja pasar solo con sesión. Si no se pudo saber (sin conexión o falló el servidor), no saca a la persona. Con datos guardados
  * en el teléfono pasa sin esperar la respuesta.
  */
 export function RequireSession() {
@@ -24,7 +24,10 @@ export function RequireSession() {
     return <Navigate to={`/login${next}`} replace />;
   }
   return (
-    <Notice title="Sin conexión" message={errorMessage(error)}>
+    <Notice
+      title={error instanceof ApiError ? "No se pudo abrir la app" : "Sin conexión"}
+      message={errorMessage(error)}
+    >
       <Button variant="primary" disabled={isFetching} onClick={() => void refetch()}>
         Reintentar
       </Button>

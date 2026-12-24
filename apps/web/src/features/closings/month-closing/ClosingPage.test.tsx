@@ -50,8 +50,8 @@ test("cuadrar una cuenta lleva a la siguiente y, con todas, se cierra el mes", a
   const api = closingApi({ accounts: [NOMINA, CASH] });
   openApp(PAGE);
 
-  await answer("¿Cuánto hay hoy en Nómina?", "10,000");
-  await tap("Seguir con Efectivo");
+  await answer("¿Cuánto hay hoy en «Nómina»?", "10,000");
+  await tap("Seguir con «Efectivo»");
   await answer("¿Cuánto efectivo tienes hoy?", "500");
   await tap("Cerrar diciembre");
 
@@ -69,7 +69,7 @@ test("una que coincide con una respuesta de otro día que no cuadró cuenta como
 
   openApp(pageOf(CASH.id));
 
-  expect(await button("Seguir con Nómina")).toBeTruthy();
+  expect(await button("Seguir con «Nómina»")).toBeTruthy();
   expect(await button("1 de 2 cuentas cuadran")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Nómina, cuadra" })).toBeNull();
 });
@@ -95,7 +95,7 @@ test("lo que cuadra por una corrección queda registrado, y se guarda una sola v
     hints: { [NOMINA.id]: [duplicateHint(TAXI, twin)] },
   });
   openApp(PAGE);
-  await answer("¿Cuánto hay hoy en Nómina?", "9820");
+  await answer("¿Cuánto hay hoy en «Nómina»?", "9820");
 
   await tap("Sí, borrar uno");
   await tap("Borrar gasto");
@@ -124,7 +124,7 @@ test("si el cierre no llega se puede reintentar", async () => {
 
   await tap("Reintentar");
 
-  expect(await screen.findByRole("textbox", { name: "¿Cuánto hay hoy en Nómina?" })).toBeTruthy();
+  expect(await screen.findByRole("textbox", { name: "¿Cuánto hay hoy en «Nómina»?" })).toBeTruthy();
 });
 
 test("una cuenta archivada a la mitad ya no se pregunta", async () => {
@@ -134,7 +134,7 @@ test("una cuenta archivada a la mitad ya no se pregunta", async () => {
 
   const heading = { name: "Esta cuenta ya no entra en el cierre" };
   expect(await screen.findByRole("heading", heading)).toBeTruthy();
-  expect(await button("Seguir con Nómina")).toBeTruthy();
+  expect(await button("Seguir con «Nómina»")).toBeTruthy();
 });
 
 test("el último mes cerrado se reabre después de confirmar", async () => {

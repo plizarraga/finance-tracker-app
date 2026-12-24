@@ -108,8 +108,8 @@ function AccountSections({ money, cards }: { money: Account[]; cards: Account[] 
     void notice.start({
       key: `archive:${id}`,
       running: "Archivando…",
-      done: `Se archivó ${name}`,
-      failed: `No se archivó ${name}.`,
+      done: `Se archivó «${name}»`,
+      failed: `No se archivó «${name}».`,
       run: () => actions.setArchived(id, true),
       undo: () => actions.setArchived(id, false),
     });
@@ -182,7 +182,7 @@ function AccountRow({ account, detail }: { account: Account; detail: string }) {
 function CreditCardRow({ account }: { account: Account }) {
   const { id, paymentDueDate } = account;
   const isOverdue = paymentDueDate !== null && paymentDueDate < useToday();
-  const dueText = isOverdue ? "La fecha para pagar era el" : "Paga antes del";
+  const dueText = isOverdue ? "La fecha límite era el" : "Paga a más tardar el";
   return (
     <Card as="li">
       <Link to={cardPath(id)} className={ROW}>

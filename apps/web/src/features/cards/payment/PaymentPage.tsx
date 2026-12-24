@@ -23,7 +23,7 @@ import { TaskTitle } from "../components/TaskTitle.tsx";
 /** Registra que la tarjeta ya se pagó: una transferencia hacia ella. */
 export function PaymentPage() {
   return (
-    <CardTask title={(card) => `Pago de ${card}`}>
+    <CardTask title={(card) => `Pago de «${card}»`}>
       {(view) => <ConfirmedPayment view={view} />}
     </CardTask>
   );
@@ -108,7 +108,7 @@ function Payment({ view }: { view: CardView }) {
     form.clearErrors();
   };
   const { errors } = form.formState;
-  const note = `Se registra como transferencia a ${account.name}`;
+  const note = `Se registra como transferencia a «${account.name}»`;
   const serverError = errors.root?.server?.message;
   return (
     <>

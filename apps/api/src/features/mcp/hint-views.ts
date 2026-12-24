@@ -7,7 +7,7 @@ const EXPLANATIONS: Record<ClosingHint["kind"], string> = {
     "Estaba apartado como pendiente y el banco quizá ya lo muestra. Se quita de los pendientes en la app.",
   duplicate: "Estos dos se parecen mucho: quizá uno se registró dos veces.",
   other_account: "Está en otra cuenta y quizá era de esta.",
-  in_transit: "El banco quizá todavía no lo muestra.",
+  in_transit: "El banco quizá aún no lo muestra.",
   yield: "Puede ser un rendimiento que falta registrar.",
 };
 

@@ -33,7 +33,7 @@ type Missing = Pick<
   "type" | "cents" | "accountId" | "toAccountId"
 >;
 
-/** Con qué abre «Agregar el que falta». */
+/** Con qué abre «Registrar el que falta». */
 export function missingMovement(account: Pick<Account, "id" | "kind">, cents: number): Missing {
   const amount = Math.abs(cents);
   if (cents < 0) return { type: "expense", cents: amount, accountId: account.id };

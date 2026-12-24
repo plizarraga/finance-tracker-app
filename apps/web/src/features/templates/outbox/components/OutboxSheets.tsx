@@ -62,7 +62,7 @@ export function OutboxSheets({ sheets, queue }: Props) {
   return (
     <Sheet
       title="Por enviar"
-      subtitle={queue.length > 0 ? "Están en este teléfono, todavía no en tus cuentas." : undefined}
+      subtitle={queue.length > 0 ? "Están en este teléfono, aún no en tus cuentas." : undefined}
       onClose={close}
     >
       {queue.length === 0 && (

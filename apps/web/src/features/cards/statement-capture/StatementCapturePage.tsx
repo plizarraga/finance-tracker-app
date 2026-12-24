@@ -22,7 +22,7 @@ import { TaskTitle } from "../components/TaskTitle.tsx";
 /** Lo que pide el banco en el último corte: capturarlo o corregirlo. */
 export function StatementCapturePage() {
   return (
-    <CardTask title={(card) => `Corte de ${card}`}>
+    <CardTask title={(card) => `Corte de «${card}»`}>
       {(view) =>
         view.statement ? (
           <CaptureStatement view={view} statement={view.statement} />
@@ -83,7 +83,7 @@ function CaptureStatement(props: { view: CardView; statement: CardStatement }) {
   const note = `«Pago para no generar intereses» en tu estado de cuenta del ${fullDate(date, today)}`;
   return (
     <>
-      <TaskTitle title={`¿Cuánto te pide ${account.name}?`}>{note}</TaskTitle>
+      <TaskTitle title={`¿Cuánto te pide «${account.name}»?`}>{note}</TaskTitle>
       <AmountEntry
         note={note}
         amount={amount}
@@ -99,10 +99,10 @@ function CaptureStatement(props: { view: CardView; statement: CardStatement }) {
         }}
       >
         <Pill
-          row={{ label: "Paga antes del", value: shortDate(dueDate) }}
+          row={{ label: "Fecha límite", value: shortDate(dueDate) }}
           error={errors.dueDate?.message}
           onClick={() => open("dueDate")}
-        >{`Paga antes del ${shortDate(dueDate)}`}</Pill>
+        >{`Paga a más tardar el ${shortDate(dueDate)}`}</Pill>
         {canBeInFavor && (
           <TogglePill
             label="Es saldo a mi favor"

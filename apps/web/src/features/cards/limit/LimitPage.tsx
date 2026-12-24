@@ -14,7 +14,7 @@ import { TaskTitle } from "../components/TaskTitle.tsx";
 /** El límite que el banco acaba de dar. Aplica desde hoy. */
 export function LimitPage() {
   return (
-    <CardTask title={(card) => `Límite de ${card}`}>{(view) => <Limit view={view} />}</CardTask>
+    <CardTask title={(card) => `Límite de «${card}»`}>{(view) => <Limit view={view} />}</CardTask>
   );
 }
 

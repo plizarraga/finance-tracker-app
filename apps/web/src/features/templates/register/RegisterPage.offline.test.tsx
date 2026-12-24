@@ -38,7 +38,7 @@ test("sin red dice que quedó en el teléfono, no que se guardó", async () => {
 test("al volver la red se envía solo, una vez", async () => {
   const { bodies, stored, reconnect } = await openOffline();
   await tap(/^Café/);
-  await screen.findByText("Sin conexión. 1 se enviará después.");
+  await screen.findByText("Sin conexión. 1 se va a enviar después.");
 
   reconnect();
 
@@ -47,16 +47,16 @@ test("al volver la red se envía solo, una vez", async () => {
   expect(bodies("record")).toHaveLength(1);
 });
 
-test("dice cuántos se enviarán después", async () => {
+test("dice cuántos se van a enviar después", async () => {
   await openOffline();
   await tap(/^Café/);
 
   await tap(/^Celular/);
 
-  expect(await screen.findByText("Sin conexión. 2 se enviarán después.")).toBeTruthy();
+  expect(await screen.findByText("Sin conexión. 2 se van a enviar después.")).toBeTruthy();
 });
 
-test("sin nada por enviar, dice que lo que se registre se enviará después", async () => {
+test("sin nada por enviar, dice que lo que se registre se va a enviar después", async () => {
   const { disconnect } = openRegister();
   await button(/^Celular/);
   disconnect();
@@ -64,14 +64,14 @@ test("sin nada por enviar, dice que lo que se registre se enviará después", as
   resumeAt(NOON);
 
   expect(
-    await screen.findByText("Sin conexión. Lo que registres se enviará después."),
+    await screen.findByText("Sin conexión. Lo que registres se va a enviar después."),
   ).toBeTruthy();
 });
 
 test("si la app se cerró sin red, se envía al abrirla, con la fecha del día en que se registró", async () => {
   const { router, stored, reconnect } = await openOffline();
   await tap(/^Café/);
-  await screen.findByText("Sin conexión. 1 se enviará después.");
+  await screen.findByText("Sin conexión. 1 se va a enviar después.");
   router.unmount();
   vi.setSystemTime(new Date("2026-12-23T08:00:00"));
   reconnect();
@@ -257,7 +257,7 @@ test("registrarla dos veces seguidas cumple cada fecha una sola vez", async () =
   resumeAt(new Date("2027-01-22T12:00:00"));
   await rowsIn("Te toca");
   await tap(/^Celular/);
-  await screen.findByText("Sin conexión. 2 se enviarán después.");
+  await screen.findByText("Sin conexión. 2 se van a enviar después.");
 
   reconnect();
 
@@ -271,10 +271,10 @@ test("registrarla dos veces seguidas cumple cada fecha una sola vez", async () =
 test("«Deshacer» antes de enviarlo borra el que nunca llegó, y la cuenta queda igual", async () => {
   const { bodies, stored, reconnect } = await openOffline();
   await tap(/^Café/);
-  await screen.findByText("Sin conexión. 1 se enviará después.");
+  await screen.findByText("Sin conexión. 1 se va a enviar después.");
 
   await tap("Deshacer");
-  await screen.findByText("Sin conexión. Lo que registres se enviará después.");
+  await screen.findByText("Sin conexión. Lo que registres se va a enviar después.");
   reconnect();
 
   await waitFor(() => expect(bodies("unrecord")).toHaveLength(1));
@@ -286,10 +286,10 @@ test("«Deshacer» el que esperaba su turno lo quita sin mandar nada de él", as
   const { bodies, stored, reconnect } = await openOffline();
   await tap(/^Celular/);
   await tap(/^Café/);
-  await screen.findByText("Sin conexión. 2 se enviarán después.");
+  await screen.findByText("Sin conexión. 2 se van a enviar después.");
 
   await tap("Deshacer");
-  await screen.findByText("Sin conexión. 1 se enviará después.");
+  await screen.findByText("Sin conexión. 1 se va a enviar después.");
   reconnect();
 
   await waitFor(() => expect(stored()).toHaveLength(1));

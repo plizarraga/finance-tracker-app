@@ -64,7 +64,7 @@ async function readyRegistration(): Promise<ServiceWorkerRegistration> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(
-      () => reject(new DeviceError("La app todavía se está preparando. Vuelve a intentar.")),
+      () => reject(new DeviceError("La app aún se está preparando. Vuelve a intentar.")),
       READY_TIMEOUT_MS,
     );
   });

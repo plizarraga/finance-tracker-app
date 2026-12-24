@@ -54,7 +54,7 @@ test("en cero, tecleado desde el teclado de la computadora, sí guarda", async (
 
 test("una fecha límite anterior al corte no se acepta", async () => {
   await openCapture();
-  await tap(/Paga antes del 31 dic/);
+  await tap(/Paga a más tardar el 31 dic/);
   const date = await screen.findByLabelText("Fecha límite");
   fireEvent.change(date, { target: { value: "2026-12-01" } });
 
@@ -66,7 +66,7 @@ test("una fecha límite anterior al corte no se acepta", async () => {
 test("la fecha límite se corrige en la misma hoja y se guarda la nueva", async () => {
   const { bodies } = await openCapture();
   await typeAmount("5");
-  await tap(/Paga antes del 31 dic/);
+  await tap(/Paga a más tardar el 31 dic/);
   const date = await screen.findByLabelText("Fecha límite");
   fireEvent.change(date, { target: { value: "2026-12-01" } });
   await tap("Listo");
@@ -100,7 +100,7 @@ test("si la fecha límite no se acepta, el error sale junto a ella", async () =>
 
   expect(
     await screen.findByRole("button", {
-      name: /^Paga antes del/,
+      name: /^Paga a más tardar el/,
       description: "Es anterior al corte.",
     }),
   ).toBeTruthy();

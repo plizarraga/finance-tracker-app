@@ -100,14 +100,14 @@ test("sin plantillas lo dice, y deja los círculos pero no el buscador", async (
 
   expect(await screen.findByText("Aún no hay plantillas")).toBeTruthy();
   expect(screen.queryByRole("searchbox")).toBeNull();
-  expect(await link("Plantilla")).toBeTruthy();
+  expect(await link("Nueva plantilla")).toBeTruthy();
 });
 
 test.each([
   ["Gasto", "Gasto"],
   ["Ingreso", "Ingreso"],
   ["Transferir", "Transferencia"],
-  ["Plantilla", "Nueva plantilla"],
+  ["Nueva plantilla", "Nueva plantilla"],
 ])("el círculo «%s» abre «%s»", async (circle, name) => {
   templateApi({ templates: [COFFEE] });
   openApp("/registrar");

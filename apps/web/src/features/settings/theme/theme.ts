@@ -15,7 +15,7 @@ export const THEMES: { theme: Theme; label: string; detail?: string; icon: Lucid
   {
     theme: "auto",
     label: "Configuración del sistema",
-    detail: "La aplicación usará la misma configuración de tu sistema",
+    detail: "La app va a usar la misma configuración de tu sistema",
     icon: MonitorSmartphone,
   },
 ];

@@ -391,7 +391,7 @@ const SCREENS: Screen[] = [
     ready: button(/^Seguro del departamento/),
     open: async (page) => {
       await page.getByRole("button", { name: "Opciones de Seguro del departamento" }).click();
-      await page.getByRole("button", { name: "Cambiar monto o fecha" }).click();
+      await page.getByRole("button", { name: "Registrar con otro monto o fecha" }).click();
       await expect(page.getByRole("button", { name: /^Es la del/ })).toBeVisible();
     },
   },
@@ -504,7 +504,7 @@ const SCREENS: Screen[] = [
     ...CARD,
     open: async (page) => {
       await openCard(page, COMPARE);
-      await openSheet(/^Paga antes del/)(page);
+      await openSheet(/^Paga a más tardar el/)(page);
     },
   },
   {
@@ -699,7 +699,7 @@ const SCREENS: Screen[] = [
       await page.getByLabel("En esta fecha").fill("");
       await submitWithErrors("Guardar", [
         "Escribe un nombre.",
-        "Escribe una cantidad",
+        "Escribe un monto",
         "Elige una fecha.",
       ])(page);
     },
