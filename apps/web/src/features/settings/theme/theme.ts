@@ -1,3 +1,5 @@
+import { type LucideIcon, Moon, Smartphone, Sun } from "lucide-react";
+
 export type Theme = "auto" | "light" | "dark";
 
 declare global {
@@ -7,10 +9,15 @@ declare global {
   }
 }
 
-export const THEMES: { theme: Theme; label: string; detail?: string }[] = [
-  { theme: "auto", label: "Automático", detail: "Como tu teléfono" },
-  { theme: "light", label: "Claro" },
-  { theme: "dark", label: "Oscuro" },
+export const THEMES: { theme: Theme; label: string; detail?: string; icon: LucideIcon }[] = [
+  { theme: "light", label: "Modo claro", icon: Sun },
+  { theme: "dark", label: "Modo oscuro", icon: Moon },
+  {
+    theme: "auto",
+    label: "Configuración del teléfono",
+    detail: "La aplicación usará la misma configuración de tu teléfono",
+    icon: Smartphone,
+  },
 ];
 
 export const currentTheme = (): Theme => window.appTheme?.get() ?? "auto";

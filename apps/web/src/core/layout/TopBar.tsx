@@ -1,7 +1,9 @@
-import { Settings } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import { Button } from "@/components/ui/button";
 import { MONTH_PATH, REGISTER_PATH } from "@/core/config/paths";
+import { UserCircle } from "@/features/auth/components/UserCircle";
+import { SETTINGS_PATH } from "@/features/settings/settings-path";
+import { currentPath } from "./current-path.ts";
 
 const LINKS = [
   { to: MONTH_PATH, label: "Mes" },
@@ -9,18 +11,11 @@ const LINKS = [
   { to: "/cuentas", label: "Cuentas" },
   { to: "/registrar/plantillas", label: "Plantillas" },
 ];
-const SETTINGS = "/cuentas/ajustes";
-const PATHS = [...LINKS.map(({ to }) => to), SETTINGS, REGISTER_PATH];
-
-/** Plantillas y Preferencias viven bajo la dirección de otra: gana la más específica, para no marcar dos. */
-const currentOf = (pathname: string) =>
-  PATHS.filter((path) => pathname === path || pathname.startsWith(`${path}/`)).toSorted(
-    (a, b) => b.length - a.length,
-  )[0];
+const PATHS = [...LINKS.map(({ to }) => to), SETTINGS_PATH, REGISTER_PATH];
 
 /** La navegación de la computadora. Va en el flujo de la página, así no tapa nada al desplazarse. */
 export function TopBar() {
-  const current = currentOf(useLocation().pathname);
+  const current = currentPath(useLocation().pathname, PATHS);
   const markAt = (path: string) => (path === current ? "page" : undefined);
   return (
     <nav aria-label="Principal" className="flex h-(--top-bar) items-center gap-1 px-6">
@@ -34,9 +29,9 @@ export function TopBar() {
           {label}
         </Link>
       ))}
-      <Button asChild variant="icon" className="ml-auto aria-[current=page]:text-primary">
-        <Link to={SETTINGS} aria-label="Preferencias" aria-current={markAt(SETTINGS)}>
-          <Settings aria-hidden strokeWidth={1.8} />
+      <Button asChild variant="icon" className="ml-auto">
+        <Link to={SETTINGS_PATH} aria-label="Preferencias" aria-current={markAt(SETTINGS_PATH)}>
+          <UserCircle size="bar" />
         </Link>
       </Button>
       <Button asChild variant="primary" className="ml-2 w-auto px-7">

@@ -1,9 +1,15 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { ASSISTANTS_PATH } from "@/features/assistants/assistant-paths";
+import { assistantApi, CLAUDE } from "@/features/assistants/test/assistant-api";
+import { buildAssistant } from "@/features/assistants/test/assistant.factory";
 import { NOON } from "@/features/templates/test/december-templates";
 import { openRegister } from "@/features/templates/test/register-page";
-import { tap, tapInSheet, title } from "@/test/actions";
-import { fail } from "@/test/stub-api";
+import { link, tap, tapInSheet, title } from "@/test/actions";
+import { openApp } from "@/test/open-app";
+import { fail, held } from "@/test/stub-api";
+import { testId } from "@/test/test-id";
+import { SETTINGS_PATH } from "./settings-path.ts";
 
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
@@ -21,6 +27,77 @@ async function openWithUnsent() {
   await api.router.navigate("/cuentas/ajustes");
   return api;
 }
+
+/** Las filas de la pantalla, sin las pestañas. */
+const rows = async () =>
+  within(await screen.findByRole("list"))
+    .getAllByRole("link")
+    .map((row) => row.textContent);
+const revoked = (n: number) => buildAssistant({ id: testId(n), name: `Bot ${n}`, revokedAt: 1 });
+
+test("arriba dice de quién es la sesión y abajo están las filas en orden", async () => {
+  assistantApi();
+  openApp(SETTINGS_PATH);
+
+  expect(await screen.findByText("Prueba")).toBeTruthy();
+  expect(await rows()).toEqual([
+    "AparienciaConfiguración del teléfono ",
+    "Cuentas y categorías ",
+    "Notificaciones ",
+    "Asistentes ",
+  ]);
+});
+
+test.each([
+  ["1 desconectado", [CLAUDE, revoked(2)]],
+  ["2 desconectados", [revoked(2), CLAUDE, revoked(3)]],
+])("Asistentes dice que hay %s", async (count, assistants) => {
+  assistantApi({ assistants });
+  openApp(SETTINGS_PATH);
+
+  expect(await link(`Asistentes ${count}`)).toBeTruthy();
+});
+
+test("sin desconectados, Asistentes va sin número", async () => {
+  const { requests } = assistantApi({ assistants: [CLAUDE] });
+  openApp(SETTINGS_PATH);
+  await waitFor(() => expect(requests).toContain("/assistants"));
+
+  const row = await link(/^Asistentes/);
+
+  expect(row.textContent?.trim()).toBe("Asistentes");
+});
+
+test.each([
+  ["no llega", held().respond],
+  ["falla", () => fail(404)],
+])("si la lista de asistentes %s, la fila funciona sin número ni error", async (_case, list) => {
+  const { answers, requests } = assistantApi({ assistants: [revoked(2)] });
+  answers.list = list;
+  const router = openApp(SETTINGS_PATH);
+  await waitFor(() => expect(requests).toContain("/assistants"));
+
+  const row = await link("Asistentes");
+  const alert = screen.queryByRole("alert");
+  row.click();
+
+  expect(alert).toBeNull();
+  await waitFor(() => expect(router.state.location.pathname).toBe(ASSISTANTS_PATH));
+});
+
+test("sin nada por enviar también pregunta, y «Cancelar» deja la sesión abierta", async () => {
+  const { requests } = assistantApi();
+  openApp(SETTINGS_PATH);
+  await tap("Cerrar sesión");
+  const sheet = await screen.findByRole("dialog", { name: QUESTION });
+  const asked = sheet.textContent;
+
+  await tapInSheet(QUESTION, "Cancelar");
+
+  expect(asked).toContain("Para volver a entrar vas a necesitar tu correo y tu contraseña.");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(requests).not.toContain("POST /auth/sign-out");
+});
 
 test("con algo por enviar, cerrar sesión avisa antes que se pierde", async () => {
   const { requests } = await openWithUnsent();

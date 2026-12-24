@@ -1,8 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Account } from "contract";
-import { Plus, Settings } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Link } from "react-router";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActionNotice } from "@/core/notice/ActionNoticeProvider";
 import { CaptureCircle } from "@/features/templates/components/CaptureCircle";
@@ -13,7 +12,6 @@ import {
   ClosingStatus,
   EarlierClosedMonth,
 } from "@/features/closings/components/ClosingEntry";
-import { SETTINGS_PATH } from "@/features/settings/settings-path";
 import { ActionCircle, ActionCircles } from "@/shared/components/ActionCircles";
 import { BigTotal } from "@/shared/components/BigTotal";
 import { Card } from "@/shared/components/Card";
@@ -40,16 +38,8 @@ import { AccountSheet } from "./components/AccountSheet.tsx";
 import { visibleAccounts } from "../visible-accounts.ts";
 
 export function AccountListPage() {
-  // En la computadora ya está en la barra de arriba.
-  const settings = (
-    <Button asChild variant="icon" className="lg:hidden">
-      <Link to={SETTINGS_PATH} aria-label="Preferencias">
-        <Settings aria-hidden strokeWidth={1.8} />
-      </Link>
-    </Button>
-  );
   return (
-    <Screen title="Cuentas" action={settings}>
+    <Screen title="Cuentas">
       <Balances />
     </Screen>
   );

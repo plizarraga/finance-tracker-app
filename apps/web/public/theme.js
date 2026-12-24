@@ -1,6 +1,6 @@
 // El tema elegido en este dispositivo: "light", "dark" o "auto", que sigue al teléfono. Va fuera del bundle
 // para aplicarse antes del primer pintado, sin parpadeo, y en su archivo, para que la CSP no tenga que
-// permitir scripts en línea. La pantalla de Tema usa `appTheme`. Los colores viven en `globals.css` y en los
+// permitir scripts en línea. La pantalla de Apariencia usa `appTheme`. Los colores viven en `globals.css` y en los
 // `theme-color` de `index.html`: aquí solo se dice cuáles valen.
 (function () {
   var KEY = "theme";

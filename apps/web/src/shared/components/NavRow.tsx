@@ -1,10 +1,11 @@
 import { ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { RowText } from "./RowText.tsx";
 
-type Props = { to: string; title: string; detail?: string | undefined; value?: string };
+type Props = { to: string; title: string; detail?: string | undefined; value?: ReactNode };
 
-/** Una fila que abre otra pantalla. `value` es lo que está puesto ahora. */
+/** Una fila que abre otra pantalla. `value` va a la derecha: tiene que ser corto, porque el título le cede el lugar. */
 export function NavRow({ to, title, detail, value }: Props) {
   return (
     <li>

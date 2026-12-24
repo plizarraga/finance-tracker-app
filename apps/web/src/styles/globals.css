@@ -57,7 +57,7 @@
   --bottom-bar: 80px;
 }
 
-/* Lo pone `public/theme.js` cuando no se eligió Automático. */
+/* Lo pone `public/theme.js` cuando no se eligió la configuración del teléfono. */
 :root[data-theme="light"] {
   color-scheme: light;
 }

@@ -15,7 +15,7 @@ export type Confirmation = {
 
 type Props = Confirmation & { onClose: () => void };
 
-/** Pregunta antes de borrar o archivar. Al abrir, el foco está en Cancelar. */
+/** Pregunta antes de borrar, archivar o cerrar la sesión. Al abrir, el foco está en Cancelar. */
 export function ConfirmSheet({ title, consequence, action, onConfirm, onClose }: Props) {
   return (
     <Sheet title={title} subtitle={consequence} onClose={onClose}>

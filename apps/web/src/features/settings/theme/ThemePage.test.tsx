@@ -70,7 +70,7 @@ describe("al abrir la app, antes de pintar", () => {
   });
 
   test.each(["", "azul", "null", '{"theme":"dark"}'])(
-    "un valor dañado (%o) es automático",
+    "un valor dañado (%o) sigue al teléfono",
     (saved) => {
       localStorage.setItem("theme", saved);
       loadTheme();
@@ -78,7 +78,7 @@ describe("al abrir la app, antes de pintar", () => {
     },
   );
 
-  test("si el navegador no deja leer lo guardado, es automático", () => {
+  test("si el navegador no deja leer lo guardado, sigue al teléfono", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new DOMException("Bloqueado", "SecurityError");
     });
@@ -103,35 +103,48 @@ describe("en Preferencias", () => {
   };
   const choose = async (name: string) => userEvent.click(await option(name));
 
-  test("sin haber elegido, está puesto el automático", async () => {
+  test("sin haber elegido, está puesta la configuración del teléfono", async () => {
     openApp(THEME_PATH);
 
-    expect(await chosen()).toEqual(["Automático"]);
+    expect(await chosen()).toEqual(["Configuración del teléfono"]);
+  });
+
+  test("ofrece claro, oscuro y seguir al teléfono, que explica qué hace", async () => {
+    openApp(THEME_PATH);
+    await title("Apariencia");
+
+    const options = screen.getAllByRole("radio");
+
+    expect(options.map((one) => one.closest("label")?.textContent)).toEqual([
+      "Modo claro",
+      "Modo oscuro",
+      "Configuración del teléfonoLa aplicación usará la misma configuración de tu teléfono",
+    ]);
   });
 
   test("elegir uno lo marca y se aplica al momento", async () => {
     openApp(THEME_PATH);
 
-    await choose("Oscuro");
+    await choose("Modo oscuro");
 
-    expect(await chosen()).toEqual(["Oscuro"]);
+    expect(await chosen()).toEqual(["Modo oscuro"]);
     expect(painted()).toEqual(DARK);
   });
 
   test("el elegido se recuerda al volver a abrir", async () => {
     openApp(THEME_PATH);
-    await choose("Oscuro");
+    await choose("Modo oscuro");
 
     loadTheme();
 
     expect(painted()).toEqual(DARK);
   });
 
-  test("se puede volver al automático, y también se recuerda", async () => {
+  test("se puede volver a la configuración del teléfono, y también se recuerda", async () => {
     openApp(THEME_PATH);
-    await choose("Oscuro");
+    await choose("Modo oscuro");
 
-    await choose("Automático");
+    await choose("Configuración del teléfono");
     const now = painted();
     loadTheme();
 
@@ -143,7 +156,7 @@ describe("en Preferencias", () => {
     fillStorage();
     openApp(THEME_PATH);
 
-    await choose("Claro");
+    await choose("Modo claro");
 
     expect(painted()).toEqual(LIGHT);
   });
@@ -153,9 +166,9 @@ describe("en Preferencias", () => {
     loadTheme();
     const router = openApp(SETTINGS_PATH);
 
-    await follow("Tema Oscuro");
+    await follow(/^Apariencia.*Modo oscuro/);
 
-    expect(await title("Tema")).toBeTruthy();
+    expect(await title("Apariencia")).toBeTruthy();
     expect(router.state.location.pathname).toBe(THEME_PATH);
   });
 });

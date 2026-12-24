@@ -2,6 +2,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { signIn } from "@/features/auth/test/login-form";
+import { signOut as confirmSignOut } from "@/features/auth/test/sign-out";
 import { NOTIFICATIONS_PATH, SETTINGS_PATH } from "@/features/settings/settings-path";
 import { REGISTER_PATH } from "@/core/config/paths";
 import { follow, tap, title } from "@/test/actions";
@@ -50,7 +51,7 @@ const here = async () => await screen.findByRole<HTMLInputElement>("switch", { n
 const waitUntilOff = () => screen.findByText("Aquí no llega ningún aviso.");
 
 async function signOut() {
-  await tap("Cerrar sesión");
+  await confirmSignOut();
   await title("Inicia sesión");
 }
 
@@ -143,8 +144,8 @@ describe("al abrir la app con la sesión iniciada", () => {
     openApp(SETTINGS_PATH);
     await untilSaved(api);
 
-    await follow(/^Tema/);
-    await title("Tema");
+    await follow(/^Apariencia/);
+    await title("Apariencia");
 
     expect(devicesSaved(requests)).toHaveLength(1);
   });

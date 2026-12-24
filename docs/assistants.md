@@ -10,7 +10,7 @@ Un asistente consulta tus cuentas y, si se lo permites, registra por ti. Aquí e
 
 ## Conectar
 
-En la app: Cuentas → Preferencias → Asistentes → Conectar un asistente (o «Conectar otro»).
+En la app: Preferencias → Asistentes → Conectar un asistente (o «Conectar otro»).
 
 1. Ponle nombre, elige cuánto dura el token (90 días, 1 año o nunca caduca) y toca «Conectar».
 2. Copia la dirección y el token en el asistente, como se explica abajo. El token solo se ve esta vez.
