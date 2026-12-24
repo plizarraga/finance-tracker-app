@@ -13,7 +13,7 @@ import { useAssistantActions } from "../../api/useAssistantActions.ts";
 import { assistantPath } from "../../assistant-paths.ts";
 import { RowExpiry } from "./RowExpiry.tsx";
 
-/** Una fila por asistente conectado: su nombre abre su pantalla y el interruptor le da permiso de registrar. */
+/** Una fila por asistente conectado: su nombre abre su pantalla y el interruptor le da permiso de escribir. */
 export function AssistantRows({ assistants }: { assistants: Assistant[] }) {
   const { setCanRecord } = useAssistantActions();
   const { sheet, open, close } = useSheet();
@@ -29,7 +29,7 @@ export function AssistantRows({ assistants }: { assistants: Assistant[] }) {
         <Card as="ul" className="mt-4">
           {connected.map((assistant) => {
             const { id, name, canRecord, expiresAt } = assistant;
-            const permission = canRecord ? "Consulta y registra" : "Solo consulta";
+            const permission = canRecord ? "Lectura y escritura" : "Solo lectura";
             return (
               <li key={id} className="flex items-center gap-3">
                 <Link
@@ -52,7 +52,7 @@ export function AssistantRows({ assistants }: { assistants: Assistant[] }) {
                   />
                 </Link>
                 <Switch
-                  aria-label={`${name} puede registrar`}
+                  aria-label={`${name} puede escribir`}
                   checked={canRecord}
                   disabled={saving !== undefined}
                   // Dar permiso explica antes a qué. Quitarlo no pregunta.
@@ -70,9 +70,9 @@ export function AssistantRows({ assistants }: { assistants: Assistant[] }) {
       )}
       {toGrant && (
         <ActionSheet
-          title={`¿Dejar que ${toGrant.name} registre?`}
+          title={`¿Dejar que ${toGrant.name} escriba?`}
           message="Va a poder registrar gastos, ingresos y transferencias, corregir movimientos y deshacer lo que él hizo. No puede cerrar meses ni cambiar tus cuentas. Aquí mismo se lo quitas."
-          confirm="Dejar que registre"
+          confirm="Dejar que escriba"
           running="Guardando…"
           onConfirm={() => setCanRecord(toGrant.id, true)}
           onClose={close}

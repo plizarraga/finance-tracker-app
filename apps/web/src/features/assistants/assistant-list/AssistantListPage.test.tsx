@@ -15,13 +15,13 @@ vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 afterEach(() => vi.useRealTimers());
 
 const N8N = buildAssistant({ id: testId(2), name: "n8n", canRecord: true });
-const GRANT = "¿Dejar que Claude registre?";
+const GRANT = "¿Dejar que Claude escriba?";
 
 const permission = (name: string) =>
-  screen.findByRole<HTMLInputElement>("switch", { name: `${name} puede registrar` });
+  screen.findByRole<HTMLInputElement>("switch", { name: `${name} puede escribir` });
 const toggle = async (name: string) => userEvent.click(await permission(name));
 
-test("se entra desde Preferencias y cada asistente dice si solo consulta o también registra", async () => {
+test("se entra desde Preferencias y cada asistente dice si es de solo lectura o de lectura y escritura", async () => {
   assistantApi({ assistants: [CLAUDE, N8N] });
   openApp(SETTINGS_PATH);
 
@@ -30,6 +30,8 @@ test("se entra desde Preferencias y cada asistente dice si solo consulta o tambi
   expect(await title("Asistentes")).toBeTruthy();
   expect((await permission("Claude")).checked).toBe(false);
   expect((await permission("n8n")).checked).toBe(true);
+  expect(await link(/^Claude.*Solo lectura/)).toBeTruthy();
+  expect(await link(/^n8n.*Lectura y escritura/)).toBeTruthy();
 });
 
 test("encender explica qué permite, y sin confirmar no manda nada", async () => {
@@ -48,10 +50,10 @@ test("al confirmar queda encendido", async () => {
   openApp(ASSISTANTS_PATH);
   await toggle("Claude");
 
-  await tapInSheet(GRANT, "Dejar que registre");
+  await tapInSheet(GRANT, "Dejar que escriba");
 
   await waitFor(async () => expect((await permission("Claude")).checked).toBe(true));
-  expect(await link(/^Claude.*Consulta y registra/)).toBeTruthy();
+  expect(await link(/^Claude.*Lectura y escritura/)).toBeTruthy();
   expect(sent.edited).toEqual([{ canRecord: true }]);
 });
 
@@ -73,7 +75,7 @@ test("apagar no pregunta", async () => {
 
   await toggle("n8n");
 
-  expect(await link(/^n8n.*Solo consulta/)).toBeTruthy();
+  expect(await link(/^n8n.*Solo lectura/)).toBeTruthy();
   expect(sent.edited).toEqual([{ canRecord: false }]);
 });
 
@@ -182,9 +184,9 @@ test("aunque ya no quede ninguno, lo que hicieron se puede ver", async () => {
 });
 
 test.each([
-  ["caduca en 3 días", new Date(2026, 2, 13, 9), "Solo consulta · Caduca en 3 días"],
-  ["ya caducó", new Date(2026, 2, 9, 9), "Solo consulta · Token caducado"],
-  ["caduca en meses", new Date(2026, 5, 8, 9), "Solo consulta · Caduca el 8 jun"],
+  ["caduca en 3 días", new Date(2026, 2, 13, 9), "Solo lectura · Caduca en 3 días"],
+  ["ya caducó", new Date(2026, 2, 9, 9), "Solo lectura · Token caducado"],
+  ["caduca en meses", new Date(2026, 5, 8, 9), "Solo lectura · Caduca el 8 jun"],
 ])("si el token %s, su fila lo dice", async (_case, expiresAt, detail) => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 2, 10, 12) });
   assistantApi({ assistants: [{ ...CLAUDE, expiresAt: expiresAt.getTime() }] });
