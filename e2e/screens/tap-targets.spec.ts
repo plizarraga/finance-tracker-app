@@ -740,6 +740,59 @@ const SCREENS: Screen[] = [
   },
 ];
 
+/** El monto de la computadora: un campo en su fila, no el teclado. */
+const amountField = (label: string) => (page: Page) => page.getByRole("textbox", { name: label });
+const openCardForm = (link: RegExp, amount: string) => async (page: Page) => {
+  await openCard(page);
+  await page.getByRole("link", { name: link }).click();
+  await expect(amountField(amount)(page)).toBeVisible();
+};
+const compareOnDesktop = async (page: Page, amount: string) => {
+  await openCardForm(COMPARE, "Monto")(page);
+  await amountField("Monto")(page).fill(amount);
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
+};
+const OTHER_ON_DESKTOP = { path: "/registrar/otro", ready: heading("Nuevo movimiento") };
+
+/** Los formularios comparten columna, barra y pie. */
+const DESKTOP_FORMS: Screen[] = [
+  { name: "Nuevo movimiento", ...OTHER_ON_DESKTOP },
+  {
+    name: "Capturar",
+    ...CAPTURE,
+    open: async (page) => {
+      await page.getByRole("button", { name: /^Despensa/ }).click();
+      await expect(amountField("Monto")(page)).toBeVisible();
+    },
+  },
+  { name: "Límite de la tarjeta", ...CARD, open: openCardForm(/^Disponible/, "Nuevo límite") },
+  { name: "Comparar el corte", ...CARD, open: openCardForm(COMPARE, "Monto") },
+  {
+    name: "Pago de la tarjeta",
+    ...CARD,
+    open: async (page) => {
+      await compareOnDesktop(page, "99999");
+      await page.getByRole("link", { name: "Ya la pagué" }).click();
+      await expect(page.getByRole("heading", { name: /^Pago de / })).toBeVisible();
+    },
+  },
+  { name: "Cuenta nueva", ...NEW_ACCOUNT },
+  { name: "Cuenta", ...saved("cuenta", "Inversión a plazo") },
+  {
+    name: "Plantilla nueva",
+    path: "/registrar/plantillas/nueva",
+    ready: heading("Nueva plantilla"),
+  },
+  {
+    name: "Categoría nueva",
+    path: `${NEW_CATEGORY}?kind=expense`,
+    ready: heading("Nueva categoría"),
+  },
+  { name: "Conectar asistente", ...CONNECT },
+  { name: "Asistente", ...CLAUDE_LISTED, open: openAssistant },
+  { name: "Cambiar token", ...CLAUDE_LISTED, open: openChangeToken },
+];
+
 const totalReady = (page: Page) => page.getByRole("button", { name: /^Descargar .+ de \d{4}$/ });
 
 /** Lo que cambia en la computadora. Lo demás se mide en el teléfono. */
@@ -777,8 +830,20 @@ const DESKTOP_SCREENS: Screen[] = [
   { name: "Preferencias", ...SETTINGS },
   ...PHOTO_SCREENS,
   THEME,
+  ...DESKTOP_FORMS,
+  { name: "Tipo en Nuevo movimiento", ...OTHER_ON_DESKTOP, open: openSheet(/^Tipo/) },
+  {
+    name: "Compras en proceso",
+    ...CARD,
+    open: async (page) => {
+      await compareOnDesktop(page, "1");
+      await expect(page.getByRole("heading", { name: "Compras en proceso" })).toBeVisible();
+    },
+  },
+  { name: "Token del asistente", ...CONNECT, open: seeToken },
 ];
 
+const SUBMIT = /^(Guardar|Conectar|Cambiar token)$/;
 const LOGIN = { path: "/login", ready: heading("Inicia sesión") };
 
 /** Se miden sin sesión: con ella abierta, `/login` lleva a Registrar. */
@@ -819,5 +884,25 @@ for (const width of [1024, 1280, 1600]) {
   test.describe(`a ${width} px`, () => {
     test.use({ viewport: { width, height: 900 }, isMobile: false, hasTouch: false });
     DESKTOP_SCREENS.forEach(measure);
+
+    for (const { name, path, ready, open } of DESKTOP_FORMS) {
+      test(`${name}: conserva la barra y el botón sigue a los campos`, async ({ page }) => {
+        await page.goto(path);
+        await expect(ready(page)).toBeVisible();
+        await open?.(page);
+        await expect(page.getByRole("link", { name: "Movimientos" })).toBeVisible();
+        const submit = page.locator("form").getByRole("button", { name: SUBMIT });
+        const button = await submit.boundingBox();
+        const title = await page.getByRole("heading", { level: 1 }).boundingBox();
+        const lastRow = await page.locator("form .rounded-card").last().boundingBox();
+        if (!button || !title || !lastRow) throw new Error("Falta una parte del formulario");
+        expect(button.width).toBe(448);
+        expect(title.y).toBeLessThan(130);
+        // Entre la última card y el botón cabe, a lo más, una nota.
+        const gap = button.y - (lastRow.y + lastRow.height);
+        expect(gap).toBeGreaterThanOrEqual(23.5);
+        expect(gap).toBeLessThan(100);
+      });
+    }
   });
 }
