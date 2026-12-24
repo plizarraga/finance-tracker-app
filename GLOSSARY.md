@@ -25,6 +25,10 @@ Una cuenta cuyo saldo es deuda. Comprar con ella es un gasto; pagarla es una tra
 La fecha en que la tarjeta cierra un periodo. Dice en qué estado de cuenta entró una compra, no qué día se gastó.
 _Avoid_: fecha de pago, cierre
 
+**Fecha límite** (de la tarjeta):
+El último día para pagar lo que pide un corte sin generar intereses. Ese día aún cuenta: se paga a más tardar en ella.
+_Avoid_: día límite, fecha para pagar, vencimiento
+
 **Compra en proceso**:
 Una compra hecha antes del corte que el banco cobra en el siguiente. Ya es gasto y ya es deuda; solo cambia el corte en que entra.
 _Avoid_: compra pendiente
