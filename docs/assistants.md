@@ -39,6 +39,15 @@ No tiene una pantalla para agregar conectores: se lo pides en el chat y te guía
 3. Cuando pida el método de autenticación, responde «Bearer token».
 4. Pega el token, sin la palabra `Bearer`, en la pantalla segura que abre para la credencial; nunca en el chat. Muse agrega `Bearer` y verifica la conexión.
 
+### ChatGPT y Dot
+
+Agrégalo desde la web, en un espacio de trabajo Business: así queda en tu cuenta y Dot también lo ve. Si lo agregas en los MCP de la app de escritorio, se guarda solo en esa computadora y Dot no lo encuentra.
+
+1. Abre [chatgpt.com/plugins](https://chatgpt.com/plugins) en el navegador.
+2. Toca «+» y «Add custom MCP server», y pega la dirección `https://<dominio>/mcp`.
+3. En la autenticación elige «API key», de tipo «Bearer».
+4. Pega solo el token, sin la palabra `Bearer`, en la ventana que se abre.
+
 ### n8n u otro cliente MCP
 
 La misma dirección, con la cabecera `Authorization: Bearer <token>`. El botón «Copiar valor» copia `Bearer <token>`. El transporte es HTTP («streamable HTTP»). Un cliente que solo acepte OAuth no puede entrar.
@@ -92,6 +101,7 @@ Toca el nombre del asistente en la lista.
 | Error 401 o «no autorizado» | El token está mal copiado, caducó, se cambió o el asistente está desconectado. Revisa su pantalla; si sigue conectado, usa «Cambiar token» |
 | «Couldn't register with the sign-in service» | El conector de Claude quedó con OAuth. Quítalo y agrégalo desde la web con «API key» |
 | No ofrece registrar | Está en «Solo lectura»: enciende su interruptor. Si sigue igual, abre un chat nuevo o reconecta el conector |
+| Dot dice que no ve el servidor | Se agregó en la app de escritorio. [Agrégalo desde la web](#chatgpt-y-dot) |
 | Claude no deja elegir «API key» | Agrega el conector desde la web, no desde la app de escritorio |
 | Claude no deja cambiar el token | Quita el conector y agrégalo otra vez con el token nuevo |
 | Lo apagué y sigue viendo mis datos | El interruptor solo quita la escritura. Usa «Desconectar» |
