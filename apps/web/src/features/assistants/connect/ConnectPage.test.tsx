@@ -74,11 +74,13 @@ test("propone que el token dure 90 días", async () => {
 
   openApp(CONNECT_PATH);
 
-  expect(await optionsOf("Caducidad")).toEqual(["90 días", "1 año", "Nunca"]);
+  expect(await optionsOf("Caducidad")).toEqual(["30 días", "60 días", "90 días", "1 año", "Nunca"]);
   expect(await valueOf("Caducidad")).toBe("90");
 });
 
 test.each([
+  ["30 días", 30],
+  ["60 días", 60],
   ["1 año", 365],
   ["Nunca", null],
 ])("con «%s» se manda ese plazo", async (option, expiresInDays) => {

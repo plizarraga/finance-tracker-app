@@ -1,6 +1,6 @@
 import { TOKEN_TERMS, type TokenTerm } from "contract";
 
-const LABELS = { 90: "90 días", 365: "1 año", null: "Nunca" };
+const LABELS = { 30: "30 días", 60: "60 días", 90: "90 días", 365: "1 año", null: "Nunca" };
 
 /** Un `select` solo guarda texto: el plazo va y viene como texto. */
 export const formatTerm = (term: TokenTerm): string => String(term);

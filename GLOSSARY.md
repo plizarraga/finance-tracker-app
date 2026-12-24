@@ -146,7 +146,7 @@ Darle uno nuevo; el anterior deja de servir en ese momento. Conserva su nombre, 
 _Avoid_: rotar, renovar, regenerar
 
 **Caducar** (un token):
-Dejar de servir al cumplirse el plazo elegido: 90 días, 1 año o nunca. El asistente sigue conectado y vuelve a entrar con un token nuevo.
+Dejar de servir al cumplirse el plazo elegido: 30, 60 o 90 días, 1 año, o nunca. El asistente sigue conectado y vuelve a entrar con un token nuevo.
 _Avoid_: expirar, vencer
 
 **Eliminar** (un asistente):
