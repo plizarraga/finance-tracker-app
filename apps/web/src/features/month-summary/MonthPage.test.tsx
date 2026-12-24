@@ -240,7 +240,7 @@ test("sin meses anteriores lo dice, y las categorías van sin promedio", async (
   expect(screen.queryByText(/en promedio/)).toBeNull();
 });
 
-test("un mes vacío lo dice en vez de enseñar ceros", async () => {
+test("un mes vacío lo dice en vez de enseñar ingresos y balance en ceros", async () => {
   monthApi({ totals: () => ({ totals: [] }) });
 
   openApp("/mes?mes=2026-05");

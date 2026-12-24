@@ -1,7 +1,6 @@
 import { useLocation } from "react-router";
 import { LoadError } from "@/shared/components/LoadError";
-import { UnsentNote } from "@/features/templates/outbox/components/UnsentNote";
-import { PeriodPicker } from "../components/PeriodPicker.tsx";
+import { PeriodHeader } from "../components/PeriodHeader.tsx";
 import { SearchField } from "./components/SearchField.tsx";
 import { ExportButtons } from "./components/ExportButtons.tsx";
 import { TableResults, TableSkeleton } from "./components/TableResults.tsx";
@@ -19,23 +18,20 @@ export function MovementTablePage() {
   const { shown, isReady, error, isRetrying, onRetry } = useSettledResults({ search, label });
 
   return (
-    <div data-width="table">
+    <div data-wide>
       <title>{`${TITLE} · Finanzas`}</title>
       <h1 className="sr-only">{TITLE}</h1>
-      {/* El periodo flota a la derecha: el resumen usa todo el ancho y no se parte. */}
-      <div className="relative">
-        <TableSummary shown={shown} hasFailed={Boolean(error)} />
-        <div className="absolute top-0 right-0">
-          <PeriodPicker
-            today={today}
-            month={search.month}
-            isYear={search.view === "year"}
-            onMonth={(month) => change({ month, view: "month" })}
-            onYear={(year) => change(withYear(search, year, today))}
-          />
-        </div>
-      </div>
-      <UnsentNote />
+      <PeriodHeader
+        period={{
+          today,
+          month: search.month,
+          isYear: search.view === "year",
+          onMonth: (month) => change({ month, view: "month" }),
+          onYear: (year) => change(withYear(search, year, today)),
+        }}
+      >
+        {!error && <TableSummary shown={shown} />}
+      </PeriodHeader>
       <div className="mt-4 mb-3 flex items-start gap-4">
         {/* Ancho fijo: la etiqueta de la descarga cambia con lo que se escribe. */}
         <div className="w-2/5 shrink-0">

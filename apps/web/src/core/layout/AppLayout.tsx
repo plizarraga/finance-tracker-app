@@ -35,7 +35,7 @@ export function WideTaskLayout() {
 
 /**
  * El armazón: contenido en una columna y las tres pestañas abajo. En la computadora la barra va arriba, y una pantalla
- * que necesita más ancho lo pide con `data-width`.
+ * que necesita más ancho lo pide con `data-wide`.
  */
 export function AppLayout() {
   useNoticeScreen(useLocation().pathname);
@@ -43,7 +43,7 @@ export function AppLayout() {
   return (
     <>
       {isDesktop && <TopBar />}
-      <PageContainer className="min-h-[calc(100dvh-var(--top-bar))] pb-[calc(var(--tab-bar)+var(--bottom-bar)+24px)] has-data-[width=month]:max-w-[752px] has-data-[width=table]:max-w-[1072px]">
+      <PageContainer className="min-h-[calc(100dvh-var(--top-bar))] pb-[calc(var(--tab-bar)+var(--bottom-bar)+24px)] has-data-wide:max-w-[752px] lg:has-data-wide:max-w-[1072px]">
         <Outlet />
       </PageContainer>
       <ActionNoticeBar />
