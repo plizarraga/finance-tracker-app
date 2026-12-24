@@ -21,7 +21,7 @@ const MAX_HEIGHT = 1800;
 
 /** Estas guardan algo en la base: van al final, para que las demás salgan con los datos de siempre. */
 const WRITES =
-  /^(Confirmación$|Compras en proceso|Pago de la tarjeta|Cuenta del pago|(Diferencia|Ajuste|Pista) en el cierre)/;
+  /^(Confirmación$|Tarjeta comparada$|Compras en proceso|Pago de la tarjeta|Cuenta del pago|(Diferencia|Ajuste) en el cierre)/;
 const writesLast = (screens: Screen[]) => [
   ...screens.filter(({ name }) => !WRITES.test(name)),
   ...screens.filter(({ name }) => WRITES.test(name)),

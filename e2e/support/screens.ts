@@ -1,6 +1,8 @@
 import { expect, type Page } from "@playwright/test";
+import type { ClosingHint } from "contract";
 import { answerRecords, changeResponse, showPhoto } from "./api.ts";
 import { drawVerticalPhoto } from "./picture.ts";
+import { simulateAnswers } from "./saves.ts";
 
 export type Screen = {
   name: string;
@@ -115,7 +117,7 @@ const answerCash = async (page: Page) => {
 };
 
 /** Una pista que no depende de los movimientos que dejaron otras pruebas. */
-const YIELD_HINT = {
+const YIELD_HINT: ClosingHint = {
   kind: "yield",
   movements: [],
   action: {
@@ -526,6 +528,14 @@ export const SCREENS: Screen[] = [
       await expect(page.getByRole("button", { name: "No es ninguna" })).toBeVisible();
     },
   },
+  {
+    name: "Tarjeta comparada",
+    ...CARD,
+    open: async (page) => {
+      await compareCard(page, AMOUNTS.more);
+      await expect(page.getByRole("link", { name: "Registrar la que falta" })).toBeVisible();
+    },
+  },
   { name: "Límite de la tarjeta", ...CARD, open: (page) => openCard(page, /^Disponible/) },
   { name: "Pago de la tarjeta", ...CARD, open: openPayment },
   {
@@ -566,10 +576,7 @@ export const SCREENS: Screen[] = [
     name: "Pista en el cierre",
     ...CLOSING,
     open: async (page) => {
-      await changeResponse(page, /\/closings\/[\d-]+\/accounts\//, (body) => ({
-        ...body,
-        hints: [YIELD_HINT],
-      }));
+      await simulateAnswers(page, [YIELD_HINT]);
       await answerCash(page);
       await expect(page.getByRole("region", { name: "Una pista" })).toBeVisible();
     },
