@@ -30,6 +30,9 @@ import {
 import { defineTool, type ToolContext } from "./tool.ts";
 import { inList, readCatalog, titleOf, viewMovement } from "./views.ts";
 
+/** Registrar, corregir y deshacer se cuentan solo con la frase, salvo que la persona haya pedido algo más. */
+const ONLY_THE_PHRASE = { after: "Después de la frase, no agregues nada que no te haya pedido." };
+
 /** Las cuentas del movimiento, con el saldo que quedó. */
 async function accountsAfter(
   { db, assistant }: ToolContext,
@@ -143,6 +146,7 @@ const recordExpense = defineTool({
   description:
     "Registra un gasto. Una compra con tarjeta de crédito es un gasto en la cuenta de la tarjeta, el día de la compra. Pagar la tarjeta no es un gasto: usa record_transfer.",
   effect: "add",
+  tellFirst: ONLY_THE_PHRASE,
   input: z.strictObject({
     ...newFields,
     category_id: idField("Una categoría de gastos (`kind` expense)."),
@@ -160,6 +164,7 @@ const recordIncome = defineTool({
   title: "Registrar ingreso",
   description: "Registra dinero que entró a una cuenta, como un sueldo o un rendimiento.",
   effect: "add",
+  tellFirst: ONLY_THE_PHRASE,
   input: z.strictObject({
     ...newFields,
     category_id: idField("Una categoría de ingresos (`kind` income)."),
@@ -178,6 +183,7 @@ const recordTransfer = defineTool({
   description:
     "Registra dinero que pasó de una cuenta propia a otra. Pagar la tarjeta es una transferencia hacia la cuenta de la tarjeta.",
   effect: "add",
+  tellFirst: ONLY_THE_PHRASE,
   input: z.strictObject({
     ...newFields,
     account_id: idField("La cuenta de donde sale el dinero."),
@@ -250,6 +256,7 @@ const recordWithTemplate = defineTool({
   title: "Registrar con plantilla",
   description: `Registra un movimiento con los datos de una plantilla. Manda solo lo que esta vez sea distinto. Si la plantilla tiene \`amount\` nulo, \`amount\` es obligatorio. Si ya tocaba o le faltan ${EARLY_DAYS} días o menos, cuenta como la de esa fecha y la plantilla avanza a la siguiente. Si falta más, no cuenta, salvo que la persona diga que es la siguiente: manda \`for_next_date\`. El movimiento conserva el día en que se hizo. El resumen dice de qué fecha contó.`,
   effect: "add",
+  tellFirst: ONLY_THE_PHRASE,
   input: z.strictObject({
     idempotency_key: keyField,
     template_id: idField("La plantilla."),
@@ -293,6 +300,7 @@ const correctMovement = defineTool({
   description:
     "Cambia un movimiento que ya existe. Manda solo lo que cambia. No cambia el tipo: para eso, la persona lo hace en la app. Los ajustes no se pueden corregir aquí.",
   effect: "change",
+  tellFirst: ONLY_THE_PHRASE,
   input: z
     .strictObject({
       idempotency_key: keyField,
@@ -335,6 +343,7 @@ const undoChangeTool = defineTool({
   description:
     "Revierte algo que este mismo asistente registró o corrigió: lo registrado se borra y lo corregido vuelve a como estaba. Si el movimiento cambió después, no lo toca y lo dice. Repetirlo no hace nada.",
   effect: "change",
+  tellFirst: ONLY_THE_PHRASE,
   input: z.strictObject({
     change_id: idField("El `change_id` que devolvió el registro o la corrección."),
   }),

@@ -15,7 +15,7 @@ export type ToolContext = {
   notify: (action: AssistantNoticeAction) => void;
 };
 
-/** `summary` es la frase que se le lee tal cual a la persona, según `docs/copy.md`; lo demás, los datos. */
+/** `summary` es la frase de la respuesta, según `docs/copy.md`; lo demás, los datos. */
 type ToolResult = { summary: string } & Record<string, unknown>;
 
 /** Qué le hace a los datos. De aquí salen las anotaciones con las que un cliente decide si pide permiso. */
@@ -31,6 +31,11 @@ type ToolDefinition<Input extends z.ZodType> = {
   description: string;
   effect: keyof typeof EFFECTS;
   input: Input;
+  /**
+   * Su frase es para la persona: cada respuesta le pide al asistente decirla primero y, en `after`, qué va después. Va
+   * en la respuesta porque lo que se lee al conectar no siempre se sigue y solo cambia al reconectar.
+   */
+  tellFirst?: { after?: string };
   run: (context: ToolContext, input: z.output<Input>) => Promise<ToolResult>;
 };
 
@@ -54,12 +59,27 @@ const announced = (input: z.ZodType): StandardSchemaWithJSON => ({
   },
 });
 
-const textOf = (body: object) => [{ type: "text" as const, text: JSON.stringify(body) }];
+const textBlock = (text: string) => [{ type: "text" as const, text }];
+const textOf = (body: object) => textBlock(JSON.stringify(body));
+
+/** Un nombre puede traer saltos de línea: en un solo renglón no puede fingir una sección, como «Datos:». */
+const inOneLine = (phrase: string) => phrase.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ");
+
+/** Va todo en un solo bloque porque no sabemos si todos los clientes leen varios. */
+const leadingWith = (result: ToolResult, after?: string) =>
+  textBlock(
+    [
+      `Dile esto primero a la persona, tal cual: ${inOneLine(result.summary)}`,
+      ...(after ? [after] : []),
+      `Datos:\n${JSON.stringify(result)}`,
+    ].join("\n\n"),
+  );
 
 export function defineTool<Input extends z.ZodType>({
   name,
   effect,
   input,
+  tellFirst,
   run,
   ...info
 }: ToolDefinition<Input>): Tool {
@@ -87,7 +107,10 @@ export function defineTool<Input extends z.ZodType>({
         // Nada se puede escapar: la biblioteca le manda al cliente el mensaje de cualquier error.
         async (args) => {
           try {
-            return { content: textOf(await call(context, args)) };
+            const result = await call(context, args);
+            return {
+              content: tellFirst ? leadingWith(result, tellFirst.after) : textOf(result),
+            };
           } catch (error) {
             return failure(name, error);
           }

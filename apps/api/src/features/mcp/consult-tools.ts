@@ -23,6 +23,7 @@ import { findMovements, sumMovements } from "../movements/movements.repository.t
 import { findTemplates } from "../templates/templates.repository.ts";
 import { balanceField, dateField, idField } from "./fields.ts";
 import { viewHint } from "./hint-views.ts";
+import { AFTER_MONTH_SUMMARY } from "./instructions.ts";
 import { monthInWords } from "./month-in-words.ts";
 import { MONTH_END_DAYS, LISTED, readMonthSummary } from "./month-summary.ts";
 import { defineTool, type ToolContext } from "./tool.ts";
@@ -229,6 +230,7 @@ const getMonthSummary = defineTool({
   input: z.strictObject({
     month: monthSchema.optional().describe("Mes «YYYY-MM». Si falta, el mes en curso."),
   }),
+  tellFirst: { after: AFTER_MONTH_SUMMARY },
   run: async ({ db, assistant, today }, { month = today.slice(0, 7) }) => {
     const inProgress = month === today.slice(0, 7);
     const started = month <= today.slice(0, 7);
@@ -257,7 +259,7 @@ const UPCOMING_DAYS = 7;
 const getUpcoming = defineTool({
   name: "get_upcoming",
   title: "Ver lo que toca",
-  description: `Lo que la persona tiene por hacer: plantillas que ya tocaban, las de los próximos ${UPCOMING_DAYS} días, tarjetas por pagar y el mes que falta cerrar. Cerrar el mes solo se hace en la app. Después de \`summary\`, da la lista por fecha.
+  description: `Lo que la persona tiene por hacer: plantillas que ya tocaban, las de los próximos ${UPCOMING_DAYS} días, tarjetas por pagar y el mes que falta cerrar. Cerrar el mes solo se hace en la app.
 Con \`month\`, en cambio, lo que falta por registrar y por pagar en ese mes:
 - totals: lo que suman sus plantillas, cada tipo aparte; una transferencia no es gasto. No es el total del mes: lo ya registrado no entra (eso lo da get_month_summary), ni lo que no tiene plantilla con fecha.
 - Las plantillas que usan una cuenta o categoría archivada también cuentan: se registran eligiendo otra.
@@ -272,6 +274,7 @@ Con \`month\`, en cambio, lo que falta por registrar y por pagar en ese mes:
       .optional()
       .describe("Mes «YYYY-MM». Si falta, lo pendiente de hoy y de los próximos días."),
   }),
+  tellFirst: { after: "Después de la frase, da la lista por fecha, si hay algo en ella." },
   run: async ({ db, assistant: { userId }, today }, { month }) => {
     if (month) return readUpcomingMonth(db, userId, { month, today });
     const [templates, catalog] = await Promise.all([
@@ -315,7 +318,7 @@ const reconcileAccount = defineTool({
   name: "reconcile_account",
   title: "Cuadrar una cuenta",
   description:
-    "Compara el saldo que la persona ve en su banco con el de la app y da la diferencia con pistas de lo que puede explicarla. No guarda ni corrige nada. Di si cuadra o por cuánto no; luego las pistas, como preguntas, y qué hacer en la app: la persona decide.",
+    "Compara el saldo que la persona ve en su banco con el de la app y da la diferencia con pistas de lo que puede explicarla. No guarda ni corrige nada.",
   effect: "read",
   input: z.strictObject({
     account_id: idField("La cuenta que se cuadra."),
@@ -323,6 +326,10 @@ const reconcileAccount = defineTool({
       "Lo que el banco dice hoy, como texto: «1234.50». En una tarjeta de crédito, el crédito disponible.",
     ),
   }),
+  tellFirst: {
+    after:
+      "Si no cuadra, después de la frase da las pistas (`hints`), como preguntas, y di qué hacer en la app: la persona decide.",
+  },
   run: async ({ db, assistant: { userId }, today }, { account_id, balance }) => {
     const [comparison, catalog] = await Promise.all([
       compareAccount(db, userId, account_id, { today, answeredCents: balance }),
