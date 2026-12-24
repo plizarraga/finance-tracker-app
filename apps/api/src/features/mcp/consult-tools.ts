@@ -1,7 +1,8 @@
 import {
   addDays,
+  AVERAGE_MONTHS,
+  HABITUAL_MONTHS,
   listMovementsSchema,
-  monthEnd,
   monthLabel,
   monthSchema,
   type MovementFilters,
@@ -16,12 +17,12 @@ import { z } from "zod";
 import { findAccounts } from "../accounts/accounts.repository.ts";
 import { getCard } from "../cards/cards.service.ts";
 import { findCategories } from "../categories/categories.repository.ts";
-import { findLastClosedMonth } from "../closings/closed-months.ts";
 import { compareAccount } from "../closings/closings.service.ts";
 import { findMovements, sumMovements } from "../movements/movements.repository.ts";
 import { findTemplates } from "../templates/templates.repository.ts";
 import { balanceField, dateField, idField } from "./fields.ts";
 import { viewHint } from "./hint-views.ts";
+import { LISTED, readMonthSummary } from "./month-summary.ts";
 import { findCardsToPay, findMonthToClose } from "./upcoming.ts";
 import { defineTool, type ToolContext } from "./tool.ts";
 import { type Catalog, inWords, nameIn, readCatalog, viewMovement, viewTemplate } from "./views.ts";
@@ -210,48 +211,49 @@ const viewGroup: Record<
   }),
 };
 
+/** Lo que se dice de un mes que no ha terminado, después de su nombre. */
+function progressInWords(month: string, today: string) {
+  const current = today.slice(0, 7);
+  if (month > current) return " todavía no empieza";
+  return month === current ? ", sin terminar" : "";
+}
+
+/** «Todavía no aparece» mientras el mes no termina: aún puede llegar. */
+function missingInWords(count: number, inProgress: boolean) {
+  if (count === 0) return "";
+  const verb = count === 1 ? "aparece" : "aparecen";
+  const what = counted(count, "categoría habitual", "categorías habituales");
+  return ` ${inProgress ? "Todavía no" : "No"} ${verb} ${what}`;
+}
+
 const getMonthSummary = defineTool({
   name: "get_month_summary",
   title: "Resumen de un mes",
-  description:
-    "Cuánto entró, cuánto se gastó y en qué categorías durante un mes, y si ya se cerró. Las transferencias y los ajustes no cuentan como gasto ni como ingreso.",
+  description: `Cuánto entró, cuánto se gastó y en qué categorías durante un mes, si ya se cerró y con qué compararlo. Las transferencias y los ajustes no cuentan como gasto ni como ingreso.
+- in_progress: es el mes de hoy y todavía no termina. No lo compares como si estuviera completo con el promedio, que es de meses completos.
+- monthly_averages y monthly_average: lo que se gastó o entró al mes, en promedio, en los \`months\` meses anteriores (${AVERAGE_MONTHS} cuando mucho). Nulo si no hay meses anteriores.
+- largest_expenses y largest_income: los ${LISTED} más grandes del mes.
+- missing_habitual_categories: hasta ${LISTED} categorías sin gasto en el mes y con gasto en al menos ${HABITUAL_MONTHS} de los ${AVERAGE_MONTHS} meses anteriores, con su último gasto antes del mes. Puede que el gasto cayera en otro mes, que falte registrarlo o que ya no se haga. Si in_progress, solo significa que todavía no aparece. Una con \`archived\` ya no recibe gastos nuevos.
+- Un mes posterior al de hoy todavía no empieza: no trae promedios ni categorías que faltan.`,
   effect: "read",
   input: z.strictObject({
     month: monthSchema.optional().describe("Mes «YYYY-MM». Si falta, el mes en curso."),
   }),
   run: async ({ db, assistant, today }, { month = today.slice(0, 7) }) => {
-    const [totals, categories, lastClosed] = await Promise.all([
-      sumMovements(db, assistant.userId, {
-        from: `${month}-01`,
-        to: monthEnd(month),
-        groupBy: "category",
-      }),
-      findCategories(db, assistant.userId),
-      findLastClosedMonth(db, assistant.userId),
-    ]);
-    const ofType = (type: MovementTotal["type"]) =>
-      totals.filter((total) => total.type === type).toSorted((a, b) => b.cents - a.cents);
-    const centsOf = (type: MovementTotal["type"]) =>
-      ofType(type).reduce((sum, { cents }) => sum + cents, 0);
-    const byCategory = (type: MovementTotal["type"]) =>
-      ofType(type).map(({ key, cents, count }) => ({
-        category_id: key,
-        category: nameIn(categories, key),
-        amount: toPesos(cents),
-        count,
-      }));
-    const income = centsOf("income");
-    const expenses = centsOf("expense");
+    const inProgress = month === today.slice(0, 7);
+    const started = month <= today.slice(0, 7);
+    const { incomeCents, expenseCents, adjustmentCents, closed, missingCount, comparison } =
+      await readMonthSummary(db, assistant.userId, { month, started });
     return {
-      summary: `${monthLabel(month)}: entraron ${inWords(income)} y se gastaron ${inWords(expenses)}.`,
+      summary: `${monthLabel(month)}${progressInWords(month, today)}: entraron ${inWords(incomeCents)} y se gastaron ${inWords(expenseCents)}.${missingInWords(missingCount, inProgress)}`,
       month,
-      closed: lastClosed !== null && month <= lastClosed,
-      income: toPesos(income),
-      expenses: toPesos(expenses),
-      net: toPesos(income - expenses),
-      adjustments: toPesos(centsOf("adjustment")),
-      expenses_by_category: byCategory("expense"),
-      income_by_category: byCategory("income"),
+      in_progress: inProgress,
+      closed,
+      income: toPesos(incomeCents),
+      expenses: toPesos(expenseCents),
+      net: toPesos(incomeCents - expenseCents),
+      adjustments: toPesos(adjustmentCents),
+      ...comparison,
     };
   },
 });

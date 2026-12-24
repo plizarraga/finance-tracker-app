@@ -351,3 +351,48 @@ export async function sumMovements(
     .all<MovementTotal>();
   return results;
 }
+
+/** Los de mayor monto. Entre iguales, el más reciente, como en la lista. */
+export async function findLargestMovements(
+  db: D1Database,
+  userId: string,
+  { limit, ...filters }: MovementFilters & { limit: number },
+): Promise<Movement[]> {
+  const conditions = conditionsOf(userId, filters);
+  const { results } = await db
+    .prepare(
+      `SELECT ${MOVEMENT_COLUMNS} FROM movements m WHERE ${whereSql(conditions)}
+       ORDER BY m.cents DESC, m.date DESC, m.id DESC LIMIT ?`,
+    )
+    .bind(...valuesOf(conditions), limit)
+    .all<Movement>();
+  return results;
+}
+
+/** Lo gastado en una categoría entre dos días, en cuántos meses distintos, y su último gasto. */
+export type SpendingHabit = {
+  categoryId: string;
+  months: number;
+  cents: number;
+  lastDate: string;
+  lastCents: number;
+};
+
+export async function findSpendingHabits(
+  db: D1Database,
+  userId: string,
+  { from, to }: { from: string; to: string },
+): Promise<SpendingHabit[]> {
+  // Con un solo MAX, SQLite toma las columnas sueltas de la fila que lo tiene: aquí, la del último gasto.
+  const { results } = await db
+    .prepare(
+      `SELECT m.category_id AS categoryId, COUNT(DISTINCT substr(m.date, 1, 7)) AS months,
+         SUM(m.cents) AS cents, m.date AS lastDate, m.cents AS lastCents, MAX(m.date || m.id) AS last
+       FROM movements m
+       WHERE m.user_id = ?1 AND m.type = 'expense' AND m.date BETWEEN ?2 AND ?3
+       GROUP BY m.category_id ORDER BY m.category_id`,
+    )
+    .bind(userId, from, to)
+    .all<SpendingHabit>();
+  return results;
+}

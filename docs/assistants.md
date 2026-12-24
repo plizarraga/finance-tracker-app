@@ -52,6 +52,7 @@ Pregúntale «¿Cuánto gasté el mes pasado?» y compáralo con la app.
 | --- | --- |
 | Ver saldos | «¿Cuánto tengo en cada cuenta?» |
 | Resumir un mes | «¿En qué gasté más en noviembre?» |
+| Ver un mes con gráfica | «Hazme un resumen de noviembre con una gráfica y dime si algo hace engañoso el balance» |
 | Buscar | «Busca mis gastos de gasolina de octubre» |
 | Sumar | «¿Cuánto llevo en restaurantes este año?» |
 | Ver lo que toca | «¿Qué pagos vienen esta semana?» |
