@@ -16,6 +16,39 @@ export function checkProblem(runs: CheckRun[]): string | undefined {
   return failed && `terminó en «${failed.conclusion}».`;
 }
 
+/** Un tag de versión, con los commits que le faltan de HEAD y los que HEAD lleva después de él. */
+const VERSION = /^(v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)) \d+ (\d+)$/;
+
+/**
+ * La versión de HEAD, de las líneas `<tag> <atrás> <adelante>` de sus tags y los de sus commits anteriores: «v1.0.0» si
+ * tiene su tag, «v1.0.0+3» si lleva 3 commits desde el último. Entre varios vale el mayor; los de otra forma no cuentan.
+ */
+export function versionOf(tags: string): string | undefined {
+  const versions = tags
+    .split("\n")
+    .flatMap((line) => {
+      const [, tag, ahead] = VERSION.exec(line) ?? [];
+      return tag && ahead ? [{ tag, ahead }] : [];
+    })
+    .sort((a, b) => a.tag.localeCompare(b.tag, "en", { numeric: true }));
+  const own = versions.findLast(({ ahead }) => ahead === "0");
+  if (own) return own.tag;
+  const last = versions.at(-1);
+  return last && `${last.tag}+${last.ahead}`;
+}
+
+/** Por qué no se puede publicar esa versión en producción; `undefined` si es la de un tag. */
+export function tagProblem(version: string | undefined): string | undefined {
+  if (version && !version.includes("+")) return undefined;
+  const last = version ? `La última es ${version.split("+")[0]}.` : "Todavía no hay ninguna.";
+  return (
+    `no tiene en \`origin\` un tag de versión. ${last}\n` +
+    "Elige el número (README, «Publicar una versión») y créalo:\n" +
+    "  git tag vMAYOR.MENOR.PARCHE origin/main\n" +
+    "  git push origin vMAYOR.MENOR.PARCHE"
+  );
+}
+
 /**
  * La dirección del Worker, de las líneas JSON que Wrangler deja en `WRANGLER_OUTPUT_FILE_PATH`. Un dominio
  * propio viene sin `https://` y con «(custom domain…)» detrás.

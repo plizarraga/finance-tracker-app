@@ -46,7 +46,7 @@ Una decisión nueva, difícil de revertir y que sorprendería a quien lea el có
 - Una sola prueba: `pnpm --filter api test <archivo>` o `pnpm --filter web test <archivo>`.
 - Al cambiar `apps/api/src/core/database/schema.ts`: `pnpm db:generate` y `pnpm db:migrate:local`.
 - `pnpm demo:seed local` llena la app con datos inventados.
-- `deploy:*`, `user:create staging|production`, `demo:seed staging` e `import:apply staging|production` tocan ambientes reales. `deploy:production` solo publica el commit de `origin/main` con el check `check` en verde.
+- `deploy:*`, `user:create staging|production`, `demo:seed staging` e `import:apply staging|production` tocan ambientes reales. `deploy:production` solo publica el commit de `origin/main` con el check `check` en verde y un tag `vMAYOR.MENOR.PARCHE` en `origin`.
 
 ## Agent skills
 
