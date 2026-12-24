@@ -1,8 +1,9 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { localDateIn, monthToClose, type NotificationKind } from "contract";
+import { localDateIn, monthToClose } from "contract";
 import type { Vapid } from "../../core/web-push/vapid.ts";
 import {
   countDueTemplates,
+  type DueCount,
   findCardsDue,
   findClosingStates,
   findScheduledDevices,
@@ -13,12 +14,14 @@ import {
   takeNotices,
 } from "./daily-notices.repository.ts";
 import { deliver } from "./deliver.ts";
+import { bubbleOf } from "./icon-bubble.ts";
 import {
   cardPaymentNotice,
   monthClosingNotice,
   type NoticeContent,
   templatesNotice,
 } from "./notices.ts";
+import { peopleWith } from "./people-with.ts";
 
 const MINUTES_PER_DAY = 24 * 60;
 /** A las 9:00 del dispositivo. */
@@ -32,7 +35,7 @@ const CLOSING_REMINDER_DAY = "05";
 const BATCH_SIZE = 6;
 
 type DeviceToday = { device: ScheduledDevice; today: string; minute: number };
-type DeviceMessage = DeviceToday & { message: NoticeContent };
+type DeviceMessage = DeviceToday & { message: NoticeContent; bubble: number | undefined };
 type PersonMessage = PersonDay & { message: NoticeContent };
 
 /** Qué minuto del día es en esa zona. */
@@ -56,28 +59,21 @@ function isDue({ device, minute }: DeviceToday, now: Date): boolean {
   return minutesSince >= 0 && device.createdAt < now.getTime() - minutesSince * 60_000;
 }
 
-/** Las personas de esos dispositivos con el interruptor encendido, sin repetir. */
-function peopleWith(devices: DeviceToday[], kind: NotificationKind) {
-  const people = devices
-    .filter(({ device }) => device[kind] === 1)
-    .map(({ device: { userId }, today }) => ({ userId, today }));
-  return [
-    ...new Map(people.map((person) => [`${person.userId} ${person.today}`, person])).values(),
-  ];
-}
-
-/** Lo que hay que decirle hoy a cada quien. */
-async function findMessages(db: D1Database, devices: DeviceToday[]): Promise<PersonMessage[]> {
+/** Lo que hay que decirle hoy a cada quien, y cuántas plantillas le tocan. */
+async function findMessages(
+  db: D1Database,
+  devices: DeviceToday[],
+): Promise<{ messages: PersonMessage[]; dueCounts: DueCount[] }> {
   const closingPeople = peopleWith(devices, "monthClosing").filter(({ today }) =>
     [CLOSING_DAY, CLOSING_REMINDER_DAY].includes(today.slice(8)),
   );
-  const [templates, cards, closings] = await Promise.all([
+  const [dueCounts, cards, closings] = await Promise.all([
     countDueTemplates(db, peopleWith(devices, "templates")),
     findCardsDue(db, peopleWith(devices, "cardPayments"), CARD_DAYS_LEFT),
     findClosingStates(db, closingPeople),
   ]);
-  return [
-    ...templates.map(({ count, ...person }) => ({ ...person, message: templatesNotice(count) })),
+  const messages = [
+    ...dueCounts.map(({ count, ...person }) => ({ ...person, message: templatesNotice(count) })),
     ...cards.map(({ userId, today, daysLeft, ...card }) => ({
       userId,
       today,
@@ -90,6 +86,7 @@ async function findMessages(db: D1Database, devices: DeviceToday[]): Promise<Per
       return month ? { userId, today, message: monthClosingNotice(month, isReminder) } : [];
     }),
   ];
+  return { messages, dueCounts };
 }
 
 const refOf = ({ device: { sessionId }, message }: DeviceMessage) => ({
@@ -104,10 +101,11 @@ async function sendBatch(db: D1Database, vapid: Vapid, batch: DeviceMessage[]): 
     taken.some(({ sessionId, notice }) => sessionId === device.sessionId && notice === message.tag);
   const results = await Promise.all(
     batch.filter(isTaken).map(async (deviceMessage) => {
-      const { device, message, minute } = deviceMessage;
+      const { device, message, minute, bubble } = deviceMessage;
       // Es de hoy: si el dispositivo sigue apagado a medianoche, ya no se entrega.
       const ttlSeconds = (MINUTES_PER_DAY - minute) * 60;
-      const outcome = await deliver(db, vapid, device, { message, ttlSeconds, urgency: "normal" });
+      const notice = { message, ttlSeconds, urgency: "normal", bubble } as const;
+      const outcome = await deliver(db, vapid, device, notice);
       return { deviceMessage, outcome };
     }),
   );
@@ -133,7 +131,7 @@ export async function sendDailyNotices(db: D1Database, vapid: Vapid, now: Date):
     .filter((device) => isDue(device, now));
   if (devices.length === 0) return;
 
-  const messages = await findMessages(db, devices);
+  const { messages, dueCounts } = await findMessages(db, devices);
   const messagesFor = ({ device, today }: DeviceToday) =>
     messages
       .filter((person) => person.userId === device.userId && person.today === today)
@@ -149,7 +147,11 @@ export async function sendDailyNotices(db: D1Database, vapid: Vapid, now: Date):
 
   // Todos los que aplican ahora; de ellos solo salen los que siguen pendientes.
   const current = devices.flatMap((due) =>
-    messagesFor(due).map((message) => ({ ...due, message })),
+    messagesFor(due).map((message) => ({
+      ...due,
+      message,
+      bubble: bubbleOf(due.device, due.today, dueCounts),
+    })),
   );
   for (let i = 0; i < current.length; i += BATCH_SIZE) {
     // De uno en uno los grupos, por el tope de conexiones.

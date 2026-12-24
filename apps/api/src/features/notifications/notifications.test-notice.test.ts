@@ -39,12 +39,14 @@ test("es declarativo y lleva la dirección completa, para que el navegador lo ab
   expect(await push.messages(phone)).toEqual([
     {
       web_push: 8030,
+      app_badge: 0,
       notification: {
         title: "Avisos activados",
         body: "Así te van a llegar en este dispositivo.",
         navigate: "https://app.example.com/cuentas/ajustes",
         tag: "test",
         lang: "es",
+        app_badge: 0,
       },
     },
   ]);

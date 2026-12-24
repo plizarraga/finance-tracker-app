@@ -84,15 +84,36 @@ export async function deliverPush(page: Page, data: string) {
 
 type Notice = { title: string; body: string };
 
-/** Entrega un aviso con la forma que manda la API, que abre esa ruta. */
-export function deliverNotice(page: Page, { title, body }: Notice, path: string) {
+/** Entrega un aviso con la forma que manda la API, que abre esa ruta. `bubble` es el número para el ícono. */
+export function deliverNotice(
+  page: Page,
+  { title, body }: Notice,
+  path: string,
+  { bubble }: { bubble?: number } = {},
+) {
   const navigate = new URL(path, page.url()).href;
   const message: PushMessage = {
     web_push: 8030,
-    notification: { title, body, navigate, tag: "test", lang: "es" },
+    app_badge: bubble,
+    notification: { title, body, navigate, tag: "test", lang: "es", app_badge: bubble },
   };
   return deliverPush(page, JSON.stringify(message));
 }
+
+/** Anota el número del ícono, que no se ve desde la página ni desde el service worker; cero es borrarlo. */
+const recordIcon = () => {
+  const scope = globalThis as unknown as { iconBadge?: number };
+  Object.assign(Object.getPrototypeOf(navigator), {
+    setAppBadge: async (count: number) => void (scope.iconBadge = count),
+    clearAppBadge: async () => void (scope.iconBadge = 0),
+  });
+};
+export const stubIcon = (context: BrowserContext) => context.addInitScript(recordIcon);
+export const stubWorkerIcon = (worker: Worker) => worker.evaluate(recordIcon);
+
+/** El último número que se le puso al ícono desde ahí; `undefined` si no se ha tocado. */
+export const iconBadge = (from: { evaluate: <T>(read: () => T) => Promise<T> }) =>
+  from.evaluate(() => (globalThis as unknown as { iconBadge?: number }).iconBadge);
 
 type NoticeScope = {
   notices: (Notice & { data: unknown; close: () => void })[];

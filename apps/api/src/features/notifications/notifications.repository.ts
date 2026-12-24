@@ -21,6 +21,12 @@ export const PREFERENCE_COLUMNS = `COALESCE(p.templates, 1) AS templates,
   COALESCE(p.card_payments, 1) AS cardPayments, COALESCE(p.month_closing, 1) AS monthClosing,
   COALESCE(p.assistants, 1) AS assistants`;
 
+/** Lo que hace falta para la burbuja del ícono: el día de su zona, y si quiere el aviso de plantillas. */
+export type BubbleDevice = Device & { timeZone: string; templates: number };
+
+const BUBBLE_DEVICE_COLUMNS = `${DEVICE_COLUMNS}, d.time_zone AS timeZone,
+  COALESCE(p.templates, 1) AS templates`;
+
 type SettingsRow = Record<keyof NotificationPreferences | "deviceActive", number>;
 
 export async function findSettings(
@@ -118,10 +124,12 @@ export async function saveDevice(
 export const findDevice = (db: D1Database, { userId, sessionId }: SessionRef) =>
   db
     .prepare(
-      `SELECT ${DEVICE_COLUMNS} FROM push_devices d WHERE d.session_id = ?2 AND d.user_id = ?1`,
+      `SELECT ${BUBBLE_DEVICE_COLUMNS}
+       FROM push_devices d LEFT JOIN notification_preferences p ON p.user_id = d.user_id
+       WHERE d.session_id = ?2 AND d.user_id = ?1`,
     )
     .bind(userId, sessionId)
-    .first<Device>();
+    .first<BubbleDevice>();
 
 export const deleteDevice = (db: D1Database, { userId, sessionId }: SessionRef) =>
   db
@@ -141,15 +149,15 @@ export async function findAssistantDevices(
   db: D1Database,
   userId: string,
   now: Date,
-): Promise<Device[]> {
+): Promise<BubbleDevice[]> {
   const { results } = await db
     .prepare(
-      `SELECT ${DEVICE_COLUMNS}
+      `SELECT ${BUBBLE_DEVICE_COLUMNS}
        FROM push_devices d JOIN session s ON s.id = d.session_id AND s.expires_at > ?2
          LEFT JOIN notification_preferences p ON p.user_id = d.user_id
        WHERE d.user_id = ?1 AND COALESCE(p.assistants, 1) = 1`,
     )
     .bind(userId, now.getTime())
-    .all<Device>();
+    .all<BubbleDevice>();
   return results;
 }
