@@ -37,7 +37,7 @@ No tiene una pantalla para agregar conectores: se lo pides en el chat y te guía
 1. Escríbele que quieres conectar un servidor MCP.
 2. Cuando pida la dirección, dale `https://<dominio>/mcp`.
 3. Cuando pida el método de autenticación, responde «Bearer token».
-4. Pega el token solo en la pantalla segura que abre para la credencial, nunca en el chat. Al terminar, Muse verifica la conexión.
+4. Pega el token, sin la palabra `Bearer`, en la pantalla segura que abre para la credencial; nunca en el chat. Muse agrega `Bearer` y verifica la conexión.
 
 ### n8n u otro cliente MCP
 
