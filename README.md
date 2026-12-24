@@ -4,7 +4,7 @@ App personal de finanzas: una PWA y su API en un solo Worker de Cloudflare, con 
 
 ## Arrancar en local
 
-Pide Node 24 (`.node-version`) y pnpm 11.
+Pide Node 26 (`.node-version`) y pnpm 11.
 
 ```bash
 pnpm install
