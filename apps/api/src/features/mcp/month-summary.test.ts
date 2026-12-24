@@ -131,7 +131,7 @@ test("una categoría habitual cuyo gasto cayó en el mes anterior aparece como f
 
   expect(body).toMatchObject({
     summary: expect.stringContaining(
-      "No aparece 1 categoría habitual: «Renta» (último gasto: $990.00 el 30 de octubre de 2026; puede ser el de noviembre de 2026, adelantado).",
+      "No aparece 1 categoría habitual: «Renta» (último gasto: $990.00 el 30 de octubre; puede ser el de noviembre, adelantado).",
     ),
     missing_habitual_categories: [
       {
@@ -157,7 +157,7 @@ test.each([
     const { summary } = await summaryOf(MONTH);
 
     expect(summary).toContain("(último gasto: ");
-    expect(String(summary).includes("puede ser el de noviembre de 2026, adelantado")).toBe(early);
+    expect(String(summary).includes("puede ser el de noviembre, adelantado")).toBe(early);
   },
 );
 
@@ -170,21 +170,121 @@ test("la frase nombra juntas dos categorías que faltan, cada una con su último
 
   expect(body).toMatchObject({
     summary: expect.stringContaining(
-      "No aparecen 2 categorías habituales: «Renta» (último gasto: $900.00 el 5 de octubre de 2026) y «Comida» (último gasto: $10.00 el 5 de octubre de 2026).",
+      "No aparecen 2 categorías habituales: «Renta» (último gasto: $900.00 el 5 de octubre) y «Comida» (último gasto: $10.00 el 5 de octubre).",
     ),
   });
 });
 
 test.each([
   { incomeCents: 150_000, balance: "$300.00", net: "300.00" },
-  { incomeCents: 100_000, balance: "-$200.00", net: "-200.00" },
+  { incomeCents: 100_000, balance: "−$200.00", net: "-200.00" },
 ])("la frase dice el balance con su monto: $balance", async ({ incomeCents, balance, net }) => {
   await my.create(my.income({ date: "2026-11-15", cents: incomeCents }));
   await my.create(my.expense({ date: "2026-11-05", cents: 120_000 }));
 
   const body = await summaryOf(MONTH);
 
-  expect(body).toMatchObject({ net, summary: expect.stringContaining(`; balance: ${balance}.`) });
+  expect(body).toMatchObject({ net, summary: expect.stringContaining(` Balance: ${balance}.`) });
+});
+
+test.each([
+  ["más", 25_000, "$250.00, $100.00 más que tu promedio", "$150.00"],
+  ["menos", 5_000, "$50.00, $100.00 menos que tu promedio", "$350.00"],
+  ["lo mismo", 15_000, "$150.00, lo mismo que tu promedio", "$250.00"],
+])("de un mes terminado dice si gastaste %s que tu promedio", async (_, cents, spent, balance) => {
+  await spendIn(["2026-09"], { cents: 20_000 });
+  await spendIn(["2026-10"], { cents: 10_000 });
+  await spendIn([MONTH], { cents });
+  await my.create(my.income({ date: "2026-11-15", cents: 40_000 }));
+
+  const { summary } = await summaryOf(MONTH);
+
+  expect(String(summary)).toContain(
+    `En noviembre gastaste ${spent}. Ingresos: $400.00. Balance: ${balance}. En lo que más gastaste: «Comida» $`,
+  );
+  expect(String(summary).endsWith(" (promedio: $150.00).")).toBe(true);
+});
+
+test("sin meses anteriores la frase no compara ni da promedios", async () => {
+  await spendIn([MONTH], { cents: 12_000 });
+
+  const { summary } = await summaryOf(MONTH);
+
+  expect(summary).toBe(
+    "En noviembre gastaste $120.00. Ingresos: $0.00. Balance: −$120.00. En lo que más gastaste: «Comida» $120.00.",
+  );
+});
+
+test("con un solo mes anterior la frase dice que es el único para comparar", async () => {
+  await spendIn(["2026-10"], { cents: 10_000 });
+  await spendIn([MONTH], { cents: 12_000 });
+
+  const { summary } = await summaryOf(MONTH);
+
+  expect(summary).toContain(
+    "En noviembre gastaste $120.00, $20.00 más que tu promedio. Fueron $100.00 el mes anterior, el único para comparar. Ingresos:",
+  );
+});
+
+test("del mes en curso dice cuánto llevas y cuánto es uno completo, sin compararlos", async () => {
+  await spendIn(["2026-10"], { cents: 10_000 });
+  await spendIn([MONTH], { cents: 20_000 });
+  await spendIn(["2026-12"], { cents: 9_000 });
+  await my.create(my.income({ date: "2026-12-01", cents: 30_000 }));
+
+  const { summary } = await summaryOf("2026-12");
+
+  expect(summary).toBe(
+    "En diciembre llevas gastado $90.00. Un mes completo son $150.00 en promedio, según los 2 meses anteriores. Ingresos: $300.00. Balance hasta hoy: $210.00. En lo que más gastaste: «Comida» $90.00 (promedio: $150.00).",
+  );
+});
+
+test("nombra las tres categorías en que más gastaste, de mayor a menor", async () => {
+  for (const [name, cents] of [
+    ["Agua", 1_000],
+    ["Renta", 90_000],
+    ["Súper", 41_000],
+    ["Luz", 23_000],
+  ] as const) {
+    await spendIn([MONTH], { categoryId: await my.category(name), cents });
+  }
+
+  const { summary } = await summaryOf(MONTH);
+
+  expect(
+    String(summary).endsWith(
+      "En lo que más gastaste: «Renta» $900.00, «Súper» $410.00 y «Luz» $230.00.",
+    ),
+  ).toBe(true);
+});
+
+test("con solo ingresos no nombra categorías de gasto", async () => {
+  await my.create(my.income({ date: "2026-11-15", cents: 40_000 }));
+
+  const { summary } = await summaryOf(MONTH);
+
+  expect(summary).toBe("En noviembre gastaste $0.00. Ingresos: $400.00. Balance: $400.00.");
+});
+
+test("de un mes de otro año dice el año", async () => {
+  const accountId = await my.account("Antigua", { openingDate: "2025-01-01" });
+  await spendIn(["2025-12"], { accountId, cents: 12_000 });
+
+  const { summary } = await summaryOf("2025-12");
+
+  expect(summary).toContain("En diciembre de 2025 gastaste $120.00.");
+});
+
+test("de un mes que aún no empieza y ya tiene algo registrado siguen sus cifras", async () => {
+  vi.setSystemTime(new Date("2026-12-31T19:00:00Z"));
+  // La app acepta un día más que el de hoy: así llega algo de un mes que no empieza.
+  await my.create(my.expense({ date: "2027-01-01", cents: 12_000 }));
+
+  const { summary } = await summaryOf("2027-01");
+
+  expect(summary).toBe(
+    "Enero de 2027 aún no empieza. Gastos: $120.00. Ingresos: $0.00. Balance: −$120.00. En lo que más gastaste: «Comida» $120.00.",
+  );
 });
 
 test("cuenta todos los gastos y los ingresos del mes, no solo los que se listan", async () => {
@@ -294,7 +394,7 @@ test("de más de cinco habituales lista las de mayor promedio y la frase nombra 
 
   expect(body).toMatchObject({
     summary: expect.stringContaining(
-      "No aparecen 6 categorías habituales: «Renta» (último gasto: $60.00 el 5 de octubre de 2026), «Escuela» (último gasto: $50.00 el 5 de octubre de 2026), «Seguro» (último gasto: $40.00 el 5 de octubre de 2026) y 3 más.",
+      "No aparecen 6 categorías habituales: «Renta» (último gasto: $60.00 el 5 de octubre), «Escuela» (último gasto: $50.00 el 5 de octubre), «Seguro» (último gasto: $40.00 el 5 de octubre) y 3 más.",
     ),
     missing_habitual_categories: ["Renta", "Escuela", "Seguro", "Luz", "Gas"].map((category) => ({
       category,
@@ -322,7 +422,7 @@ test("el mes en curso lo dice, y lo habitual solo todavía no aparece, aunque su
   expect(body).toMatchObject({
     in_progress: true,
     summary:
-      "Diciembre de 2026, sin terminar: ingresos de $0.00 y gastos de $0.00; balance: $0.00. Aún no aparece 1 categoría habitual: «Comida» (último gasto: $30.00 el 30 de noviembre de 2026).",
+      "Sin gastos ni ingresos en diciembre. Aún no aparece 1 categoría habitual: «Comida» (último gasto: $30.00 el 30 de noviembre).",
     missing_habitual_categories: [{ category: "Comida" }],
   });
 });
@@ -332,7 +432,7 @@ test("un mes que ya pasó no está en curso", async () => {
 
   expect(body).toMatchObject({
     in_progress: false,
-    summary: "Noviembre de 2026: ingresos de $0.00 y gastos de $0.00; balance: $0.00.",
+    summary: "Sin gastos ni ingresos en noviembre.",
   });
 });
 
@@ -344,7 +444,7 @@ test("un mes que todavía no empieza no se compara ni le falta nada", async () =
 
   expect(body).toMatchObject({
     in_progress: false,
-    summary: "Enero de 2027 aún no empieza: ingresos de $0.00 y gastos de $0.00; balance: $0.00.",
+    summary: "Enero de 2027 aún no empieza.",
     monthly_averages: { expenses: null, income: null },
     missing_habitual_categories: [],
   });

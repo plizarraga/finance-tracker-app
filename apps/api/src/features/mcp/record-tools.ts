@@ -2,6 +2,8 @@ import {
   type Account,
   coveredDate,
   EARLY_DAYS,
+  formatMoney,
+  fullDate,
   type Movement,
   type MovementInput,
   type NewMovement,
@@ -26,7 +28,7 @@ import {
   transferHasNoCategory,
 } from "./mcp-errors.ts";
 import { defineTool, type ToolContext } from "./tool.ts";
-import { inWords, readCatalog, titleOf, viewMovement } from "./views.ts";
+import { inList, readCatalog, titleOf, viewMovement } from "./views.ts";
 
 /** Las cuentas del movimiento, con el saldo que quedó. */
 async function accountsAfter(
@@ -44,9 +46,12 @@ const viewBalances = (accounts: Account[]) =>
     balance: toPesos(balanceCents),
   }));
 
+const balancesInWords = (accounts: Account[]) =>
+  `${inList.format(accounts.map(({ name, balanceCents }) => `«${name}» queda en ${formatMoney(balanceCents)}`))}.`;
+
 /** De qué fecha de su plantilla contó el movimiento y cuál sigue. La siguiente falta si ya no se repite o se borró. */
 async function templateDates(
-  { db, assistant }: ToolContext,
+  { db, assistant, today }: ToolContext,
   { templateId, templateDueDate }: Pick<Movement, "templateId" | "templateDueDate">,
 ) {
   if (!templateId) return undefined;
@@ -55,10 +60,10 @@ async function templateDates(
   )?.nextDate;
   if (!nextDate && !templateDueDate) return undefined;
   const covered = templateDueDate
-    ? `Cuenta como la del ${templateDueDate}`
+    ? `Cuenta como la del ${fullDate(templateDueDate, today)}`
     : "No cuenta como la de ninguna fecha";
   return {
-    said: `${covered}${nextDate ? `; la siguiente es la del ${nextDate}` : ""}.`,
+    said: `${covered}${nextDate ? `; la siguiente es la del ${fullDate(nextDate, today)}` : ""}.`,
     fields: {
       ...(templateDueDate && { covered_date: templateDueDate }),
       ...(nextDate && { next_date: nextDate }),
@@ -84,17 +89,20 @@ async function save(
     // Lo que se borró después ya no cumple ninguna fecha, y una corrección no las cambia.
     action === "create" && exists ? templateDates(context, movement) : undefined,
   ]);
-  const what = `${titleOf(catalog, movement)}, ${inWords(movement.cents)}, ${movement.date}`;
-  const left = accounts
-    .map(({ name, balanceCents }) => `«${name}» queda en ${inWords(balanceCents)}`)
-    .join(" y ");
+  // «Guardado» no cambia con lo que se guardó, como en la app.
+  const done = action === "create" ? "guardado" : "corregido";
   const status = !exists
-    ? "Ya se había guardado, pero la persona lo borró después"
+    ? `ya estaba ${done}, pero lo borraste después`
     : repeated
-      ? "Ya estaba guardado, no se repitió"
-      : "Guardado";
+      ? `ya estaba ${done} y no se repitió`
+      : done;
   return {
-    summary: `${status}: ${what}. ${left}.${dates ? ` ${dates.said}` : ""}`,
+    summary: [
+      `${titleOf(catalog, movement)} ${status}.`,
+      `${formatMoney(movement.cents)} el ${fullDate(movement.date, today)}.`,
+      balancesInWords(accounts),
+      ...(dates ? [dates.said] : []),
+    ].join(" "),
     already_recorded: repeated,
     ...(!exists && { deleted_later: true }),
     change_id: changeId,
@@ -341,10 +349,13 @@ const undoChangeTool = defineTool({
       readCatalog(db, assistant.userId),
       accountsAfter(context, change.before ?? change.after),
     ]);
-    const title = titleOf(catalog, change.after);
-    const result = change.before ? `«${title}» volvió a como estaba` : `«${title}» se borró`;
+    // Con el nombre que tiene ahora: el de antes, si se deshizo una corrección.
+    const title = `«${titleOf(catalog, change.before ?? change.after)}»`;
+    const result = change.before
+      ? `${title} volvió a como estaba.`
+      : `${alreadyUndone ? "se" : "Se"} borró ${title}.`;
     return {
-      summary: alreadyUndone ? `Ya se había deshecho: ${result}.` : `Deshecho: ${result}.`,
+      summary: `${alreadyUndone ? "Ya se había deshecho: " : ""}${result} ${balancesInWords(accounts)}`,
       already_undone: alreadyUndone,
       change_id: change.id,
       movement_id: change.movementId,

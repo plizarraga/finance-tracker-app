@@ -15,23 +15,30 @@ export function compareMonth({ month, today, cents, average }: Month): {
   if (!average) {
     return { phrase: soFar, detail: "Aún no hay meses anteriores con gastos para comparar." };
   }
-  const money = formatMoney(average.cents);
-  const isOnly = average.months === 1;
-  if (isCurrent) {
-    const detail = isOnly
-      ? `El mes anterior, el único para comparar, fueron ${money}.`
-      : `Un mes completo son ${money} en promedio, según los ${average.months} meses anteriores.`;
-    return { phrase: soFar, detail };
-  }
-  return {
-    phrase: `Gastaste ${differenceOf(cents - average.cents)} que tu promedio.`,
-    detail: isOnly
-      ? `Fueron ${money} el mes anterior, el único para comparar.`
-      : `En promedio fueron ${money} al mes en los ${average.months} meses anteriores.`,
-  };
+  const detail = averageInWords(average, isCurrent);
+  if (isCurrent) return { phrase: soFar, detail };
+  return { phrase: `Gastaste ${againstAverage(cents, average)}.`, detail };
 }
 
-function differenceOf(cents: number) {
-  if (cents === 0) return "lo mismo";
-  return `${formatMoney(Math.abs(cents))} ${cents > 0 ? "más" : "menos"}`;
+/** «$298.00 menos que tu promedio», para decir después de lo que se gastó en un mes terminado. */
+export function againstAverage(cents: number, average: MonthlyAverage): string {
+  const difference = cents - average.cents;
+  const amount =
+    difference === 0
+      ? "lo mismo"
+      : `${formatMoney(Math.abs(difference))} ${difference > 0 ? "más" : "menos"}`;
+  return `${amount} que tu promedio`;
+}
+
+/** De cuánto es el promedio y de cuántos meses sale. */
+export function averageInWords({ cents, months }: MonthlyAverage, isCurrent: boolean): string {
+  const money = formatMoney(cents);
+  if (months === 1) {
+    return isCurrent
+      ? `El mes anterior, el único para comparar, fueron ${money}.`
+      : `Fueron ${money} el mes anterior, el único para comparar.`;
+  }
+  return isCurrent
+    ? `Un mes completo son ${money} en promedio, según los ${months} meses anteriores.`
+    : `En promedio fueron ${money} al mes en los ${months} meses anteriores.`;
 }

@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { formatMoney, fullDate } from "contract";
 import { uniqueId } from "contract/test";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
@@ -38,7 +39,7 @@ test("registrar un gasto dice qué guardó y el saldo que quedó", async () => {
   const { body } = await mcp.record({ amount: "123.45", name: "Tacos" });
 
   expect(body).toMatchObject({
-    summary: "Guardado: Tacos, $123.45, 2026-04-02. «Débito» queda en $876.55.",
+    summary: "Tacos guardado. $123.45 el 2 de abril. «Débito» queda en $876.55.",
     already_recorded: false,
     movement: {
       type: "expense",
@@ -50,6 +51,29 @@ test("registrar un gasto dice qué guardó y el saldo que quedó", async () => {
     },
     balances: [{ account: "Débito", balance: "876.55" }],
   });
+});
+
+test("una transferencia sin nombre se dice por su tipo, con el saldo de las dos cuentas", async () => {
+  const { body } = await mcp.use("record_transfer", {
+    idempotency_key: uniqueId(),
+    amount: "300.00",
+    account_id: my.bank,
+    to_account_id: my.card,
+  });
+
+  expect(body.summary).toBe(
+    "Transferencia guardado. $300.00 el 2 de abril. «Débito» queda en $700.00 y «Tarjeta» queda en $0.00.",
+  );
+});
+
+test("un gasto sin nombre se dice por su categoría, y su fecha lleva el año si es otro", async () => {
+  const old = await my.account("Antigua", { openingDate: "2025-01-01" });
+
+  const { body } = await mcp.record({ name: "", account_id: old, date: "2025-12-30" });
+
+  expect(body.summary).toBe(
+    "Comida guardado. $123.45 el 30 de diciembre de 2025. «Antigua» queda en −$123.45.",
+  );
 });
 
 test("un ingreso y una transferencia mueven los saldos de sus cuentas", async () => {
@@ -153,6 +177,8 @@ test("repetir la clave con lo mismo devuelve lo ya guardado", async () => {
     already_recorded: true,
     change_id: first.change_id,
     movement: { id: first.movement.id },
+    summary:
+      "Tacos ya estaba guardado y no se repitió. $123.45 el 2 de abril. «Débito» queda en $876.55.",
   });
   expect(await my.names()).toEqual(["Tacos"]);
 });
@@ -360,21 +386,21 @@ test.each([
     "ya tocaba",
     "2026-03-31",
     "2026-04-30",
-    `${COUNTED} 2026-03-31; la siguiente es la del 2026-04-30.`,
+    `${COUNTED} 31 de marzo; la siguiente es la del 30 de abril.`,
   ],
   [
     "toca hoy",
     "2026-04-02",
     "2026-05-02",
-    `${COUNTED} 2026-04-02; la siguiente es la del 2026-05-02.`,
+    `${COUNTED} 2 de abril; la siguiente es la del 2 de mayo.`,
   ],
   [
     "falta una semana",
     "2026-04-09",
     "2026-05-09",
-    `${COUNTED} 2026-04-09; la siguiente es la del 2026-05-09.`,
+    `${COUNTED} 9 de abril; la siguiente es la del 9 de mayo.`,
   ],
-  ["faltan 8 días", "2026-04-10", "2026-04-10", `${NOT_COUNTED} 2026-04-10.`],
+  ["faltan 8 días", "2026-04-10", "2026-04-10", `${NOT_COUNTED} 10 de abril.`],
 ])("si %s (%s), la plantilla queda en %s y el resumen lo dice", async (_, due, next, said) => {
   const templates = templatesOf(my);
   const { id } = await templates.createMonthly(due);
@@ -385,7 +411,7 @@ test.each([
   });
 
   expect(body.summary).toBe(
-    `Guardado: Celular, $300.00, 2026-04-02. «Débito» queda en $700.00. ${said}`,
+    `Celular guardado. $300.00 el 2 de abril. «Débito» queda en $700.00. ${said}`,
   );
   expect(body).toMatchObject({ movement: { date: "2026-04-02" }, next_date: next });
   expect(await templates.nextDateOf(id)).toBe(next);
@@ -449,10 +475,26 @@ test.each([
     const { body } = await mcp.use("record_with_template", request);
 
     expect(body).toMatchObject({ already_recorded: true, covered_date: "2026-04-01" });
-    expect(body.summary).toMatch(/ Cuenta como la del 2026-04-01\.$/);
+    expect(body.summary).toMatch(/ Cuenta como la del 1 de abril\.$/);
     expect(body).not.toHaveProperty("next_date");
   },
 );
+
+test("la fecha de la plantilla lleva el año solo si es otro", async () => {
+  const templates = templatesOf(my);
+  const { body: yearly } = await templates.create(
+    templates.monthly("2026-04-02", { repeatMonths: 12 }),
+  );
+
+  const { body } = await mcp.use("record_with_template", {
+    idempotency_key: uniqueId(),
+    template_id: yearly.id,
+  });
+
+  expect(body.summary).toContain(
+    " Cuenta como la del 2 de abril; la siguiente es la del 2 de abril de 2027.",
+  );
+});
 
 test("decir que no es la siguiente es igual que no decirlo", async () => {
   const { id } = await templatesOf(my).createMonthly("2026-04-30");
@@ -510,7 +552,25 @@ test("corregir cambia solo lo que se manda", async () => {
   expect(body).toMatchObject({
     movement: { id: before.id, name: "Tacos", note: "Con Eva", amount: "20.00", date: before.date },
     balances: [{ account: "Débito", balance: "980.00" }],
+    summary: `Tacos corregido. $20.00 el ${fullDate(before.date, "2026-04-02")}. «Débito» queda en $980.00.`,
   });
+});
+
+test("repetir una corrección dice que ya estaba, y si después se borró, también", async () => {
+  const { movement } = await mcp.recorded();
+  const change = { idempotency_key: uniqueId(), amount: "20.00" };
+  await mcp.correct(movement.id, change);
+
+  const { body: repeated } = await mcp.correct(movement.id, change);
+  await my.remove(movement.id);
+  const { body: gone } = await mcp.correct(movement.id, change);
+
+  expect(repeated.summary).toBe(
+    "Tacos ya estaba corregido y no se repitió. $20.00 el 2 de abril. «Débito» queda en $980.00.",
+  );
+  expect(gone.summary).toBe(
+    "Tacos ya estaba corregido, pero lo borraste después. $20.00 el 2 de abril. «Débito» queda en $1,000.00.",
+  );
 });
 
 test("si la persona cambia el movimiento justo antes de corregirlo, no se pierde lo suyo", async () => {
@@ -573,7 +633,11 @@ test("deshacer un alta borra el movimiento y regresa la fecha de su plantilla", 
 
   const { body } = await mcp.undo(saved.change_id);
 
-  expect(body).toMatchObject({ already_undone: false, balances: [{ balance: "1000.00" }] });
+  expect(body).toMatchObject({
+    summary: "Se borró «Celular». «Débito» queda en $1,000.00.",
+    already_undone: false,
+    balances: [{ balance: "1000.00" }],
+  });
   expect(await my.names()).toEqual([]);
   expect(await templates.nextDateOf(id)).toBe("2026-04-01");
 });
@@ -588,10 +652,14 @@ test("deshacer una corrección deja el movimiento exactamente como estaba", asyn
     account_id: my.cash,
   });
 
-  await mcp.undo(saved.change_id);
+  const { body: undone } = await mcp.undo(saved.change_id);
+  const { body: again } = await mcp.undo(saved.change_id);
   const { movements } = await my.page({ q: "tacos" });
 
   expect(movements).toEqual([before]);
+  const balance = `«Débito» queda en ${formatMoney(100_000 - before.cents)}.`;
+  expect(undone.summary).toBe(`«Tacos» volvió a como estaba. ${balance}`);
+  expect(again.summary).toBe(`Ya se había deshecho: «Tacos» volvió a como estaba. ${balance}`);
 });
 
 test("una corrección se deshace aunque su cuenta de antes ya esté archivada", async () => {
@@ -611,7 +679,10 @@ test("deshacer dos veces, también a la vez, no hace daño", async () => {
   const { body: later } = await mcp.undo(change_id);
 
   expect(replies.map(({ isError }) => isError)).toEqual([false, false]);
-  expect(later).toMatchObject({ already_undone: true });
+  expect(later).toMatchObject({
+    already_undone: true,
+    summary: "Ya se había deshecho: se borró «Tacos». «Débito» queda en $1,000.00.",
+  });
   expect(await my.balances()).toMatchObject({ Débito: 100_000 });
 });
 
@@ -682,7 +753,12 @@ test("repetir la clave de algo que la persona borró lo dice y no lo vuelve a gu
 
   const { body } = await mcp.record(request);
 
-  expect(body).toMatchObject({ already_recorded: true, deleted_later: true });
+  expect(body).toMatchObject({
+    already_recorded: true,
+    deleted_later: true,
+    summary:
+      "Tacos ya estaba guardado, pero lo borraste después. $123.45 el 2 de abril. «Débito» queda en $1,000.00.",
+  });
   expect(await my.names()).toEqual([]);
 });
 

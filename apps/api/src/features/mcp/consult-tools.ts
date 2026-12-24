@@ -1,10 +1,10 @@
 import {
   addDays,
   AVERAGE_MONTHS,
+  formatMoney,
+  fullMonth,
   HABITUAL_MONTHS,
   listMovementsSchema,
-  longDate,
-  monthLabel,
   monthSchema,
   type MovementFilters,
   type MovementTotal,
@@ -23,19 +23,12 @@ import { findMovements, sumMovements } from "../movements/movements.repository.t
 import { findTemplates } from "../templates/templates.repository.ts";
 import { balanceField, dateField, idField } from "./fields.ts";
 import { viewHint } from "./hint-views.ts";
+import { monthInWords } from "./month-in-words.ts";
 import { MONTH_END_DAYS, LISTED, readMonthSummary } from "./month-summary.ts";
 import { defineTool, type ToolContext } from "./tool.ts";
 import { readUpcomingMonth } from "./upcoming-month.ts";
 import { findCardsToPay, findMonthToClose, viewCardToPay } from "./upcoming.ts";
-import {
-  type Catalog,
-  inList,
-  inWords,
-  nameIn,
-  readCatalog,
-  viewMovement,
-  viewTemplate,
-} from "./views.ts";
+import { type Catalog, nameIn, readCatalog, viewMovement, viewTemplate } from "./views.ts";
 
 const counted = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}.`;
@@ -75,7 +68,7 @@ const getBalances = defineTool({
     const accounts = (await findAccounts(db, assistant.userId)).filter((a) => !a.archived);
     const totalCents = accounts.reduce((total, { balanceCents }) => total + balanceCents, 0);
     return {
-      summary: `En total hay ${inWords(totalCents)}, ya restado lo que se debe.`,
+      summary: `En total hay ${formatMoney(totalCents)}, ya restado lo que debes.`,
       total: toPesos(totalCents),
       accounts: await Promise.all(
         accounts.map(async ({ id, name, kind, balanceCents }) => ({
@@ -221,40 +214,6 @@ const viewGroup: Record<
   }),
 };
 
-/** Lo que se dice de un mes que no ha terminado, después de su nombre. */
-function progressInWords(month: string, today: string) {
-  const current = today.slice(0, 7);
-  if (month > current) return " aún no empieza";
-  return month === current ? ", sin terminar" : "";
-}
-
-/** Cuántas categorías que faltan se nombran en la frase; las demás solo se cuentan. */
-const NAMED = 3;
-
-type MonthSummary = Awaited<ReturnType<typeof readMonthSummary>>;
-
-/** «Aún no aparece» mientras el mes no termina: aún puede llegar, y no se busca otra explicación. */
-function missingInWords(
-  missing: MonthSummary["missing"],
-  { month, inProgress }: { month: string; inProgress: boolean },
-) {
-  if (missing.length === 0) return "";
-  const named = missing.slice(0, NAMED).map(({ name, lastDate, lastCents, mayBeEarly }) => {
-    const early =
-      mayBeEarly && !inProgress
-        ? `; puede ser el de ${monthLabel(month).toLowerCase()}, adelantado`
-        : "";
-    return `«${name}» (último gasto: ${inWords(lastCents)} el ${longDate(lastDate)}${early})`;
-  });
-  const rest = missing.length - named.length;
-  const list = inList.format(rest > 0 ? [...named, `${rest} más`] : named);
-  const what =
-    missing.length === 1
-      ? "aparece 1 categoría habitual"
-      : `aparecen ${missing.length} categorías habituales`;
-  return ` ${inProgress ? "Aún no" : "No"} ${what}: ${list}.`;
-}
-
 const getMonthSummary = defineTool({
   name: "get_month_summary",
   title: "Resumen de un mes",
@@ -273,28 +232,20 @@ const getMonthSummary = defineTool({
   run: async ({ db, assistant, today }, { month = today.slice(0, 7) }) => {
     const inProgress = month === today.slice(0, 7);
     const started = month <= today.slice(0, 7);
-    const {
-      incomeCents,
-      expenseCents,
-      incomeCount,
-      expenseCount,
-      adjustmentCents,
-      closed,
-      missing,
-      comparison,
-    } = await readMonthSummary(db, assistant.userId, { month, started });
+    const facts = await readMonthSummary(db, assistant.userId, { month, started });
+    const { incomeCents, expenseCents, incomeCount, expenseCount, comparison } = facts;
     const netCents = incomeCents - expenseCents;
     return {
-      summary: `${monthLabel(month)}${progressInWords(month, today)}: ingresos de ${inWords(incomeCents)} y gastos de ${inWords(expenseCents)}; balance: ${inWords(netCents)}.${missingInWords(missing, { month, inProgress })}`,
+      summary: monthInWords(facts, month, today),
       month,
       in_progress: inProgress,
-      closed,
+      closed: facts.closed,
       income: toPesos(incomeCents),
       expenses: toPesos(expenseCents),
       net: toPesos(netCents),
       expense_count: expenseCount,
       income_count: incomeCount,
-      adjustments: toPesos(adjustmentCents),
+      adjustments: toPesos(facts.adjustmentCents),
       ...comparison,
     };
   },
@@ -306,7 +257,7 @@ const UPCOMING_DAYS = 7;
 const getUpcoming = defineTool({
   name: "get_upcoming",
   title: "Ver lo que toca",
-  description: `Lo que la persona tiene por hacer: plantillas que ya tocaban, las de los próximos ${UPCOMING_DAYS} días, tarjetas por pagar y el mes que falta cerrar. Cerrar el mes solo se hace en la app.
+  description: `Lo que la persona tiene por hacer: plantillas que ya tocaban, las de los próximos ${UPCOMING_DAYS} días, tarjetas por pagar y el mes que falta cerrar. Cerrar el mes solo se hace en la app. Después de \`summary\`, da la lista por fecha.
 Con \`month\`, en cambio, lo que falta por registrar y por pagar en ese mes:
 - totals: lo que suman sus plantillas, cada tipo aparte; una transferencia no es gasto. No es el total del mes: lo ya registrado no entra (eso lo da get_month_summary), ni lo que no tiene plantilla con fecha.
 - Las plantillas que usan una cuenta o categoría archivada también cuentan: se registran eligiendo otra.
@@ -344,12 +295,14 @@ Con \`month\`, en cambio, lo que falta por registrar y por pagar en ese mes:
       upcoming.length > 0 && `${upcoming.length} en los próximos ${UPCOMING_DAYS} días`,
       ...cards.map(
         ({ account, remainingCents }) =>
-          `${inWords(remainingCents)} por pagar en «${account.name}»`,
+          `${formatMoney(remainingCents)} por pagar en «${account.name}»`,
       ),
-      monthToClose && `${monthLabel(monthToClose)} sin cerrar`,
+      monthToClose && `${fullMonth(monthToClose, today).toLowerCase()} sin cerrar`,
     ].filter(Boolean);
+    const said = todo.join("; ");
     return {
-      summary: todo.length > 0 ? `${todo.join("; ")}.` : "No hay nada por hacer.",
+      // Un mes sin cerrar va en minúscula, salvo si es lo primero que se dice.
+      summary: said ? `${said.charAt(0).toUpperCase()}${said.slice(1)}.` : "No hay nada por hacer.",
       due_templates: due,
       upcoming_templates: upcoming,
       cards_to_pay: cards.map(viewCardToPay),
@@ -362,7 +315,7 @@ const reconcileAccount = defineTool({
   name: "reconcile_account",
   title: "Cuadrar una cuenta",
   description:
-    "Compara el saldo que la persona ve en su banco con el de la app y da la diferencia con pistas de lo que puede explicarla. No guarda ni corrige nada: las pistas son para que la persona decida.",
+    "Compara el saldo que la persona ve en su banco con el de la app y da la diferencia con pistas de lo que puede explicarla. No guarda ni corrige nada. Di si cuadra o por cuánto no; luego las pistas, como preguntas, y qué hacer en la app: la persona decide.",
   effect: "read",
   input: z.strictObject({
     account_id: idField("La cuenta que se cuadra."),
@@ -376,7 +329,7 @@ const reconcileAccount = defineTool({
       readCatalog(db, userId),
     ]);
     const { account, bankCents, expectedCents, differenceCents, pendingIds, hints } = comparison;
-    const difference = inWords(Math.abs(differenceCents));
+    const difference = formatMoney(Math.abs(differenceCents));
     return {
       summary:
         differenceCents === 0

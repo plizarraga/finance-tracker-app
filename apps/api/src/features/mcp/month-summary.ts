@@ -40,6 +40,15 @@ const countOf = (totals: MovementTotal[]) => totals.reduce((sum, { count }) => s
 const viewAverage = (average: MonthlyAverage | null) =>
   average && { amount: toPesos(average.cents), months: average.months };
 
+const byAmount = (totals: MovementTotal[]) => totals.toSorted((a, b) => b.cents - a.cents);
+
+/** Lo que se le va o entra a una categoría en un mes de los anteriores. `null` si no los hay. */
+const averageOfCategory = (
+  earlier: MovementTotal[],
+  categoryId: string | null,
+  average: MonthlyAverage | null,
+) => average && perMonth(earlier.find(({ key }) => key === categoryId)?.cents ?? 0, average.months);
+
 /** Cada categoría con lo que se le va o entra en un mes de los anteriores, de mayor a menor. */
 function viewCategories(
   { categories }: Catalog,
@@ -47,16 +56,16 @@ function viewCategories(
   earlier: MovementTotal[],
   average: MonthlyAverage | null,
 ) {
-  const before = new Map(earlier.map(({ key, cents }) => [key, cents]));
-  return totals
-    .toSorted((a, b) => b.cents - a.cents)
-    .map(({ key, cents, count }) => ({
+  return byAmount(totals).map(({ key, cents, count }) => {
+    const averageCents = averageOfCategory(earlier, key, average);
+    return {
       category_id: key,
       category: nameIn(categories, key),
       amount: toPesos(cents),
       count,
-      monthly_average: average && toPesos(perMonth(before.get(key) ?? 0, average.months)),
-    }));
+      monthly_average: averageCents === null ? null : toPesos(averageCents),
+    };
+  });
 }
 
 const viewMissing = (
@@ -133,6 +142,13 @@ export async function readMonthSummary(
     expenseCount: countOf(ofType(totals, "expense")),
     adjustmentCents: centsOf(ofType(totals, "adjustment")),
     closed: lastClosed !== null && month <= lastClosed,
+    expenseAverage: average.expense,
+    /** De mayor a menor, con lo que se va en cada una al mes. */
+    expenseCategories: byAmount(ofType(totals, "expense")).map(({ key, cents }) => ({
+      name: nameIn(catalog.categories, key),
+      cents,
+      averageCents: averageOfCategory(ofType(earlier, "expense"), key, average.expense),
+    })),
     /** Todas, aunque solo se listen las primeras. */
     missing: missing.map(({ categoryId, lastDate, lastCents }) => ({
       name: nameIn(catalog.categories, categoryId),
