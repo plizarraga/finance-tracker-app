@@ -8,12 +8,7 @@ export function releaseLine(): string {
   const { VITE_APP_ENVIRONMENT, VITE_APP_COMMIT, VITE_APP_VERSION } = import.meta.env;
   const name = NAMES[VITE_APP_ENVIRONMENT ?? ""];
   if (!name) return "Local";
-  const parts = [name, VITE_APP_VERSION && versionPhrase(VITE_APP_VERSION), VITE_APP_COMMIT];
-  return parts.filter(Boolean).join(" · ");
-}
-
-/** «v1.0.0+3» son 3 commits después de v1.0.0. */
-function versionPhrase(version: string): string {
-  const [tag = "", ahead] = version.split("+");
-  return ahead ? `${tag} + ${ahead} ${ahead === "1" ? "cambio" : "cambios"}` : tag;
+  // De «v1.0.0+3» va solo el tag: el commit ya dice cuál es.
+  const [tag] = (VITE_APP_VERSION ?? "").split("+");
+  return [name, tag, VITE_APP_COMMIT].filter(Boolean).join(" · ");
 }

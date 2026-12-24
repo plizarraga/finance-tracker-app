@@ -176,7 +176,7 @@ _Avoid_: avatar, imagen de perfil
 ### La app
 
 **Versión**:
-El número con que se publica la app en producción, como `v1.0.0`. Es un tag de git en un commit; lo que lleva commits de más se nombra desde la última: `v1.0.0 + 3 cambios`.
+El número con que se publica la app en producción, como `v1.0.0`. Es un tag de git en un commit.
 _Avoid_: release, build
 
 ### Historia

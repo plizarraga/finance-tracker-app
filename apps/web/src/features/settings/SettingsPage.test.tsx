@@ -156,8 +156,7 @@ function openRelease(environment?: string, commit?: string, version?: string) {
 test.each([
   ["Producción · v1.0.0 · cd71ee4", "production", "cd71ee4", "v1.0.0"],
   ["Staging · v1.0.0 · cd71ee4", "staging", "cd71ee4", "v1.0.0"],
-  ["Staging · v1.0.0 + 1 cambio · cd71ee4", "staging", "cd71ee4", "v1.0.0+1"],
-  ["Staging · v1.0.0 + 3 cambios · cd71ee4", "staging", "cd71ee4", "v1.0.0+3"],
+  ["Staging · v1.0.0 · cd71ee4", "staging", "cd71ee4", "v1.0.0+3"],
   ["Staging · cd71ee4", "staging", "cd71ee4", undefined],
   ["Local", undefined, undefined, undefined],
 ])("al pie dice «%s»", async (line, environment, commit, version) => {
