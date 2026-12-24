@@ -39,7 +39,7 @@ export function Person() {
       {name === undefined ? (
         <Skeleton className="h-7 w-36" />
       ) : (
-        <p className="min-h-7 max-w-full px-2 text-center text-xl leading-7 font-semibold text-heading wrap-anywhere">
+        <p className="min-h-7 max-w-full px-2 text-center text-lg leading-7 font-semibold text-heading wrap-anywhere">
           {name}
         </p>
       )}

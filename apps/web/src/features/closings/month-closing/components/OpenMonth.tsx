@@ -84,7 +84,7 @@ export function OpenMonth(props: Props) {
         <StepHeading>
           {accountId ? "Esta cuenta ya no entra en el cierre" : "Todas las cuentas cuadran"}
         </StepHeading>
-        <p className="mt-1.5 mb-8 px-2 text-secondary-foreground">
+        <p className="mt-1 mb-8 px-2 text-secondary-foreground">
           {accountId
             ? "Se archivó. Restáurala en Tú → Cuentas y categorías si quieres cuadrarla."
             : "Ya puedes cerrar el mes."}
@@ -95,7 +95,7 @@ export function OpenMonth(props: Props) {
   }
 
   return (
-    <div className="flex w-full max-w-[1040px] flex-1 flex-col px-4 pt-1 min-[1101px]:mx-auto min-[1101px]:grid min-[1101px]:grid-cols-[280px_minmax(0,1fr)] min-[1101px]:items-start min-[1101px]:gap-12 min-[1101px]:pt-6">
+    <div className="flex w-full max-w-[1040px] flex-1 flex-col px-4 pt-1 min-[1101px]:mx-auto min-[1101px]:grid min-[1101px]:grid-cols-[280px_minmax(0,1fr)] min-[1101px]:items-start min-[1101px]:gap-14 min-[1101px]:pt-6">
       <nav aria-label="Cuentas del cierre" className="hidden min-[1101px]:block">
         <Card>{steps}</Card>
       </nav>

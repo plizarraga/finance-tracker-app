@@ -13,7 +13,7 @@ type Props = {
 export function RowText({ title, mark, detail, isDestructive = false }: Props) {
   return (
     <span className="min-w-0 flex-1 py-2.5 wrap-anywhere">
-      <span className="flex gap-1.5">
+      <span className="flex gap-2">
         <span
           className={cn(
             "line-clamp-2 leading-[1.35] font-medium",

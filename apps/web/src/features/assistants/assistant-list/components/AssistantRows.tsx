@@ -34,7 +34,7 @@ export function AssistantRows({ assistants }: { assistants: Assistant[] }) {
               <li key={id} className="flex items-center gap-3">
                 <Link
                   to={assistantPath(id)}
-                  className="flex min-h-[67px] min-w-0 flex-1 items-center gap-1.5 transition-opacity active:opacity-55"
+                  className="flex min-h-18 min-w-0 flex-1 items-center gap-2 transition-opacity active:opacity-55"
                 >
                   <RowText
                     title={name}

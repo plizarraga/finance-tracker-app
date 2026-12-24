@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { cn } from "@/shared/utils/cn";
 import { Switch } from "./Switch.tsx";
 
 type Props = {
@@ -19,7 +20,10 @@ export function SwitchRow({ label, detail, checked, isBusy = false, errorId, onC
   return (
     <label
       htmlFor={`${id}-switch`}
-      className="flex min-h-[67px] cursor-pointer items-center justify-between gap-4 transition-opacity active:opacity-55"
+      className={cn(
+        "flex cursor-pointer items-center justify-between gap-4 transition-opacity active:opacity-55",
+        detail ? "min-h-18" : "min-h-16",
+      )}
     >
       <span className="min-w-0 py-2">
         <span id={`${id}-label`} className="block text-secondary-foreground">

@@ -39,7 +39,7 @@ export function CaptureHeader({ title, isName, desktopTitle, fallback, onClick }
             <button
               type="button"
               onClick={onClick}
-              className="flex min-h-12 min-w-12 items-center justify-center gap-1.5 px-2 transition-opacity active:opacity-55"
+              className="flex min-h-12 min-w-12 items-center justify-center gap-2 px-2 transition-opacity active:opacity-55"
             >
               <span className="line-clamp-2 leading-tight wrap-anywhere">{title}</span>
               <ChevronDown
@@ -62,7 +62,7 @@ function NameButton(props: { name: string; onClick: () => void; className: strin
       type="button"
       onClick={props.onClick}
       className={cn(
-        "flex min-h-12 min-w-12 items-center gap-1.5 transition-opacity active:opacity-55",
+        "flex min-h-12 min-w-12 items-center gap-2 transition-opacity active:opacity-55",
         props.className,
       )}
     >

@@ -8,7 +8,7 @@ export function Section({ title, action, children }: Props) {
   return (
     <section aria-labelledby={id} className="mt-6">
       <header className="mb-2 flex items-center justify-between gap-3 px-2">
-        <h2 id={id} className="text-[19px] leading-tight font-semibold text-heading">
+        <h2 id={id} className="text-lg leading-tight font-semibold text-heading">
           {title}
         </h2>
         {action}

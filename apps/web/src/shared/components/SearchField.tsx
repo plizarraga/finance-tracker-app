@@ -27,7 +27,7 @@ export function SearchField(props: Props) {
   return (
     <div
       role="search"
-      className="flex h-13 shrink-0 items-center gap-2.5 rounded-full bg-card pr-0.5 pl-[18px] text-muted-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary"
+      className="flex h-13 shrink-0 items-center gap-3 rounded-full bg-card pr-0.5 pl-[18px] text-muted-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary"
     >
       <Search aria-hidden className="size-5 shrink-0" strokeWidth={1.8} />
       <input

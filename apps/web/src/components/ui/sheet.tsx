@@ -49,23 +49,23 @@ export function Sheet({ title, subtitle, onClose, search, children }: Props) {
       <div
         ref={panel}
         className={cn(
-          "z-10 mx-auto flex max-h-[85dvh] w-full max-w-[480px] animate-sheet flex-col rounded-t-[28px] bg-card pt-2.5 transition-transform duration-200",
+          "z-10 mx-auto flex max-h-[85dvh] w-full max-w-[480px] animate-sheet flex-col rounded-t-sheet bg-card pt-2.5 transition-transform duration-200",
           search && "h-[85dvh]",
         )}
       >
         <div className="shrink-0 px-6 pb-2">
           <div
             aria-hidden
-            className="mx-auto mb-4.5 h-[5px] w-10 rounded-full bg-muted-foreground/40"
+            className="mx-auto mb-4 h-[5px] w-10 rounded-full bg-muted-foreground/40"
           />
           <h2
             id={titleId}
-            className="text-[22px] leading-tight font-semibold tracking-[-0.3px] text-heading wrap-anywhere"
+            className="text-lg leading-tight font-semibold tracking-[-0.3px] text-heading wrap-anywhere"
           >
             {title}
           </h2>
           {subtitle && (
-            <p id={`${titleId}-subtitle`} className="mt-1 text-[15px] text-muted-foreground">
+            <p id={`${titleId}-subtitle`} className="mt-1 text-md text-muted-foreground">
               {subtitle}
             </p>
           )}

@@ -26,7 +26,7 @@ export function ConfirmSheet({ title, consequence, action, onConfirm, onClose }:
         ref={focusOnOpen}
         type="button"
         variant="text"
-        className="mt-2 w-full text-[17px]"
+        className="mt-2 w-full text-base"
         onClick={onClose}
       >
         Cancelar

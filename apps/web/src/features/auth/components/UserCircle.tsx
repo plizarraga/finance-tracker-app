@@ -6,9 +6,9 @@ import { useUserName } from "../api/session.queries.ts";
 import { initialsOf } from "../initials.ts";
 
 const SIZES = {
-  tab: "size-6 text-[11px]",
-  bar: "size-9 text-[15px]",
-  page: "size-20 text-[30px]",
+  tab: "size-6 text-xs",
+  bar: "size-9 text-md",
+  page: "size-20 text-xl",
 };
 
 /**
@@ -42,7 +42,7 @@ export function UserCircle({ size }: { size: keyof typeof SIZES }) {
           onError={() => setBroken(src)}
         />
       ) : (
-        name !== undefined && (initials || <UserRound className="size-3/5" strokeWidth={2} />)
+        name !== undefined && (initials || <UserRound className="size-3/5" strokeWidth={1.8} />)
       )}
     </span>
   );

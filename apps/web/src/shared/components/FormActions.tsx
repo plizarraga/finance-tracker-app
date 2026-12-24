@@ -12,7 +12,7 @@ type Props = {
 };
 
 const SHEET = "confirm";
-const SECONDARY = "w-full text-[17px]";
+const SECONDARY = "w-full text-base";
 
 /** El pie de un formulario: su error, Guardar y, debajo, lo demás que se puede hacer. */
 export function FormActions({ error, isPending, secondary, destructive }: Props) {

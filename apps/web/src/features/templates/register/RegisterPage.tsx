@@ -94,7 +94,7 @@ function Templates({ list, today, search }: TemplatesProps) {
         <Suggested templates={templates} today={today} rows={rows} />
       ) : (
         <FoundTemplates templates={templates} search={search}>
-          {(found) => <div className="mt-5">{rows(found)}</div>}
+          {(found) => <div className="mt-4">{rows(found)}</div>}
         </FoundTemplates>
       )}
       {chosen && <TemplateSheet template={chosen} actions={actions} onClose={close} />}
@@ -116,7 +116,7 @@ function Suggested({ templates, today, rows }: SuggestedProps) {
   const seeAll = (
     <Link
       to={TEMPLATES_PATH}
-      className="-mt-4 -mb-2 flex h-12 items-center rounded-full px-2 pt-2 text-[15px] font-medium text-primary transition-opacity active:opacity-55"
+      className="-mt-4 -mb-2 flex h-12 items-center rounded-full px-2 pt-2 text-md font-medium text-primary transition-opacity active:opacity-55"
     >
       Ver todas
     </Link>

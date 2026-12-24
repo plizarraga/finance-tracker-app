@@ -94,12 +94,12 @@ export function AmountAnswer(props: Props) {
         <form
           noValidate
           onSubmit={(event) => void handleSubmit(submitField)(event)}
-          className="mt-5"
+          className="mt-4"
         >
           <div className="relative">
             <span
               aria-hidden
-              className="absolute inset-y-0 left-6 flex items-center text-[40px] font-semibold tracking-[-0.03em] text-heading"
+              className="absolute inset-y-0 left-6 flex items-center text-2xl font-semibold tracking-[-0.03em] text-heading"
             >
               $
             </span>
@@ -111,7 +111,7 @@ export function AmountAnswer(props: Props) {
               inputMode="decimal"
               autoComplete="off"
               placeholder="0.00"
-              className="h-20 rounded-card border-primary pr-6 pl-[54px] text-[40px] font-semibold tracking-[-0.03em] text-heading placeholder:text-muted-foreground"
+              className="h-20 rounded-card border-primary pr-6 pl-[54px] text-2xl font-semibold tracking-[-0.03em] text-heading placeholder:text-muted-foreground"
             />
           </div>
           {error && (
@@ -173,7 +173,7 @@ export function AmountAnswer(props: Props) {
         {question}
       </StepHeading>
       {note && (
-        <p id={noteId} className="mt-1.5 px-2 leading-[1.4] text-secondary-foreground">
+        <p id={noteId} className="mt-1 px-2 leading-[1.4] text-secondary-foreground">
           {note}
         </p>
       )}

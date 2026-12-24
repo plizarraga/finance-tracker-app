@@ -7,7 +7,7 @@ export const ExpiryNotice = ({ text }: Pick<Expiry, "text">) => (
     <TriangleAlert
       aria-hidden
       className="mr-1 inline size-[1.1em] align-[-0.15em]"
-      strokeWidth={2}
+      strokeWidth={1.8}
     />
     {text}
   </span>

@@ -23,7 +23,7 @@ export function SkeletonRows({
   return (
     <Card className={className}>
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="flex h-18 items-center gap-3.5">
+        <div key={i} className="flex h-18 items-center gap-3">
           {icon && <Skeleton className="size-[46px] shrink-0 rounded-full" />}
           <span className="grid flex-1 gap-2">
             <Skeleton className={cn("h-3.5", TITLES[i % TITLES.length])} />

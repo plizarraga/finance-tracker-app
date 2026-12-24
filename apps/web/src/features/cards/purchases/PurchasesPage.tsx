@@ -1,5 +1,5 @@
+import { TickBox } from "@/shared/components/TickBox";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check } from "lucide-react";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Navigate } from "react-router";
@@ -96,7 +96,7 @@ function ChoosePurchases({ view, statement, excessCents, onSaving }: Props) {
       <TaskTitle title={asked} onDesktop={`${asked}. ${question}`}>
         {question}
       </TaskTitle>
-      <div className="mt-5 flex-1">
+      <div className="mt-4 flex-1">
         <Card>
           {candidates.map(({ id, name, date, cents }) => {
             const isChosen = ids.includes(id);
@@ -109,15 +109,7 @@ function ChoosePurchases({ view, statement, excessCents, onSaving }: Props) {
                 onClick={() => toggle(id)}
                 className="flex min-h-18 w-full items-center gap-4 text-left transition-opacity active:opacity-55"
               >
-                <span
-                  aria-hidden
-                  className={cn(
-                    "flex size-6 shrink-0 items-center justify-center rounded-[7px] border-[1.5px] border-muted-foreground text-card",
-                    isChosen && "border-primary bg-primary",
-                  )}
-                >
-                  {isChosen && <Check className="size-4" strokeWidth={3} />}
-                </span>
+                <TickBox isTicked={isChosen} />
                 <span className="min-w-0 flex-1">
                   <RowText title={name} detail={fullDate(date, today)} />
                 </span>
@@ -149,7 +141,7 @@ function ChoosePurchases({ view, statement, excessCents, onSaving }: Props) {
         <Button
           variant="text"
           type="button"
-          className="mt-2 w-full text-[17px]"
+          className="mt-2 w-full text-base"
           disabled={isPending}
           onClick={goBack}
         >

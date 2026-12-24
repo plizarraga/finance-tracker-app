@@ -16,7 +16,7 @@ export function AmountFigure({ text, isNegative = false }: Props) {
       className={cn(
         "font-semibold tracking-[-0.03em] whitespace-nowrap",
         text ? "text-heading" : "text-muted-foreground",
-        label.length <= 7 && "text-[64px]",
+        label.length <= 7 && "text-3xl",
         label.length > 7 && label.length <= 10 && "text-[min(52px,14vw)]",
         label.length > 10 && "text-[min(44px,11.5vw)]",
         // Al final: `cn` descarta un interlineado que va antes del tamaño.

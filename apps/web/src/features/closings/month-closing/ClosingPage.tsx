@@ -123,7 +123,7 @@ function ClosingSkeleton() {
     <Loading label="Cargando el cierre">
       <div className="pt-6">
         <Skeleton className="h-8 w-80 max-w-full" />
-        <Skeleton className="mt-5 h-20 w-full max-w-[720px] rounded-card" />
+        <Skeleton className="mt-4 h-20 w-full max-w-[720px] rounded-card" />
       </div>
     </Loading>
   );

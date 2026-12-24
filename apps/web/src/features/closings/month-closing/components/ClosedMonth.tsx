@@ -35,7 +35,7 @@ export function ClosedMonth({ view, onDone, onReopen, failedList }: Props) {
       <p className="mt-3 text-pretty text-secondary-foreground">
         {closedSummary(rows.map(({ account }) => account.kind))}
       </p>
-      <Button variant="primary" className="mt-9 max-w-60" onClick={onDone}>
+      <Button variant="primary" className="mt-8 max-w-60" onClick={onDone}>
         Listo
       </Button>
       {failedList && (

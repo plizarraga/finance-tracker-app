@@ -21,7 +21,7 @@ export function MovementDetails({ movement, names, reason, today }: Props) {
   ].filter(([, value]) => value);
   return (
     <>
-      <Card as="dl" className="mt-5 lg:mt-3">
+      <Card as="dl" className="mt-4 lg:mt-3">
         {rows.map(([label, value]) => (
           <div key={label} className="flex min-h-16 items-center justify-between gap-4 py-2">
             <dt className="shrink-0 text-secondary-foreground">{label}</dt>
@@ -29,7 +29,7 @@ export function MovementDetails({ movement, names, reason, today }: Props) {
           </div>
         ))}
       </Card>
-      <p className="mt-4 px-2 text-[15px] text-muted-foreground">{reason}</p>
+      <p className="mt-4 px-2 text-md text-muted-foreground">{reason}</p>
     </>
   );
 }

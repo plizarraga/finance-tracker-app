@@ -41,7 +41,7 @@ function Results({ search, label, today, onChange }: Props) {
         {wider >= FIRST_YEAR && (
           <Button
             variant="primary"
-            className="mt-5"
+            className="mt-4"
             onClick={() => onChange(withYear(search, wider, today))}
           >
             Buscar en todo {wider}

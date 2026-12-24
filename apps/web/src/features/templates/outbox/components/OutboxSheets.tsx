@@ -112,7 +112,7 @@ function ItemButton({ queued, names, today, onClick }: ItemProps & { onClick: ()
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-18 w-full items-center gap-3.5 text-left transition-opacity active:opacity-55"
+      className="flex min-h-18 w-full items-center gap-3 text-left transition-opacity active:opacity-55"
     >
       <MovementIcon type={type} />
       <RowText

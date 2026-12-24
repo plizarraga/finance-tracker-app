@@ -30,7 +30,7 @@ export function Pill({ label, children, row, isMissing = false, error, onClick }
         onClick={onClick}
         aria-describedby={error ? errorId : undefined}
         className={cn(
-          "max-w-full gap-1.5 pr-3",
+          "max-w-full gap-2 pr-3",
           isMissing && "border-primary",
           error && "border-destructive",
         )}

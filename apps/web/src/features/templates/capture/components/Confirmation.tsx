@@ -55,7 +55,7 @@ export function Confirmation(props: Props) {
         <p className="mt-1 text-secondary-foreground wrap-anywhere">{summary}</p>
         {note && <p className="mt-1 text-secondary-foreground">{note}</p>}
         {/* Siempre está: así el lector de pantalla cuenta que ya se envió o que no se pudo. */}
-        <p role="status" className="mt-4 max-w-80 text-[15px] text-secondary-foreground">
+        <p role="status" className="mt-4 max-w-80 text-md text-secondary-foreground">
           {detail}
         </p>
       </div>
@@ -66,7 +66,7 @@ export function Confirmation(props: Props) {
         </Button>
         <Button
           variant="text"
-          className="mt-2 w-full text-[17px]"
+          className="mt-2 w-full text-base"
           disabled={undo.isPending}
           onClick={() => undo.mutate()}
         >
@@ -75,7 +75,7 @@ export function Confirmation(props: Props) {
         {onSaveTemplate && (
           <Button
             variant="text"
-            className="w-full text-[17px]"
+            className="w-full text-base"
             disabled={undo.isPending}
             onClick={onSaveTemplate}
           >

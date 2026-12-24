@@ -40,6 +40,12 @@ Lo que `code-review` comprueba en un diff y las pruebas, los tipos o el lint no 
 - El `id` de un alta se crea una vez por formulario abierto, para que reintentar no duplique. Lo que se registra desde Registrar pasa por `outboxWriter`, que lo guarda en el teléfono y lo manda después; las demás altas de movimientos, por `createOnce`, que recuerda las que quedaron sin respuesta (ADR 0011).
 - Cada consulta tiene sus tres estados: cargando, fallo con reintento y vacío. Si falló una actualización, se queda lo que ya se veía (`combineQueries`).
 - Lo que se toca mide al menos 48×48 px; las acciones principales, 56 o más. Una pantalla nueva se agrega a `e2e/screens/tap-targets.spec.ts`, que falla si algo mide menos, se encima o queda tapado.
+- Las medidas salen de la escala, y letra y radios, de los nombres de `globals.css`:
+  - Letra: `xs` 12, `sm` 14, `md` 15, `base` 17, `lg` 20 (título de sección y de hoja), `xl` 28 (`ScreenTitle`), `2xl` 40 y `3xl` 64. Solo una cifra que tiene que caber en un renglón lleva `min(…, …vw)`.
+  - Fila: `min-h-16` con un renglón, `min-h-18` con dos.
+  - Radio: `lg` 8, `2xl` 16, `card` 22, `sheet` 28 y `full`.
+  - Espacio entre elementos: 4, 8, 12, 16, 24, 32 y 56 px.
+  - Íconos con trazo de 1.8; solo la palomita de `TickBox` lleva 3.
 - Lo que borra, archiva o cierra la sesión va en rojo y pregunta antes con `ConfirmSheet`: qué se borra, qué cambia de verdad y el foco en «Cancelar». Restaurar, deshacer y saltar una fecha no preguntan, salvo cuando deshacer borra: deshacer el alta de un asistente quita el movimiento, así que pregunta.
 - Todo control tiene nombre accesible, y todo error se anuncia y se liga a su campo (`FieldRow`).
 - La CSP no permite nada en línea: los scripts sueltos van en `apps/web/public` y los estilos, en clases o en CSS.

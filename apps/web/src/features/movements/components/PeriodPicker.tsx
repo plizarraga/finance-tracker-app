@@ -51,7 +51,7 @@ export function PeriodPicker(props: Props) {
             <ChevronDown
               aria-hidden
               className="size-[18px] shrink-0 text-muted-foreground"
-              strokeWidth={2}
+              strokeWidth={1.8}
             />
           </button>
         </Name>

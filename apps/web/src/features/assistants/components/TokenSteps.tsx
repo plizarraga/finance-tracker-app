@@ -164,10 +164,10 @@ type CopyableProps = {
 function Copyable(props: CopyableProps) {
   const { label, action, isCopied, onCopy, onManualCopy, children } = props;
   return (
-    <div className="flex min-h-[67px] items-center gap-4 py-2.5">
+    <div className="flex min-h-18 items-center gap-4 py-2.5">
       <div className="min-w-0 flex-1">
         <p className="text-sm text-muted-foreground">{label}</p>
-        <p onCopy={onManualCopy} className="font-mono text-[15px] break-all select-all">
+        <p onCopy={onManualCopy} className="font-mono text-md break-all select-all">
           {children}
         </p>
       </div>

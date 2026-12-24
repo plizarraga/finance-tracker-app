@@ -16,7 +16,7 @@ export function CardAmount({ cents, text, notice, children }: Props) {
     <>
       <div className="px-2 pt-5">
         <BigTotal cents={cents} />
-        <p className="mt-1.5 leading-[1.35] text-pretty text-secondary-foreground">{text}</p>
+        <p className="mt-1 leading-[1.35] text-pretty text-secondary-foreground">{text}</p>
       </div>
       {notice && (
         <div className="mt-6 rounded-card bg-card p-4 leading-[1.35] text-pretty">{notice}</div>

@@ -10,7 +10,7 @@ export function DueBubble({ count, className }: { count: number; className: stri
     <span
       aria-hidden
       className={cn(
-        "absolute flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-[11px] leading-none font-semibold text-card ring-2",
+        "absolute flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-xs leading-none font-semibold text-card ring-2",
         className,
       )}
     >

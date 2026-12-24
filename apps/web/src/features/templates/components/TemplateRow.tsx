@@ -24,7 +24,7 @@ export function TemplateRow({ template, details, today, onUse, onOptions }: Prop
       <button
         type="button"
         onClick={onUse}
-        className="flex min-h-18 min-w-0 flex-1 items-center gap-3.5 text-left transition-opacity max-[359px]:gap-2 active:opacity-55"
+        className="flex min-h-18 min-w-0 flex-1 items-center gap-3 text-left transition-opacity max-[359px]:gap-2 active:opacity-55"
       >
         {/* A 320 px, con monto y botón de opciones, el nombre necesita ese lugar y el signo ya dice el tipo. */}
         <span className={cn(onOptions && cents !== null && "max-[359px]:hidden")}>
@@ -72,7 +72,7 @@ export function TemplateRow({ template, details, today, onUse, onOptions }: Prop
 /** Por qué esta va antes que las demás. Tan alta como el primer renglón del nombre, para ir centrada en él. */
 const PinnedMark = () => (
   <span className="flex h-[1.35em] shrink-0 items-center text-muted-foreground">
-    <Pin aria-hidden className="size-3.5" strokeWidth={2} />
+    <Pin aria-hidden className="size-3.5" strokeWidth={1.8} />
     <span className="sr-only">Fijada</span>
   </span>
 );

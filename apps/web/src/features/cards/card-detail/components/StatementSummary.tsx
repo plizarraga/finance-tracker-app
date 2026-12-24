@@ -35,7 +35,7 @@ export function StatementSummary({ view, statement }: Props) {
       <ConfirmedLink
         isConfirmed={isConfirmed}
         variant={variant}
-        className="w-full text-[17px]"
+        className="w-full text-base"
         to={cardPaymentPath(account.id)}
       >
         Ya la pagué

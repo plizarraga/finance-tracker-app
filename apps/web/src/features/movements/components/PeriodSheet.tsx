@@ -28,7 +28,7 @@ export function PeriodSheet({ today, month, isYear, onMonth, onYear, onClose }: 
     <Sheet title={onYear ? "Elige un mes o un año" : "Elige un mes"} onClose={onClose}>
       <div className="flex items-center justify-between pt-2">
         <PeriodArrow unit="Año" to="anterior" onMove={moveTo(previous)} className="bg-icon" />
-        <p aria-live="polite" className="text-xl font-semibold text-heading">
+        <p aria-live="polite" className="text-lg font-semibold text-heading">
           {year}
         </p>
         <PeriodArrow unit="Año" to="siguiente" onMove={moveTo(next)} className="bg-icon" />

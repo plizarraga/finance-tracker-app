@@ -63,18 +63,18 @@ function FieldCell({ field, describedBy }: { field: Choice; describedBy: string 
         aria-describedby={describedBy || undefined}
         onClick={onClick}
         className={cn(
-          "flex h-12 w-full flex-col justify-center rounded-[18px] border border-transparent px-[11px] text-left transition-opacity active:opacity-55",
+          "flex h-12 w-full flex-col justify-center rounded-2xl border border-transparent px-[11px] text-left transition-opacity active:opacity-55",
           // Por dentro: la card recorta lo que sobresale.
           "focus-visible:-outline-offset-2",
           isMissing && "border-primary",
           error && "border-destructive",
         )}
       >
-        <span className="flex items-center gap-1 text-[13px] leading-4 text-muted-foreground">
+        <span className="flex items-center gap-1 text-xs leading-4 text-muted-foreground">
           {label}
           <ChevronDown aria-hidden className="size-3.5 shrink-0" strokeWidth={1.8} />
         </span>
-        <span className="flex h-5 items-center text-[15px] leading-5">
+        <span className="flex h-5 items-center text-md leading-5">
           {isLoading ? (
             <Skeleton className="h-3 w-16" />
           ) : (

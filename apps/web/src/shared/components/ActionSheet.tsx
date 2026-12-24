@@ -36,7 +36,7 @@ export function ActionSheet(props: Props) {
       >
         {action.isPending ? running : confirm}
       </Button>
-      <Button variant="text" className="mt-2 w-full text-[17px]" onClick={onClose}>
+      <Button variant="text" className="mt-2 w-full text-base" onClick={onClose}>
         Cancelar
       </Button>
     </Sheet>

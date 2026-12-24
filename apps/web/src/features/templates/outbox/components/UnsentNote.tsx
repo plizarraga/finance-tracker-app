@@ -12,7 +12,7 @@ export function UnsentNote({ className }: { className?: string }) {
     <Link
       to={REGISTER_PATH}
       className={cn(
-        "flex min-h-12 w-fit items-center gap-2 px-2 text-[15px] font-medium text-primary transition-opacity active:opacity-55",
+        "flex min-h-12 w-fit items-center gap-2 px-2 text-md font-medium text-primary transition-opacity active:opacity-55",
         className,
       )}
     >

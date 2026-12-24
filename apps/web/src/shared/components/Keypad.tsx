@@ -41,7 +41,7 @@ export function Keypad({ amount, onChange, onEnter, isDisabled = false }: Props)
           onClick={() => press(key)}
           // Sin esto la tecla se queda con el foco y Enter la repetiría en vez de guardar.
           onMouseDown={(event) => event.preventDefault()}
-          className="flex h-[clamp(52px,8.1dvh,68px)] items-center justify-center rounded-2xl text-[28px] font-medium active:bg-segment"
+          className="flex h-[clamp(52px,8.1dvh,68px)] items-center justify-center rounded-2xl text-xl font-medium active:bg-segment"
         >
           {key === "<" ? <Delete aria-hidden className="size-7" strokeWidth={1.8} /> : key}
         </button>

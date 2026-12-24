@@ -73,8 +73,8 @@ function MonthTotal({ month, today, data: { spentCents, average, isEmpty } }: Su
   return (
     <div aria-live="polite" className="px-2 pt-5 lg:pt-0">
       <BigTotal cents={spentCents} />
-      <p className="mt-1.5 text-lg leading-[1.35] text-foreground">{phrase}</p>
-      <p className="mt-1 text-[15px] text-muted-foreground">{detail}</p>
+      <p className="mt-1 text-base leading-[1.35] text-foreground">{phrase}</p>
+      <p className="mt-1 text-md text-muted-foreground">{detail}</p>
     </div>
   );
 }
@@ -134,7 +134,7 @@ const TotalSkeleton = () => (
     <div className="flex h-[53px] items-center">
       <Skeleton className="h-9 w-48" />
     </div>
-    <div className="mt-1.5 flex h-[25px] items-center">
+    <div className="mt-1 flex h-[23px] items-center">
       <Skeleton className="h-4 w-72 max-w-full" />
     </div>
     <div className="mt-1 flex h-[23px] items-center">
