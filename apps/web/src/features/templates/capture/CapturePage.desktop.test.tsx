@@ -53,7 +53,7 @@ test("el monto se escribe en su campo, sin teclado en pantalla, y se guarda en c
 
 test("con plantilla el título es su nombre y se cambia ahí mismo", async () => {
   const { bodies } = await openCapture(PHONE);
-  expect(await valueOf("Monto")).toBe("$300");
+  expect(await valueOf("Monto")).toBe("$300.00");
 
   await tap("Celular, cambiar nombre");
   await userEvent.type(await screen.findByRole("textbox", { name: "Nombre" }), ": recarga");
@@ -75,7 +75,7 @@ test("sin red queda en el teléfono, y «Deshacer» vuelve a lo escrito", async 
   await tap("Deshacer");
 
   await field("Monto");
-  expect(await valueOf("Monto")).toBe("$99");
+  expect(await valueOf("Monto")).toBe("$99.00");
 });
 
 test("si la API no acepta la fecha, el error queda en su fila y lo escrito se conserva", async () => {

@@ -106,7 +106,7 @@ describe("mientras no se sabe cuántas tocan no cambia el que había", () => {
     await untilAsked("/templates");
     await untilAsked("/notifications");
     await settle();
-    const whileLoading = [icon.shown, icon.set.mock.calls, icon.clear.mock.calls];
+    const whileLoading = [icon.shown, [...icon.set.mock.calls], [...icon.clear.mock.calls]];
 
     await list.release();
 

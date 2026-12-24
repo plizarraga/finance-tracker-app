@@ -11,6 +11,8 @@
     "test": "node scripts/exclusive.ts \"vp run --filter './apps/*' --filter './packages/*' --parallel --no-bail test\"",
     "test:scripts": "vp test --dir scripts",
     "test:e2e": "node scripts/exclusive.ts \"vp run web#build && pnpm --filter e2e e2e\"",
+    "design:captures": "node scripts/exclusive.ts \"vp run web#build && pnpm --filter e2e captures\"",
+    "design:bundle": "node scripts/design-system/build.mjs",
     "build": "vp run web#build",
     "preview": "vp run build && vp run api#dev",
     "db:generate": "vp run api#db:generate",
