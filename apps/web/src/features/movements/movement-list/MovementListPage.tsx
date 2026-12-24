@@ -23,9 +23,9 @@ export function MovementListPage() {
     <Screen title="Movimientos">
       <Link
         to={SEARCH_PATH}
-        className="mt-4 flex h-13 items-center gap-3 rounded-full bg-card px-[18px] text-muted-foreground transition-opacity active:opacity-55"
+        className="mt-4 flex h-13 items-center gap-2.5 rounded-full bg-card px-[18px] text-muted-foreground transition-opacity active:opacity-55"
       >
-        <Search aria-hidden className="size-[21px]" strokeWidth={1.8} />
+        <Search aria-hidden className="size-5" strokeWidth={1.8} />
         Buscar y sumar
       </Link>
       <ActionCircles>

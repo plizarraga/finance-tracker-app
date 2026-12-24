@@ -1,7 +1,8 @@
-import { BookmarkPlus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router";
+import { Button } from "@/components/ui/button";
 import { REGISTER_PATH } from "@/core/config/paths";
-import { ActionCircle, ActionCircles } from "@/shared/components/ActionCircles";
 import { BackButton } from "@/shared/components/BackButton";
 import { Card } from "@/shared/components/Card";
 import { Loading } from "@/shared/components/Loading";
@@ -22,24 +23,33 @@ import { repeatLabel } from "../utils/template-phrases.ts";
 
 export function TemplateListPage() {
   const [text, setText] = useState("");
+  const today = useToday();
+  const list = useTemplates(today);
+  const create = (
+    // Con fondo, el botón se alinea con la orilla de las cards.
+    <Button asChild className="mr-1 pr-5 text-primary">
+      <Link to={NEW_TEMPLATE_PATH} aria-label="Nueva plantilla">
+        <Plus aria-hidden className="size-5" strokeWidth={2} />
+        Nueva
+      </Link>
+    </Button>
+  );
   return (
-    <Screen title="Plantillas" back={<BackButton fallback={REGISTER_PATH} />}>
-      <div className="mt-4">
-        <SearchField label="Buscar plantilla" value={text} onChange={setText} />
-      </div>
-      {text.trim() === "" && (
-        <ActionCircles>
-          <ActionCircle to={NEW_TEMPLATE_PATH} icon={BookmarkPlus} label="Plantilla" isPrimary />
-        </ActionCircles>
+    <Screen title="Plantillas" back={<BackButton fallback={REGISTER_PATH} />} action={create}>
+      {list.templates?.length !== 0 && (
+        <div className="mt-4">
+          <SearchField label="Buscar plantilla" value={text} onChange={setText} />
+        </div>
       )}
-      <Templates text={text} />
+      <Templates list={list} today={today} text={text} />
     </Screen>
   );
 }
 
-function Templates({ text }: { text: string }) {
-  const today = useToday();
-  const { templates, placeOf, error, ...retry } = useTemplates(today);
+type TemplatesProps = { list: ReturnType<typeof useTemplates>; today: string; text: string };
+
+function Templates({ list, today, text }: TemplatesProps) {
+  const { templates, placeOf, error, ...retry } = list;
   const actions = useTemplateActions(today);
   const { sheet, open, close } = useSheet();
 

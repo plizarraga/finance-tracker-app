@@ -6,8 +6,8 @@ import { LoadError } from "@/shared/components/LoadError";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
 import { formatMoney } from "@/shared/utils/money";
 import { MovementRow } from "../../components/MovementRow.tsx";
-import { FIRST_YEAR } from "../../utils/history.ts";
-import { periodOf, type Search, searchPath, withYear, yearOf } from "../search-state.ts";
+import { FIRST_YEAR, yearOf } from "../../utils/history.ts";
+import { periodOf, type Search, searchPath, withYear } from "../search-state.ts";
 import { monthsOf, summarize } from "../summary.ts";
 import { type Asked, useResults, useSettledResults } from "../hooks/useResults.ts";
 import { LinkRow } from "./LinkRow.tsx";
@@ -29,29 +29,23 @@ export function SearchResults({ search, label, today, onChange }: Props) {
 
 function Results({ search, label, today, onChange }: Props) {
   const { totals, months, pages, names } = useResults(search);
-  const year = yearOf(search);
   const isYear = search.view === "year";
   const period = periodOf(search);
   const summary = summarize(totals.data ?? [], period);
-  const goToYear = (to: number) => onChange(withYear(search, to, today));
-  const currentYear = Number(today.slice(0, 4));
 
   if (!summary) {
-    const wider = isYear ? year - 1 : year;
+    const wider = yearOf(search.month) - (isYear ? 1 : 0);
     return (
       <>
         <NoMatches label={label} period={period} />
         {wider >= FIRST_YEAR && (
-          <Button variant="primary" className="mt-5" onClick={() => goToYear(wider)}>
+          <Button
+            variant="primary"
+            className="mt-5"
+            onClick={() => onChange(withYear(search, wider, today))}
+          >
             Buscar en todo {wider}
           </Button>
-        )}
-        {isYear && year < currentYear && (
-          <div className="flex justify-center py-3">
-            <Button variant="text" onClick={() => goToYear(year + 1)}>
-              Ver {year + 1}
-            </Button>
-          </div>
         )}
       </>
     );
@@ -61,29 +55,18 @@ function Results({ search, label, today, onChange }: Props) {
     <>
       <SummaryText summary={summary} />
       {isYear ? (
-        <>
-          <Card as="ul">
-            {monthsOf(months.data ?? [], summary.type).map(({ month, name, count, cents }) => (
-              <LinkRow
-                key={month}
-                to={searchPath({ ...search, month, view: "month" })}
-                title={name}
-                detail={count}
-              >
-                {formatMoney(cents)}
-              </LinkRow>
-            ))}
-          </Card>
-          <div className="flex justify-center gap-2 py-3">
-            {[year - 1, year + 1]
-              .filter((other) => other >= FIRST_YEAR && other <= currentYear)
-              .map((other) => (
-                <Button key={other} variant="text" onClick={() => goToYear(other)}>
-                  Ver {other}
-                </Button>
-              ))}
-          </div>
-        </>
+        <Card as="ul">
+          {monthsOf(months.data ?? [], summary.type).map(({ month, name, count, cents }) => (
+            <LinkRow
+              key={month}
+              to={searchPath({ ...search, month, view: "month" })}
+              title={name}
+              detail={count}
+            >
+              {formatMoney(cents)}
+            </LinkRow>
+          ))}
+        </Card>
       ) : (
         <>
           <Card as="ul">

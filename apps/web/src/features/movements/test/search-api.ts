@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { buildAccount } from "@/features/accounts/test/account.factory";
 import { buildCategory } from "@/features/categories/test/category.factory";
 import { signedInApi } from "@/test/signed-in-api";
@@ -44,7 +44,10 @@ export const searchField = () =>
   screen.findByRole<HTMLInputElement>("searchbox", {
     name: "Buscar por nombre, categoría o cuenta",
   });
-/** El mes o el año que está puesto. */
+/** El mes o el año que está puesto, como lo dice su control. Las flechas son iconos. */
 export const period = () =>
-  screen.getAllByRole("button", { pressed: true }).map(({ textContent }) => textContent);
+  within(screen.getByRole("group", { name: "Periodo" }))
+    .getAllByRole("button")
+    .map(({ textContent }) => textContent)
+    .join("");
 export const rows = () => screen.getAllByRole("listitem").map(({ textContent }) => textContent);
