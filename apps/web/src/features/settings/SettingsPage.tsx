@@ -11,6 +11,7 @@ import { NavRow } from "@/shared/components/NavRow";
 import { Screen } from "@/shared/components/Screen";
 import { useSheet } from "@/shared/hooks/useSheet";
 import { Person } from "./components/Person.tsx";
+import { readRelease } from "./release.ts";
 import { CATALOG_PATH, NOTIFICATIONS_PATH, THEME_PATH } from "./settings-path.ts";
 import { currentTheme, THEMES } from "./theme/theme.ts";
 
@@ -23,8 +24,9 @@ export function SettingsPage() {
   const signOut = useSignOut({ onSignedOut: outbox.forget });
   const { sheet, open, close, closeThen } = useSheet();
   const theme = THEMES.find((option) => option.theme === currentTheme());
+  const release = readRelease();
   return (
-    <Screen title="Preferencias">
+    <Screen title="Preferencias" badge={release.isStaging && <StagingBadge />}>
       <Person />
       <Card as="ul" className="mt-6">
         <NavRow to={THEME_PATH} title="Apariencia" detail={theme?.label} />
@@ -42,6 +44,7 @@ export function SettingsPage() {
         {signOut.isPending ? "Cerrando sesión…" : "Cerrar sesión"}
       </button>
       <FormError message={signOut.error ? errorMessage(signOut.error) : undefined} />
+      <p className="mt-6 text-center text-sm text-muted-foreground">{release.line}</p>
       {sheet === SIGN_OUT && (
         <ConfirmSheet
           title="¿Cerrar sesión?"
@@ -52,5 +55,14 @@ export function SettingsPage() {
         />
       )}
     </Screen>
+  );
+}
+
+/** Para no confundir los datos de prueba con los reales. */
+function StagingBadge() {
+  return (
+    <span className="ml-1.5 flex h-7 shrink-0 items-center rounded-full bg-primary px-3 text-sm font-semibold text-card">
+      Staging
+    </span>
   );
 }

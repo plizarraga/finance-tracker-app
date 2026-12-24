@@ -14,7 +14,10 @@ import { SETTINGS_PATH } from "./settings-path.ts";
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
 beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: NOON }));
-afterEach(() => void vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
 
 const QUESTION = "¿Cerrar sesión?";
 
@@ -139,4 +142,43 @@ test("sin red no se cierra la sesión ni se pierde nada", async () => {
 
   expect((await screen.findByRole("alert")).textContent).toContain("No hay conexión");
   expect(JSON.stringify(localStorage)).toContain("outbox:");
+});
+
+/** Como si la web se hubiera construido al desplegar con esos datos. */
+function openRelease(environment?: string, commit?: string, version?: string) {
+  vi.stubEnv("VITE_APP_ENVIRONMENT", environment);
+  vi.stubEnv("VITE_APP_COMMIT", commit);
+  vi.stubEnv("VITE_APP_VERSION", version);
+  assistantApi();
+  openApp(SETTINGS_PATH);
+}
+
+test.each([
+  ["Producción · v1.0.0 · cd71ee4", "production", "cd71ee4", "v1.0.0"],
+  ["Staging · v1.0.0 · cd71ee4", "staging", "cd71ee4", "v1.0.0"],
+  ["Staging · v1.0.0 + 1 cambio · cd71ee4", "staging", "cd71ee4", "v1.0.0+1"],
+  ["Staging · v1.0.0 + 3 cambios · cd71ee4", "staging", "cd71ee4", "v1.0.0+3"],
+  ["Staging · cd71ee4", "staging", "cd71ee4", undefined],
+  ["Local", undefined, undefined, undefined],
+])("al pie dice «%s»", async (line, environment, commit, version) => {
+  openRelease(environment, commit, version);
+
+  expect(await screen.findByText(line)).toBeTruthy();
+});
+
+test("en staging, una etiqueta lo dice junto al título", async () => {
+  openRelease("staging", "cd71ee4");
+
+  expect(await screen.findByText("Staging")).toBeTruthy();
+  expect(await title("Preferencias")).toBeTruthy();
+});
+
+test.each([
+  ["producción", "production", "cd71ee4", "v1.0.0"],
+  ["local", undefined, undefined, undefined],
+])("en %s no hay etiqueta", async (_, environment, commit, version) => {
+  openRelease(environment, commit, version);
+  await title("Preferencias");
+
+  expect(screen.queryByText("Staging")).toBeNull();
 });
