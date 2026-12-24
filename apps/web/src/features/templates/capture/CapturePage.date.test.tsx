@@ -56,7 +56,7 @@ test("una fecha ya elegida se puede cambiar por otro día", async () => {
 
 test.each([
   ["a medias", "", "Elige una fecha."],
-  ["que no llega", "2027-01-31", "Todavía no llega ese día."],
+  ["que no llega", "2027-01-31", "Aún no llega ese día."],
   ["anterior a las cuentas", "2023-12-31", "Elige del 1 de enero de 2024 en adelante."],
 ])("una fecha %s no se aplica, y dice por qué", async (_, value, error) => {
   await openCapture(PHONE);

@@ -45,7 +45,7 @@ export function RegisterPage() {
           <CaptureCircle type="expense" isPrimary />
           <CaptureCircle type="income" />
           <CaptureCircle type="transfer" />
-          <ActionCircle to={NEW_TEMPLATE_PATH} icon={BookmarkPlus} label="Plantilla" />
+          <ActionCircle to={NEW_TEMPLATE_PATH} icon={BookmarkPlus} label="Nueva plantilla" />
         </ActionCircles>
       )}
       <Templates list={list} today={today} search={isSearching ? text : undefined} />

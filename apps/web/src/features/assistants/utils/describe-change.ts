@@ -22,7 +22,7 @@ export function describeChange(
     ["Nombre", ({ name }) => (name ? `«${name}»` : "sin nombre")],
     ["Categoría", ({ categoryId }) => nameOf(categoryId)],
     ["Cuenta", ({ accountId }) => nameOf(accountId)],
-    ["Cuenta de destino", ({ toAccountId }) => nameOf(toAccountId)],
+    ["A dónde va", ({ toAccountId }) => nameOf(toAccountId)],
     ["Corte", ({ statementDate }) => (statementDate ? dayOf(statementDate) : "ninguno")],
     ["Nota", ({ note }) => (note ? `«${note}»` : "sin nota")],
   ];

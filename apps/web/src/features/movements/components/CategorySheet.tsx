@@ -64,10 +64,10 @@ export function CategorySheet(props: Props) {
           </SheetOption>
         ))}
         {found.length === 0 && (
-          <p role="status" className="py-4 text-secondary-foreground">
+          <p role="status" className="py-4 text-secondary-foreground wrap-anywhere">
             {options.length === 0
               ? "Primero crea una categoría en Tú → Cuentas y categorías."
-              : "Ninguna categoría se llama así."}
+              : `Nada coincide con «${text.trim()}».`}
           </p>
         )}
       </>

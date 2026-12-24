@@ -20,7 +20,7 @@ async function keepTwo() {
   api.disconnect();
   await tap(/^Celular/);
   await tap(/^Café/);
-  await screen.findByText("Sin conexión. 2 se enviarán después.");
+  await screen.findByText("Sin conexión. 2 se van a enviar después.");
   return api;
 }
 
@@ -45,7 +45,7 @@ const inSheet = async (name: string) => within(await screen.findByRole("dialog",
 test("la línea abre lo que está por enviarse, en el orden en que se registró", async () => {
   await keepTwo();
 
-  await tap("Sin conexión. 2 se enviarán después.");
+  await tap("Sin conexión. 2 se van a enviar después.");
 
   expect(await sheetOptions(LIST)).toEqual([
     expect.stringMatching(/^Celular.*300/),
@@ -146,22 +146,22 @@ test("si la fecha de la plantilla ya estaba registrada, corregirlo lo guarda com
 
 test("quitar uno pregunta antes, y «Cancelar» lo deja", async () => {
   await keepTwo();
-  await tap("Sin conexión. 2 se enviarán después.");
+  await tap("Sin conexión. 2 se van a enviar después.");
   await tapInSheet(LIST, /^Café/);
   await tapInSheet("Café", "Quitar");
 
   await tapInSheet("¿Quitar «Café»?", "Cancelar");
 
-  expect(await button("Sin conexión. 2 se enviarán después.")).toBeTruthy();
+  expect(await button("Sin conexión. 2 se van a enviar después.")).toBeTruthy();
 });
 
 test("lo que se quita ya no se manda", async () => {
   const { stored, reconnect } = await keepTwo();
-  await tap("Sin conexión. 2 se enviarán después.");
+  await tap("Sin conexión. 2 se van a enviar después.");
   await tapInSheet(LIST, /^Café/);
   await tapInSheet("Café", "Quitar");
   await tapInSheet("¿Quitar «Café»?", "Quitar gasto");
-  await button("Sin conexión. 1 se enviará después.");
+  await button("Sin conexión. 1 se va a enviar después.");
 
   reconnect();
 
@@ -171,7 +171,7 @@ test("lo que se quita ya no se manda", async () => {
 
 test("lo que espera no ofrece corregirlo: se quita y se registra otra vez", async () => {
   await keepTwo();
-  await tap("Sin conexión. 2 se enviarán después.");
+  await tap("Sin conexión. 2 se van a enviar después.");
 
   await tapInSheet(LIST, /^Café/);
 
@@ -180,7 +180,7 @@ test("lo que espera no ofrece corregirlo: se quita y se registra otra vez", asyn
 
 test("si todo se envía con la lista abierta, lo dice", async () => {
   const { reconnect } = await keepTwo();
-  await tap("Sin conexión. 2 se enviarán después.");
+  await tap("Sin conexión. 2 se van a enviar después.");
   await sheetButton(LIST, /^Café/);
 
   reconnect();

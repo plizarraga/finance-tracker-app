@@ -29,7 +29,7 @@ export function MovementPage() {
   function content() {
     if (!movement) {
       return (
-        <EmptyState title="No se encontró este movimiento">
+        <EmptyState title="Este movimiento no existe">
           Vuelve a Movimientos para abrirlo desde ahí.
         </EmptyState>
       );

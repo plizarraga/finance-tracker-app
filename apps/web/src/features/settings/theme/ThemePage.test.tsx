@@ -118,7 +118,7 @@ describe("en Preferencias", () => {
     expect(options.map((one) => one.closest("label")?.textContent)).toEqual([
       "Modo claro",
       "Modo oscuro",
-      "Configuración del sistemaLa aplicación usará la misma configuración de tu sistema",
+      "Configuración del sistemaLa app va a usar la misma configuración de tu sistema",
     ]);
   });
 

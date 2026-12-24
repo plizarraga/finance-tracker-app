@@ -122,8 +122,8 @@ export function MovementForm({ movement, title, accounts, categories }: Props) {
     const isStarted = notice.start({
       key: `remove:${movement.id}`,
       running: "Borrando…",
-      done: `Se borró ${title}`,
-      failed: `No se borró ${title}.`,
+      done: `Se borró «${title}»`,
+      failed: `No se borró «${title}».`,
       run: () => deleteArrived(queryClient, movement.id),
       undo: () => restoreMovement(queryClient, movement),
       showOnNext: true,
@@ -194,7 +194,7 @@ export function MovementForm({ movement, title, accounts, categories }: Props) {
             validate: (date, values) => {
               const account = latestAccount(accounts, [values.accountId, values.toAccountId]);
               if (!date) return "Elige una fecha.";
-              if (date > latestMovementDate(new Date())) return "Todavía no llega ese día.";
+              if (date > latestMovementDate(new Date())) return "Aún no llega ese día.";
               if (!account || date >= account.openingDate) return true;
               const opening = fullDate(account.openingDate, today);
               return `Elige del ${opening} en adelante, cuando empieza la cuenta «${account.name}».`;
@@ -220,8 +220,8 @@ export function MovementForm({ movement, title, accounts, categories }: Props) {
           title: `¿Borrar «${title}»?`,
           // Lo guardado, no lo que se esté escribiendo.
           consequence: isTransfer
-            ? `Deja de contar en los saldos de ${nameOf(movement.accountId)} y ${nameOf(movement.toAccountId)}.`
-            : `Deja de contar en el saldo de ${nameOf(movement.accountId)} y en tus sumas.`,
+            ? `Deja de contar en los saldos de «${nameOf(movement.accountId)}» y «${nameOf(movement.toAccountId)}».`
+            : `Deja de contar en el saldo de «${nameOf(movement.accountId)}» y en tus sumas.`,
           action: DELETE_LABELS[movement.type],
           onConfirm: remove,
         }}

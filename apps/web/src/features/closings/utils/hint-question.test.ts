@@ -34,7 +34,7 @@ const ask = (hint: Parameters<typeof hintQuestion>[0]) =>
 
 test("de un repetido dice los dos días y cuál se borraría", () => {
   expect(ask(duplicateHint(TAXI, TAXI_AGAIN))).toEqual({
-    title: "¿Registraste dos veces Taxi?",
+    title: "¿Registraste dos veces «Taxi»?",
     detail: "Hay dos de $180.00: del 12 de diciembre de 2026 y del 13 de diciembre de 2026.",
     confirm: "Sí, borrar el del 13 dic",
   });
@@ -48,24 +48,24 @@ test("de un repetido el mismo día no hay que distinguir cuál se borra", () => 
 });
 
 test.each([
-  ["un gasto", TACOS, "accountId", "¿Pagaste Tacos con Nómina?"],
-  ["un ingreso", { ...TACOS, type: "income" }, "accountId", "¿Tacos entró a Nómina?"],
-  ["el origen de una transferencia", TRANSFER, "accountId", "¿Retiro salió de Nómina?"],
-  ["el destino de una transferencia", TRANSFER, "toAccountId", "¿Retiro llegó a Nómina?"],
+  ["un gasto", TACOS, "accountId", "¿Pagaste «Tacos» con «Nómina»?"],
+  ["un ingreso", { ...TACOS, type: "income" }, "accountId", "¿«Tacos» entró a «Nómina»?"],
+  ["el origen de una transferencia", TRANSFER, "accountId", "¿«Retiro» salió de «Nómina»?"],
+  ["el destino de una transferencia", TRANSFER, "toAccountId", "¿«Retiro» llegó a «Nómina»?"],
 ] as const)("de %s en otra cuenta pregunta «%s»", (_what, movement, field, title) => {
   expect(ask(otherAccountHint(movement, BANK.id, field)).title).toBe(title);
 });
 
 test("de uno en otra cuenta dice dónde está y qué se cambia", () => {
   expect(ask(otherAccountHint(TACOS, BANK.id))).toMatchObject({
-    detail: "Es de $150.00, del 21 de diciembre de 2026, y está en Efectivo.",
-    confirm: "Sí, cambiar a Nómina",
+    detail: "Es de $150.00, del 21 de diciembre de 2026, y está en «Efectivo».",
+    confirm: "Sí, cambiar a «Nómina»",
   });
 });
 
 test("de un pendiente pregunta si el banco ya lo muestra", () => {
   expect(ask(appearedHint(TAXI))).toEqual({
-    title: "¿Taxi ya aparece en Nómina?",
+    title: "¿«Taxi» ya aparece en «Nómina»?",
     detail:
       "Es de $180.00, del 12 de diciembre de 2026. Lo apartaste porque el banco aún no lo mostraba.",
     confirm: "Sí, ya aparece",
@@ -74,9 +74,9 @@ test("de un pendiente pregunta si el banco ya lo muestra", () => {
 
 test("de uno en camino pregunta si el banco todavía no lo muestra", () => {
   expect(ask(inTransitHint(TAXI))).toEqual({
-    title: "¿Taxi todavía no aparece en Nómina?",
+    title: "¿«Taxi» aún no aparece en «Nómina»?",
     detail: "Es de $180.00, del 12 de diciembre de 2026. Si es así, no hay nada que corregir.",
-    confirm: "Todavía no aparece",
+    confirm: "Aún no aparece",
   });
 });
 
@@ -92,7 +92,7 @@ test.each([
 ])("de un rendimiento %s", (_when, usualCents, unusual, detail) => {
   const hint = yieldHint({ cents: 85_000, accountId: BANK.id }, { usualCents, unusual });
   expect(ask(hint)).toEqual({
-    title: "¿Nómina te dio un rendimiento?",
+    title: "¿«Nómina» te dio un rendimiento?",
     detail,
     confirm: "Registrar rendimiento de $850.00",
   });

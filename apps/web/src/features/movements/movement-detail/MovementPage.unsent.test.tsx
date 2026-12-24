@@ -35,7 +35,7 @@ async function deleteIt() {
 test("el que se borra en Movimientos no se crea otra vez, aunque aquí siguiera por enviar", async () => {
   const { bodies, stored } = await openArrived();
   await deleteIt();
-  await screen.findByText("Se borró Café");
+  await screen.findByText("Se borró «Café»");
 
   resumeAt(NOON);
 
@@ -53,7 +53,7 @@ test("borrarlo mientras se está mandando otra vez tampoco lo deja creado", asyn
 
   release();
 
-  expect(await screen.findByText("Se borró Café")).toBeTruthy();
+  expect(await screen.findByText("Se borró «Café»")).toBeTruthy();
   expect(stored()).toEqual([]);
 });
 
@@ -63,7 +63,7 @@ test("si no se pudo borrar, se queda como está y ya no cuenta como por enviar",
 
   await deleteIt();
 
-  expect(await screen.findByText(/^No se borró Café\./)).toBeTruthy();
+  expect(await screen.findByText(/^No se borró «Café»\./)).toBeTruthy();
   expect(screen.queryByText(/No incluye/)).toBeNull();
   expect(stored()).toHaveLength(1);
 });

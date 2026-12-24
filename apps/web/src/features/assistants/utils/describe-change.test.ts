@@ -23,7 +23,7 @@ test.each<[string, Change, Change]>([
   ["Categoría: de Hogar a Salud", { categoryId: testId(201) }, { categoryId: testId(202) }],
   ["Categoría: de Hogar a ninguna", { categoryId: testId(201) }, { categoryId: null }],
   ["Cuenta: de Nómina a Efectivo", { accountId: testId(101) }, { accountId: testId(102) }],
-  ["Cuenta de destino: de ninguna a Efectivo", {}, { toAccountId: testId(102) }],
+  ["A dónde va: de ninguna a Efectivo", {}, { toAccountId: testId(102) }],
   ["Corte: de ninguno a 15 dic", {}, { statementDate: "2026-12-15" }],
   ["Nota: de «Con Ana» a sin nota", { note: "Con Ana" }, { note: "" }],
 ])("«%s»", (line, before, after) => {

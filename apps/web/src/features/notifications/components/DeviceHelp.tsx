@@ -21,7 +21,7 @@ export function DeviceHelp({ reason }: { reason: Exclude<DeviceSupport, "ready">
         <ol className="mt-2 list-decimal space-y-1 pl-5">
           <li>Toca Compartir en tu navegador.</li>
           <li>Elige «Agregar a inicio».</li>
-          <li>Abre Finanzas desde su icono y vuelve a esta pantalla.</li>
+          <li>Abre Finanzas desde su ícono y vuelve a esta pantalla.</li>
         </ol>
       </Help>
     );

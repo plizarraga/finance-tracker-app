@@ -126,7 +126,7 @@ export function AccountForm({ account }: { account?: Account }) {
           }
           field={register("opening", {
             validate: (text, values) =>
-              openingCentsOf(values.kind, text) !== null || "Escribe una cantidad, como 1,250.50.",
+              openingCentsOf(values.kind, text) !== null || "Escribe un monto, como 1,250.50.",
           })}
         >
           {(input) => (
@@ -165,7 +165,7 @@ export function AccountForm({ account }: { account?: Account }) {
             render={({ field }) => (
               <SwitchRow
                 label="Da rendimientos"
-                detail="Al cerrar el mes, la app te propone registrar lo que ganaste"
+                detail="Al cerrar el mes, la app te propone registrar su rendimiento"
                 checked={field.value}
                 onChange={field.onChange}
               />

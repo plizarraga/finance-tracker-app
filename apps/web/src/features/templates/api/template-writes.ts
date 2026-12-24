@@ -46,7 +46,7 @@ export const changeTemplate = (
     (async () => {
       const templates = await queryClient.fetchQuery({ ...templatesQuery, staleTime: 0 });
       const fresh = templates.find((template) => template.id === id);
-      if (!fresh) throw changedMeanwhile(404, "Esta plantilla ya no existe.");
+      if (!fresh) throw changedMeanwhile(404, "Esta plantilla no existe.");
       const { anchorDay, ...changes } = change(fresh);
       return putTemplate(id, {
         ...templateInput({ ...fresh, ...changes }),

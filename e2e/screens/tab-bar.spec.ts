@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { changeResponse } from "../support/api.ts";
+import { settle } from "../support/settle.ts";
 
 /** Hace como si tocaran tantas plantillas, sin cambiar lo guardado. */
 const showDue = (page: Page, count: number) =>
@@ -45,7 +46,7 @@ for (const [width, isMobile] of [
       const register = page.getByRole("link", { name: /^Registrar/ });
       await expect(register).toHaveText("Registrar");
       await expect(page.getByRole("link", { name: "Tú" })).toHaveText(/^P/);
-      await page.evaluate(() => document.fonts.ready);
+      await settle(page);
       const before = await layoutOf(page);
 
       await page.unrouteAll();
@@ -53,7 +54,7 @@ for (const [width, isMobile] of [
       await page.reload();
       await expect(register).toHaveAccessibleName("Registrar, 12 plantillas tocan");
       await expect(register.getByText("9+")).toBeVisible();
-      await page.evaluate(() => document.fonts.ready);
+      await settle(page);
 
       expect(await layoutOf(page)).toEqual(before);
     });
@@ -70,7 +71,7 @@ for (const width of [320, 390]) {
       await page.goto("/cuentas/ajustes");
       const tabs = page.getByRole("navigation", { name: "Principal" }).getByRole("link");
       await expect(tabs).toHaveText([/Registrar$/, "Movimientos", "Cuentas", /Tú$/]);
-      await page.evaluate(() => document.fonts.ready);
+      await settle(page);
 
       const labels = await tabs.evaluateAll((links) =>
         links.map((link) => {

@@ -1,17 +1,12 @@
 import type { Page } from "@playwright/test";
+import { settle } from "./settle.ts";
 
 /**
  * Lo que no se puede tocar bien: mide menos de 48×48, se encima con otro o algo lo tapa aun después de
  * desplazarse hasta él. Con una hoja abierta revisa solo la hoja.
  */
 export async function findTargetProblems(page: Page): Promise<string[]> {
-  // A media animación las medidas todavía no son las buenas.
-  await page.evaluate(async () => {
-    const running = document
-      .getAnimations()
-      .filter((animation) => animation.effect?.getTiming().iterations !== Infinity);
-    await Promise.allSettled(running.map((animation) => animation.finished));
-  });
+  await settle(page);
   return page.evaluate(() => {
     const MIN = 48;
     const root = document.querySelector("dialog[open]") ?? document.body;

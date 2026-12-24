@@ -65,12 +65,12 @@ export function AssistantRows({ assistants }: { assistants: Assistant[] }) {
       )}
       {takeAway.error && (
         <FormError
-          message={`No se cambió el permiso de ${takeAway.variables.name}. ${errorMessage(takeAway.error)}`}
+          message={`No se cambió el permiso de «${takeAway.variables.name}». ${errorMessage(takeAway.error)}`}
         />
       )}
       {toGrant && (
         <ActionSheet
-          title={`¿Dejar que ${toGrant.name} escriba?`}
+          title={`¿Dejar que «${toGrant.name}» escriba?`}
           message="Va a poder registrar gastos, ingresos y transferencias, corregir movimientos y deshacer lo que él hizo. No puede cerrar meses ni cambiar tus cuentas. Aquí mismo se lo quitas."
           confirm="Dejar que escriba"
           running="Guardando…"

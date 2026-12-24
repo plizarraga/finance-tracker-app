@@ -7,7 +7,7 @@ import type { Option } from "./OptionSheet.tsx";
 type Props = {
   label: string;
   options: Option<string>[];
-  /** Todavía no hay nada elegido: se enseña «Elige una», que no se puede escoger. */
+  /** Todavía no hay nada elegido: se enseña «Elegir», que no se puede escoger. */
   isEmpty?: boolean;
   note?: string | undefined;
   error?: string | undefined;
@@ -30,7 +30,7 @@ export function SelectRow({ label, options, isEmpty = false, note, error, field 
           >
             {isEmpty && (
               <option value="" disabled>
-                Elige una
+                Elegir
               </option>
             )}
             {options.map(({ value, label }) => (

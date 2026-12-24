@@ -13,8 +13,8 @@ export function FoundTemplates({ templates, search, children }: Props) {
   const found = templates.filter(({ name }) => matchesSearch(name, search));
   if (found.length > 0) return children(found);
   return (
-    <p role="status" className="mt-6 px-2 text-secondary-foreground">
-      No tienes una plantilla con ese nombre.
+    <p role="status" className="mt-6 px-2 text-secondary-foreground wrap-anywhere">
+      Nada coincide con «{search.trim()}».
     </p>
   );
 }

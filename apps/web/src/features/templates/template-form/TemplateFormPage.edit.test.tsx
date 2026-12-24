@@ -138,5 +138,5 @@ test("si ya no existe lo dice", async () => {
   templateApi();
   openApp(`/registrar/plantillas/${MONTHLY.id}`);
 
-  expect(await screen.findByText("Esta plantilla ya no existe")).toBeTruthy();
+  expect(await screen.findByText("Esta plantilla no existe")).toBeTruthy();
 });

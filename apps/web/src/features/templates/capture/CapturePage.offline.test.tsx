@@ -18,7 +18,7 @@ vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: NOON }));
 afterEach(() => void vi.useRealTimers());
 
-const KEPT = "Quedó en el teléfono. Se enviará solo en cuanto se pueda.";
+const KEPT = "Quedó en el teléfono. Se va a enviar solo en cuanto se pueda.";
 
 const monthClosed = () => fail(409, "Diciembre ya está cerrado.", "month_closed");
 
@@ -110,7 +110,7 @@ test("si al enviarlo no se acepta, la confirmación abierta dice por qué", asyn
   reconnect();
 
   expect(await screen.findByText(/^No se pudo enviar\. Diciembre ya está cerrado\./)).toBeTruthy();
-  expect(await title(/^Sin enviar: ?.+300\.00$/)).toBeTruthy();
+  expect(await title(/^No se pudo enviar: ?.+300\.00$/)).toBeTruthy();
 });
 
 test("«Deshacer» sin red vuelve a lo tecleado", async () => {

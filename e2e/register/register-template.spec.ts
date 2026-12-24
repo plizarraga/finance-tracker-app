@@ -56,7 +56,7 @@ test("si tocaba hoy y se pierde la respuesta, al abrir la app se manda sola y qu
   await charges.click();
   await page.getByRole("button", { name: "Borrar gasto" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Borrar gasto" }).click();
-  await expect(page.getByText("Se borró Celular")).toBeVisible();
+  await expect(page.getByText("Se borró «Celular»")).toBeVisible();
   await page.goto("/registrar");
   await expect(phone).toContainText("Hoy");
 });
@@ -82,7 +82,7 @@ test("adelantar una a la que le falta más de una semana la pasa a la siguiente,
   await expect(insurance).toBeVisible();
   const before = (await insurance.textContent()) ?? "";
   await page.getByRole("button", { name: "Opciones de Seguro del departamento" }).click();
-  await page.getByRole("button", { name: "Cambiar monto o fecha" }).click();
+  await page.getByRole("button", { name: "Registrar con otro monto o fecha" }).click();
   const option = page.getByRole("button", { name: /^Es la del/ });
   await option.click();
   await page.getByRole("button", { name: "Guardar", exact: true }).click();
@@ -97,7 +97,7 @@ test("adelantar una a la que le falta más de una semana la pasa a la siguiente,
   await page.getByRole("listitem").filter({ hasText: "Seguro del departamento" }).first().click();
   await page.getByRole("button", { name: "Borrar gasto" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Borrar gasto" }).click();
-  await expect(page.getByText("Se borró Seguro del departamento")).toBeVisible();
+  await expect(page.getByText("Se borró «Seguro del departamento»")).toBeVisible();
   await page.goto("/registrar/plantillas");
   await expect(insurance).toHaveText(before);
 });

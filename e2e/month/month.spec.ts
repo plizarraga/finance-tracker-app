@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import { formatCents, parseCents } from "contract";
+import { settle } from "../support/settle.ts";
 
 test.use({ viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false });
 
@@ -44,7 +45,7 @@ test("descarga en CSV los movimientos del mes que se ve", async ({ page }) => {
   expect(file.suggestedFilename()).toMatch(new RegExp(`^movimientos-${month}-[a-z]+\\.csv$`));
   const csv = await readFile(await file.path(), "utf8");
   const [header, ...rows] = csv.trimEnd().split("\r\n");
-  expect(header).toBe("\uFEFFFecha,Tipo,Nombre,Categoría,Cuenta,Cuenta destino,Monto,Nota");
+  expect(header).toBe("\uFEFFFecha,Tipo,Nombre,Categoría,Cuenta,Cuenta de destino,Monto,Nota");
   expect(rows.filter((row) => !row.startsWith(month))).toEqual([]);
   // Lo gastado en el archivo es el total que dice la pantalla.
   const expenses = amountsOf(rows.filter((row) => row.split(",")[1] === "Gasto"));
@@ -96,10 +97,12 @@ for (const width of [320, 390, 1280]) {
       const next = button(page, "Mes siguiente");
       await page.goto("/mes?mes=2025-05");
       await expect(periodHeading(page)).toHaveText("Mayo de 2025");
+      await settle(page);
       const short = await next.boundingBox();
 
       await page.goto("/mes?mes=2025-09");
       await expect(periodHeading(page)).toHaveText("Septiembre de 2025");
+      await settle(page);
 
       expect(await next.boundingBox()).toEqual(short);
       expect(

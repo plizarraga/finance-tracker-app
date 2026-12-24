@@ -28,9 +28,9 @@ export function TemplateListPage() {
   const create = (
     // Con fondo, el botón se alinea con la orilla de las cards.
     <Button asChild className="mr-1 pr-5 text-primary">
-      <Link to={NEW_TEMPLATE_PATH} aria-label="Nueva plantilla">
+      <Link to={NEW_TEMPLATE_PATH}>
         <Plus aria-hidden className="size-5" strokeWidth={2} />
-        Nueva
+        Nueva plantilla
       </Link>
     </Button>
   );

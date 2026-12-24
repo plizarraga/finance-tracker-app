@@ -68,7 +68,7 @@ export function AmountAnswer(props: Props) {
   const submitField = (values: { amount: string }) => {
     const cents = parseCents(values.amount);
     if (cents !== null) return save(cents);
-    const message = "Escribe una cantidad, como 1,250.50.";
+    const message = "Escribe un monto, como 1,250.50.";
     setError("amount", { message }, { shouldFocus: true });
   };
   const submitKeypad = () => {

@@ -153,7 +153,7 @@ export const reopenMonth = (queryClient: QueryClient, month: string) =>
   changeMonth(queryClient, () => send(api.closings[":month"].reopen.$post({ param: { month } })));
 
 /**
- * Un movimiento que todavía no aparece en el banco no cuenta en la comparación; al aparecer, vuelve a contar.
+ * Un movimiento que aún no aparece en el banco no cuenta en la comparación; al aparecer, vuelve a contar.
  * Si falta decir cuánto hay hoy solo se anota: mandarlo repetiría un monto que ya no vale, o uno que nadie dio.
  */
 export const setPending = async (

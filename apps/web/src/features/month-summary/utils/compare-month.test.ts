@@ -48,6 +48,6 @@ test("sin meses anteriores no compara, y lo dice", () => {
 
   expect(texts).toEqual({
     phrase: "Es lo que gastaste en enero.",
-    detail: "Todavía no hay meses anteriores con gastos para comparar.",
+    detail: "Aún no hay meses anteriores con gastos para comparar.",
   });
 });
