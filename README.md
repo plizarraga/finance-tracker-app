@@ -39,7 +39,7 @@ pnpm dev                 # app en http://localhost:5173, API en http://localhost
 
 ## Conectar un asistente
 
-Un asistente (Claude, n8n u otro cliente MCP) consulta las cuentas y, si se lo permites, registra. Se conecta en la app, en Cuentas → Preferencias → Asistentes. Cómo conectarlo, qué pedirle y qué hacer si falla: [docs/assistants.md](docs/assistants.md).
+Un asistente (Claude, ChatGPT o Muse) consulta las cuentas y, si se lo permites, registra. Se conecta en la app, en Cuentas → Preferencias → Asistentes. Cómo conectarlo, qué pedirle y qué hacer si falla: [docs/assistants.md](docs/assistants.md).
 
 ## Importar de Notion
 

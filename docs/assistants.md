@@ -24,12 +24,6 @@ Agrégalo desde la web, no desde la app de escritorio: ahí puede no dejarte ele
 3. En «Sign-in method» elige «API key», no OAuth, y pega solo el token.
 4. En «Send as» elige «Authorization: Bearer» y toca «Add».
 
-### Claude Code
-
-```bash
-claude mcp add --transport http finanzas https://<dominio>/mcp --header "Authorization: Bearer <token>"
-```
-
 ### Muse, de Meta
 
 No tiene una pantalla para agregar conectores: se lo pides en el chat y te guía.
@@ -47,10 +41,6 @@ Agrégalo desde la web, en un espacio de trabajo Business: así queda en tu cuen
 2. Toca «+» y «Add custom MCP server», y pega la dirección `https://<dominio>/mcp`.
 3. En la autenticación elige «API key», de tipo «Bearer».
 4. Pega solo el token, sin la palabra `Bearer`, en la ventana que se abre.
-
-### n8n u otro cliente MCP
-
-La misma dirección, con la cabecera `Authorization: Bearer <token>`. El botón «Copiar valor» copia `Bearer <token>`. El transporte es HTTP («streamable HTTP»). Un cliente que solo acepte OAuth no puede entrar.
 
 ### Comprobar que funciona
 
