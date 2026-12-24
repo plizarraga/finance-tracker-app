@@ -39,7 +39,7 @@
   /* Barra de pestañas: 60 px que se tocan y el área segura del teléfono, con 24 px como mínimo. */
   --tab-bar-inset: max(24px, env(safe-area-inset-bottom));
   --tab-bar: calc(60px + var(--tab-bar-inset));
-  /* Lo que ocupa el aviso que va encima de la barra, cuando hay. */
+  /* Lo que ocupa el aviso que va encima de la barra, cuando hay o cuando se fue solo. */
   --bottom-bar: 0px;
   /* La barra de la computadora, que va arriba. */
   --top-bar: 0px;

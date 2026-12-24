@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { ApiError } from "../http/client.ts";
-import { type ActionTask, createActionNotice, HOLD_MS } from "./action-notice.ts";
+import { type ActionTask, createActionNotice, DONE_MS, HOLD_MS } from "./action-notice.ts";
 
 type Reply = { resolve: () => void; reject: (error: unknown) => void };
 
@@ -59,14 +59,6 @@ test("no dice que está hecho hasta que se confirma", async () => {
   await answer();
 
   expect(before).toBe("running");
-  expect(phase()).toBe("done");
-});
-
-test("el aviso de lo hecho no se va solo", async () => {
-  await finish(CAFE);
-
-  await vi.advanceTimersByTimeAsync(60_000);
-
   expect(phase()).toBe("done");
 });
 
@@ -421,4 +413,176 @@ test("no deja reordenar lo que se toca hasta un momento después de confirmarse"
   holding.push(notice.getState().isHolding);
 
   expect(holding).toEqual([true, true, false]);
+});
+
+const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+/** Lo que se ve justo antes de que venza y al vencer. */
+async function aroundDeadline() {
+  await pass(DONE_MS - 1);
+  const before = message();
+  await pass(1);
+  return [before, message()];
+}
+
+describe("el aviso de lo hecho se va solo", () => {
+  beforeEach(() => notice.enter("/registrar"));
+
+  test("a los 8 segundos", async () => {
+    await finish(CAFE);
+
+    await pass(7_999);
+    const before = message();
+    await pass(1);
+
+    expect([before, message()]).toEqual(["Café guardado", undefined]);
+  });
+
+  test("aunque no se pueda deshacer", async () => {
+    await finish({ ...CAFE, unchanged: () => "Café ya está al día" });
+
+    const shown = await aroundDeadline();
+
+    expect(shown).toEqual(["Café ya está al día", undefined]);
+  });
+
+  test("al irse deja su espacio hasta salir de la pantalla, para no mover la lista", async () => {
+    await finish(CAFE);
+    const keepsSpace = [notice.getState().keepsSpace];
+
+    await pass(DONE_MS);
+    keepsSpace.push(notice.getState().keepsSpace);
+    notice.enter("/movimientos");
+    keepsSpace.push(notice.getState().keepsSpace);
+
+    expect(keepsSpace).toEqual([false, true, false]);
+  });
+
+  test.each([
+    ["Guardando…", () => void notice.start(CAFE)],
+    [
+      "Deshaciendo…",
+      async () => {
+        await finish(CAFE);
+        notice.undo();
+      },
+    ],
+    [
+      "No se guardó Café. Revisa tu internet.",
+      async () => {
+        notice.start(CAFE);
+        await answer(offline);
+      },
+    ],
+    [
+      "La cuenta está archivada.",
+      async () => {
+        notice.start(CAFE);
+        await answer(rejected);
+      },
+    ],
+  ])("pero «%s» se queda", async (expected, arrange) => {
+    await arrange();
+
+    await pass(60_000);
+
+    expect(message()).toBe(expected);
+  });
+
+  test("uno para la pantalla siguiente cuenta desde que se llega a ella", async () => {
+    notice.enter();
+    await finish({ ...CAFE, showOnNext: true });
+    await pass(60_000);
+    notice.enter("/movimientos");
+
+    const shown = await aroundDeadline();
+
+    expect(shown).toEqual(["Café guardado", undefined]);
+  });
+
+  test("uno que terminó antes de cambiar de pantalla vuelve a contar en la siguiente", async () => {
+    await finish({ ...CAFE, showOnNext: true });
+    await pass(5_000);
+    notice.enter("/movimientos");
+
+    const shown = await aroundDeadline();
+
+    expect(shown).toEqual(["Café guardado", undefined]);
+  });
+
+  test("uno que estaba detrás de un fallo cuenta desde que se ve", async () => {
+    await rejectOverDone();
+    await pass(60_000);
+    notice.dismiss();
+
+    const shown = await aroundDeadline();
+
+    expect(shown).toEqual(["Café guardado", undefined]);
+  });
+
+  test("el tiempo de uno no le quita el suyo al que se hizo después", async () => {
+    await finish(CAFE);
+    await pass(5_000);
+    await finish(CELULAR);
+
+    const shown = await aroundDeadline();
+
+    expect(shown).toEqual(["Celular guardado", undefined]);
+  });
+
+  test("el tiempo de uno no le quita el suyo al de la pantalla siguiente", async () => {
+    await finish(CAFE);
+    await pass(5_000);
+    notice.enter("/movimientos");
+    await finish(CELULAR);
+
+    const shown = await aroundDeadline();
+
+    expect(shown).toEqual(["Celular guardado", undefined]);
+  });
+
+  test("deshacer en el último momento no se interrumpe", async () => {
+    await finish(CAFE);
+    await pass(DONE_MS - 1);
+
+    notice.undo();
+    await pass(DONE_MS);
+    const meanwhile = message();
+    await answer(offline);
+
+    expect(meanwhile).toBe("Deshaciendo…");
+    expect(message()).toContain("No se deshizo.");
+  });
+
+  test("mientras algo lo retiene no se va, y al soltarlo vuelve a contar", async () => {
+    await finish(CAFE);
+    await pass(5_000);
+    notice.keepOpen("pointer", true);
+    await pass(60_000);
+    notice.keepOpen("pointer", false);
+
+    const shown = await aroundDeadline();
+
+    expect(shown).toEqual(["Café guardado", undefined]);
+  });
+
+  test("si lo retienen dos cosas, soltar una no basta", async () => {
+    await finish(CAFE);
+    notice.keepOpen("pointer", true);
+    notice.keepOpen("focus", true);
+
+    notice.keepOpen("pointer", false);
+    await pass(60_000);
+
+    expect(message()).toBe("Café guardado");
+  });
+
+  test("soltar lo que no lo retenía no le da más tiempo", async () => {
+    await finish(CAFE);
+    await pass(5_000);
+
+    notice.keepOpen("focus", false);
+    await pass(3_000);
+
+    expect(message()).toBeUndefined();
+  });
 });
