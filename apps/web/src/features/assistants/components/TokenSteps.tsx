@@ -83,7 +83,7 @@ export function TokenSteps({ token, fallback, isReplacement = false }: Props) {
           <MuseSteps />
         </Card>
       </Section>
-      <div className="mt-auto pt-6 md:mt-4">
+      <div className="mt-auto pt-6 md:mt-4 lg:mt-0">
         <Button variant="primary" className="mb-2" onClick={goBack}>
           Listo
         </Button>

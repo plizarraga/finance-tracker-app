@@ -31,6 +31,8 @@ test("un asistente nuevo recibe su token y empieza sin permiso de registrar", as
 });
 
 test.each([
+  ["30 días", 30, Date.parse("2026-04-09T18:00:00Z")],
+  ["60 días", 60, Date.parse("2026-05-09T18:00:00Z")],
   ["90 días", 90, Date.parse("2026-06-08T18:00:00Z")],
   ["1 año", 365, Date.parse("2027-03-10T18:00:00Z")],
   ["Nunca", null, null],
@@ -163,7 +165,8 @@ test.each([
 
 test.each([
   ["el mismo plazo vuelve a contar", 90, Date.parse("2026-08-28T18:00:00Z")],
-  ["se puede elegir otro plazo", 365, Date.parse("2027-05-30T18:00:00Z")],
+  ["se puede elegir uno más corto", 30, Date.parse("2026-06-29T18:00:00Z")],
+  ["se puede elegir uno más largo", 365, Date.parse("2027-05-30T18:00:00Z")],
   ["se puede quitar la caducidad", null, null],
 ] as const)("al cambiar el token, %s", async (_case, expiresInDays, expiresAt) => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });

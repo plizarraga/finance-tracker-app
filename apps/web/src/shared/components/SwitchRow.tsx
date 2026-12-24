@@ -3,7 +3,7 @@ import { Switch } from "./Switch.tsx";
 
 type Props = {
   label: string;
-  detail: string;
+  detail?: string;
   checked: boolean;
   /** Se está guardando: sigue enfocado, pero no cambia otra vez. */
   isBusy?: boolean;
@@ -15,6 +15,7 @@ type Props = {
 /** Un sí o no en una fila: toda la fila lo cambia. */
 export function SwitchRow({ label, detail, checked, isBusy = false, errorId, onChange }: Props) {
   const id = useId();
+  const describedBy = [detail && `${id}-detail`, errorId].filter(Boolean).join(" ");
   return (
     <label
       htmlFor={`${id}-switch`}
@@ -24,14 +25,16 @@ export function SwitchRow({ label, detail, checked, isBusy = false, errorId, onC
         <span id={`${id}-label`} className="block text-secondary-foreground">
           {label}
         </span>
-        <span id={`${id}-detail`} className="block text-sm text-muted-foreground">
-          {detail}
-        </span>
+        {detail && (
+          <span id={`${id}-detail`} className="block text-sm text-muted-foreground">
+            {detail}
+          </span>
+        )}
       </span>
       <Switch
         id={`${id}-switch`}
         aria-labelledby={`${id}-label`}
-        aria-describedby={errorId ? `${id}-detail ${errorId}` : `${id}-detail`}
+        aria-describedby={describedBy || undefined}
         checked={checked}
         aria-busy={isBusy}
         aria-disabled={isBusy}

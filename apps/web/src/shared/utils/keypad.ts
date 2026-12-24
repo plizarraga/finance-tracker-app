@@ -14,6 +14,10 @@ export function pressKey(text: string, key: Key): string {
   return text === "0" ? key : text + key;
 }
 
+/** Lo mismo, de un texto escrito o pegado en un campo: lo que el teclado no admite se ignora, como la coma de los miles. */
+export const keypadFrom = (text: string): string =>
+  (text.match(/[0-9.]/g) ?? []).reduce((typed, key) => pressKey(typed, key as Key), "");
+
 export const keypadCents = (text: string): number => parseCents(text.replace(/\.$/, "")) ?? 0;
 
 /** «$1,234.5»: con los miles separados y los decimales tal como se van tecleando. */

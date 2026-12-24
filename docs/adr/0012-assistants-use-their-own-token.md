@@ -13,7 +13,7 @@ Crear o corregir ajustes, cerrar o reabrir un mes, tocar cuentas, categorías, p
 - El token se cambia en la misma fila: el asistente conserva nombre, permiso, zona e historial, y el anterior deja de servir en la siguiente petición. No conviven los dos ni un rato, porque se cambia justo cuando el de antes pudo filtrarse.
 - Cada petición de cambio dice qué `token_version` reemplaza y el `UPDATE` la exige. De dos a la vez gana una, y una que llega tarde no invalida un token que ya se enseñó. La otra recibe un 409. No es idempotente a propósito: repetir la respuesta obligaría a guardar el token.
 - Si la respuesta se pierde, ese token no se recupera; la app vuelve a pedir la lista y lo cambia otra vez. Lo mismo al conectar.
-- El plazo es 90 días, 1 año (365 días) o nunca, y vuelve a contar con cada token. Se guardan el plazo (`expires_in_days`) y la fecha (`expires_at`): uno se conserva al cambiarlo y la otra se compara en cada petición. Los de antes de esta regla no caducan.
+- El plazo es de 30, 60 o 90 días, 1 año (365 días) o nunca, y vuelve a contar con cada token. Se guardan el plazo (`expires_in_days`) y la fecha (`expires_at`): uno se conserva al cambiarlo y la otra se compara en cada petición. Los de antes de esta regla no caducan.
 - `/mcp` responde lo mismo a un token inventado, cambiado, caducado o desconectado: cuál de esos es, solo lo ve la persona en la app.
 - Eliminar es una marca (`deleted_at`) y solo vale en uno desconectado. La fila se queda porque `assistant_changes` la nombra: lo que hizo conserva su nombre y se puede deshacer. Su `id` tampoco se vuelve a usar.
 

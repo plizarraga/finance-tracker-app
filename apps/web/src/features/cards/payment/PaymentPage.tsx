@@ -22,7 +22,11 @@ import { TaskTitle } from "../components/TaskTitle.tsx";
 
 /** Registra que la tarjeta ya se pagó: una transferencia hacia ella. */
 export function PaymentPage() {
-  return <CardTask>{(view) => <ConfirmedPayment view={view} />}</CardTask>;
+  return (
+    <CardTask title={(card) => `Pago de ${card}`}>
+      {(view) => <ConfirmedPayment view={view} />}
+    </CardTask>
+  );
 }
 
 /** El monto se propone una vez, al abrir: hasta que la tarjeta ya cuente lo último que se registró. */
@@ -104,11 +108,13 @@ function Payment({ view }: { view: CardView }) {
     form.clearErrors();
   };
   const { errors } = form.formState;
+  const note = `Se registra como transferencia a ${account.name}`;
   const serverError = errors.root?.server?.message;
   return (
     <>
-      <TaskTitle title="¿Cuánto pagaste?">{`Se registra como transferencia a ${account.name}`}</TaskTitle>
+      <TaskTitle title="¿Cuánto pagaste?">{note}</TaskTitle>
       <AmountEntry
+        note={note}
         amount={amount}
         onChange={(next) => setValue("amount", next)}
         error={movement.isUnsaved ? "No se guardó. Revisa tu internet." : serverError}
@@ -124,13 +130,19 @@ function Payment({ view }: { view: CardView }) {
       >
         <Pill
           {...(source && { label: "Sale de" })}
+          row={{ label: "Sale de", value: source?.name ?? "" }}
           isMissing={cents > 0 && !source}
           error={errors.accountId?.message}
           onClick={() => open("account")}
         >
           {source?.name ?? "De dónde sale"}
         </Pill>
-        <Pill label="Fecha" error={errors.date?.message} onClick={() => open("date")}>
+        <Pill
+          label="Fecha"
+          row={{ label: "Fecha", value: briefDate(date, today) }}
+          error={errors.date?.message}
+          onClick={() => open("date")}
+        >
           {briefDate(date, today)}
         </Pill>
       </AmountEntry>

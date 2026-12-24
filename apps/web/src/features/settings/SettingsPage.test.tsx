@@ -37,9 +37,12 @@ const rows = async () =>
     .getAllByRole("link")
     .map((row) => row.textContent);
 const revoked = (n: number) => buildAssistant({ id: testId(n), name: `Bot ${n}`, revokedAt: 1 });
+/** Sigue conectado: con un token nuevo vuelve a entrar. */
+const expired = (n: number) =>
+  buildAssistant({ id: testId(n), name: `Bot ${n}`, expiresInDays: 90, expiresAt: 1 });
 
 test("arriba dice de quién es la sesión y abajo están las filas en orden", async () => {
-  assistantApi();
+  assistantApi({ assistants: [] });
   openApp(SETTINGS_PATH);
 
   expect(await screen.findByText("Prueba")).toBeTruthy();
@@ -52,8 +55,8 @@ test("arriba dice de quién es la sesión y abajo están las filas en orden", as
 });
 
 test.each([
-  ["1 desconectado", [CLAUDE, revoked(2)]],
-  ["2 desconectados", [revoked(2), CLAUDE, revoked(3)]],
+  ["1 conectado", [CLAUDE, revoked(2)]],
+  ["2 conectados", [expired(2), CLAUDE, revoked(3)]],
 ])("Asistentes dice que hay %s", async (count, assistants) => {
   assistantApi({ assistants });
   openApp(SETTINGS_PATH);
@@ -61,8 +64,8 @@ test.each([
   expect(await link(`Asistentes ${count}`)).toBeTruthy();
 });
 
-test("sin desconectados, Asistentes va sin número", async () => {
-  const { requests } = assistantApi({ assistants: [CLAUDE] });
+test("sin ninguno conectado, Asistentes va sin número", async () => {
+  const { requests } = assistantApi({ assistants: [revoked(2)] });
   openApp(SETTINGS_PATH);
   await waitFor(() => expect(requests).toContain("/assistants"));
 
@@ -75,7 +78,7 @@ test.each([
   ["no llega", held().respond],
   ["falla", () => fail(404)],
 ])("si la lista de asistentes %s, la fila funciona sin número ni error", async (_case, list) => {
-  const { answers, requests } = assistantApi({ assistants: [revoked(2)] });
+  const { answers, requests } = assistantApi({ assistants: [CLAUDE] });
   answers.list = list;
   const router = openApp(SETTINGS_PATH);
   await waitFor(() => expect(requests).toContain("/assistants"));

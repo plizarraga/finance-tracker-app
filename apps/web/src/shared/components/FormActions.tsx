@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { useSheet } from "@/shared/hooks/useSheet";
 import { type Confirmation, ConfirmSheet } from "./ConfirmSheet.tsx";
-import { FormError } from "./FormError.tsx";
+import { FormFooter } from "./FormFooter.tsx";
 
 type Props = {
   error: string | undefined;
@@ -18,8 +18,7 @@ const SECONDARY = "w-full text-[17px]";
 export function FormActions({ error, isPending, secondary, destructive }: Props) {
   const { sheet, open, close, closeThen } = useSheet();
   return (
-    <div className="mt-auto pt-4 md:mt-4">
-      <FormError message={error} />
+    <FormFooter error={error}>
       <Button type="submit" variant="primary" disabled={isPending} className="mb-2">
         {isPending ? "Guardando…" : "Guardar"}
       </Button>
@@ -53,6 +52,6 @@ export function FormActions({ error, isPending, secondary, destructive }: Props)
           onClose={close}
         />
       )}
-    </div>
+    </FormFooter>
   );
 }

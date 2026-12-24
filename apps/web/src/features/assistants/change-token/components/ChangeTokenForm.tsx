@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/shared/components/Card";
 import { ConfirmSheet } from "@/shared/components/ConfirmSheet";
-import { FormError } from "@/shared/components/FormError";
+import { FormFooter } from "@/shared/components/FormFooter";
 import { useFormAction } from "@/shared/hooks/useFormAction";
 import { useSheet } from "@/shared/hooks/useSheet";
 import { useAssistantActions } from "../../api/useAssistantActions.ts";
@@ -43,8 +43,7 @@ export function ChangeTokenForm({ assistant, onToken }: Props) {
       <Card>
         <TermRow field={form.register("term")} />
       </Card>
-      <div className="mt-auto pt-4 md:mt-4">
-        <FormError message={form.formState.errors.root?.server?.message} />
+      <FormFooter error={form.formState.errors.root?.server?.message}>
         <Button
           type="submit"
           variant="destructive"
@@ -54,7 +53,7 @@ export function ChangeTokenForm({ assistant, onToken }: Props) {
         >
           {isPending ? "Cambiando…" : "Cambiar token"}
         </Button>
-      </div>
+      </FormFooter>
       {sheet === SHEET && (
         <ConfirmSheet
           title={`¿Cambiar el token de «${name}»?`}

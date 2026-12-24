@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Category, MOVEMENT_TYPE_LABELS, type Template, TEMPLATE_TYPES } from "contract";
-import { ChevronDown, Pencil } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { REGISTER_PATH } from "@/core/config/paths";
 import type { AccountName } from "@/features/accounts/api/account-names";
@@ -12,10 +11,10 @@ import { CategorySheet } from "@/features/movements/components/CategorySheet";
 import { useProposedAccounts } from "@/features/movements/api/useProposedAccounts";
 import { namesOf } from "@/features/movements/utils/describe-movement";
 import { AmountEntry } from "@/shared/components/AmountEntry";
-import { BackButton } from "@/shared/components/BackButton";
 import { DateSheet } from "@/shared/components/DateSheet";
 import { OptionSheet } from "@/shared/components/OptionSheet";
 import { useFormAction } from "@/shared/hooks/useFormAction";
+import { useIsDesktop } from "@/shared/hooks/useMediaQuery";
 import { useSheet } from "@/shared/hooks/useSheet";
 import { useToday } from "@/shared/hooks/useToday";
 import { briefDate } from "@/shared/utils/dates";
@@ -29,7 +28,10 @@ import {
 import type { QueuedMovement } from "../../outbox/outbox-storage.ts";
 import { outboxWriter } from "../../outbox/outbox.ts";
 import type { BlankCaptureState } from "../../template-paths.ts";
-import { type Field, FieldGrid } from "./FieldGrid.tsx";
+import type { Choice } from "@/shared/components/ChoiceRow";
+import { blankTitle } from "../blank-title.ts";
+import { CaptureHeader } from "./CaptureHeader.tsx";
+import { FieldGrid } from "./FieldGrid.tsx";
 import { NameSheet } from "./NameSheet.tsx";
 
 export type Saved = SavedMovement & { values: CaptureValues };
@@ -57,11 +59,12 @@ const ACCOUNT_QUESTIONS = {
   transfer: "¿De dónde sale?",
 };
 
-/** El monto, la card con lo demás, el teclado y Guardar. Con plantilla es Capturar; sin ella, un movimiento suelto. */
+/** El monto, los demás datos y Guardar. Con plantilla es Capturar; sin ella, un movimiento suelto. */
 export function CaptureForm(props: Props) {
   const { template, start, corrected, id, initial, accounts, categories, onSaved } = props;
   const queryClient = useQueryClient();
   const today = useToday();
+  const isDesktop = useIsDesktop();
   const { sheet, open, close } = useSheet();
   const form = useForm<CaptureValues>({ defaultValues: initial });
   const { control, setValue } = form;
@@ -153,7 +156,11 @@ export function CaptureForm(props: Props) {
   const showsCategory =
     !isTransfer && (values.categoryId !== template?.categoryId || errors.categoryId !== undefined);
   const isMissing = (choice: typeof missing) => cents > 0 && missing === choice;
-  const fields: Field[] = [];
+  const fields: Choice[] = [];
+  // En el teléfono el tipo es el título.
+  if (isDesktop && !template) {
+    fields.push({ label: "Tipo", value: MOVEMENT_TYPE_LABELS[kind], onClick: () => open("kind") });
+  }
   if (showsCategory) {
     fields.push({
       label: "Categoría",
@@ -199,41 +206,13 @@ export function CaptureForm(props: Props) {
 
   return (
     <>
-      <title>{`${template ? values.name : MOVEMENT_TYPE_LABELS[kind]} · Finanzas`}</title>
-      <header className="-mx-1 flex min-h-12 items-center">
-        <BackButton fallback={start?.returnTo ?? REGISTER_PATH} />
-        <h1 className="flex min-w-0 flex-1 justify-center font-semibold">
-          <button
-            type="button"
-            onClick={() => open(template ? "name" : "kind")}
-            className="flex min-h-12 min-w-12 items-center justify-center gap-1.5 px-2 transition-opacity active:opacity-55"
-          >
-            <span className="line-clamp-2 leading-tight wrap-anywhere">
-              {template ? values.name : MOVEMENT_TYPE_LABELS[kind]}
-              {template && (
-                <>
-                  <span className="sr-only">, cambiar nombre</span>
-                  {/* El espacio duro lo deja junto a la última palabra si el nombre ocupa dos líneas. */}
-                  {"\u00a0"}
-                  <Pencil
-                    aria-hidden
-                    className="inline size-4 text-muted-foreground"
-                    strokeWidth={1.8}
-                  />
-                </>
-              )}
-            </span>
-            {!template && (
-              <ChevronDown
-                aria-hidden
-                className="size-4 shrink-0 text-muted-foreground"
-                strokeWidth={1.8}
-              />
-            )}
-          </button>
-        </h1>
-        <span className="w-12 shrink-0" />
-      </header>
+      <CaptureHeader
+        title={template ? values.name : MOVEMENT_TYPE_LABELS[kind]}
+        isName={template !== undefined}
+        desktopTitle={template ? values.name : blankTitle(corrected !== undefined)}
+        fallback={start?.returnTo ?? REGISTER_PATH}
+        onClick={() => open(template ? "name" : "kind")}
+      />
 
       <AmountEntry
         amount={values.amount}

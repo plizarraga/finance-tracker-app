@@ -1,6 +1,7 @@
 import { screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
-import { button, typedAmount } from "@/test/actions";
+import { button } from "@/test/actions";
+import { valueOf } from "@/test/fields";
 import { openApp } from "@/test/open-app";
 import { closingApi } from "../../test/closing-api.ts";
 import {
@@ -57,6 +58,6 @@ describe("«Agregar el que falta»", () => {
     await tap("Agregar el que falta");
 
     expect(await button("A dónde va: Azul")).toBeTruthy();
-    expect(await typedAmount()).toBe("$90.50");
+    expect(await valueOf("Monto")).toBe("$90.50");
   });
 });
