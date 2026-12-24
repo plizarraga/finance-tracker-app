@@ -6,7 +6,7 @@
     ".": "./src/app.ts"
   },
   "scripts": {
-    "dev": "mkdir -p ../web/dist && wrangler dev --port 8787",
+    "dev": "node scripts/dev.ts",
     "test": "vp test",
     "typecheck": "tsc",
     "db:generate": "drizzle-kit generate",

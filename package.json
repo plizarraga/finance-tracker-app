@@ -16,6 +16,7 @@
     "db:generate": "vp run api#db:generate",
     "db:check": "vp run api#db:check",
     "db:migrate:local": "vp run api#db:migrate:local",
+    "ports": "node scripts/ports.ts",
     "issue": "node scripts/issue.mjs",
     "ci:wait": "node scripts/ci-wait.mjs",
     "user:create": "pnpm --filter api user:create",
