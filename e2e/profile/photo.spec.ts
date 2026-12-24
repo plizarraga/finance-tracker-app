@@ -4,7 +4,7 @@ import { drawNoise, drawVerticalPhoto } from "../support/picture.ts";
 
 const PHOTO_API = "**/api/v1/profile/photo";
 
-const circle = (page: Page) => page.getByRole("button", { name: "Foto de perfil" });
+const circle = (page: Page) => page.getByRole("button", { name: "Editar foto" });
 const tab = (page: Page) => page.getByRole("link", { name: "Preferencias" });
 
 /** Por el menú, como la persona. */
@@ -56,7 +56,7 @@ test("una foto vertical del teléfono se ve derecha y recortada al centro, y se 
 
   expect(chosen).toEqual(UPRIGHT);
   expect(afterReload).toEqual(UPRIGHT);
-  await expect(circle(page)).toHaveText("P");
+  await expect(circle(page)).toHaveText("PEditar foto");
   await page.reload();
   await expect(tab(page)).toHaveText("PPreferencias");
 });
@@ -78,5 +78,5 @@ test("un archivo que no es una imagen se dice, y siguen las iniciales", async ({
   await expect(page.getByRole("alert")).toHaveText(
     "No se pudo leer esa imagen. Prueba con otra, en JPG o PNG.",
   );
-  await expect(circle(page)).toHaveText("P");
+  await expect(circle(page)).toHaveText("PEditar foto");
 });

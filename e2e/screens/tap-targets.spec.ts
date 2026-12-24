@@ -239,7 +239,7 @@ const goToAccounts = async (page: Page) => {
 };
 
 const SETTINGS = { path: "/cuentas/ajustes", ready: button("Cerrar sesión") };
-const PHOTO = "Foto de perfil";
+const PHOTO = "Editar foto";
 
 /** En Preferencias, con una foto que solo existe en esta prueba, abre su menú. */
 async function openPhotoMenu(page: Page) {

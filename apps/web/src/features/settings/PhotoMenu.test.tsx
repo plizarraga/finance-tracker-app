@@ -16,6 +16,7 @@ import { SETTINGS_PATH } from "./settings-path.ts";
 
 vi.mock("virtual:pwa-register/react", () => import("@/test/pwa-register"));
 
+const EDIT = "Editar foto";
 const MENU = "Foto de perfil";
 const QUESTION = "¿Quitar la foto?";
 const FILE = new File(["inventada"], "vacaciones.jpg", { type: "image/jpeg" });
@@ -30,7 +31,7 @@ async function openSettings(photo?: Uint8Array<ArrayBuffer>) {
   return { ...api, requests };
 }
 
-const circle = () => button(MENU);
+const circle = () => button(EDIT);
 const shown = async (photo: Uint8Array) => {
   const photoButton = await circle();
   await waitFor(() => {
@@ -39,11 +40,11 @@ const shown = async (photo: Uint8Array) => {
 };
 /** El menú abre el selector del teléfono; aquí se le entrega el archivo directo. */
 async function choose(file = FILE) {
-  await tap(MENU);
+  await tap(EDIT);
   await userEvent.upload(await screen.findByLabelText("Archivo de la foto"), file);
 }
 async function remove() {
-  await tap(MENU);
+  await tap(EDIT);
   await tapInSheet(MENU, "Quitar foto");
   await tapInSheet(QUESTION, "Quitar foto");
 }
@@ -53,9 +54,9 @@ test("sin foto se ven las iniciales, y el menú solo deja elegir una", async () 
   await openSettings();
   const photoButton = await circle();
 
-  await tap(MENU);
+  await tap(EDIT);
 
-  expect(photoButton.textContent).toBe("P");
+  expect(photoButton.textContent).toBe(`P${EDIT}`);
   expect(await sheetOptions(MENU)).toEqual(["Elegir foto"]);
 });
 
@@ -63,9 +64,9 @@ test("con foto se ve en lugar de las iniciales, y el menú también deja quitarl
   await openSettings(PHOTO);
   const photoButton = await circle();
 
-  await tap(MENU);
+  await tap(EDIT);
 
-  expect(photoButton.textContent).toBe("");
+  expect(photoButton.textContent).toBe(EDIT);
   expect(await sheetOptions(MENU)).toEqual(["Elegir foto", "Quitar foto"]);
 });
 
@@ -177,7 +178,7 @@ test("mientras se guarda no se puede cambiar otra vez, y al reintentar se va el 
 
 test("«Quitar foto» pregunta antes, y «Cancelar» la deja", async () => {
   const { requests } = await openSettings(PHOTO);
-  await tap(MENU);
+  await tap(EDIT);
   await tapInSheet(MENU, "Quitar foto");
 
   await tapInSheet(QUESTION, "Cancelar");
@@ -192,7 +193,7 @@ test("al quitarla vuelven las iniciales", async () => {
 
   await remove();
 
-  await waitFor(async () => expect((await circle()).textContent).toBe("P"));
+  await waitFor(async () => expect((await circle()).textContent).toBe(`P${EDIT}`));
   expect(saved.photo).toBeUndefined();
 });
 
@@ -212,7 +213,7 @@ test("si la foto guardada no se puede pintar, se ven las iniciales", async () =>
 
   fireEvent.error(photoIn(photoButton) as HTMLElement);
 
-  expect(photoButton.textContent).toBe("P");
+  expect(photoButton.textContent).toBe(`P${EDIT}`);
 });
 
 test("si no se pudo pedir la foto, se ven las iniciales sin ningún error", async () => {
@@ -223,6 +224,6 @@ test("si no se pudo pedir la foto, se ven las iniciales sin ningún error", asyn
 
   await screen.findByText("Prueba");
 
-  expect((await circle()).textContent).toBe("P");
+  expect((await circle()).textContent).toBe(`P${EDIT}`);
   expect(alerts()).toEqual([]);
 });

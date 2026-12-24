@@ -145,7 +145,7 @@ test("la foto que se quita en Preferencias se quita también del teléfono", asy
   await openOnceWithPhoto();
   stubApi({ ...API, ...photoApi(PHOTO).handlers });
   openApp("/cuentas/ajustes");
-  await tap("Foto de perfil");
+  await tap("Editar foto");
   await tapInSheet("Foto de perfil", "Quitar foto");
 
   await tapInSheet("¿Quitar la foto?", "Quitar foto");
