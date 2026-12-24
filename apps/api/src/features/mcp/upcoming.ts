@@ -1,5 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { type Account, monthToClose } from "contract";
+import { type Account, monthToClose, toPesos } from "contract";
 import { getCard } from "../cards/cards.service.ts";
 import { findLastClosedMonth } from "../closings/closed-months.ts";
 
@@ -36,6 +36,14 @@ export async function findCardsToPay(
       : [],
   );
 }
+
+export const viewCardToPay = ({ account, statementDate, remainingCents, dueDate }: CardToPay) => ({
+  account_id: account.id,
+  account: account.name,
+  statement_date: statementDate,
+  amount: toPesos(remainingCents),
+  due_date: dueDate,
+});
 
 export const findMonthToClose = async (
   db: D1Database,

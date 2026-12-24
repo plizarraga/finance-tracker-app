@@ -56,6 +56,7 @@ Pregúntale «¿Cuánto gasté el mes pasado?» y compáralo con la app.
 | Buscar | «Busca mis gastos de gasolina de octubre» |
 | Sumar | «¿Cuánto llevo en restaurantes este año?» |
 | Ver lo que toca | «¿Qué pagos vienen esta semana?» |
+| Ver lo que viene en un mes | «¿Qué pagos vienen en enero?» |
 | Cuadrar una cuenta | «Mi banco dice 1,234.50 en Nómina, ¿cuadra?» |
 
 Al cuadrar da la diferencia y pistas, pero no corrige nada. En una tarjeta de crédito, dile el crédito disponible, no lo que debes.
