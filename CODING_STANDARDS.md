@@ -10,6 +10,7 @@ Lo que `code-review` comprueba en un diff y las pruebas, los tipos o el lint no 
 - En `contract`, lo que usa Zod va en `*.schema.ts` y las reglas puras aparte. La web importa de los esquemas solo tipos: un valor le suma 26 kB.
 - Un comentario explica por qué, no qué. Un caso raro que el código resuelve queda dicho junto a él.
 - Los correos de prueba son de `example.com`.
+- La interfaz y `docs/assistants.md` nombran solo asistentes ya probados con el servidor MCP. Uno nuevo entra cuando el PR dice quién lo conectó y qué consultó.
 
 ## API
 
