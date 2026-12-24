@@ -127,10 +127,6 @@ _Avoid_: fecha del movimiento, vencimiento
 Pasar una plantilla a su siguiente fecha sin registrar un movimiento.
 _Avoid_: omitir, posponer
 
-**Adelantar**:
-Registrar una plantilla antes de la fecha que tocaba y darla por cumplida. Si falta una semana o menos se entiende que es la de esa fecha; si falta más, la persona lo dice. El movimiento cuenta el día que se hace, no el que tocaba.
-_Avoid_: prepagar, anticipar; saltar, que no registra nada
-
 **Fijar**:
 Poner una plantilla antes que las demás que no tocan hoy.
 _Avoid_: favorita

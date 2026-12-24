@@ -1,4 +1,4 @@
-import type { ExpenseBody } from "contract/test";
+import { type ExpenseBody, uniqueId } from "contract/test";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
 import { createLedger, type Ledger } from "../movements/test/ledger.ts";
@@ -121,7 +121,7 @@ test("de dos gastos iguales va primero el más reciente", async () => {
   });
 });
 
-test("un pago habitual que se adelantó al mes anterior aparece como faltante, con su última fecha", async () => {
+test("una categoría habitual cuyo gasto cayó en el mes anterior aparece como faltante, con su última fecha", async () => {
   const rent = await my.category("Renta");
   await spendIn(NINE_BEFORE, { categoryId: rent, cents: 90_000 });
   await my.create(my.expense({ date: "2026-10-30", categoryId: rent, cents: 99_000 }));
@@ -140,6 +140,49 @@ test("un pago habitual que se adelantó al mes anterior aparece como faltante, c
         last_expense: { date: "2026-10-30", amount: "990.00" },
       },
     ],
+  });
+});
+
+test("con más de un año de historia reparte todo entre doce meses, también lo que se gastó en menos", async () => {
+  const accountId = await my.account("Antigua", { openingDate: "2025-01-01" });
+  const rent = await my.category("Renta");
+  // Fuera de la ventana, que empieza en noviembre de 2025: no se suma, pero dice que ya había historia.
+  await spendIn(["2025-03"], { accountId, cents: 990_000 });
+  await spendIn(["2025-12", "2026-01", ...NINE_BEFORE.slice(2)], {
+    accountId,
+    categoryId: rent,
+    cents: 120_000,
+  });
+  await spendIn(["2026-10", MONTH], { cents: 60_000 });
+
+  const body = await summaryOf(MONTH);
+
+  expect(body).toMatchObject({
+    monthly_averages: { expenses: { amount: "950.00", months: 12 } },
+    expenses_by_category: [{ category: "Comida", amount: "600.00", monthly_average: "50.00" }],
+    missing_habitual_categories: [
+      {
+        category: "Renta",
+        monthly_average: "900.00",
+        last_expense: { date: "2026-08-05", amount: "1200.00" },
+      },
+    ],
+  });
+});
+
+test("de dos gastos del mismo último día, da el que va primero en la lista de movimientos", async () => {
+  const [low, high] = [uniqueId(), uniqueId()].toSorted();
+  await spendIn(NINE_BEFORE.slice(1), {});
+  // El que va primero se registra antes y es el menor: ni el orden de alta ni el monto lo deciden.
+  await my.create(my.expense({ id: high, date: "2026-10-20", cents: 2_000 }));
+  await my.create(my.expense({ id: low, date: "2026-10-20", cents: 7_000 }));
+
+  const { movements } = await my.page({ to: "2026-10-31" });
+  const body = await summaryOf(MONTH);
+
+  expect(movements[0]).toMatchObject({ id: high, cents: 2_000 });
+  expect(body).toMatchObject({
+    missing_habitual_categories: [{ last_expense: { date: "2026-10-20", amount: "20.00" } }],
   });
 });
 
@@ -217,6 +260,20 @@ test("un mes que ya pasó no está en curso", async () => {
   expect(body).toMatchObject({
     in_progress: false,
     summary: "Noviembre de 2026: entraron $0.00 y se gastaron $0.00.",
+  });
+});
+
+test("un mes que todavía no empieza no se compara ni le falta nada", async () => {
+  await spendIn([MONTH, ...NINE_BEFORE], {});
+  await my.create(my.income({ date: "2026-11-15" }));
+
+  const body = await summaryOf("2027-01");
+
+  expect(body).toMatchObject({
+    in_progress: false,
+    summary: "Enero de 2027 todavía no empieza: entraron $0.00 y se gastaron $0.00.",
+    monthly_averages: { expenses: null, income: null },
+    missing_habitual_categories: [],
   });
 });
 

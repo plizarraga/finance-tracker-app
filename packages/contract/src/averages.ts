@@ -1,7 +1,7 @@
 import { monthEnd } from "./closings.ts";
 
 /** Cuántos meses completos entran, cuando mucho, en un promedio. */
-const AVERAGE_MONTHS = 12;
+export const AVERAGE_MONTHS = 12;
 
 /** En cuántos de esos meses debe haber gasto para que una categoría sea habitual. */
 export const HABITUAL_MONTHS = 9;

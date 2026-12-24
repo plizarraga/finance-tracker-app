@@ -1,8 +1,8 @@
 import {
   addDays,
+  AVERAGE_MONTHS,
   HABITUAL_MONTHS,
   listMovementsSchema,
-  monthEnd,
   monthLabel,
   monthSchema,
   type MovementFilters,
@@ -211,6 +211,13 @@ const viewGroup: Record<
   }),
 };
 
+/** Lo que se dice de un mes que no ha terminado, después de su nombre. */
+function progressInWords(month: string, today: string) {
+  const current = today.slice(0, 7);
+  if (month > current) return " todavía no empieza";
+  return month === current ? ", sin terminar" : "";
+}
+
 /** «Todavía no aparece» mientras el mes no termina: aún puede llegar. */
 function missingInWords(count: number, inProgress: boolean) {
   if (count === 0) return "";
@@ -223,21 +230,22 @@ const getMonthSummary = defineTool({
   name: "get_month_summary",
   title: "Resumen de un mes",
   description: `Cuánto entró, cuánto se gastó y en qué categorías durante un mes, si ya se cerró y con qué compararlo. Las transferencias y los ajustes no cuentan como gasto ni como ingreso.
-- in_progress: el mes todavía no termina. No lo compares como si estuviera completo con el promedio, que es de meses completos.
-- monthly_averages y monthly_average: lo que se gastó o entró al mes, en promedio, en los \`months\` meses anteriores (12 cuando mucho). Nulo si no hay meses anteriores.
+- in_progress: es el mes de hoy y todavía no termina. No lo compares como si estuviera completo con el promedio, que es de meses completos.
+- monthly_averages y monthly_average: lo que se gastó o entró al mes, en promedio, en los \`months\` meses anteriores (${AVERAGE_MONTHS} cuando mucho). Nulo si no hay meses anteriores.
 - largest_expenses y largest_income: los ${LISTED} más grandes del mes.
-- missing_habitual_categories: hasta ${LISTED} categorías sin gasto en el mes y con gasto en al menos ${HABITUAL_MONTHS} de los 12 meses anteriores, con su último gasto antes del mes. Puede que se pagara en otro mes, que falte registrarlo o que dejara de pagarse. Si in_progress, solo significa que todavía no aparece. Una con \`archived\` ya no recibe gastos nuevos.`,
+- missing_habitual_categories: hasta ${LISTED} categorías sin gasto en el mes y con gasto en al menos ${HABITUAL_MONTHS} de los ${AVERAGE_MONTHS} meses anteriores, con su último gasto antes del mes. Puede que el gasto cayera en otro mes, que falte registrarlo o que ya no se haga. Si in_progress, solo significa que todavía no aparece. Una con \`archived\` ya no recibe gastos nuevos.
+- Un mes posterior al de hoy todavía no empieza: no trae promedios ni categorías que faltan.`,
   effect: "read",
   input: z.strictObject({
     month: monthSchema.optional().describe("Mes «YYYY-MM». Si falta, el mes en curso."),
   }),
   run: async ({ db, assistant, today }, { month = today.slice(0, 7) }) => {
+    const inProgress = month === today.slice(0, 7);
+    const started = month <= today.slice(0, 7);
     const { incomeCents, expenseCents, adjustmentCents, closed, missingCount, comparison } =
-      await readMonthSummary(db, assistant.userId, month);
-    const inProgress = today <= monthEnd(month);
-    const label = `${monthLabel(month)}${inProgress ? ", sin terminar" : ""}`;
+      await readMonthSummary(db, assistant.userId, { month, started });
     return {
-      summary: `${label}: entraron ${inWords(incomeCents)} y se gastaron ${inWords(expenseCents)}.${missingInWords(missingCount, inProgress)}`,
+      summary: `${monthLabel(month)}${progressInWords(month, today)}: entraron ${inWords(incomeCents)} y se gastaron ${inWords(expenseCents)}.${missingInWords(missingCount, inProgress)}`,
       month,
       in_progress: inProgress,
       closed,

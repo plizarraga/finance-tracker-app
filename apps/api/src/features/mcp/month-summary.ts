@@ -60,8 +60,15 @@ const viewMissing = (
   last_expense: { date: lastDate, amount: toPesos(lastCents) },
 });
 
-/** Los hechos de un mes y con qué se comparan. El promedio sigue la misma regla que la pantalla Mes. */
-export async function readMonthSummary(db: D1Database, userId: string, month: string) {
+/**
+ * Los hechos de un mes y con qué se comparan. El promedio sigue la misma regla que la pantalla Mes. Un mes que no
+ * empieza (`started`) no se compara: sus meses anteriores todavía no están completos.
+ */
+export async function readMonthSummary(
+  db: D1Database,
+  userId: string,
+  { month, started }: { month: string; started: boolean },
+) {
   const days = { from: `${month}-01`, to: monthEnd(month) };
   const window = averageWindow(month);
   // Los meses se leen desde el primero, no solo la ventana: él dice entre cuántos se reparte.
@@ -94,16 +101,18 @@ export async function readMonthSummary(db: D1Database, userId: string, month: st
   const ofType = (list: MovementTotal[], type: MovementTotal["type"]) =>
     list.filter((total) => total.type === type);
   const averageOf = (months: MovementTotal[]) =>
-    averageBefore(
-      month,
-      months.map(({ key, cents }) => ({ month: key ?? "", cents })),
-    );
+    started
+      ? averageBefore(
+          month,
+          months.map(({ key, cents }) => ({ month: key ?? "", cents })),
+        )
+      : null;
   const average = { expense: averageOf(expenseMonths), income: averageOf(incomeMonths) };
   const categoriesOf = (type: Compared) =>
     viewCategories(catalog, ofType(totals, type), ofType(earlier, type), average[type]);
   const spent = new Set(ofType(totals, "expense").map(({ key }) => key));
   const missing = habits
-    .filter(({ months, categoryId }) => isHabitual(months) && !spent.has(categoryId))
+    .filter(({ months, categoryId }) => started && isHabitual(months) && !spent.has(categoryId))
     .toSorted((a, b) => b.cents - a.cents);
 
   return {
