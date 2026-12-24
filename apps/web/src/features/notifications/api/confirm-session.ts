@@ -5,7 +5,6 @@ import { SessionChangedError } from "../device.ts";
 /**
  * Le pregunta al servidor si la sesión sigue siendo de `email`: otra pestaña pudo cambiarla, y el dispositivo se
  * guarda en la que haya. Va sin la caché, que puede tener lo de antes o una lectura que ya venía en camino.
- * Lanza `SessionChangedError` si es de otra persona o ya terminó; cualquier otro error es que no se pudo saber.
  */
 export async function confirmSession(
   queryClient: QueryClient,

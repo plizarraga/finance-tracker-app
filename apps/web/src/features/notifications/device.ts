@@ -5,7 +5,7 @@ import { removeDevice, saveDevice } from "./api/device-writes.ts";
 /** Lo que falló en el navegador, con su mensaje para la persona. */
 export class DeviceError extends Error {}
 
-/** El servidor contestó que la sesión es de otra persona o que ya terminó. */
+/** La sesión es de otra persona o ya terminó. Al confirmarla, cualquier otro error es que no se pudo saber. */
 export class SessionChangedError extends DeviceError {
   constructor() {
     super("La sesión cambió. Vuelve a intentar.");
@@ -99,9 +99,9 @@ type Activation = {
   publicKey: string;
   /** Si el servidor tiene activo este dispositivo. */
   deviceActive: boolean;
-  /** Falla con `SessionChangedError` si la sesión ya no es de quien los enciende, y con otro error si no se supo. */
+  /** Falla si la sesión ya no es de quien los enciende. */
   confirmSession: () => Promise<void>;
-  /** Si ya se mandó a guardar y no se pudo saber de quién es la sesión, se queda en vez de quitarse. */
+  /** Si no se pudo saber de quién es la sesión, se queda el que el servidor tiene con seguridad. */
   keepIfUnconfirmed?: boolean;
 };
 
@@ -121,7 +121,7 @@ async function subscribe({ publicKey, deviceActive, confirmSession }: Activation
   // Si el servidor ya no la tiene, pudo quitarla porque venció: mandarle la misma no serviría.
   if (current && deviceActive && publicKeyOf(current) === publicKey) {
     await confirmSession();
-    return current;
+    return { subscription: current, isNew: false };
   }
   if (current) {
     // Podría ser de quien entró después en otra pestaña.
@@ -137,24 +137,26 @@ async function subscribe({ publicKey, deviceActive, confirmSession }: Activation
     await unsubscribe();
     throw error;
   }
-  return created;
+  return { subscription: created, isNew: true };
 }
 
 /**
  * Suscribe este navegador y lo guarda en la sesión. Repetirlo renueva la dirección y la zona. La sesión se confirma
  * justo antes de guardarlo y otra vez después: si cambió en medio, quedaría activo para otra persona y se quita.
- * Si no se pudo saber, también, salvo con `keepIfUnconfirmed`.
  */
 export async function activateDevice(activation: Activation): Promise<NotificationSettings> {
-  const subscription = await subscribe(activation);
+  const { subscription, isNew } = await subscribe(activation);
   const { endpoint, keys } = subscription.toJSON() as Pick<PushDevice, "endpoint" | "keys">;
   const saving = saveDevice({
     endpoint,
     keys: { p256dh: keys.p256dh, auth: keys.auth },
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });
+  // Una nueva sin respuesta pudo no guardarse: el servidor seguiría con la dirección anterior, que ya no sirve.
+  let isStored = !isNew;
   try {
     await saving;
+    isStored = true;
   } catch (error) {
     if (!isUnresolved(error)) {
       // Rechazada: nadie la usará.
@@ -166,7 +168,8 @@ export async function activateDevice(activation: Activation): Promise<Notificati
   try {
     await activation.confirmSession();
   } catch (error) {
-    if (activation.keepIfUnconfirmed && !(error instanceof SessionChangedError)) return saving;
+    const isUnconfirmed = !(error instanceof SessionChangedError);
+    if (activation.keepIfUnconfirmed && isUnconfirmed && isStored) return saving;
     await deactivateDevice().catch(unsubscribe);
     throw error;
   }

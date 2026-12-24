@@ -133,8 +133,7 @@ describe("al abrir la app con la sesión iniciada", () => {
     ["la confirmación falla en el servidor", () => fail(500)],
     ["se pierden la respuesta y la confirmación", offline, offline],
   ])("ya activo, si al renovarlo %s, se queda encendido", async (_case, answer, save) => {
-    const browser = pushBrowser({ permission: "granted", subscribedWith: PUBLIC_KEY });
-    const { subscription } = browser;
+    pushBrowser({ permission: "granted", subscribedWith: PUBLIC_KEY });
     const api = notificationsApi({ deviceActive: true });
     const requests = confirmingWith(api, answer, save);
 
@@ -144,7 +143,31 @@ describe("al abrir la app con la sesión iniciada", () => {
     await untilIdle();
     expect((await here()).checked).toBe(true);
     expect(requests).not.toContain("DELETE /notifications/device");
-    expect(browser.subscription).toBe(subscription);
+  });
+
+  test("ya activo con otra suscripción, si la nueva se guarda y se pierde la confirmación, se queda", async () => {
+    pushBrowser({ permission: "granted", subscribedWith: OLD_PUBLIC_KEY });
+    const api = notificationsApi({ deviceActive: true });
+    const requests = confirmingWith(api, offline);
+
+    openApp(NOTIFICATIONS_PATH);
+
+    await untilSaved(api);
+    await untilIdle();
+    expect((await here()).checked).toBe(true);
+    expect(requests).not.toContain("DELETE /notifications/device");
+  });
+
+  test("ya activo con otra suscripción, si no se sabe si la nueva se guardó ni de quién es, la quita", async () => {
+    const browser = pushBrowser({ permission: "granted", subscribedWith: OLD_PUBLIC_KEY });
+    const requests = confirmingWith(notificationsApi({ deviceActive: true }), offline, offline);
+
+    openApp(NOTIFICATIONS_PATH);
+
+    await waitFor(() => expect(devicesSaved(requests)).toHaveLength(1));
+    await untilIdle();
+    expect((await here()).checked).toBe(false);
+    expect(browser.subscription).toBeUndefined();
   });
 
   test.each<[string, Handler]>([

@@ -1,5 +1,6 @@
 import type { Credentials, SessionUser } from "contract";
 import {
+  type QueryClient,
   queryOptions,
   skipToken,
   useMutation,
@@ -24,6 +25,10 @@ export const sessionQuery = queryOptions({
   queryFn: fetchSession,
   staleTime: 60_000,
 });
+
+/** La sesión que hay en memoria, aunque sea de hace rato. Solo se pide si todavía no se confirma ninguna. */
+export const knownOrFetchedSession = (queryClient: QueryClient): Promise<SessionUser | null> =>
+  queryClient.ensureQueryData(sessionQuery);
 
 /** El nombre guardado en el teléfono, sin el correo. Lo pone `app/saved-data.ts`; nunca se pide a la API. */
 export const savedNameQuery = queryOptions<string>({
