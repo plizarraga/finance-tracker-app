@@ -1,3 +1,4 @@
+import { MAX_BODY_BYTES } from "contract";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
@@ -17,9 +18,8 @@ import { healthRoutes } from "./features/health/health.routes.ts";
 import { mcpRoutes } from "./features/mcp/mcp.routes.ts";
 import { movementsRoutes } from "./features/movements/movements.routes.ts";
 import { notificationsRoutes } from "./features/notifications/notifications.routes.ts";
+import { profileRoutes } from "./features/profile/profile.routes.ts";
 import { templatesRoutes } from "./features/templates/templates.routes.ts";
-
-const MAX_BODY_BYTES = 64 * 1024;
 
 const limitBody = bodyLimit({
   maxSize: MAX_BODY_BYTES,
@@ -41,6 +41,7 @@ const api = new Hono<AppEnv>()
   .route("/closings", closingsRoutes)
   .route("/movements", movementsRoutes)
   .route("/notifications", notificationsRoutes)
+  .route("/profile", profileRoutes)
   .route("/templates", templatesRoutes);
 
 // Fuera de `/api/v1`: aquí entra un programa con su token, no el navegador con la sesión de la persona.

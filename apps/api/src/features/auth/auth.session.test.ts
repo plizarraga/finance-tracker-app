@@ -19,6 +19,9 @@ beforeEach(createUser);
 test.each([
   ["GET", "/session"],
   ["GET", "/cualquier-cosa"],
+  ["GET", "/profile/photo"],
+  ["PUT", "/profile/photo"],
+  ["DELETE", "/profile/photo"],
   ["POST", "/auth/sign-out"],
   ["POST", "/auth/change-password"],
   ["POST", "/auth/sign-up/email"],

@@ -50,6 +50,13 @@
       "when": 1798059858867,
       "tag": "0006_assistant_token_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798078439874,
+      "tag": "0007_profile_photo",
+      "breakpoints": true
     }
   ]
 }
