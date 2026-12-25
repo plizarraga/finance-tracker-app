@@ -722,6 +722,13 @@ export const SCREENS: Screen[] = [
   { name: "Passkeys", ...showingPasskeys(2) },
   { name: "Una sola passkey", ...showingPasskeys(1) },
   {
+    name: "Pregunta antes de cerrar sesión con passkeys",
+    ...showingPasskeys(2),
+    ...SETTINGS,
+    ready: (page) => page.getByRole("link", { name: /^Passkeys 2/ }),
+    open: openSheet("Cerrar sesión"),
+  },
+  {
     name: "Pregunta antes de eliminar una passkey",
     ...showingPasskeys(2),
     open: openSheet("Eliminar 1Password"),
