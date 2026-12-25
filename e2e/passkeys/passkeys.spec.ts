@@ -41,7 +41,7 @@ test("después de crear una passkey, la contraseña sola ya no abre la app y la 
   await page.getByLabel("Contraseña").fill(USER.password);
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText(
-    "Tu cuenta entra con passkey. Usa el botón de arriba.",
+    "Ahora entras con passkey. Usa «Entrar con passkey».",
   );
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Inicia sesión" })).toBeVisible();

@@ -943,7 +943,7 @@ export const SIGNED_OUT_SCREENS: Screen[] = [
     ...LOGIN,
     open: async (page) => {
       const code = "passkey_required";
-      const message = "Tu cuenta entra con passkey. Usa el botón de arriba.";
+      const message = "Ahora entras con passkey. Usa «Entrar con passkey».";
       await page.route("**/api/v1/auth/sign-in/email", (route) =>
         route.fulfill({ status: 403, json: { error: { code, message } } }),
       );

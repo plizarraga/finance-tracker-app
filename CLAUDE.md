@@ -27,6 +27,7 @@ App personal de finanzas, en uso desde el 1-ene-2027. Registrar en el teléfono 
 | Tocar plantillas o su siguiente fecha | `docs/adr/0004` |
 | Tocar la búsqueda, o renombrar cuentas o categorías | `docs/adr/0005` |
 | Tocar la sesión, la contraseña o los límites de intentos | `docs/adr/0006` |
+| Tocar cómo se entra a la app, o las passkeys | `docs/adr/0015` |
 | Tocar el service worker o agregar una ruta fuera de `/api` | `docs/adr/0007` |
 | Tocar la importación de Notion o generar ids | `docs/adr/0008` |
 | Tocar los cortes de la tarjeta o usar el día de hoy en la API | `docs/adr/0009` |
@@ -51,7 +52,7 @@ Una decisión nueva, difícil de revertir y que sorprendería a quien lea el có
 - Al cambiar `apps/api/src/core/database/schema.ts`: `pnpm db:generate` y `pnpm db:migrate:local`.
 - `pnpm ci:wait <PR | commit>` espera la CI y dice cómo quedó: úsalo después de un push o antes de integrar, en vez de una espera propia con `gh`. Si eres un agente, córrelo en segundo plano.
 - `pnpm demo:seed local` llena la app con datos inventados.
-- `deploy:*`, `user:create staging|production`, `demo:seed staging` e `import:apply staging|production` tocan ambientes reales. `deploy:production` solo publica el commit de `origin/main` con el check `check` en verde y un tag `vMAYOR.MENOR.PARCHE` en `origin`.
+- `deploy:*`, `user:create staging|production`, `passkeys:reset staging|production`, `demo:seed staging` e `import:apply staging|production` tocan ambientes reales. `deploy:production` solo publica el commit de `origin/main` con el check `check` en verde y un tag `vMAYOR.MENOR.PARCHE` en `origin`.
 
 ## Agent skills
 

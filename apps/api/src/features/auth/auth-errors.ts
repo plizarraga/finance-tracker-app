@@ -2,7 +2,7 @@ import type { ApiErrorBody } from "contract";
 
 const MESSAGES: Record<string, string> = {
   invalid_credentials: "El correo o la contraseña no son correctos.",
-  passkey_required: "Tu cuenta entra con passkey. Usa el botón de arriba.",
+  passkey_required: "Ahora entras con passkey. Usa «Entrar con passkey».",
   invalid_password: "La contraseña actual no es correcta.",
 };
 

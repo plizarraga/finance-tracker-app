@@ -18,7 +18,7 @@ beforeEach(() => void (browser = passkeyBrowser()));
 afterEach(removePasskeyBrowser);
 
 const WITH_PASSKEY = "Entrar con passkey";
-const USE_THE_BUTTON = "Tu cuenta entra con passkey. Usa el botón de arriba.";
+const USE_THE_BUTTON = "Ahora entras con passkey. Usa «Entrar con passkey».";
 const NOT_USED = "No se usó la passkey. Vuelve a intentar.";
 
 test("con una passkey entra y vuelve a la pantalla que se quería abrir", async () => {
@@ -112,7 +112,7 @@ test("si además el navegador no las admite, no manda a un botón que no está",
 
   await waitFor(() =>
     expect(alerts()).toEqual([
-      "Tu cuenta entra con passkey y este navegador no puede usarlas. Abre la app en otro.",
+      "Ahora entras con passkey y este navegador no puede usarlas. Abre la app en otro.",
     ]),
   );
 });

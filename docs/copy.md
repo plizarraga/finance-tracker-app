@@ -52,7 +52,7 @@ El mismo acto lleva el mismo verbo en el botón, la confirmación y el resultado
 | Falló | «No se…», con punto; después la causa y qué hacer | «No se borró «Café». No hay conexión. Revisa tu internet y vuelve a intentar.» |
 | Falta un dato | Qué hacer, junto al campo | «Elige una cuenta.», «Escribe un monto, como 1,250.50.» |
 | Confirmación | «¿Verbo «Nombre»?», la consecuencia y un botón con el mismo verbo | «¿Borrar «Café»?» · «Deja de contar en el saldo de «Efectivo» y en tus sumas.» · «Borrar gasto» |
-| Aquí no se puede | Por qué, y dónde sí | «Tu cuenta entra con passkey y este navegador no puede usarlas. Abre la app en otro.» |
+| Aquí no se puede | Por qué, y dónde sí | «Ahora entras con passkey y este navegador no puede usarlas. Abre la app en otro.» |
 | Vacío | «Aún no hay…» y, si ayuda, qué va a aparecer | «Aún no hay movimientos» · «Aquí vas a ver lo que registres.» |
 | Búsqueda sin resultados | «Nada coincide con «…»» | «Nada coincide con «cafe».» |
 | Dirección sin nada | «Esta… no existe» | «Esta plantilla no existe» |

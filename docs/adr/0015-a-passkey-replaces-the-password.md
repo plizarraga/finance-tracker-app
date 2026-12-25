@@ -21,3 +21,4 @@ Se descartó:
 - El rechazo cuenta como intento en los dos límites y no pone en cero el de la cuenta: solo entrar lo hace. Entrar con passkey no pasa por el de la cuenta, así que ese bloqueo no la detiene.
 - El comando usa SQL directo, que no pasa por la bitácora (ADR 0014).
 - Depende de que Better Auth cree la sesión después de comprobar la contraseña. Si una versión nueva cambia el orden o la ruta, fallan las pruebas de `auth.passkey-required.test.ts`.
+- La regla se lee antes de guardar la sesión, y no dentro de la misma sentencia como pide el ADR 0003, porque la sesión la escribe Better Auth. Si la primera passkey se crea justo en medio, queda una sesión abierta, igual que si se hubiera entrado un instante antes.

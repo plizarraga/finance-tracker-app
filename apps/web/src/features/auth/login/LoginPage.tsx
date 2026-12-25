@@ -20,9 +20,9 @@ function emailProblem(email: string) {
   return /^\S+@\S+$/.test(email) || "Revisa tu correo.";
 }
 
-/** El de la API manda al botón de arriba, que no está si el navegador no admite passkeys. */
+/** El de la API manda al botón de passkey, que no está si el navegador no admite passkeys. */
 const NEEDS_ANOTHER_BROWSER =
-  "Tu cuenta entra con passkey y este navegador no puede usarlas. Abre la app en otro.";
+  "Ahora entras con passkey y este navegador no puede usarlas. Abre la app en otro.";
 const needsPasskey = (error: unknown) =>
   error instanceof ApiError && error.code === "passkey_required";
 
