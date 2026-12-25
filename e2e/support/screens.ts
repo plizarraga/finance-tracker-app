@@ -938,6 +938,21 @@ export const SIGNED_OUT_SCREENS: Screen[] = [
       "No se usó la passkey. Vuelve a intentar.",
     ),
   },
+  {
+    name: "Iniciar sesión con la contraseña de una cuenta con passkeys",
+    ...LOGIN,
+    open: async (page) => {
+      const code = "passkey_required";
+      const message = "Ahora entras con passkey. Usa «Entrar con passkey».";
+      await page.route("**/api/v1/auth/sign-in/email", (route) =>
+        route.fulfill({ status: 403, json: { error: { code, message } } }),
+      );
+      await page.getByLabel("Correo").fill("prueba@example.com");
+      await page.getByLabel("Contraseña").fill("clave-de-prueba");
+      await page.getByRole("button", { name: "Entrar", exact: true }).click();
+      await expect(page.getByRole("alert")).toHaveText(message);
+    },
+  },
 ];
 
 export async function openScreen(page: Page, { path, mock, ready, open }: Screen) {

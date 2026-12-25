@@ -18,6 +18,7 @@ beforeEach(() => void (browser = passkeyBrowser()));
 afterEach(removePasskeyBrowser);
 
 const WITH_PASSKEY = "Entrar con passkey";
+const USE_THE_BUTTON = "Ahora entras con passkey. Usa «Entrar con passkey».";
 const NOT_USED = "No se usó la passkey. Vuelve a intentar.";
 
 test("con una passkey entra y vuelve a la pantalla que se quería abrir", async () => {
@@ -87,6 +88,33 @@ test("al intentar con la contraseña se quita el error de la passkey", async () 
   await signIn();
 
   await waitFor(() => expect(alerts()).toEqual(["Los datos no son correctos."]));
+});
+
+test("si la cuenta ya pide passkey, la contraseña lo dice y el botón sigue sirviendo", async () => {
+  const { session } = sessionApi();
+  session.signIn = () => fail(403, USE_THE_BUTTON, "passkey_required");
+  openApp("/login");
+  await signIn();
+  await waitFor(() => expect(alerts()).toEqual([USE_THE_BUTTON]));
+
+  await tap(WITH_PASSKEY);
+
+  expect(await title("¿Qué registras?")).toBeTruthy();
+});
+
+test("si además el navegador no las admite, no manda a un botón que no está", async () => {
+  removePasskeyBrowser();
+  const { session } = sessionApi();
+  session.signIn = () => fail(403, USE_THE_BUTTON, "passkey_required");
+  openApp("/login");
+
+  await signIn();
+
+  await waitFor(() =>
+    expect(alerts()).toEqual([
+      "Ahora entras con passkey y este navegador no puede usarlas. Abre la app en otro.",
+    ]),
+  );
 });
 
 test("si el navegador no las admite, solo está la contraseña", async () => {

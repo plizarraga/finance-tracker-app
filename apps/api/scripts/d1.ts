@@ -14,12 +14,25 @@ function execute(args: string[]): string {
   const { status, stdout, stderr } = spawnSync(
     "wrangler",
     ["d1", "execute", "DB", ...args, "--json", "--yes"],
-    { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      // Wrangler guarda en el disco todo lo que imprime, y una respuesta puede llevar correos.
+      env: { ...process.env, WRANGLER_WRITE_LOGS: "false" },
+    },
   );
   if (status === 0) return stdout;
   // Solo se muestra una consulta que falla; un archivo puede llevar datos y nunca se imprime.
   if (args.includes("--command")) console.error(stdout, stderr);
   throw new Error("Wrangler no pudo consultar la base. ¿Ya aplicaste las migraciones?");
+}
+
+/** Los renglones que responde una consulta. */
+export function queryRows<Row>(target: string[], sql: string): Row[] {
+  const out = execute([...target, "--command", sql]);
+  const [result] = JSON.parse(out) as { results: Row[] }[];
+  if (!result) throw new Error("Wrangler respondió algo que no se esperaba.");
+  return result.results;
 }
 
 /** Una consulta que responde un renglón de puros números, como los conteos. */
@@ -28,9 +41,7 @@ export function queryNumbers<Key extends string>(
   sql: string,
   keys: Key[],
 ): Record<Key, number> {
-  const out = execute([...target, "--command", sql]);
-  const [result] = JSON.parse(out) as { results: Record<Key, number>[] }[];
-  const row = result?.results[0];
+  const [row] = queryRows<Record<Key, number>>(target, sql);
   if (!row || keys.some((key) => typeof row[key] !== "number")) {
     throw new Error("Wrangler respondió algo que no se esperaba.");
   }

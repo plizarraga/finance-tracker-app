@@ -22,6 +22,7 @@
     "issue": "node scripts/issue.mjs",
     "ci:wait": "node scripts/ci-wait.mjs",
     "user:create": "pnpm --filter api user:create",
+    "passkeys:reset": "pnpm --filter api passkeys:reset",
     "vapid:keys": "pnpm --filter api vapid:keys",
     "demo:seed": "pnpm --filter api demo:seed",
     "import:check": "pnpm --filter api import:check",

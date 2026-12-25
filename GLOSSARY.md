@@ -190,7 +190,7 @@ La imagen con que la persona se reconoce en la app. Es una sola, cuadrada, y va 
 _Avoid_: avatar, imagen de perfil
 
 **Passkey**:
-Una llave que guarda el dispositivo o el administrador de contraseñas de la persona, y con la que entra a la app tras comprobar que es ella: con Face ID, su huella o el código del dispositivo. Solo sirve en el ambiente donde se creó. Se le llama por dónde está guardada, como «1Password». Eliminarla en la app no la borra de ahí, y la última no se puede eliminar.
+Una llave que guarda el dispositivo o el administrador de contraseñas de la persona, y con la que entra a la app tras comprobar que es ella: con Face ID, su huella o el código del dispositivo. Solo sirve en el ambiente donde se creó. Se le llama por dónde está guardada, como «1Password». Desde que hay una, la contraseña sola ya no abre la app. Eliminarla en la app no la borra de ahí, y la última no se puede eliminar.
 _Avoid_: llave de acceso, clave de acceso, credencial
 
 ### La app

@@ -1,7 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { withOwnUser } from "../support/own-user.ts";
+import { USER } from "../support/user.ts";
 
-withOwnUser();
+const ownEmail = withOwnUser();
 
 /** Un dispositivo que guarda passkeys y contesta solo, como si la persona pusiera su huella. */
 async function addAuthenticator(page: Page) {
@@ -19,7 +20,9 @@ async function addAuthenticator(page: Page) {
   });
 }
 
-test("se crea una passkey, se cierra la sesión y se entra con ella", async ({ page }) => {
+test("después de crear una passkey, la contraseña sola ya no abre la app y la passkey sí", async ({
+  page,
+}) => {
   await addAuthenticator(page);
   await page.goto("/cuentas/ajustes");
   await page.getByRole("link", { name: "Passkeys" }).click();
@@ -29,7 +32,20 @@ test("se crea una passkey, se cierra la sesión y se entra con ella", async ({ p
 
   await page.getByRole("link", { name: "Tú" }).click();
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "Para volver a entrar vas a necesitar una passkey.",
+  );
   await page.getByRole("dialog").getByRole("button", { name: "Cerrar sesión" }).click();
+
+  await page.getByLabel("Correo").fill(ownEmail());
+  await page.getByLabel("Contraseña").fill(USER.password);
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "Ahora entras con passkey. Usa «Entrar con passkey».",
+  );
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Inicia sesión" })).toBeVisible();
+
   const answer = page.waitForResponse("**/api/v1/auth/passkey");
   await page.getByRole("button", { name: "Entrar con passkey" }).click();
 

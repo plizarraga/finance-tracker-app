@@ -14,6 +14,7 @@
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:measure": "node scripts/measure-movements.ts",
     "user:create": "node scripts/create-user.ts",
+    "passkeys:reset": "node scripts/reset-passkeys.ts",
     "vapid:keys": "node scripts/vapid-keys.ts",
     "demo:seed": "node scripts/demo-seed.ts",
     "import:check": "node scripts/import/check.ts",

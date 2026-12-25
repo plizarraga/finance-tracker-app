@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ApiError } from "@/core/http/client";
 import { unsentAtLogin } from "@/features/templates/outbox/queue-phrases";
 import { useOutbox } from "@/features/templates/outbox/useOutbox";
 import { FormError } from "@/shared/components/FormError";
@@ -19,6 +20,12 @@ function emailProblem(email: string) {
   return /^\S+@\S+$/.test(email) || "Revisa tu correo.";
 }
 
+/** El de la API manda al botón de passkey, que no está si el navegador no admite passkeys. */
+const NEEDS_ANOTHER_BROWSER =
+  "Ahora entras con passkey y este navegador no puede usarlas. Abre la app en otro.";
+const needsPasskey = (error: unknown) =>
+  error instanceof ApiError && error.code === "passkey_required";
+
 export function LoginPage() {
   const signIn = useSignIn();
   const passkeySignIn = usePasskeySignIn();
@@ -29,8 +36,10 @@ export function LoginPage() {
   const { isPending, run } = useFormAction({ form });
   // Las dos formas de entrar comparten la acción: solo cambia junto a qué botón se dice cómo va.
   const [isWithPasskey, setIsWithPasskey] = useState(false);
-  const error = errors.root?.server?.message;
   const hasPasskeys = browserSupportsWebAuthn();
+  const message = errors.root?.server?.message;
+  const error =
+    message && !hasPasskeys && needsPasskey(signIn.error) ? NEEDS_ANOTHER_BROWSER : message;
 
   function enterWithPasskey() {
     setIsWithPasskey(true);
