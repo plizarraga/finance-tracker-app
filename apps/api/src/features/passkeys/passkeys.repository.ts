@@ -33,6 +33,14 @@ export async function findPasskeys(db: D1Database, userId: string): Promise<Pass
   return results.map(({ aaguid, ...row }) => ({ ...row, provider: providerOf(aaguid) }));
 }
 
+export async function hasPasskey(db: D1Database, userId: string): Promise<boolean> {
+  const found = await db
+    .prepare("SELECT 1 FROM passkey WHERE user_id = ?1 LIMIT 1")
+    .bind(userId)
+    .first();
+  return found !== null;
+}
+
 /** Devuelve si la guardó: no lo hace si ya hay una con esa credencial, de quien sea. */
 export async function insertPasskey(
   db: D1Database,

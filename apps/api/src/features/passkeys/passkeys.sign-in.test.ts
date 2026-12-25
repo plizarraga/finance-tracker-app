@@ -142,12 +142,6 @@ test("pedir opciones para entrar también tiene límite por IP", async () => {
   expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
 });
 
-test("la contraseña sigue abriendo la app aunque haya passkeys", async () => {
-  await my.add();
-
-  await expect(ana.openSession()).resolves.toBeTruthy();
-});
-
 test("si no se acepta, el registro dice solo el nombre y el mensaje del error", async () => {
   const log = silenceLog();
   const { authenticator } = await my.add();

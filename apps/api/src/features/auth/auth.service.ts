@@ -5,6 +5,7 @@ import { callBetterAuth, toError } from "./better-auth-handler.ts";
 
 export async function signIn(env: Env, request: Request, credentials: Credentials) {
   const res = await callBetterAuth(env, request, "/sign-in/email", credentials);
+  // Si la cuenta pide passkey no se ponen en cero: la contraseña no abrió nada.
   if (res.ok) await resetAttempts(env.DB, credentials.email);
   return res.status === 401 ? toError(res, "invalid_credentials") : res;
 }

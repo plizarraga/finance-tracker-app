@@ -8,6 +8,7 @@ import type { Env } from "../../core/config/env.ts";
 import { describeError, withoutQuery } from "../../core/errors/describe-error.ts";
 import * as schema from "../../core/database/schema.ts";
 import { withAuditedPasskeys } from "../passkeys/passkeys-adapter.ts";
+import { hasPasskey } from "../passkeys/passkeys.repository.ts";
 import { ACCOUNT_LIMIT, tryConsumeAttempt } from "./attempt-limit.ts";
 
 export const AUTH_PATH = "/api/v1/auth";
@@ -77,6 +78,19 @@ export function createAuth(env: Env, origin: string) {
         const headers = { "retry-after": String(ACCOUNT_LIMIT.window) };
         throw new APIError("TOO_MANY_REQUESTS", undefined, headers);
       }),
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          // Con una passkey, la contraseña sola no abre la app (ADR 0015). Corre después de comprobarla, así que solo lo sabe
+          // quien la conoce, y antes de guardar la sesión. Cambiar la contraseña y entrar con passkey también crean una sesión,
+          // pero desde otra ruta.
+          before: async ({ userId }, ctx) => {
+            if (ctx?.path !== SIGN_IN_PATH || !(await hasPasskey(env.DB, userId))) return;
+            throw new APIError("FORBIDDEN", { code: "PASSKEY_REQUIRED" });
+          },
+        },
+      },
     },
     // Un error inesperado sube a `handleError`. Si no, Better Auth lo escribe completo en la consola, con los parámetros
     // de la consulta y sin pasar por `logger`.
