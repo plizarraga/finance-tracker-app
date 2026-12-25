@@ -239,6 +239,44 @@ test("del mes en curso dice cuánto llevas y cuánto es uno completo, sin compar
   );
 });
 
+test("de un mes terminado dice también el promedio de ingresos, el mismo de los datos", async () => {
+  await my.create(my.income({ date: "2026-09-15", cents: 800_000 }));
+  await my.create(my.income({ date: "2026-10-15", cents: 1_000_000 }));
+  await my.create(my.income({ date: "2026-11-15", cents: 40_000 }));
+
+  const body = await summaryOf(MONTH);
+
+  expect(body).toMatchObject({
+    summary:
+      "En noviembre gastaste $0.00. Ingresos: $400.00 (promedio: $9,000.00). Balance: $400.00.",
+    monthly_averages: { income: { amount: "9000.00", months: 2 } },
+  });
+});
+
+test("sin ingresos en los meses anteriores no da su promedio, aunque sí compare los gastos", async () => {
+  await spendIn(["2026-10", MONTH], { cents: 10_000 });
+  await my.create(my.income({ date: "2026-11-15", cents: 40_000 }));
+
+  const body = await summaryOf(MONTH);
+
+  expect(body).toMatchObject({
+    summary: expect.stringContaining(" Ingresos: $400.00. Balance: $300.00."),
+    monthly_averages: { expenses: { amount: "100.00" }, income: null },
+  });
+});
+
+test("del mes en curso no dice el promedio de ingresos, aunque lo haya", async () => {
+  await my.create(my.income({ date: "2026-11-15", cents: 900_000 }));
+  await my.create(my.income({ date: "2026-12-01", cents: 40_000 }));
+
+  const body = await summaryOf("2026-12");
+
+  expect(body).toMatchObject({
+    summary: "En diciembre llevas gastado $0.00. Ingresos: $400.00. Balance hasta hoy: $400.00.",
+    monthly_averages: { income: { amount: "9000.00", months: 1 } },
+  });
+});
+
 test("nombra las tres categorías en que más gastaste, de mayor a menor", async () => {
   for (const [name, cents] of [
     ["Agua", 1_000],
