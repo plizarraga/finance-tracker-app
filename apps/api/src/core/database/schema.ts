@@ -4,6 +4,7 @@ import {
   CATEGORY_KINDS,
   MAX_BODY_BYTES,
   MOVEMENT_TYPES,
+  type PasskeyDevice,
   TEMPLATE_TYPES,
 } from "contract";
 import { sql } from "drizzle-orm";
@@ -90,6 +91,32 @@ export const verification = sqliteTable(
     ...timestamps,
   },
   (t) => [index("verification_identifier_idx").on(t.identifier)],
+);
+
+/**
+ * La pide `@better-auth/passkey`. El alta la escribe `passkeys.repository.ts`, con su bitácora; el contador lo sube el
+ * plugin al entrar.
+ */
+export const passkey = sqliteTable(
+  "passkey",
+  {
+    id: text("id").primaryKey(),
+    userId: userId(),
+    /** El plugin la llama `name`. Aquí es desde dónde se creó; dónde está guardada sale de `aaguid`. */
+    name: text("device").$type<PasskeyDevice>(),
+    publicKey: text("public_key").notNull(),
+    // Al entrar no se sabe quién es: la passkey se busca solo por su credencial, y no puede haber dos.
+    credentialID: text("credential_id").notNull().unique(),
+    counter: integer("counter").notNull(),
+    deviceType: text("device_type").notNull(),
+    backedUp: integer("backed_up", { mode: "boolean" }).notNull(),
+    transports: text("transports"),
+    /** Qué programa o aparato la guarda. Ceros si no lo dijo. */
+    aaguid: text("aaguid"),
+    // Sin `updated_at`: nadie la edita, y el contador cambia solo.
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [index("passkey_user_id_idx").on(t.userId)],
 );
 
 /** Intentos por IP (los cuenta Better Auth) y por cuenta (los cuenta `attempt-limit.ts`). */
