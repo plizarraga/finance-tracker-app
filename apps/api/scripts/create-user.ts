@@ -1,4 +1,4 @@
-import { createInterface } from "node:readline/promises";
+import { ask } from "./ask.ts";
 import { executeFile, queryNumbers, TARGETS } from "./d1.ts";
 import { buildCreateUserSql } from "./user-sql.ts";
 
@@ -7,15 +7,6 @@ const { stderr: terminal } = process;
 
 const countUsers = (target: string[]) =>
   queryNumbers(target, "SELECT COUNT(*) AS n FROM user", ["n"]).n;
-
-async function ask(question: string): Promise<string> {
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    return await rl.question(question);
-  } finally {
-    rl.close();
-  }
-}
 
 /** Lee una línea en modo crudo: la terminal no muestra lo que se escribe. */
 function askHidden(question: string): Promise<string> {
