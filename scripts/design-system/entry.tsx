@@ -9,6 +9,7 @@ export { Section } from "@/shared/components/Section";
 export { Card } from "@/shared/components/Card";
 export { RowText } from "@/shared/components/RowText";
 export { NavRow } from "@/shared/components/NavRow";
+export { CountBadge } from "@/shared/components/CountBadge";
 export { IconCircle } from "@/shared/components/IconCircle";
 export { ShareBar } from "@/shared/components/ShareBar";
 export { BigTotal } from "@/shared/components/BigTotal";
