@@ -84,7 +84,7 @@ test("con la sesión vencida, descargar lleva a iniciar sesión", async ({ page 
 
   await download.click();
 
-  await expect(page.getByRole("heading", { name: "Inicia sesión" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Finanzas" })).toBeVisible();
 });
 
 for (const width of [320, 390, 1280]) {

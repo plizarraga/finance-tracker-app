@@ -10,7 +10,7 @@ import {
   SIGNED_OUT_SCREENS,
 } from "../support/screens.ts";
 import { settle } from "../support/settle.ts";
-import { EXTRA_DESKTOP, EXTRA_PHONE } from "./extra-screens.ts";
+import { EXTRA_DESKTOP, EXTRA_PHONE, EXTRA_SIGNED_OUT } from "./extra-screens.ts";
 
 Object.assign(AMOUNTS, { more: "6250.40", less: "5000", cash: "92000" });
 
@@ -72,7 +72,7 @@ test.describe("telefono", () => {
   for (const screen of writesLast(phone)) capture(screen, "telefono");
   test.describe("sin sesión", () => {
     test.use({ storageState: { cookies: [], origins: [] } });
-    for (const screen of SIGNED_OUT_SCREENS) capture(screen, "telefono");
+    for (const screen of [...SIGNED_OUT_SCREENS, ...EXTRA_SIGNED_OUT]) capture(screen, "telefono");
   });
 });
 
@@ -88,6 +88,7 @@ test.describe("computadora", () => {
   }
   test.describe("sin sesión", () => {
     test.use({ storageState: { cookies: [], origins: [] } });
-    for (const screen of SIGNED_OUT_SCREENS) capture(screen, "computadora");
+    for (const screen of [...SIGNED_OUT_SCREENS, ...EXTRA_SIGNED_OUT])
+      capture(screen, "computadora");
   });
 });

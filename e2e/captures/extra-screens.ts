@@ -9,10 +9,12 @@ import {
   CLOSING,
   heading,
   HISTORY,
+  LOGIN,
   openCard,
   openClosedMonth,
   PASSKEYS,
   type Screen,
+  WITH_PASSKEY,
 } from "../support/screens.ts";
 
 /** Las rutas que cargan datos al abrir. */
@@ -190,4 +192,17 @@ export const EXTRA_DESKTOP: Screen[] = [
   },
   NOT_FOUND,
   ...STATES.filter(({ name }) => /^(Registrar|Movimientos|Mes|Cuentas),/.test(name)),
+];
+
+/** Sin sesión. Con los botones deshabilitados no hay nada que tocar, así que solo se captura. */
+export const EXTRA_SIGNED_OUT: Screen[] = [
+  {
+    name: "Iniciar sesión, entrando",
+    ...LOGIN,
+    open: async (page) => {
+      await page.route("**/api/v1/auth/passkey/options", () => new Promise(() => {}));
+      await page.getByRole("button", { name: WITH_PASSKEY }).click();
+      await expect(page.getByRole("button", { name: "Entrando…" })).toBeDisabled();
+    },
+  },
 ];
