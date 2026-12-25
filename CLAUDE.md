@@ -34,7 +34,7 @@ App personal de finanzas, en uso desde el 1-ene-2027. Registrar en el teléfono 
 | Guardar algo en el teléfono, o tocar el alta desde Registrar | `docs/adr/0011` |
 | Tocar `/mcp`, los asistentes o lo que pueden hacer | `docs/adr/0012` |
 | Tocar los avisos, sus textos o la tarea de cada hora | `docs/adr/0013` |
-| Escribir en movimientos, cuentas, categorías, plantillas, tarjetas, cierres o asistentes, o tocar la bitácora | `docs/adr/0014` |
+| Escribir en movimientos, cuentas, categorías, plantillas, tarjetas, cierres, asistentes o passkeys, o tocar la bitácora | `docs/adr/0014` |
 | Crear una pantalla, o agregar, quitar o reacomodar elementos en una | `docs/agents/design.md` |
 | Implementar en un worktree, o lanzar un agente que lo haga | `docs/agents/worktree-implementer.md` |
 
