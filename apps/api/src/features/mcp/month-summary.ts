@@ -142,6 +142,7 @@ export async function readMonthSummary(
     expenseCount: countOf(ofType(totals, "expense")),
     adjustmentCents: centsOf(ofType(totals, "adjustment")),
     closed: lastClosed !== null && month <= lastClosed,
+    incomeAverage: average.income,
     expenseAverage: average.expense,
     /** De mayor a menor, con lo que se va en cada una al mes. */
     expenseCategories: byAmount(ofType(totals, "expense")).map(({ key, cents }) => ({

@@ -16,7 +16,8 @@ const NAMED = 3;
 
 /** La frase de un mes, en el orden de la pantalla Mes. */
 export function monthInWords(facts: MonthSummary, month: string, today: string): string {
-  const { incomeCents, expenseCents, incomeCount, expenseCount, expenseAverage } = facts;
+  const { incomeCents, expenseCents, incomeCount, expenseCount } = facts;
+  const { incomeAverage, expenseAverage } = facts;
   const name = fullMonth(month, today);
   const isCurrent = month === today.slice(0, 7);
   const isFuture = month > today.slice(0, 7);
@@ -24,9 +25,11 @@ export function monthInWords(facts: MonthSummary, month: string, today: string):
   const spent = isFuture
     ? `Gastos: ${formatMoney(expenseCents)}.`
     : spentInWords(expenseCents, expenseAverage, name.toLowerCase(), isCurrent);
+  // Como el gasto, el ingreso de un mes que no termina no se compara.
+  const comparedIncome = isCurrent ? null : (incomeAverage?.cents ?? null);
   const figures = [
     spent,
-    `Ingresos: ${formatMoney(incomeCents)}.`,
+    `Ingresos: ${withAverage(incomeCents, comparedIncome)}.`,
     `Balance${isCurrent ? " hasta hoy" : ""}: ${formatMoney(incomeCents - expenseCents)}.`,
     topInWords(facts.expenseCategories),
   ];
@@ -54,12 +57,17 @@ function spentInWords(
   return average.months === 1 ? `${compared} ${averageInWords(average, isCurrent)}` : compared;
 }
 
+/** Un monto y, si hay con qué compararlo, su promedio. */
+const withAverage = (cents: number, averageCents: number | null) =>
+  averageCents === null
+    ? formatMoney(cents)
+    : `${formatMoney(cents)} (promedio: ${formatMoney(averageCents)})`;
+
 function topInWords(categories: MonthSummary["expenseCategories"]) {
   if (categories.length === 0) return "";
-  const named = categories.slice(0, NAMED).map(({ name, cents, averageCents }) => {
-    const average = averageCents === null ? "" : ` (promedio: ${formatMoney(averageCents)})`;
-    return `«${name}» ${formatMoney(cents)}${average}`;
-  });
+  const named = categories
+    .slice(0, NAMED)
+    .map(({ name, cents, averageCents }) => `«${name}» ${withAverage(cents, averageCents)}`);
   return `En lo que más gastaste: ${inList.format(named)}.`;
 }
 
