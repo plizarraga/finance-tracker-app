@@ -4,6 +4,8 @@ import {
   CATEGORY_KINDS,
   MAX_BODY_BYTES,
   MOVEMENT_TYPES,
+  PASSKEY_DEVICES,
+  type PasskeyDevice,
   TEMPLATE_TYPES,
 } from "contract";
 import { sql } from "drizzle-orm";
@@ -46,6 +48,10 @@ const userId = () =>
   text("user_id")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" });
+
+/** Los `CHECK` nombran las columnas sin su tabla: con ella dejarían de valer cuando Drizzle rehaga la tabla. */
+const oneOf = (column: string, values: readonly string[]) =>
+  sql.raw(`${column} IN (${values.map((value) => `'${value}'`).join(", ")})`);
 
 export const session = sqliteTable(
   "session",
@@ -92,6 +98,35 @@ export const verification = sqliteTable(
   (t) => [index("verification_identifier_idx").on(t.identifier)],
 );
 
+/**
+ * La pide `@better-auth/passkey`. El alta la escribe `passkeys.repository.ts`, con su bitácora; el contador lo sube el
+ * plugin al entrar.
+ */
+export const passkey = sqliteTable(
+  "passkey",
+  {
+    id: text("id").primaryKey(),
+    userId: userId(),
+    /** El plugin la llama `name`. Aquí es desde dónde se creó; dónde está guardada sale de `aaguid`. */
+    name: text("device").$type<PasskeyDevice>(),
+    publicKey: text("public_key").notNull(),
+    // Al entrar no se sabe quién es: la passkey se busca solo por su credencial, y no puede haber dos.
+    credentialID: text("credential_id").notNull().unique(),
+    counter: integer("counter").notNull(),
+    deviceType: text("device_type").notNull(),
+    backedUp: integer("backed_up", { mode: "boolean" }).notNull(),
+    transports: text("transports"),
+    /** Qué programa o aparato la guarda. Ceros si no lo dijo. */
+    aaguid: text("aaguid"),
+    // Sin `updated_at`: nadie la edita, y el contador cambia solo.
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [
+    index("passkey_user_id_idx").on(t.userId),
+    check("passkey_device", oneOf("device", PASSKEY_DEVICES)),
+  ],
+);
+
 /** Intentos por IP (los cuenta Better Auth) y por cuenta (los cuenta `attempt-limit.ts`). */
 export const rateLimit = sqliteTable(
   "rate_limit",
@@ -110,11 +145,7 @@ export const rateLimit = sqliteTable(
 /*
  * Tablas de la app. La llave es `(user_id, id)`: así las llaves foráneas impiden apuntar a algo de otra
  * persona, y el `id` que manda un cliente no choca con el de otro ni revela que existe.
- *
- * Los `CHECK` nombran las columnas sin su tabla: con ella dejarían de valer cuando Drizzle rehaga la tabla.
  */
-const oneOf = (column: string, values: readonly string[]) =>
-  sql.raw(`${column} IN (${values.map((value) => `'${value}'`).join(", ")})`);
 
 /** Se compara consigo misma porque `date()` corrige los días que no existen en vez de rechazarlos. */
 const isLocalDate = (column: string) => sql.raw(`date(${column}) IS ${column}`);

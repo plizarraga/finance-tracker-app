@@ -32,7 +32,8 @@ export type AuditTargetType =
   | "card_statement"
   | "closing_answer"
   | "month_closing"
-  | "assistant";
+  | "assistant"
+  | "passkey";
 
 export type AuditActor =
   | { type: "person" }

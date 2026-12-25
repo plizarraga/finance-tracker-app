@@ -18,6 +18,7 @@ import { healthRoutes } from "./features/health/health.routes.ts";
 import { mcpRoutes } from "./features/mcp/mcp.routes.ts";
 import { movementsRoutes } from "./features/movements/movements.routes.ts";
 import { notificationsRoutes } from "./features/notifications/notifications.routes.ts";
+import { passkeySignInRoutes, passkeysRoutes } from "./features/passkeys/passkeys.routes.ts";
 import { profileRoutes } from "./features/profile/profile.routes.ts";
 import { templatesRoutes } from "./features/templates/templates.routes.ts";
 
@@ -32,6 +33,7 @@ const api = new Hono<AppEnv>()
   .use(sameOrigin)
   .use(limitBody)
   .route("/", signInRoutes)
+  .route("/auth/passkey", passkeySignInRoutes)
   .use(requireSession)
   .route("/", authRoutes)
   .route("/accounts", accountsRoutes)
@@ -41,6 +43,7 @@ const api = new Hono<AppEnv>()
   .route("/closings", closingsRoutes)
   .route("/movements", movementsRoutes)
   .route("/notifications", notificationsRoutes)
+  .route("/passkeys", passkeysRoutes)
   .route("/profile", profileRoutes)
   .route("/templates", templatesRoutes);
 

@@ -74,7 +74,7 @@ Se hace a mano, con todo en un commit. `staging` y `production` tienen su propio
 | `staging` | `https://finanzas-staging.grintalabs.com` |
 | `production` | `https://finanzas.grintalabs.com` |
 
-El dominio está en `routes` de `apps/api/wrangler.jsonc`; al desplegar, Wrangler crea su DNS y su certificado. Cambiarlo obliga a iniciar sesión, instalar la app y activar los avisos otra vez, a reconectar los asistentes y a cambiar el secreto `VAPID_SUBJECT` por la dirección nueva; las llaves se quedan. La primera vez en cada ambiente:
+El dominio está en `routes` de `apps/api/wrangler.jsonc`; al desplegar, Wrangler crea su DNS y su certificado. Cambiarlo obliga a iniciar sesión, instalar la app y activar los avisos otra vez, a crear otra vez las passkeys, a reconectar los asistentes y a cambiar el secreto `VAPID_SUBJECT` por la dirección nueva; las llaves se quedan. La primera vez en cada ambiente:
 
 ```bash
 pnpm --filter api exec wrangler login

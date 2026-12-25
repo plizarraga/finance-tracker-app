@@ -64,6 +64,13 @@
       "when": 1798093811001,
       "tag": "0008_audit_log",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798163986718,
+      "tag": "0009_passkeys",
+      "breakpoints": true
     }
   ]
 }

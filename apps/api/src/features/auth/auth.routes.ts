@@ -5,7 +5,7 @@ import { validate } from "../../core/middleware/validate.middleware.ts";
 import { changePassword, signIn, signOut } from "./auth.service.ts";
 import type { SessionEnv } from "./middleware/require-session.middleware.ts";
 
-/** Lo único de `/api/v1` que responde sin sesión. */
+/** Con las de entrar con passkey, lo único de `/api/v1` que responde sin sesión. */
 export const signInRoutes = new Hono<AppEnv>().post(
   "/auth/sign-in/email",
   validate("json", signInSchema),

@@ -15,6 +15,7 @@ function open(path: string, session?: Handler) {
     "/templates": () => ({ templates: [] }),
     "/movements": () => ({ movements: [], nextCursor: null }),
     "/assistants": () => ({ assistants: [] }),
+    "/passkeys": () => ({ passkeys: [] }),
     ...(session && { "/session": session }),
   });
   return openApp(path);

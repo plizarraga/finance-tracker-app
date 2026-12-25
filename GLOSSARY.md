@@ -176,7 +176,7 @@ Un mensaje corto que llega a un dispositivo con la app cerrada. Nunca lleva mont
 _Avoid_: notificación, alerta, recordatorio
 
 **Dispositivo**:
-El navegador o la app instalada donde la persona activó los avisos. Dura lo que su sesión.
+El navegador o la app instalada desde donde la persona usa la app. Si activó ahí los avisos, duran lo que su sesión. De una passkey se guarda desde cuál se creó, como «iPhone», aunque después sirva en otros.
 _Avoid_: suscripción, teléfono
 
 **Burbuja**:
@@ -188,6 +188,10 @@ _Avoid_: badge, globo, contador, notificación
 **Foto de perfil**:
 La imagen con que la persona se reconoce en la app. Es una sola, cuadrada, y va donde irían sus iniciales. Solo la ve ella: los asistentes no.
 _Avoid_: avatar, imagen de perfil
+
+**Passkey**:
+Una llave que guarda el dispositivo o el administrador de contraseñas de la persona, y con la que entra a la app tras comprobar que es ella: con Face ID, su huella o el código del dispositivo. Solo sirve en el ambiente donde se creó. Se le llama por dónde está guardada, como «1Password». Eliminarla en la app no la borra de ahí, y la última no se puede eliminar.
+_Avoid_: llave de acceso, clave de acceso, credencial
 
 ### La app
 

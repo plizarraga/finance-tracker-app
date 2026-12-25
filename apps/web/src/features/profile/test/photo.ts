@@ -30,6 +30,7 @@ export function photoApi(photo?: Uint8Array<ArrayBuffer>) {
   const handlers: Record<string, Handler> = {
     ...signedInApi(),
     "/assistants": () => ({ assistants: [] }),
+    "/passkeys": () => ({ passkeys: [] }),
     "/templates": () => ({ templates: [] }),
     "/profile/photo": (...args) => answers.read(...args),
     "PUT /profile/photo": (...args) => answers.save(...args),

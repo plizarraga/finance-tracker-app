@@ -1,5 +1,6 @@
 import type { NotificationSettings, PushDevice } from "contract";
 import { isUnresolved } from "@/core/http/client";
+import { isAppleMobile } from "@/shared/utils/apple-mobile";
 import { removeDevice, saveDevice } from "./api/device-writes.ts";
 
 /** Lo que falló en el navegador, con su mensaje para la persona. */
@@ -14,11 +15,6 @@ export class SessionChangedError extends DeviceError {
 
 /** Si este navegador puede recibir avisos y, si no, por qué. */
 export type DeviceSupport = "ready" | "blocked" | "needs-install" | "unsupported";
-
-/** Un iPad se presenta como Mac; la diferencia es que se toca. */
-export const isAppleMobile = () =>
-  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 export function deviceSupport(): DeviceSupport {
   if ("serviceWorker" in navigator && "PushManager" in window && "Notification" in window)

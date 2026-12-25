@@ -123,7 +123,7 @@ async function openOnceWithPhoto() {
 
 test("la segunda vez, sin red, la pestaña ya trae la foto y Preferencias el nombre", async () => {
   await openOnceWithPhoto();
-  stubApi({ ...NO_NETWORK, "/assistants": offline });
+  stubApi({ ...NO_NETWORK, "/assistants": offline, "/passkeys": offline });
 
   const router = openApp("/registrar");
   const photo = photoIn(await tab())?.src;

@@ -74,6 +74,7 @@ export function assistantApi({ assistants = [CLAUDE], changes = [] }: Options = 
       categories: () => [buildCategory({ id: testId(201), name: "Hogar" })],
     }),
     "/movements": () => ({ movements: [], nextCursor: null }),
+    "/passkeys": () => ({ passkeys: [] }),
     "/assistants": (...args) => answers.list(...args),
     "/assistants/changes": (...args) => answers.changes(...args),
     "POST /assistants": (...args) => {

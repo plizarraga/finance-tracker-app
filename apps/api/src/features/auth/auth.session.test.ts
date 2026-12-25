@@ -26,6 +26,10 @@ test.each([
   ["POST", "/auth/change-password"],
   ["POST", "/auth/sign-up/email"],
   ["GET", "/auth/get-session"],
+  ["GET", "/passkeys"],
+  ["POST", "/passkeys/options"],
+  ["POST", "/passkeys"],
+  ["DELETE", "/passkeys/00000000-0000-4000-8000-000000000001"],
 ])("sin sesión, %s %s responde 401 con la forma única de error", async (method, path) => {
   const res = await send(method, path);
 
@@ -51,6 +55,19 @@ test("el registro está cerrado, también con sesión", async () => {
   const body = { email: "otra@example.com", name: "Otra", password: "una-clave-de-prueba" };
 
   const res = await send("POST", "/auth/sign-up/email", body, { cookie });
+
+  expect(res.status).toBe(404);
+});
+
+test.each([
+  ["GET", "/auth/passkey/list-user-passkeys"],
+  ["POST", "/auth/passkey/delete-passkey"],
+  ["POST", "/auth/passkey/update-passkey"],
+  ["GET", "/auth/passkey/generate-register-options"],
+])("la ruta %s %s del plugin no se expone, ni con sesión", async (method, path) => {
+  const cookie = await openSession();
+
+  const res = await send(method, path, undefined, { cookie });
 
   expect(res.status).toBe(404);
 });

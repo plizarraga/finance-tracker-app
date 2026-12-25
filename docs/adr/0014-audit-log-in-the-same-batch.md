@@ -1,6 +1,6 @@
 # La bitácora se escribe en el mismo `batch`, comparando antes y después
 
-`audit_logs` guarda quién cambió qué: la persona, un asistente o la importación, la acción, el objeto y cómo era antes y después. Cubre movimientos, cuentas, categorías, plantillas, límites y cortes de la tarjeta, cierres de mes y asistentes. Quién hizo un cambio vive ahí y no en un `updated_by`, que solo recordaría al último.
+`audit_logs` guarda quién cambió qué: la persona, un asistente o la importación, la acción, el objeto y cómo era antes y después. Cubre movimientos, cuentas, categorías, plantillas, límites y cortes de la tarjeta, cierres de mes, asistentes y passkeys. Quién hizo un cambio vive ahí y no en un `updated_by`, que solo recordaría al último.
 
 `auditedBatch` (`core/audit`) recibe las sentencias de una escritura y las rodea en un solo `batch`: antes anota cómo está cada objeto en `audit_drafts`, después lo compara con lo que quedó y agrega una fila por cada uno que cambió. Un rechazo, un reintento o un guardado igual no cambian nada, así que no dejan fila sin que nadie tenga que acordarse.
 
@@ -18,6 +18,7 @@ Se descartó:
 - Lo derivado no deja fila: que registrar un movimiento avance la fecha de su plantilla, o que borrarlo o deshacerlo la regrese (ADR 0004), que renombrar rehaga el texto de búsqueda (ADR 0005) o que la primera respuesta cree el mes. Se deduce de la fila que lo causó.
 - Un token se nombra por su número de versión y su caducidad, nunca por él ni por su hash. Tampoco se guardan contraseñas ni correos. Los nombres y las notas sí quedan, también después de borrar el movimiento.
 - Cuándo se usó por última vez un asistente queda fuera: cambia solo, con cada uso, y nadie lo edita.
+- El alta de una passkey la escribiría el plugin de Better Auth por su cuenta. `withAuditedPasskeys` envuelve su adaptador y la hace pasar por `auditedBatch`; si una versión nueva del plugin la guardara de otro modo, fallan las pruebas de la bitácora. Se anotan el dispositivo y el tipo de administrador (su AAGUID), nunca la llave ni el id de la credencial. El contador que cambia con cada uso queda fuera.
 - Eliminar un asistente deja un borrado, aunque su fila siga en `assistants`.
 - En la importación, archivar sale como una corrección, y corregir un monto en Notion, como un borrado y un alta, porque el id sale del contenido (ADR 0008).
 - Los datos de demostración y lo que se escriba con SQL directo no pasan por la bitácora.

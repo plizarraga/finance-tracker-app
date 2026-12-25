@@ -9,6 +9,7 @@
     "typecheck": "tsc && tsc -p src/sw"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "^13.3.0",
     "@tanstack/react-query": "^5.108.9",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

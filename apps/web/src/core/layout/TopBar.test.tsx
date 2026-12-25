@@ -38,6 +38,7 @@ test.each([
   ["/cuentas/ajustes", "Tú"],
   ["/cuentas/ajustes/tema", "Tú"],
   ["/cuentas/ajustes/asistentes", "Tú"],
+  ["/tu/passkeys", "Tú"],
 ])("en %s la única marcada como actual es %s", async (path, name) => {
   openApp(path);
 

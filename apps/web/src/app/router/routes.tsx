@@ -10,6 +10,7 @@ import {
   CHANGES_PATH,
   CONNECT_PATH,
 } from "@/features/assistants/assistant-paths";
+import { PASSKEYS_PATH } from "@/features/passkeys/passkeys-path";
 import { CLOSING_ROUTE } from "@/features/closings/closing-paths";
 import {
   cardLimitPath,
@@ -142,6 +143,12 @@ export const routes: RouteObject[] = [
                     lazy: async () => ({
                       Component: (await import("@/features/settings/catalog/CatalogPage"))
                         .CatalogPage,
+                    }),
+                  },
+                  {
+                    path: PASSKEYS_PATH,
+                    lazy: async () => ({
+                      Component: (await import("@/features/passkeys/PasskeysPage")).PasskeysPage,
                     }),
                   },
                   {
