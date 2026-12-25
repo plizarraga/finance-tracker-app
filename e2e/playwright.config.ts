@@ -1,12 +1,10 @@
-import { delimiter, resolve } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 import { PORTS } from "../scripts/ports.ts";
+import { WRANGLER_PROCESS } from "./support/database.ts";
 import { SESSION_FILE } from "./support/user.ts";
 
 // `localhost`, no `127.0.0.1`: el Worker compara `Origin` con el host que recibe.
 const baseURL = `http://localhost:${PORTS.e2e}`;
-const api = resolve(import.meta.dirname, "../apps/api");
-const wrangler = resolve(api, "node_modules/.bin");
 
 export default defineConfig({
   testDir: ".",
@@ -39,11 +37,7 @@ export default defineConfig({
   ],
   webServer: {
     command: `node ../../e2e/support/serve.ts ${PORTS.e2e}`,
-    cwd: api,
-    env: {
-      PATH: `${wrangler}${delimiter}${process.env.PATH ?? ""}`,
-      WRANGLER_HIDE_BANNER: "true",
-    },
+    ...WRANGLER_PROCESS,
     url: `${baseURL}/health`,
     timeout: 60_000,
     gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
