@@ -83,3 +83,5 @@ La app escribe la frase (`summary`) y el asistente la dice primero y tal cual, p
 Después de la frase de un mes van solo lo que hace engañoso al balance, si lo hay, y una gráfica de gastos por categoría, con los montos completos, como en la frase. El asistente no opina sobre cómo le fue a la persona, y dice que el mes «cerró» solo si está cerrado en la app.
 
 El mes en curso no se compara: dice cuánto llevas y cuánto es un mes completo.
+
+En lo que viene, la lista lleva los montos completos, y «sin monto» donde no hay: el asistente no lo estima, salvo que la persona se lo pida.

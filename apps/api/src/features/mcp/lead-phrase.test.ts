@@ -63,6 +63,26 @@ test("el resumen de un mes dice qué va después de la frase", async () => {
   );
 });
 
+test.each([
+  ["lo pendiente de estos días", {}],
+  ["lo que viene en un mes", { month: "2026-04" }],
+])("%s pide los montos completos y no estimar los que faltan", async (_case, args) => {
+  const { text } = await mcp.reply("get_upcoming", args);
+
+  expect(text.split("\n\n")[1]).toMatch(
+    /lista por fecha[^]*montos completos[^]*«sin monto»: no lo estimes[^]*salvo que la persona lo pida/,
+  );
+});
+
+test.each(["list_templates", "search_movements"])(
+  "%s manda a get_upcoming por los pagos que vienen",
+  async (name) => {
+    const tool = (await mcp.tools()).find((candidate) => candidate.name === name);
+
+    expect(tool?.description).toMatch(/qué pagos vienen[^.]*get_upcoming/);
+  },
+);
+
 /** Cada herramienta, con lo que necesita para responder bien. Una nueva se agrega aquí y decide si lleva la frase. */
 const TOOLS: [name: string, leads: boolean, args: () => object | Promise<object>][] = [
   ["correct_movement", true, async () => correction((await mcp.recorded()).movement.id)],
