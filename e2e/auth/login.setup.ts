@@ -12,7 +12,7 @@ test("inicia sesión y abre en Registrar", async ({ page }) => {
   expect(await findTargetProblems(page)).toEqual([]);
   await page.getByLabel("Correo").fill(USER.email);
   await page.getByLabel("Contraseña").fill(USER.password);
-  await page.getByRole("button", { name: "Entrar" }).click();
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await expect(page.getByRole("button", { name: /^Celular/ })).toBeVisible();
 
   // Zod pesa 26 kB comprimido y la web no lo necesita: ver «Decisiones» en CLAUDE.md.

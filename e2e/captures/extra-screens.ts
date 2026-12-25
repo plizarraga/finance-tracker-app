@@ -11,6 +11,7 @@ import {
   HISTORY,
   openCard,
   openClosedMonth,
+  PASSKEYS,
   type Screen,
 } from "../support/screens.ts";
 
@@ -24,6 +25,7 @@ const LISTS = [
   ["Cuentas y categorías", CATALOG],
   ["Asistentes", ASSISTANTS],
   ["Lo que han hecho los asistentes", `${ASSISTANTS}/historial`],
+  ["Passkeys", PASSKEYS],
 ] as const;
 
 /** Lo que carga datos. La sesión y la foto sí contestan, para que se vea la pantalla y no la entrada. */
@@ -38,6 +40,7 @@ const EMPTY = {
   changes: [],
   closings: [],
   movements: [],
+  passkeys: [],
   templates: [],
   totals: [],
 };

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import type { ClosingHint } from "contract";
 import { answerRecords, changeResponse, showPhoto } from "./api.ts";
@@ -211,6 +212,36 @@ export const HISTORY = {
   path: `${ASSISTANTS}/historial`,
   ready: (page: Page) => page.getByRole("button", { name: /^Deshacer/ }).first(),
 };
+
+export const PASSKEYS = "/tu/passkeys";
+const SAVED_PASSKEYS = [
+  {
+    id: randomUUID(),
+    provider: "Contraseñas de Apple",
+    device: "iPhone",
+    createdAt: Date.now() - DAY,
+  },
+  { id: randomUUID(), provider: "1Password", device: "Mac", createdAt: Date.now() },
+];
+/** Con esa cantidad de passkeys, que solo existen en esta prueba. */
+const showingPasskeys = (count: number) => ({
+  path: PASSKEYS,
+  mock: (page: Page) =>
+    changeResponse(page, /\/api\/v1\/passkeys$/, () => ({
+      passkeys: SAVED_PASSKEYS.slice(0, count),
+    })),
+  ready: button("Nueva passkey"),
+});
+/** Contesta con ese error al pedir las opciones, que es lo primero que hace el botón. */
+const failWithPasskey =
+  (path: string, name: string, status: number, code: string, message: string) =>
+  async (page: Page) => {
+    await page.route(`**/api/v1${path}/options`, (route) =>
+      route.fulfill({ status, json: { error: { code, message } } }),
+    );
+    await page.getByRole("button", { name }).click();
+    await expect(page.getByRole("dialog").or(page.getByRole("alert"))).toBeVisible();
+  };
 
 /** Un mes terminado: trae promedios y todas sus categorías. */
 const MONTH: Screen = {
@@ -688,6 +719,24 @@ export const SCREENS: Screen[] = [
     },
   },
   { name: "Lo que han hecho los asistentes", ...HISTORY },
+  { name: "Passkeys", ...showingPasskeys(2) },
+  { name: "Una sola passkey", ...showingPasskeys(1) },
+  {
+    name: "Pregunta antes de eliminar una passkey",
+    ...showingPasskeys(2),
+    open: openSheet("Eliminar 1Password"),
+  },
+  {
+    name: "Volver a entrar para crear una passkey",
+    ...showingPasskeys(2),
+    open: failWithPasskey(
+      "/passkeys",
+      "Nueva passkey",
+      403,
+      "session_not_fresh",
+      "Vuelve a entrar para crear una passkey.",
+    ),
+  },
   {
     name: "Pregunta antes de deshacer",
     ...HISTORY,
@@ -846,6 +895,7 @@ export const DESKTOP_SCREENS: Screen[] = [
   { name: "Preferencias", ...SETTINGS },
   ...PHOTO_SCREENS,
   THEME,
+  { name: "Passkeys", ...showingPasskeys(2) },
   ...DESKTOP_FORMS,
   { name: "Tipo en Nuevo movimiento", ...OTHER_ON_DESKTOP, open: openSheet(/^Tipo/) },
   {
@@ -869,6 +919,17 @@ export const SIGNED_OUT_SCREENS: Screen[] = [
     name: "Iniciar sesión con errores",
     ...LOGIN,
     open: submitWithErrors("Entrar", ["Escribe tu correo.", "Escribe tu contraseña."]),
+  },
+  {
+    name: "Iniciar sesión con una passkey que falla",
+    ...LOGIN,
+    open: failWithPasskey(
+      "/auth/passkey",
+      "Entrar con passkey",
+      401,
+      "passkey_rejected",
+      "No se usó la passkey. Vuelve a intentar.",
+    ),
   },
 ];
 
