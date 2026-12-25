@@ -11,7 +11,7 @@ import { FormError } from "@/shared/components/FormError";
 import { PageContainer } from "@/shared/components/PageContainer";
 import { Screen } from "@/shared/components/Screen";
 import { useFormAction } from "@/shared/hooks/useFormAction";
-import { useSignIn } from "../api/session.queries.ts";
+import { usePasskeySignIn, useSignIn } from "../api/session.queries.ts";
 
 /** Con `noValidate` el navegador ya no revisa el correo. Si existe o no, lo dice la API. */
 function emailProblem(email: string) {
@@ -21,6 +21,7 @@ function emailProblem(email: string) {
 
 export function LoginPage() {
   const signIn = useSignIn();
+  const passkeySignIn = usePasskeySignIn();
   const unsent = unsentAtLogin(useOutbox());
   const form = useForm<Credentials>({ defaultValues: { email: "", password: "" } });
   const { errors } = form.formState;
@@ -31,8 +32,12 @@ export function LoginPage() {
   const error = errors.root?.server?.message;
   const hasPasskeys = browserSupportsWebAuthn();
 
-  function enter(credentials?: Credentials) {
-    setIsWithPasskey(!credentials);
+  function enterWithPasskey() {
+    setIsWithPasskey(true);
+    run(() => passkeySignIn.mutateAsync());
+  }
+  function enterWithPassword(credentials: Credentials) {
+    setIsWithPasskey(false);
     run(() => signIn.mutateAsync(credentials));
   }
 
@@ -47,7 +52,7 @@ export function LoginPage() {
               variant="primary"
               className="mt-6"
               disabled={isPending}
-              onClick={() => enter()}
+              onClick={enterWithPasskey}
             >
               {isPending && isWithPasskey ? "Entrando…" : "Entrar con passkey"}
             </Button>
@@ -59,7 +64,7 @@ export function LoginPage() {
         )}
         <form
           noValidate
-          onSubmit={form.handleSubmit((credentials) => enter(credentials))}
+          onSubmit={form.handleSubmit(enterWithPassword)}
           className={hasPasskeys ? undefined : "mt-6"}
         >
           <div className="mb-4">

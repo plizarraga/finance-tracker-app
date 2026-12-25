@@ -52,17 +52,23 @@ export function useUserName(): string | undefined {
 /** Al abrir había datos guardados de una sesión: se pueden enseñar mientras se confirma que sigue valiendo. */
 export const restoredQuery = queryOptions<boolean>({ queryKey: ["restored"], queryFn: skipToken });
 
-/** Con `credentials` entra con la contraseña; sin ellas, con una passkey. */
-export function useSignIn() {
+/** Al entrar se vuelve a pedir la sesión, que es lo que cambia de pantalla. */
+function useEnter<T>(enter: (value: T) => Promise<unknown>) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (credentials: Credentials | undefined) => {
-      if (credentials) await send(api.auth["sign-in"].email.$post({ json: credentials }));
-      else await signInWithPasskey();
+    mutationFn: async (value: T) => {
+      await enter(value);
       await queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 });
     },
   });
 }
+
+export const useSignIn = () =>
+  useEnter((credentials: Credentials) =>
+    send(api.auth["sign-in"].email.$post({ json: credentials })),
+  );
+
+export const usePasskeySignIn = () => useEnter<void>(signInWithPasskey);
 
 /** `onSignedOut` corre antes de salir de la pantalla. */
 export function useSignOut({ onSignedOut }: { onSignedOut?: () => void } = {}) {

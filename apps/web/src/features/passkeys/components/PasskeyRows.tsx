@@ -1,4 +1,5 @@
 import { localDate, type Passkey } from "contract";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/shared/components/Card";
 import { ConfirmSheet } from "@/shared/components/ConfirmSheet";
 import { RowText } from "@/shared/components/RowText";
@@ -34,16 +35,17 @@ export function PasskeyRows({ passkeys, removing, onRemove }: Props) {
           <li key={passkey.id} className="flex min-h-18 items-center gap-3">
             <RowText title={nameOf(passkey)} detail={detailOf(passkey)} />
             {!isOnly && (
-              <button
+              <Button
                 type="button"
+                variant="text"
                 aria-haspopup="dialog"
                 aria-label={`Eliminar ${nameOf(passkey)}`}
-                className="min-h-12 flex-none text-md font-medium text-destructive transition-opacity active:opacity-55 disabled:opacity-55"
+                className="px-0 text-destructive"
                 disabled={removing !== undefined}
                 onClick={() => open(passkey.id)}
               >
                 {removing === passkey.id ? "Eliminando…" : "Eliminar"}
-              </button>
+              </Button>
             )}
           </li>
         ))}
