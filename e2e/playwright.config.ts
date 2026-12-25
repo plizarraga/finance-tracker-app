@@ -3,8 +3,9 @@ import { PORTS } from "../scripts/ports.ts";
 import { WRANGLER_PROCESS } from "./support/database.ts";
 import { SESSION_FILE } from "./support/user.ts";
 
-// `localhost`, no `127.0.0.1`: el Worker compara `Origin` con el host que recibe.
-const baseURL = `http://localhost:${PORTS.e2e}`;
+// La IP, no `localhost`: con un nombre, cada `route.fetch` lo busca en IPv6 e IPv4, y a veces Node deja una de
+// las dos búsquedas en su cola hasta que llega otra. La petición no sale y la prueba falla al azar.
+const baseURL = `http://127.0.0.1:${PORTS.e2e}`;
 
 export default defineConfig({
   testDir: ".",
