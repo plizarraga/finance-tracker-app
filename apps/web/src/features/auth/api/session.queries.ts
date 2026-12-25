@@ -8,6 +8,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { ApiError, api, send } from "@/core/http/client";
+import { signInWithPasskey } from "@/features/passkeys/api/passkey-actions";
 
 /** `null` es «sin sesión»; un error es que no se pudo saber. */
 export async function fetchSession(): Promise<SessionUser | null> {
@@ -51,11 +52,13 @@ export function useUserName(): string | undefined {
 /** Al abrir había datos guardados de una sesión: se pueden enseñar mientras se confirma que sigue valiendo. */
 export const restoredQuery = queryOptions<boolean>({ queryKey: ["restored"], queryFn: skipToken });
 
+/** Con `credentials` entra con la contraseña; sin ellas, con una passkey. */
 export function useSignIn() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (credentials: Credentials) => {
-      await send(api.auth["sign-in"].email.$post({ json: credentials }));
+    mutationFn: async (credentials: Credentials | undefined) => {
+      if (credentials) await send(api.auth["sign-in"].email.$post({ json: credentials }));
+      else await signInWithPasskey();
       await queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 });
     },
   });

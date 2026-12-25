@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Card } from "@/shared/components/Card";
-import { type DeviceSupport, isAppleMobile } from "../device.ts";
+import { isAppleMobile } from "@/shared/utils/apple-mobile";
+import type { DeviceSupport } from "../device.ts";
 
 /** Qué hacer cuando este dispositivo no puede recibir avisos. Toma el lugar del interruptor. */
 export function DeviceHelp({ reason }: { reason: Exclude<DeviceSupport, "ready"> }) {

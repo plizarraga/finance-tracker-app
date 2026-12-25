@@ -1,4 +1,6 @@
+import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import type { Credentials } from "contract";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,15 +26,41 @@ export function LoginPage() {
   const { errors } = form.formState;
   // Al entrar no hay a dónde ir desde aquí: `PublicOnly` ve la sesión y lleva a su pantalla.
   const { isPending, run } = useFormAction({ form });
+  // Las dos formas de entrar comparten la acción: solo cambia junto a qué botón se dice cómo va.
+  const [isWithPasskey, setIsWithPasskey] = useState(false);
+  const error = errors.root?.server?.message;
+  const hasPasskeys = browserSupportsWebAuthn();
+
+  function enter(credentials?: Credentials) {
+    setIsWithPasskey(!credentials);
+    run(() => signIn.mutateAsync(credentials));
+  }
 
   return (
     <PageContainer className="pb-[max(24px,env(safe-area-inset-bottom))]">
       <Screen title="Inicia sesión">
         {unsent && <p className="mt-3 px-2 text-pretty text-secondary-foreground">{unsent}</p>}
+        {hasPasskeys && (
+          <>
+            <Button
+              type="button"
+              variant="primary"
+              className="mt-6"
+              disabled={isPending}
+              onClick={() => enter()}
+            >
+              {isPending && isWithPasskey ? "Entrando…" : "Entrar con passkey"}
+            </Button>
+            <FormError message={isWithPasskey ? error : undefined} />
+            <h2 className="mb-4 px-2 text-lg leading-tight font-semibold text-heading">
+              O con tu contraseña
+            </h2>
+          </>
+        )}
         <form
           noValidate
-          onSubmit={form.handleSubmit((credentials) => run(() => signIn.mutateAsync(credentials)))}
-          className="mt-6"
+          onSubmit={form.handleSubmit((credentials) => enter(credentials))}
+          className={hasPasskeys ? undefined : "mt-6"}
         >
           <div className="mb-4">
             <Label htmlFor="email" className="pl-2">
@@ -68,9 +96,14 @@ export function LoginPage() {
             className="mt-2"
           />
           <FieldError id="password-error" message={errors.password?.message} />
-          <FormError message={errors.root?.server?.message} />
-          <Button type="submit" variant="primary" disabled={isPending}>
-            {isPending ? "Entrando…" : "Entrar"}
+          <FormError message={isWithPasskey ? undefined : error} />
+          <Button
+            type="submit"
+            variant={hasPasskeys ? "outline" : "primary"}
+            className="w-full"
+            disabled={isPending}
+          >
+            {isPending && !isWithPasskey ? "Entrando…" : "Entrar"}
           </Button>
         </form>
       </Screen>

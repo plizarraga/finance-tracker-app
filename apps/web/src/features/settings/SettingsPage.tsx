@@ -1,9 +1,9 @@
 import { ASSISTANTS_PATH } from "@/features/assistants/assistant-paths";
 import { ConnectedCount } from "@/features/assistants/components/ConnectedCount";
 import { errorMessage } from "@/core/http/client";
-import { useSignOut } from "@/features/auth/api/session.queries";
-import { lossOnSignOut } from "@/features/templates/outbox/queue-phrases";
-import { useOutbox } from "@/features/templates/outbox/useOutbox";
+import { useLeave } from "@/features/auth/useLeave";
+import { PasskeyCount } from "@/features/passkeys/components/PasskeyCount";
+import { PASSKEYS_PATH } from "@/features/passkeys/passkeys-path";
 import { Card } from "@/shared/components/Card";
 import { ConfirmSheet } from "@/shared/components/ConfirmSheet";
 import { FormError } from "@/shared/components/FormError";
@@ -18,9 +18,7 @@ import { currentTheme, THEMES } from "./theme/theme.ts";
 const SIGN_OUT = "sign-out";
 
 export function SettingsPage() {
-  const { outbox, ...state } = useOutbox();
-  const loss = lossOnSignOut(state);
-  const signOut = useSignOut({ onSignedOut: outbox.forget });
+  const { signOut, loss, action } = useLeave();
   const { sheet, open, close, closeThen } = useSheet();
   const theme = THEMES.find((option) => option.theme === currentTheme());
   return (
@@ -34,6 +32,7 @@ export function SettingsPage() {
         <NavRow to={CATALOG_PATH} title="Cuentas y categorías" />
         <NavRow to={NOTIFICATIONS_PATH} title="Notificaciones" />
         <NavRow to={ASSISTANTS_PATH} title="Asistentes" value={<ConnectedCount />} />
+        <NavRow to={PASSKEYS_PATH} title="Passkeys" value={<PasskeyCount />} />
       </Card>
       <button
         type="button"
@@ -50,7 +49,7 @@ export function SettingsPage() {
         <ConfirmSheet
           title="¿Cerrar sesión?"
           consequence={loss || "Para volver a entrar vas a necesitar tu correo y tu contraseña."}
-          action={loss ? "Cerrar sesión y perderlo" : "Cerrar sesión"}
+          action={action}
           onConfirm={() => closeThen(() => signOut.mutate())}
           onClose={close}
         />

@@ -51,6 +51,7 @@ test("arriba dice de quién es la sesión y abajo están las filas en orden", as
     "Cuentas y categorías ",
     "Notificaciones ",
     "Asistentes ",
+    "Passkeys ",
   ]);
 });
 
