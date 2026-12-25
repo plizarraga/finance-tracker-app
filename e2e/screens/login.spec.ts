@@ -32,6 +32,45 @@ test("Atrás del navegador regresa de la contraseña a la portada, y Adelante a 
   await expect(page.getByLabel("Correo")).toBeFocused();
 });
 
+test("un rechazo que llega cuando ya se va a otra pantalla no mueve el historial", async ({
+  page,
+}) => {
+  let reject = () => {};
+  await page.route("**/api/v1/auth/sign-in/email", async (route) => {
+    await new Promise<void>((resolve) => (reject = resolve));
+    const error = { code: "passkey_required", message: "Ahora entras con passkey." };
+    await route.fulfill({ status: 403, json: { error } });
+  });
+  // La pantalla a la que se va tarda en bajar: el formulario sigue a la vista, pero ya no es la entrada actual.
+  let download = () => {};
+  await page.route(/\/assets\/RegisterPage.*\.js/, async (route) => {
+    await new Promise<void>((resolve) => (download = resolve));
+    await route.continue();
+  });
+  await page.goto("/login?next=/mes");
+  await page.evaluate(() => {
+    history.replaceState({ idx: 0, key: "registrar" }, "", "/registrar");
+    history.pushState({ idx: 1, key: "portada" }, "", "/login?next=/cuentas");
+  });
+  await openPassword(page);
+  await page.getByLabel("Correo").fill("prueba@example.com");
+  await page.getByLabel("Contraseña").fill("clave-de-prueba");
+  const sent = page.waitForRequest("**/api/v1/auth/sign-in/email");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await sent;
+  await page.evaluate(() => history.go(-2));
+  await expect(page).toHaveURL("/registrar");
+
+  const answered = page.waitForResponse("**/api/v1/auth/sign-in/email");
+  reject();
+  await answered;
+  await settle(page);
+  download();
+
+  await expect(cover(page)).toBeVisible();
+  await expect(page).toHaveURL("/login?next=%2Fregistrar");
+});
+
 test("al fallar la passkey no se mueve ningún botón", async ({ page }) => {
   await openScreen(page, screen("Iniciar sesión"));
   const before = await topOf(page);

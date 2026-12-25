@@ -261,6 +261,18 @@ const queuePhone = async (page: Page) => {
   await page.getByRole("button", { name: /^Celular/ }).click();
   await expect(page.getByRole("button", { name: "1 por enviar." })).toBeVisible();
 };
+/** Se vence la sesión con un movimiento sin enviar en el teléfono. */
+export const LOGIN_WITH_UNSENT: Screen = {
+  name: "Iniciar sesión con algo por enviar",
+  ...QUEUE,
+  open: async (page) => {
+    await queuePhone(page);
+    // La sesión vence: la siguiente petición ya no la acepta.
+    await page.context().clearCookies();
+    await page.goto("/registrar");
+    await expect(page.getByText(/^Hay 1 movimiento por enviar/)).toBeVisible();
+  },
+};
 /** El servidor ya no lo acepta, y se abre la lista que lo dice. */
 const openRejected = async (page: Page) => {
   await queuePhone(page);
@@ -379,17 +391,7 @@ export const SCREENS: Screen[] = [
       await openSheet("Cerrar sesión")(page);
     },
   },
-  {
-    name: "Iniciar sesión con algo por enviar",
-    ...QUEUE,
-    open: async (page) => {
-      await queuePhone(page);
-      // La sesión vence: la siguiente petición ya no la acepta.
-      await page.context().clearCookies();
-      await page.goto("/registrar");
-      await expect(page.getByText(/^Hay 1 movimiento por enviar/)).toBeVisible();
-    },
-  },
+  LOGIN_WITH_UNSENT,
   {
     name: "Plantillas",
     path: "/registrar/plantillas",
@@ -925,15 +927,6 @@ export const openPassword = async (page: Page) => {
   await page.getByRole("button", { name: "Entrar con contraseña" }).click();
   await expect(page.getByLabel("Correo")).toBeFocused();
 };
-/** Como quien tiene movimientos sin enviar en el teléfono y se le venció la sesión. */
-const leaveUnsent = (page: Page) =>
-  page.addInitScript(() => {
-    localStorage.setItem("outbox-owner", "resumen-inventado");
-    for (const order of [1, 2]) {
-      const queued = { id: `inventado-${order}`, content: { cents: 12_345 }, order };
-      localStorage.setItem(`outbox:${queued.id}`, JSON.stringify(queued));
-    }
-  });
 const withoutPasskeys = (page: Page) =>
   page.addInitScript(() => Reflect.deleteProperty(window, "PublicKeyCredential"));
 
@@ -950,25 +943,10 @@ export const SIGNED_OUT_SCREENS: Screen[] = [
   },
   { name: "Iniciar sesión con contraseña", ...LOGIN, open: openPassword },
   {
-    name: "Iniciar sesión con movimientos por enviar",
-    path: "/login",
-    mock: leaveUnsent,
-    ready: (page) => page.getByText(/^Hay 2 movimientos por enviar/),
-  },
-  {
     name: "Iniciar sesión en un navegador sin passkeys",
     path: "/login",
     mock: withoutPasskeys,
     ready: heading("Inicia sesión"),
-  },
-  {
-    name: "Iniciar sesión en un navegador sin passkeys, con movimientos por enviar",
-    path: "/login",
-    mock: async (page) => {
-      await withoutPasskeys(page);
-      await leaveUnsent(page);
-    },
-    ready: (page) => page.getByText(/^Hay 2 movimientos por enviar/),
   },
   {
     name: "Iniciar sesión con una passkey que falla",

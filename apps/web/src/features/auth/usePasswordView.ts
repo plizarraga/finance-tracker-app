@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate, useNavigation } from "react-router";
 
 type LoginState = { withPassword?: boolean } | null;
 
@@ -8,25 +8,37 @@ type LoginState = { withPassword?: boolean } | null;
  * a la portada. La dirección no cambia, así que `next` se conserva.
  */
 export function usePasswordView() {
-  const { pathname, search, state } = useLocation();
+  const { pathname, search, state, key } = useLocation();
   const navigate = useNavigate();
+  const isIdle = useNavigation().state === "idle";
   const isOpen = !!(state as LoginState)?.withPassword;
-  // Lo que se ve o ya va en camino: dos toques seguidos no agregan ni quitan dos entradas, y una respuesta que llega
-  // tarde no regresa a la persona si ya volvió sola.
-  const isOpenNow = useRef(isOpen);
-  useEffect(() => void (isOpenNow.current = isOpen), [isOpen]);
+  // Lo que se ve, o `null` si ya se va a otra entrada: dos toques o una respuesta que llega tarde no mueven el historial.
+  const current = useRef<"cover" | "password" | null>(null);
+  const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => {
+    current.current = isIdle ? (isOpen ? "password" : "cover") : null;
+    return () => {
+      current.current = null;
+      clearTimeout(closing.current);
+    };
+  }, [isOpen, isIdle, key]);
 
   return {
     isOpen,
     open: () => {
-      if (isOpenNow.current) return;
-      isOpenNow.current = true;
+      if (current.current !== "cover") return;
+      current.current = null;
       void navigate({ pathname, search }, { state: { withPassword: true } satisfies LoginState });
     },
+    /** Dice si va a regresar a la portada. Espera un instante: si antes se cambia de entrada, ya no retrocede. */
     close: () => {
-      if (!isOpenNow.current) return;
-      isOpenNow.current = false;
-      void navigate(-1);
+      if (current.current !== "password") return false;
+      clearTimeout(closing.current);
+      closing.current = setTimeout(() => {
+        current.current = null;
+        void navigate(-1);
+      });
+      return true;
     },
   };
 }

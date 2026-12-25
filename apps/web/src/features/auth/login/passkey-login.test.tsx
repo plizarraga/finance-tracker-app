@@ -1,5 +1,5 @@
-import { act, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { act, configure, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import {
   cancel,
   passkeyBrowser,
@@ -9,7 +9,7 @@ import { alerts, button, tap, tapTwice, title } from "@/test/actions";
 import { field, fill, valueOf } from "@/test/fields";
 import { openApp } from "@/test/open-app";
 import { USER } from "@/test/signed-in-api";
-import { fail, held } from "@/test/stub-api";
+import { fail, held, offline } from "@/test/stub-api";
 import { fillCredentials, signIn } from "../test/login-form.ts";
 import { sessionApi } from "../test/session-api.ts";
 
@@ -31,6 +31,8 @@ async function openPassword(...history: string[]) {
   await title("Entra con tu contraseña");
   return router;
 }
+/** Da tiempo a una navegación de más, que no debe llegar. */
+const settled = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
 const isDisabled = async (name: string) => (await button(name)).disabled;
 
 test("sin sesión abre en la portada, sin pedir la contraseña", async () => {
@@ -273,7 +275,87 @@ test("si el rechazo llega cuando ya se regresó a la portada, se queda ahí", as
   expect(router.state.location.pathname).toBe("/login");
 });
 
-test("si además el navegador no las admite, dice que se abra en otro", async () => {
+describe("un error que llega después de cambiar de vista", () => {
+  const WRONG = "Los datos no son correctos.";
+
+  test.each([
+    ["datos equivocados", () => fail(401, WRONG, "invalid_credentials"), WRONG],
+    ["sin conexión", offline, expect.stringContaining("No hay conexión")],
+  ])("el de la contraseña se dice en la portada: %s", async (_case, answer, message) => {
+    const { session } = sessionApi();
+    const { respond, release } = held();
+    session.signIn = async () => {
+      await respond();
+      return answer();
+    };
+    const router = await openPassword("/registrar", "/login");
+    await signIn();
+    await act(() => router.navigate(-1));
+    await title("Finanzas");
+
+    await release();
+
+    await waitFor(() => expect(alerts()).toEqual([message]));
+    await tap(WITH_PASSWORD);
+    await title("Entra con tu contraseña");
+    expect(alerts()).toEqual([]);
+  });
+
+  test("el de la passkey se dice en la contraseña", async () => {
+    const { session } = sessionApi();
+    const { respond, release } = held(fail(401, NOT_USED, "passkey_rejected"));
+    session.signInWithPasskey = respond;
+    const router = await openPassword("/login");
+    await tap(WITH_PASSKEY);
+    await title("Finanzas");
+    await act(() => router.navigate(1));
+    await title("Entra con tu contraseña");
+
+    await release();
+
+    await waitFor(() => expect(alerts()).toEqual([NOT_USED]));
+    await act(() => router.navigate(-1));
+    await title("Finanzas");
+    expect(alerts()).toEqual([]);
+  });
+});
+
+test("si el rechazo llega cuando ya se salió del inicio de sesión, no mueve el historial", async () => {
+  const { session } = sessionApi();
+  const { respond, release } = held(fail(403, PASSKEY_REQUIRED, "passkey_required"));
+  session.signIn = respond;
+  const router = await openPassword("/mes", "/registrar", "/login?next=/cuentas");
+  await signIn();
+  await act(() => router.navigate(-2));
+  await title("Finanzas");
+  const { key } = router.state.location;
+
+  await release();
+  await settled();
+
+  expect(router.state.location).toMatchObject({ key, search: "?next=%2Fregistrar" });
+});
+
+test("con la sesión abierta, Adelante hacia la contraseña no saca de la pantalla", async () => {
+  // Como en desarrollo: los efectos corren dos veces al montar.
+  configure({ reactStrictMode: true });
+  try {
+    sessionApi();
+    const router = await openPassword("/mes", "/cuentas");
+    await signIn();
+    await title("Cuentas");
+
+    await act(() => router.navigate(1));
+    await settled();
+
+    expect(await title("Cuentas")).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/cuentas");
+  } finally {
+    configure({ reactStrictMode: false });
+  }
+});
+
+test("si además el navegador no las admite, dice que se abra en otro y borra la contraseña", async () => {
   removePasskeyBrowser();
   const { session } = sessionApi();
   session.signIn = () => fail(403, PASSKEY_REQUIRED, "passkey_required");
@@ -286,6 +368,8 @@ test("si además el navegador no las admite, dice que se abra en otro", async ()
       "Ahora entras con passkey y este navegador no puede usarlas. Abre la app en otro.",
     ]),
   );
+  expect(await valueOf("Correo")).toBe(USER.email);
+  expect(await valueOf("Contraseña")).toBe("");
 });
 
 test("si el navegador no las admite, solo está la contraseña", async () => {

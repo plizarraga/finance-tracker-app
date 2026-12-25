@@ -10,6 +10,7 @@ import {
   heading,
   HISTORY,
   LOGIN,
+  LOGIN_WITH_UNSENT,
   openCard,
   openClosedMonth,
   PASSKEYS,
@@ -156,6 +157,7 @@ const openCashOnDesktop = async (page: Page) => {
 /** Pantallas que en la computadora nadie medía. */
 export const EXTRA_DESKTOP: Screen[] = [
   TEMPLATES,
+  LOGIN_WITH_UNSENT,
   { name: "Tarjeta", ...CARD, open: (page) => openCard(page) },
   { name: "Cuentas y categorías", path: CATALOG, ready: heading("Archivadas") },
   {

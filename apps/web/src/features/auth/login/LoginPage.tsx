@@ -1,6 +1,6 @@
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import type { Credentials } from "contract";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { ApiError } from "@/core/http/client";
 import { unsentAtLogin } from "@/features/templates/outbox/queue-phrases";
@@ -31,30 +31,35 @@ export function LoginPage() {
   // Al entrar no hay a dónde ir desde aquí: `PublicOnly` ve la sesión y lleva a su pantalla.
   const { isPending, run } = useFormAction({ form });
   const [isWithPasskey, setIsWithPasskey] = useState(false);
+  /** Va de la contraseña a la portada sin que la persona lo pidiera: el error se dice allá. */
+  const [isReturning, setIsReturning] = useState(false);
   const passwordView = usePasswordView();
   const heading = useRef<HTMLHeadingElement>(null);
 
   const hasPasskeys = browserSupportsWebAuthn();
   const isPassword = !hasPasskeys || passwordView.isOpen;
   const title = hasPasskeys ? "Entra con tu contraseña" : "Inicia sesión";
-  const isRejected = needsPasskey(signIn.error);
-  const message = form.formState.errors.root?.server?.message;
-  /** El error de la passkey, y el de la contraseña que ya no sirve, se dicen junto al botón que sí. */
-  const isForCover = hasPasskeys && (isWithPasskey || isRejected);
+  const serverMessage = form.formState.errors.root?.server?.message;
+  const message =
+    serverMessage && !hasPasskeys && needsPasskey(signIn.error)
+      ? NEEDS_ANOTHER_BROWSER
+      : serverMessage;
 
   const shown = useRef(isPassword);
-  useEffect(() => {
+  // Antes de pintar: el error de una vista no alcanza a verse en la otra.
+  useLayoutEffect(() => {
     if (shown.current === isPassword) return;
     shown.current = isPassword;
-    if (isPassword || !isForCover) form.clearErrors();
+    if (!isReturning) form.clearErrors();
+    setIsReturning(false);
     if (isPassword) form.setFocus("email");
     else heading.current?.focus();
-  }, [isPassword, isForCover, form]);
+  }, [isPassword, isReturning, form]);
 
   function enterWithPasskey() {
     setIsWithPasskey(true);
     run(() => passkeySignIn.mutateAsync());
-    passwordView.close();
+    setIsReturning(passwordView.close());
   }
   function enterWithPassword(credentials: Credentials) {
     setIsWithPasskey(false);
@@ -62,9 +67,9 @@ export function LoginPage() {
       try {
         await signIn.mutateAsync(credentials);
       } catch (error) {
-        if (hasPasskeys && needsPasskey(error)) {
+        if (needsPasskey(error)) {
           form.resetField("password");
-          passwordView.close();
+          setIsReturning(hasPasskeys && passwordView.close());
         }
         throw error;
       }
@@ -82,9 +87,7 @@ export function LoginPage() {
           )}
           <PasswordForm
             form={form}
-            error={
-              isForCover ? undefined : message && (isRejected ? NEEDS_ANOTHER_BROWSER : message)
-            }
+            error={isReturning ? undefined : message}
             isPending={isPending}
             isEntering={isPending && !isWithPasskey}
             onSubmit={enterWithPassword}
@@ -94,7 +97,7 @@ export function LoginPage() {
       ) : (
         <LoginCover
           unsent={unsent}
-          error={isForCover ? message : undefined}
+          error={message}
           isPending={isPending}
           headingRef={heading}
           onPasskey={enterWithPasskey}
