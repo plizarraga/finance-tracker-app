@@ -1,7 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
 import { ASSISTANTS_PATH } from "@/features/assistants/assistant-paths";
 import { ConnectedCount } from "@/features/assistants/components/ConnectedCount";
 import { errorMessage } from "@/core/http/client";
 import { useLeave } from "@/features/auth/useLeave";
+import { passkeysQuery } from "@/features/passkeys/api/passkeys.queries";
 import { PasskeyCount } from "@/features/passkeys/components/PasskeyCount";
 import { PASSKEYS_PATH } from "@/features/passkeys/passkeys-path";
 import { Card } from "@/shared/components/Card";
@@ -20,6 +22,10 @@ const SIGN_OUT = "sign-out";
 export function SettingsPage() {
   const { signOut, loss, action } = useLeave();
   const { sheet, open, close, closeThen } = useSheet();
+  const { data: passkeys } = useQuery(passkeysQuery);
+  const needed = passkeys?.length
+    ? "una passkey, o tu correo y tu contraseña"
+    : "tu correo y tu contraseña";
   const theme = THEMES.find((option) => option.theme === currentTheme());
   return (
     <>
@@ -48,7 +54,7 @@ export function SettingsPage() {
       {sheet === SIGN_OUT && (
         <ConfirmSheet
           title="¿Cerrar sesión?"
-          consequence={loss || "Para volver a entrar vas a necesitar tu correo y tu contraseña."}
+          consequence={loss || `Para volver a entrar vas a necesitar ${needed}.`}
           action={action}
           onConfirm={() => closeThen(() => signOut.mutate())}
           onClose={close}

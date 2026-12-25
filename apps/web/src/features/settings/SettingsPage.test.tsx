@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { ASSISTANTS_PATH } from "@/features/assistants/assistant-paths";
 import { assistantApi, CLAUDE } from "@/features/assistants/test/assistant-api";
 import { buildAssistant } from "@/features/assistants/test/assistant.factory";
+import { passkeyApi } from "@/features/passkeys/test/passkey-api";
+import { buildPasskey } from "@/features/passkeys/test/passkey.factory";
 import { NOON } from "@/features/templates/test/december-templates";
 import { openRegister } from "@/features/templates/test/register-page";
 import { link, tap, tapInSheet, title } from "@/test/actions";
@@ -104,6 +106,39 @@ test("sin nada por enviar también pregunta, y «Cancelar» deja la sesión abie
   expect(asked).toContain("Para volver a entrar vas a necesitar tu correo y tu contraseña.");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(requests).not.toContain("POST /auth/sign-out");
+});
+
+/** Lo que dice la hoja de cerrar sesión, ya con lo que se sepa de sus passkeys. */
+async function askToSignOut({ requests }: ReturnType<typeof passkeyApi>) {
+  openApp(SETTINGS_PATH);
+  await waitFor(() => expect(requests).toContain("/passkeys"));
+  await tap("Cerrar sesión");
+  return screen.findByRole("dialog", { name: QUESTION });
+}
+
+test("con una passkey, dice que se puede volver a entrar con ella", async () => {
+  const sheet = await askToSignOut(passkeyApi([buildPasskey({ id: testId(1) })]));
+
+  await waitFor(() =>
+    expect(sheet.textContent).toContain(
+      "Para volver a entrar vas a necesitar una passkey, o tu correo y tu contraseña.",
+    ),
+  );
+});
+
+test.each([
+  ["no tiene passkeys", () => ({ passkeys: [] })],
+  ["la lista no llega", held().respond],
+  ["la lista falla", () => fail(404)],
+])("si %s, solo pide el correo y la contraseña", async (_case, list) => {
+  const api = passkeyApi([buildPasskey({ id: testId(1) })]);
+  api.answers.list = list;
+
+  const sheet = await askToSignOut(api);
+
+  expect(sheet.textContent).toContain(
+    "Para volver a entrar vas a necesitar tu correo y tu contraseña.",
+  );
 });
 
 test("con algo por enviar, cerrar sesión avisa antes que se pierde", async () => {
