@@ -19,10 +19,16 @@ const SOURCE = "demo";
 /** D1 admite 100 KB por sentencia, y cada movimiento ocupa unos 350 bytes. */
 const ROWS_PER_STATEMENT = 150;
 
-/** El usuario, solo si es el único y no tiene movimientos ajenos: si no, ninguna sentencia escribe. */
-const OWNER = `(SELECT id FROM user
+/** El usuario, solo si es el único y no hay movimientos ajenos: si no, ninguna sentencia escribe. */
+const ONLY_USER = `(SELECT id FROM user
   WHERE (SELECT COUNT(*) FROM user) = 1
     AND NOT EXISTS (SELECT 1 FROM movements WHERE source <> '${SOURCE}')) AS u`;
+
+/** El usuario con ese correo, aunque haya otros, solo si él no tiene movimientos ajenos. */
+const userWith = (email: string) => `(SELECT id FROM user
+  WHERE email = ${quote(email)}
+    AND NOT EXISTS (SELECT 1 FROM movements
+      WHERE user_id = user.id AND source <> '${SOURCE}')) AS u`;
 
 /** Lo que impide sembrar: cuántos usuarios hay, movimientos ajenos y nombres ya ocupados por otros. */
 export function blockersSql(): string {
@@ -38,12 +44,16 @@ export function blockersSql(): string {
 const field = (key: string) => `json_extract(j.value, '$.${key}')`;
 const fields = (...keys: string[]) => keys.map(field).join(", ");
 
-/** Arma el SQL que siembra desde 2024 hasta `today`. Lo que ya está sembrado se queda como esté. */
-export function buildDemoSql(today: string): string {
+/**
+ * Arma el SQL que siembra desde 2024 hasta `today`. Lo que ya está sembrado se queda como esté. `onlyFor` es el correo
+ * del usuario que lo recibe cuando hay varios: es solo para `e2e/`. Sin él, debe haber uno solo.
+ */
+export function buildDemoSql(today: string, { onlyFor }: { onlyFor?: string } = {}): string {
+  const owner = onlyFor === undefined ? ONLY_USER : userWith(onlyFor);
   const now = Date.now();
   const archivedAt = `CASE ${field("archived")} WHEN 1 THEN ${now} END`;
   const from = (rows: object[]) =>
-    `FROM ${OWNER}, json_each(${quote(JSON.stringify(rows))}) AS j WHERE true
+    `FROM ${owner}, json_each(${quote(JSON.stringify(rows))}) AS j WHERE true
      ON CONFLICT DO NOTHING;`;
   const searchable = <Row extends { name: string }>(row: Row, sortOrder: number) => ({
     ...row,
@@ -100,18 +110,19 @@ export function buildDemoSql(today: string): string {
                ${field("categoryId")} AS category_id, ${field("name")} AS name,
                ${field("note")} AS note, ${field("text")} AS text,
                ${field("assistantId")} AS assistant_id, ${field("createdAt")} AS created_at
-             FROM ${OWNER}, json_each(${rows}) AS j) AS n
+             FROM ${owner}, json_each(${rows}) AS j) AS n
        WHERE true
        ON CONFLICT DO NOTHING;`,
     );
   }
   statements.push(
-    // La huella de un token son 64 dígitos hexadecimales: con esta no entra nadie.
+    // La huella de un token son 64 dígitos hexadecimales: con esta no entra nadie. Es única en toda la base: lleva el
+    // id del usuario para que cada uno tenga su asistente.
     `INSERT INTO assistants (user_id, id, name, token_hash, can_record, time_zone, last_used_at,
        created_at, updated_at)
-     SELECT u.id, ${quote(DEMO_ASSISTANT.id)}, ${quote(DEMO_ASSISTANT.name)}, 'sin token', 1,
+     SELECT u.id, ${quote(DEMO_ASSISTANT.id)}, ${quote(DEMO_ASSISTANT.name)}, 'sin token ' || u.id, 1,
        ${quote(DEMO_ASSISTANT.timeZone)}, ${now}, ${now}, ${now}
-     FROM ${OWNER} WHERE true
+     FROM ${owner} WHERE true
      ON CONFLICT DO NOTHING;`,
     // Un alta solo se deshace si el movimiento lleva a su asistente: los sembrados antes de que hubiera no lo llevan.
     `INSERT INTO assistant_changes (user_id, id, assistant_id, request_key, request, action,
@@ -120,7 +131,7 @@ export function buildDemoSql(today: string): string {
        CASE ${field("action")} WHEN 'edit'
          THEN json_set(${previousStateSql("m")}, '$.cents', ${field("from")}) END,
        ${snapshotSql("m")}, max(${field("createdAt")}, m.created_at)
-     FROM ${OWNER}, json_each(${quote(JSON.stringify(changes))}) AS j
+     FROM ${owner}, json_each(${quote(JSON.stringify(changes))}) AS j
      JOIN assistants a ON a.user_id = u.id AND a.id = ${quote(DEMO_ASSISTANT.id)}
      JOIN movements m ON m.user_id = u.id AND m.id = ${field("movementId")}
      WHERE ${field("action")} = 'edit' OR m.assistant_id = a.id
