@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "83b8c4cb-1882-4284-a598-5be3e9009afd",
+  "id": "a0538125-8dc8-4e0a-b7ab-f17dc326bc89",
   "prevId": "dad24946-b7fb-48c0-a3f5-6611a2926dfc",
   "tables": {
     "account": {
@@ -1831,7 +1831,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "passkey_device": {
+          "name": "passkey_device",
+          "value": "device IN ('iPhone', 'iPad', 'Android', 'Mac', 'Windows', 'Linux')"
+        }
+      }
     },
     "pending_notices": {
       "name": "pending_notices",

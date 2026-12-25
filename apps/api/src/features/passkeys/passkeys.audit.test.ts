@@ -1,6 +1,7 @@
-import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { auditedBy } from "../../test/audit-log.ts";
 import { signedInClient, type TestClient } from "../../test/client.ts";
+import { silenceLog } from "../../test/silence-log.ts";
 import { createAuthenticator, ONE_PASSWORD } from "./test/authenticator.ts";
 import { passkeysOf, signInWith } from "./test/passkeys.ts";
 
@@ -9,6 +10,9 @@ let my: ReturnType<typeof passkeysOf>;
 beforeEach(async () => {
   ana = await signedInClient("ana");
   my = passkeysOf(ana);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 const SAVED = { device: "Mac", aaguid: ONE_PASSWORD };
@@ -46,9 +50,10 @@ test.each([
     "crear una que no se acepta",
     async () => my.create(await createAuthenticator({ verifiesPerson: false })),
   ],
+  ["crear una que ya existe", async () => my.create((await my.add()).authenticator)],
   ["entrar con ella", async () => signInWith((await my.add()).authenticator)],
 ])("%s no deja más fila que la del alta", async (_what, action) => {
-  vi.spyOn(console, "error").mockImplementation(() => {});
+  silenceLog();
 
   const { added } = await auditedBy(ana, action);
 

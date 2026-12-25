@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { signedInClient, type TestClient } from "../../test/client.ts";
+import { silenceLog } from "../../test/silence-log.ts";
 import { cookieFrom, getSession, send } from "../auth/test/auth.ts";
 import { createAuthenticator } from "./test/authenticator.ts";
 import { askSignInOptions, passkeysOf, type RequestOptions, signInWith } from "./test/passkeys.ts";
@@ -13,9 +14,6 @@ beforeEach(async () => {
 afterEach(() => {
   vi.restoreAllMocks();
 });
-
-/** El plugin escribe en la consola por qué no la aceptó. */
-const silenceLog = () => vi.spyOn(console, "error").mockImplementation(() => {});
 
 const REJECTED = {
   error: { code: "passkey_rejected", message: "No se usó la passkey. Vuelve a intentar." },

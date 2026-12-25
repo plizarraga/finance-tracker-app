@@ -4,6 +4,7 @@ import {
   CATEGORY_KINDS,
   MAX_BODY_BYTES,
   MOVEMENT_TYPES,
+  PASSKEY_DEVICES,
   type PasskeyDevice,
   TEMPLATE_TYPES,
 } from "contract";
@@ -47,6 +48,10 @@ const userId = () =>
   text("user_id")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" });
+
+/** Los `CHECK` nombran las columnas sin su tabla: con ella dejarían de valer cuando Drizzle rehaga la tabla. */
+const oneOf = (column: string, values: readonly string[]) =>
+  sql.raw(`${column} IN (${values.map((value) => `'${value}'`).join(", ")})`);
 
 export const session = sqliteTable(
   "session",
@@ -116,7 +121,10 @@ export const passkey = sqliteTable(
     // Sin `updated_at`: nadie la edita, y el contador cambia solo.
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   },
-  (t) => [index("passkey_user_id_idx").on(t.userId)],
+  (t) => [
+    index("passkey_user_id_idx").on(t.userId),
+    check("passkey_device", oneOf("device", PASSKEY_DEVICES)),
+  ],
 );
 
 /** Intentos por IP (los cuenta Better Auth) y por cuenta (los cuenta `attempt-limit.ts`). */
@@ -137,11 +145,7 @@ export const rateLimit = sqliteTable(
 /*
  * Tablas de la app. La llave es `(user_id, id)`: así las llaves foráneas impiden apuntar a algo de otra
  * persona, y el `id` que manda un cliente no choca con el de otro ni revela que existe.
- *
- * Los `CHECK` nombran las columnas sin su tabla: con ella dejarían de valer cuando Drizzle rehaga la tabla.
  */
-const oneOf = (column: string, values: readonly string[]) =>
-  sql.raw(`${column} IN (${values.map((value) => `'${value}'`).join(", ")})`);
 
 /** Se compara consigo misma porque `date()` corrige los días que no existen en vez de rechazarlos. */
 const isLocalDate = (column: string) => sql.raw(`date(${column}) IS ${column}`);

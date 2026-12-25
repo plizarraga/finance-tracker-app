@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
-import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { signedInClient, type TestClient } from "../../test/client.ts";
+import { silenceLog } from "../../test/silence-log.ts";
 import { cookieFrom } from "../auth/test/auth.ts";
 import { createAuthenticator, ONE_PASSWORD } from "./test/authenticator.ts";
 import { type CreationOptions, passkeysOf } from "./test/passkeys.ts";
@@ -13,14 +14,22 @@ beforeEach(async () => {
   ana = await signedInClient("ana");
   my = passkeysOf(ana);
 });
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+const NOT_CREATED = {
+  error: { code: "passkey_not_created", message: "No se creó la passkey. Vuelve a intentar." },
+};
+const NOT_FRESH = {
+  error: { code: "session_not_fresh", message: "Vuelve a entrar para crear una passkey." },
+};
 
 /** Hace como si ana hubiera entrado hace ese tiempo. */
 const signedInAgo = (ms: number) =>
   env.DB.prepare("UPDATE session SET created_at = ?2 WHERE user_id = ?1")
     .bind(ana.userId, Date.now() - ms)
     .run();
-/** El plugin escribe en la consola por qué no la aceptó. */
-const silenceLog = () => vi.spyOn(console, "error").mockImplementation(() => {});
 
 test("una passkey nueva dice dónde está guardada, desde dónde se creó y cuándo", async () => {
   const before = Date.now();
@@ -66,12 +75,7 @@ test.each([
   const res = await my.create(await createAuthenticator(options));
 
   expect(res.status).toBe(400);
-  expect(await res.json()).toEqual({
-    error: {
-      code: "passkey_not_created",
-      message: "No se creó la passkey. Vuelve a intentar.",
-    },
-  });
+  expect(await res.json()).toEqual(NOT_CREATED);
   expect(await my.list()).toEqual([]);
 });
 
@@ -85,6 +89,7 @@ test("la respuesta del navegador sirve una sola vez", async () => {
   const res = await save();
 
   expect(res.status).toBe(400);
+  expect(await res.json()).toEqual(NOT_CREATED);
   expect(await my.list()).toHaveLength(1);
 });
 
@@ -96,19 +101,32 @@ test("no se crea con las opciones que pidió otra persona", async () => {
 
   const res = await my.save({ device: null, response }, cookieFrom(options));
 
-  expect(res.ok).toBe(false);
+  expect(res.status).toBe(400);
+  expect(await res.json()).toEqual(NOT_CREATED);
   expect([await my.list(), await beto.list()]).toEqual([[], []]);
 });
 
-test("con una credencial que ya es de otra persona no se crea", async () => {
-  silenceLog();
+test("una credencial que ya existe no se crea, y se contesta igual sea de quien sea", async () => {
   const beto = passkeysOf(await signedInClient("beto"));
-  const { authenticator } = await beto.add();
+  const hers = await my.add();
+  const his = await beto.add();
 
-  const res = await my.create(authenticator);
+  const answers = [await my.create(hers.authenticator), await my.create(his.authenticator)];
 
-  expect(res.status).toBe(500);
-  expect(await my.list()).toEqual([]);
+  const exists = {
+    error: { code: "passkey_already_exists", message: "Esa passkey ya existe. Crea una nueva." },
+  };
+  expect(answers.map(({ status }) => status)).toEqual([409, 409]);
+  expect(await Promise.all(answers.map((res) => res.json()))).toEqual([exists, exists]);
+  expect([await my.list(), await beto.list()]).toEqual([[hers.passkey], [his.passkey]]);
+});
+
+test("la base no guarda un dispositivo que no está en la lista", async () => {
+  await my.add();
+
+  const update = env.DB.prepare("UPDATE passkey SET device = 'Tostador'").run();
+
+  await expect(update).rejects.toThrow("CHECK constraint failed: passkey_device");
 });
 
 test("una respuesta que no es de WebAuthn no es válida", async () => {
@@ -128,9 +146,7 @@ test("después de 24 horas de haber entrado pide volver a entrar", async () => {
   const saving = await my.save({ device: null, response }, cookieFrom(options));
 
   expect([asking.status, saving.status]).toEqual([403, 403]);
-  expect(await asking.json()).toEqual({
-    error: { code: "session_not_fresh", message: "Vuelve a entrar para crear una passkey." },
-  });
+  expect([await asking.json(), await saving.json()]).toEqual([NOT_FRESH, NOT_FRESH]);
   expect(await my.list()).toEqual([]);
 });
 

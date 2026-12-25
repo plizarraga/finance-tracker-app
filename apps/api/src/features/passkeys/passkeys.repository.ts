@@ -33,17 +33,19 @@ export async function findPasskeys(db: D1Database, userId: string): Promise<Pass
   return results.map(({ aaguid, ...row }) => ({ ...row, provider: providerOf(aaguid) }));
 }
 
+/** Devuelve si la guardó: no lo hace si ya hay una con esa credencial, de quien sea. */
 export async function insertPasskey(
   db: D1Database,
   id: string,
   passkey: VerifiedPasskey,
-): Promise<void> {
-  await writeAudited(db, passkey.userId, id, [
+): Promise<boolean> {
+  const [inserted] = await writeAudited(db, passkey.userId, id, [
     db
       .prepare(
         `INSERT INTO passkey (user_id, id, device, public_key, credential_id, counter, device_type,
            backed_up, transports, aaguid, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`,
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+         ON CONFLICT (credential_id) DO NOTHING RETURNING id`,
       )
       .bind(
         passkey.userId,
@@ -59,6 +61,7 @@ export async function insertPasskey(
         passkey.createdAt.getTime(),
       ),
   ]);
+  return Boolean(inserted?.results.length);
 }
 
 /** La borra, salvo que sea la única. Devuelve si sigue ahí. */

@@ -10,7 +10,8 @@ CREATE TABLE `passkey` (
 	`transports` text,
 	`aaguid` text,
 	`created_at` integer NOT NULL,
-	FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade
+	FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade,
+	CONSTRAINT "passkey_device" CHECK(device IN ('iPhone', 'iPad', 'Android', 'Mac', 'Windows', 'Linux'))
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `passkey_credential_id_unique` ON `passkey` (`credential_id`);--> statement-breakpoint
