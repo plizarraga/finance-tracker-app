@@ -14,7 +14,12 @@ function execute(args: string[]): string {
   const { status, stdout, stderr } = spawnSync(
     "wrangler",
     ["d1", "execute", "DB", ...args, "--json", "--yes"],
-    { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      // Wrangler guarda en el disco todo lo que imprime, y una respuesta puede llevar correos.
+      env: { ...process.env, WRANGLER_WRITE_LOGS: "false" },
+    },
   );
   if (status === 0) return stdout;
   // Solo se muestra una consulta que falla; un archivo puede llevar datos y nunca se imprime.
