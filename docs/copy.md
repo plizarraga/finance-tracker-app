@@ -8,7 +8,7 @@ Cómo se escribe lo que ve la persona: pantallas, avisos, errores y lo que le ll
 - Dice qué pasó y qué hacer: «La fecha aún no llega. Elige hoy o un día anterior.»
 - Para lo que viene, «va a»: «Se va a enviar solo», no «Se enviará solo».
 - «Aún», no «todavía». «La app», no «la aplicación»; por su nombre, «Finanzas». «Ícono», con acento.
-- No culpa a la persona ni explica el sistema: nada de códigos ni palabras técnicas, salvo «token».
+- No culpa a la persona ni explica el sistema: nada de códigos ni palabras técnicas, salvo «token» y «passkey».
 
 ## Verbos
 
@@ -25,7 +25,7 @@ El mismo acto lleva el mismo verbo en el botón, la confirmación y el resultado
 | **Corregir** | Arreglar un movimiento que quedó mal | «Corregir movimiento» |
 | **Cambiar** | Poner un valor en lugar de otro | «Cambiar token» |
 | **Borrar** | Quitar un movimiento o una plantilla. También vaciar un campo | «Borrar gasto», «Borrar búsqueda» |
-| **Eliminar** | Sacar de la lista un asistente ya desconectado, sin poder recuperarlo | «Eliminar» |
+| **Eliminar** | Sacar de la lista un asistente ya desconectado o una passkey, sin poder recuperarlos | «Eliminar», «Eliminar passkey» |
 | **Quitar** | Retirar algo de donde está: la foto, una plantilla de arriba, lo que está por enviar | «Quitar foto», «Quitar de arriba» |
 | **Desconectar** | Que un asistente ya no entre. Su par es «Conectar» | «Desconectar» |
 | **Deshacer** | Revertir lo recién hecho, o lo que hizo un asistente | «Deshacer» |
