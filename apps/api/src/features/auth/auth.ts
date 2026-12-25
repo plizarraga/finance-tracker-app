@@ -5,6 +5,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "contract";
 import { drizzle } from "drizzle-orm/d1";
 import type { Env } from "../../core/config/env.ts";
+import { describeError, withoutQuery } from "../../core/errors/describe-error.ts";
 import * as schema from "../../core/database/schema.ts";
 import { withAuditedPasskeys } from "../passkeys/passkeys-adapter.ts";
 import { ACCOUNT_LIMIT, tryConsumeAttempt } from "./attempt-limit.ts";
@@ -77,11 +78,16 @@ export function createAuth(env: Env, origin: string) {
         throw new APIError("TOO_MANY_REQUESTS", undefined, headers);
       }),
     },
-    // Solo nombre y mensaje de cada error: el objeto completo puede traer datos en otros campos.
+    // Un error inesperado sube a `handleError`. Si no, Better Auth lo escribe completo en la consola, con los parámetros
+    // de la consulta y sin pasar por `logger`.
+    onAPIError: { throw: true },
     logger: {
-      log: (level, message, ...details) => {
-        const errors = details.filter((detail) => detail instanceof Error);
-        console[level](message, ...errors.map(({ name, message }) => ({ name, message })));
+      // A veces el mensaje es el error, o el texto del error.
+      log: (level, ...details: unknown[]) => {
+        const known = details.filter((one) => typeof one === "string" || one instanceof Error);
+        console[level](
+          ...known.map((one) => (typeof one === "string" ? withoutQuery(one) : describeError(one))),
+        );
       },
     },
     telemetry: { enabled: false },

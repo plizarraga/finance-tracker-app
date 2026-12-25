@@ -2,6 +2,7 @@ import type { ApiErrorBody } from "contract";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import { describeError } from "./describe-error.ts";
 
 const DEFAULTS: Record<number, [code: string, message: string]> = {
   400: ["invalid_request", "La petición no es válida."],
@@ -62,11 +63,6 @@ export function handleError(error: Error, c: Context): Response {
   if (error instanceof HTTPException) {
     return c.json(errorBody(error.status), error.status as ContentfulStatusCode);
   }
-  // Solo nombre y mensaje: los errores de la base pueden traer datos en otros campos.
-  console.error("Error sin atrapar", {
-    path: c.req.path,
-    name: error.name,
-    message: error.message,
-  });
+  console.error("Error sin atrapar", { path: c.req.path, ...describeError(error) });
   return c.json(errorBody(500), 500);
 }
