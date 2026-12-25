@@ -18,14 +18,14 @@ Lo que `code-review` comprueba en un diff y las pruebas, los tipos o el lint no 
 - Una ruta que exige sesión se registra en `app.ts` después de `requireSession`.
 - Toda consulta filtra por `user_id`, y todo índice empieza por él.
 - Una regla que depende de otras filas va dentro de la sentencia que escribe, y lo atómico en un solo `batch` (ADR 0003).
-- Toda alta acepta un `id` del cliente: repetirla devuelve lo mismo y no crea otro (ADR 0002).
-- Toda escritura en movimientos, cuentas, categorías, plantillas, tarjetas, cierres o asistentes pasa por `auditedBatch` o `personWriter`, que lo usa, nunca por `db.batch` ni `.run()`, y su prueba comprueba la fila de la bitácora y que un rechazo, un reintento y un guardado igual no la dejan (ADR 0014). Lo derivado que no deja fila lo dice un comentario o ese ADR.
+- Toda alta acepta un `id` del cliente: repetirla devuelve lo mismo y no crea otro. La única excepción es crear una passkey (ADR 0002).
+- Toda escritura en movimientos, cuentas, categorías, plantillas, tarjetas, cierres, asistentes o passkeys pasa por `auditedBatch` o `personWriter`, que lo usa, nunca por `db.batch` ni `.run()`, y su prueba comprueba la fila de la bitácora y que un rechazo, un reintento y un guardado igual no la dejan (ADR 0014). Lo derivado que no deja fila lo dice un comentario o ese ADR.
 - Cómo se guarda un objeto en la bitácora se define una vez, en `<dominio>-audit.ts`: una columna nueva se agrega ahí, y nunca un token, su hash, una contraseña o un correo.
 - Las sumas las hace la base. Una consulta nueva sobre una tabla que crece se agrega a la prueba de planes de su dominio (`<dominio>.plans.test.ts`).
 - D1 admite 100 parámetros por sentencia: varias filas van en un solo parámetro JSON con `json_each`. Sus patrones `LIKE` llegan a 50 bytes: se busca con `instr`.
 - Cada dominio define sus errores en `<dominio>-errors.ts`, con código en inglés y un mensaje en español que le dice a la persona qué hacer. `core/errors` solo tiene los generales.
 - En las herramientas de `/mcp`, `summary` se le lee tal cual a la persona: sigue `docs/copy.md`, y los demás campos son datos con su formato fijo. Lo que cambie en su sección «Respuestas de un asistente» se cambia en `instructions.ts` en el mismo PR. Una herramienta cuya frase es para la persona lo declara con `tellFirst`, que también dice qué va después.
-- Los logs llevan nombre y mensaje del error, nunca el objeto completo: puede traer datos.
+- Los logs llevan nombre y mensaje del error, nunca el objeto completo: puede traer datos. `describeError` también quita los parámetros de una consulta de Drizzle, que vienen en el mensaje.
 
 ### Base de datos
 

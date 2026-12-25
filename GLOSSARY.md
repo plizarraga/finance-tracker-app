@@ -176,7 +176,7 @@ Un mensaje corto que llega a un dispositivo con la app cerrada. Nunca lleva mont
 _Avoid_: notificación, alerta, recordatorio
 
 **Dispositivo**:
-El navegador o la app instalada donde la persona activó los avisos. Dura lo que su sesión.
+El navegador o la app instalada desde donde la persona usa la app. Si activó ahí los avisos, duran lo que su sesión. De una passkey se guarda desde cuál se creó, como «iPhone», aunque después sirva en otros.
 _Avoid_: suscripción, teléfono
 
 **Burbuja**:
