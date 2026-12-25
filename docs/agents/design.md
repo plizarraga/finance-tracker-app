@@ -20,13 +20,13 @@ El código manda en lo que ya existe; el lienzo, en lo nuevo hasta que se progra
 2. En «Propuestas», duplica los cuatro marcos `project/propuesta-*.dc.html`: teléfono y computadora, en claro y en oscuro. Los datos son inventados y los textos siguen `docs/copy.md`.
 3. Enlaza la página (`<lienzo>#page-propuestas`) y espera el sí. Un agente sin acceso a los artifacts se detiene aquí y lo reporta.
 
-## Después de integrar un PR que cambia pantallas
+## Después de integrar un PR que cambia pantallas o componentes compartidos
 
-Lo hace la sesión principal, que tiene los artifacts. Termina cuando cada pantalla que cambió tiene su captura nueva y su propuesta ya no está.
+Lo hace la sesión principal, que tiene los artifacts. Es parte de la misma tarea, no un pendiente que se ofrece. Termina cuando cada pantalla que cambió tiene su captura nueva, su propuesta ya no está y cada componente compartido que cambió está al día en los dos artifacts.
 
 1. **Captura.** `pnpm design:captures` las toma todas. Para unas cuantas: `pnpm build` y `pnpm --filter e2e captures -g "<nombre>"`. Los nombres son los de `e2e/support/screens.ts` y `e2e/captures/extra-screens.ts`: una pantalla nueva se agrega ahí. Salen en `e2e/.captures/`, una por tema. Las que guardan datos dependen del orden: si una sale rara a solas, toma todas. Las pantallas y los recorridos van en corridas aparte, cada una con su base nueva: un recorrido cierra el mes.
 2. **Une los temas**, claro a la izquierda: `magick <slug>-light.png <slug>-dark.png +append <slug>.png`.
 3. **Lienzo.** Sube la imagen con `upload_asset` y cambia su `/_blob/<id>` en `project/t-<slug>.dc.html` (teléfono), `c-<slug>.dc.html` (computadora) o `flujo-<gasto|tarjeta|cierre>-<n>.dc.html`. Las miniaturas del mapa, en `project/Main.dc.html`, usan los mismos ids. Si cambió el alto de la captura, cambia también el del marco en `project/canvas.json`.
-4. **Design System**, si cambió un componente compartido o `globals.css`: `pnpm design:bundle` arma `bundle.js` y `bundle.css` en `scripts/design-system/.out/`. Van en `project/components/` del Design System y en `project/ds/finance-tracker/components/` del lienzo, que lleva su propia copia. Un componente nuevo se agrega en `scripts/design-system/entry.tsx` y lleva su nota y su muestra, como los demás. Un color o una medida se cambian en `tokens.json`.
+4. **Design System**, si cambió un componente compartido o `globals.css`: `pnpm design:bundle` arma `bundle.js` y `bundle.css` en `scripts/design-system/.out/`. Van en `project/components/` del Design System y en `project/ds/finance-tracker/components/` del lienzo, que lleva su propia copia. Un componente nuevo se agrega en `scripts/design-system/entry.tsx` en el mismo PR que lo crea (`pnpm test:scripts` falla si falta) y, al integrar, lleva sus tipos en `index.d.ts`, su nota y su muestra, como los demás. Un color o una medida se cambian en `tokens.json`.
 
 Pide la versión viva (`get_artifact`) justo antes de cada actualización: abrir el lienzo en el navegador puede guardar una. Sube solo los archivos que cambian, en modo `patch`.
