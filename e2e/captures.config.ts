@@ -6,7 +6,9 @@ export default defineConfig({
   ...base,
   timeout: 40_000,
   use: { ...base.use, trace: "off", screenshot: "only-on-failure" },
-  projects: (base.projects ?? []).map((project) =>
-    project.name === "app" ? { ...project, testMatch: "captures/*.capture.ts" } : project,
-  ),
+  projects: (base.projects ?? [])
+    .filter(({ name }) => name !== "passkeys")
+    .map((project) =>
+      project.name === "app" ? { ...project, testMatch: "captures/*.capture.ts" } : project,
+    ),
 });

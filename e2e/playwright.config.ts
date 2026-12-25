@@ -7,6 +7,8 @@ import { SESSION_FILE } from "./support/user.ts";
 // las dos búsquedas en su cola hasta que llega otra. La petición no sale y la prueba falla al azar.
 const baseURL = `http://127.0.0.1:${PORTS.e2e}`;
 
+const PASSKEYS = "passkeys/*.spec.ts";
+
 export default defineConfig({
   testDir: ".",
   forbidOnly: Boolean(process.env.CI),
@@ -32,8 +34,15 @@ export default defineConfig({
     {
       name: "app",
       testMatch: "**/*.spec.ts",
+      testIgnore: PASSKEYS,
       dependencies: ["sesion"],
       use: { storageState: SESSION_FILE },
+    },
+    {
+      // Con nombre, no con la IP: el navegador no crea passkeys para una IP.
+      name: "passkeys",
+      testMatch: PASSKEYS,
+      use: { baseURL: `http://localhost:${PORTS.e2e}` },
     },
   ],
   webServer: {
