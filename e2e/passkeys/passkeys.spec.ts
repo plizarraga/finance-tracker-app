@@ -35,6 +35,7 @@ test("se crea una passkey, se cierra la sesión y se entra con ella", async ({ p
 
   // La cookie es lo único que trae la sesión.
   expect((await answer).status()).toBe(204);
-  await expect(page.getByRole("heading", { level: 1, name: "Tú" })).toBeAttached();
+  await expect(page.getByRole("heading", { level: 1, name: "¿Qué registras?" })).toBeVisible();
+  await page.getByRole("link", { name: "Tú" }).click();
   await expect(page.getByRole("link", { name: "Passkeys 1 creada" })).toBeVisible();
 });
