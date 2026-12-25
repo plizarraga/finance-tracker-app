@@ -10,7 +10,7 @@ Crear una passkey pide haber entrado hace menos de 24 horas. La sesión dura 90 
 
 ## Consecuencias
 
-- El sitio de una passkey (`rpID`) es el host de la petición, igual que `origin`: cada ambiente tiene las suyas, y al cambiar de dominio dejan de servir.
+- El sitio de una passkey (`rpID`) es el host de la petición, igual que `origin`: cada ambiente tiene las suyas, y al cambiar de dominio dejan de servir. Como siguen en la base, la contraseña sola tampoco abre la app hasta borrarlas (ADR 0015).
 - El plugin contesta distinto si no conoce la passkey, si venció el intento o si no se comprobó a la persona. La API da el mismo error en los tres casos.
 - Una credencial que ya existe se rechaza igual si es de la misma persona o de otra.
 - Una petición que ya frenó la IP no gasta los intentos de la cuenta.

@@ -16,6 +16,7 @@ Lo que `code-review` comprueba en un diff y las pruebas, los tipos o el lint no 
 
 - La ruta valida con el esquema de `contract` (`validate`), llama a un servicio y responde. El servicio recibe `db` y `userId`, nunca el `Context` de Hono, para que las herramientas MCP puedan llamarlo. Una lectura sin reglas va de la ruta al repositorio.
 - Una ruta que exige sesión se registra en `app.ts` después de `requireSession`.
+- Con una passkey, la contraseña sola no abre sesión (ADR 0015). Otra forma de entrar respeta esa regla, y su prueba comprueba que el rechazo no deja sesión ni cookie.
 - Toda consulta filtra por `user_id`, y todo índice empieza por él.
 - Una regla que depende de otras filas va dentro de la sentencia que escribe, y lo atómico en un solo `batch` (ADR 0003).
 - Toda alta acepta un `id` del cliente: repetirla devuelve lo mismo y no crea otro. La única excepción es crear una passkey (ADR 0002).

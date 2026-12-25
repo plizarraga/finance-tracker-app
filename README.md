@@ -32,6 +32,7 @@ Esos puertos son los del checkout principal. Cada worktree tiene los suyos, fijo
 | `pnpm db:generate` | Genera la migración al cambiar `schema.ts` |
 | `pnpm db:check` | Falla si el esquema y las migraciones difieren |
 | `pnpm vapid:keys https://<dominio>` | Genera llaves para los avisos y las imprime, también la privada |
+| `pnpm passkeys:reset local` | Borra las passkeys de una persona, para que vuelva a entrar con su contraseña; también `staging` y `production`. Pide el correo y confirmar. Cuándo usarlo: [Recuperar el acceso](#recuperar-el-acceso) |
 | `pnpm demo:seed local` | Llena la única cuenta con datos inventados; `staging` también vale, `production` no. Repetirlo no duplica |
 | `pnpm import:check <carpeta>` | Simula la importación de Notion en una base en memoria y escribe `<carpeta>/reporte.md` |
 | `pnpm import:apply <carpeta> local` | Importa de verdad, después de simular y confirmar; también `staging` y `production` |
@@ -40,6 +41,16 @@ Esos puertos son los del checkout principal. Cada worktree tiene los suyos, fijo
 ## Antes de cada push
 
 `pnpm install` instala un hook que rechaza el push directo a `main`, pide que no haya cambios sin guardar y corre `pnpm check`, `pnpm typecheck` y `pnpm db:check`. Las pruebas corren en la CI. En una emergencia, `git push --no-verify` lo salta.
+
+## Recuperar el acceso
+
+En cuanto hay una passkey, la contraseña sola ya no abre la app ([ADR 0015](docs/adr/0015-a-passkey-replaces-the-password.md)). Si se pierden todas:
+
+1. `pnpm passkeys:reset production` pide el correo, dice cuántas va a borrar y pide escribir el nombre del ambiente. Las sesiones abiertas siguen abiertas.
+2. Entra con tu correo y tu contraseña.
+3. En Tú → Passkeys, crea otra.
+
+Si además olvidaste la contraseña, el comando no basta: hoy no hay forma de cambiarla sin saber la actual, y `pnpm user:create` no hace nada si ya hay un usuario.
 
 ## Conectar un asistente
 
@@ -74,7 +85,7 @@ Se hace a mano, con todo en un commit. `staging` y `production` tienen su propio
 | `staging` | `https://finanzas-staging.grintalabs.com` |
 | `production` | `https://finanzas.grintalabs.com` |
 
-El dominio está en `routes` de `apps/api/wrangler.jsonc`; al desplegar, Wrangler crea su DNS y su certificado. Cambiarlo obliga a iniciar sesión, instalar la app y activar los avisos otra vez, a crear otra vez las passkeys, a reconectar los asistentes y a cambiar el secreto `VAPID_SUBJECT` por la dirección nueva; las llaves se quedan. La primera vez en cada ambiente:
+El dominio está en `routes` de `apps/api/wrangler.jsonc`; al desplegar, Wrangler crea su DNS y su certificado. Cambiarlo obliga a iniciar sesión, instalar la app y activar los avisos otra vez, a borrar las passkeys con `pnpm passkeys:reset` y crearlas de nuevo, a reconectar los asistentes y a cambiar el secreto `VAPID_SUBJECT` por la dirección nueva; las llaves se quedan. La primera vez en cada ambiente:
 
 ```bash
 pnpm --filter api exec wrangler login
