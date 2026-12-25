@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openPassword } from "../support/screens.ts";
 import { findTargetProblems } from "../support/tap-targets.ts";
 import { SESSION_FILE, USER } from "../support/user.ts";
 
@@ -8,7 +9,9 @@ test("inicia sesión y abre en Registrar", async ({ page }) => {
     if (response.request().resourceType() === "script") scripts.push(await response.text());
   });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Inicia sesión" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Finanzas" })).toBeVisible();
+  expect(await findTargetProblems(page)).toEqual([]);
+  await openPassword(page);
   expect(await findTargetProblems(page)).toEqual([]);
   await page.getByLabel("Correo").fill(USER.email);
   await page.getByLabel("Contraseña").fill(USER.password);

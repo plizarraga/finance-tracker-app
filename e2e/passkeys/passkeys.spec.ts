@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { withOwnUser } from "../support/own-user.ts";
+import { openPassword } from "../support/screens.ts";
 import { USER } from "../support/user.ts";
 
 const ownEmail = withOwnUser();
@@ -37,14 +38,15 @@ test("después de crear una passkey, la contraseña sola ya no abre la app y la 
   );
   await page.getByRole("dialog").getByRole("button", { name: "Cerrar sesión" }).click();
 
+  await openPassword(page);
   await page.getByLabel("Correo").fill(ownEmail());
   await page.getByLabel("Contraseña").fill(USER.password);
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await expect(page.getByRole("alert")).toHaveText(
-    "Ahora entras con passkey. Usa «Entrar con passkey».",
-  );
+  await expect(page.getByRole("alert")).toHaveText("Ahora entras con passkey.");
+  await expect(page.getByRole("heading", { level: 1, name: "Finanzas" })).toBeFocused();
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1, name: "Inicia sesión" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Finanzas" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
 
   const answer = page.waitForResponse("**/api/v1/auth/passkey");
   await page.getByRole("button", { name: "Entrar con passkey" }).click();

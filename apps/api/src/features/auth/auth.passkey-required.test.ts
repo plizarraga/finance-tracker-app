@@ -47,7 +47,7 @@ test("con una passkey, la contraseña correcta dice con qué entrar y no abre se
   expect(await res.json()).toEqual({
     error: {
       code: "passkey_required",
-      message: "Ahora entras con passkey. Usa «Entrar con passkey».",
+      message: "Ahora entras con passkey.",
     },
   });
   expect(res.headers.getSetCookie()).toEqual([]);

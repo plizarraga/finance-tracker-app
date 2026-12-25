@@ -186,7 +186,7 @@ test("con una sesión vieja pide volver a entrar, y después se regresa aquí", 
   expect(alerts()).toEqual([]);
   await tapInSheet(SIGN_IN_AGAIN, "Cerrar sesión");
 
-  expect(await title("Inicia sesión")).toBeTruthy();
+  expect(await title("Finanzas")).toBeTruthy();
   expect(new URLSearchParams(router.state.location.search).get("next")).toBe(PASSKEYS_PATH);
 });
 

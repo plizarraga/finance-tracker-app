@@ -261,6 +261,18 @@ const queuePhone = async (page: Page) => {
   await page.getByRole("button", { name: /^Celular/ }).click();
   await expect(page.getByRole("button", { name: "1 por enviar." })).toBeVisible();
 };
+/** Se vence la sesión con un movimiento sin enviar en el teléfono. */
+export const LOGIN_WITH_UNSENT: Screen = {
+  name: "Iniciar sesión con algo por enviar",
+  ...QUEUE,
+  open: async (page) => {
+    await queuePhone(page);
+    // La sesión vence: la siguiente petición ya no la acepta.
+    await page.context().clearCookies();
+    await page.goto("/registrar");
+    await expect(page.getByText(/^Hay 1 movimiento por enviar/)).toBeVisible();
+  },
+};
 /** El servidor ya no lo acepta, y se abre la lista que lo dice. */
 const openRejected = async (page: Page) => {
   await queuePhone(page);
@@ -379,17 +391,7 @@ export const SCREENS: Screen[] = [
       await openSheet("Cerrar sesión")(page);
     },
   },
-  {
-    name: "Iniciar sesión con algo por enviar",
-    ...QUEUE,
-    open: async (page) => {
-      await queuePhone(page);
-      // La sesión vence: la siguiente petición ya no la acepta.
-      await page.context().clearCookies();
-      await page.goto("/registrar");
-      await expect(page.getByText(/^Hay 1 movimiento por enviar/)).toBeVisible();
-    },
-  },
+  LOGIN_WITH_UNSENT,
   {
     name: "Plantillas",
     path: "/registrar/plantillas",
@@ -917,7 +919,16 @@ export const DESKTOP_SCREENS: Screen[] = [
 ];
 
 export const SUBMIT = /^(Guardar|Conectar|Cambiar token)$/;
-const LOGIN = { path: "/login", ready: heading("Inicia sesión") };
+export const WITH_PASSKEY = "Entrar con passkey";
+export const LOGIN = { path: "/login", ready: button(WITH_PASSKEY) };
+
+/** De la portada del inicio de sesión al formulario de la contraseña. */
+export const openPassword = async (page: Page) => {
+  await page.getByRole("button", { name: "Entrar con contraseña" }).click();
+  await expect(page.getByLabel("Correo")).toBeFocused();
+};
+const withoutPasskeys = (page: Page) =>
+  page.addInitScript(() => Reflect.deleteProperty(window, "PublicKeyCredential"));
 
 /** Se miden sin sesión: con ella abierta, `/login` lleva a Registrar. */
 export const SIGNED_OUT_SCREENS: Screen[] = [
@@ -925,14 +936,24 @@ export const SIGNED_OUT_SCREENS: Screen[] = [
   {
     name: "Iniciar sesión con errores",
     ...LOGIN,
-    open: submitWithErrors("Entrar", ["Escribe tu correo.", "Escribe tu contraseña."]),
+    open: async (page) => {
+      await openPassword(page);
+      await submitWithErrors("Entrar", ["Escribe tu correo.", "Escribe tu contraseña."])(page);
+    },
+  },
+  { name: "Iniciar sesión con contraseña", ...LOGIN, open: openPassword },
+  {
+    name: "Iniciar sesión en un navegador sin passkeys",
+    path: "/login",
+    mock: withoutPasskeys,
+    ready: heading("Inicia sesión"),
   },
   {
     name: "Iniciar sesión con una passkey que falla",
     ...LOGIN,
     open: failWithPasskey(
       "/auth/passkey",
-      "Entrar con passkey",
+      WITH_PASSKEY,
       401,
       "passkey_rejected",
       "No se usó la passkey. Vuelve a intentar.",
@@ -943,10 +964,11 @@ export const SIGNED_OUT_SCREENS: Screen[] = [
     ...LOGIN,
     open: async (page) => {
       const code = "passkey_required";
-      const message = "Ahora entras con passkey. Usa «Entrar con passkey».";
+      const message = "Ahora entras con passkey.";
       await page.route("**/api/v1/auth/sign-in/email", (route) =>
         route.fulfill({ status: 403, json: { error: { code, message } } }),
       );
+      await openPassword(page);
       await page.getByLabel("Correo").fill("prueba@example.com");
       await page.getByLabel("Contraseña").fill("clave-de-prueba");
       await page.getByRole("button", { name: "Entrar", exact: true }).click();

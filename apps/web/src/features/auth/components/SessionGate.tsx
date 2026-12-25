@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { Navigate, Outlet, useLocation, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { ApiError, errorMessage } from "@/core/http/client";
@@ -6,6 +7,7 @@ import { SETTINGS_PATH } from "@/features/settings/settings-path";
 import { Notice } from "@/shared/components/Notice";
 import { restoredQuery, sessionQuery } from "../api/session.queries.ts";
 import { safeReturnPath } from "../safe-return-path.ts";
+import { usePasswordView } from "../usePasswordView.ts";
 
 /**
  * Deja pasar solo con sesión. Si no se pudo saber (sin conexión o falló el servidor), no saca a la persona. Con datos guardados
@@ -39,5 +41,13 @@ export function RequireSession() {
 export function PublicOnly() {
   const { data } = useQuery(sessionQuery);
   const [params] = useSearchParams();
-  return data ? <Navigate to={safeReturnPath(params.get("next"))} replace /> : <Outlet />;
+  const { isOpen: isPassword, close: closePassword } = usePasswordView();
+  const isLeavingPassword = !!data && isPassword;
+  useEffect(() => {
+    if (isLeavingPassword) closePassword();
+  });
+
+  if (!data) return <Outlet />;
+  // Primero se regresa a la portada: si se quedara en el historial, el primer Atrás no haría nada.
+  return isLeavingPassword ? null : <Navigate to={safeReturnPath(params.get("next"))} replace />;
 }
