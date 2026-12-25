@@ -116,28 +116,35 @@ async function askToSignOut({ requests }: ReturnType<typeof passkeyApi>) {
   return screen.findByRole("dialog", { name: QUESTION });
 }
 
-test("con una passkey, dice que se puede volver a entrar con ella", async () => {
+test("con una passkey, dice que es lo que hace falta para volver a entrar", async () => {
   const sheet = await askToSignOut(passkeyApi([buildPasskey({ id: testId(1) })]));
 
   await waitFor(() =>
+    expect(sheet.textContent).toContain("Para volver a entrar vas a necesitar una passkey."),
+  );
+});
+
+test("sin passkeys, pide el correo y la contraseña", async () => {
+  const sheet = await askToSignOut(passkeyApi([]));
+
+  await waitFor(() =>
     expect(sheet.textContent).toContain(
-      "Para volver a entrar vas a necesitar una passkey, o tu correo y tu contraseña.",
+      "Para volver a entrar vas a necesitar tu correo y tu contraseña.",
     ),
   );
 });
 
 test.each([
-  ["no tiene passkeys", () => ({ passkeys: [] })],
-  ["la lista no llega", held().respond],
-  ["la lista falla", () => fail(404)],
-])("si %s, solo pide el correo y la contraseña", async (_case, list) => {
+  ["no llega", held().respond],
+  ["falla", () => fail(404)],
+])("si la lista de passkeys %s, dice lo que vale en los dos casos", async (_case, list) => {
   const api = passkeyApi([buildPasskey({ id: testId(1) })]);
   api.answers.list = list;
 
   const sheet = await askToSignOut(api);
 
   expect(sheet.textContent).toContain(
-    "Para volver a entrar vas a necesitar tu correo y tu contraseña.",
+    "Para volver a entrar vas a necesitar una passkey o, si no tienes, tu correo y tu contraseña.",
   );
 });
 

@@ -61,6 +61,17 @@ test("cada una dice dónde está guardada, desde dónde se creó y cuándo", asy
   ]);
 });
 
+test("con una ya creada, dice que la contraseña sola ya no abre la app", async () => {
+  passkeyApi([APPLE]);
+  openApp(PASSKEYS_PATH);
+
+  expect(
+    await screen.findByText(
+      "Entras con Face ID, tu huella o el código de tu dispositivo. Tu contraseña sola ya no abre la app.",
+    ),
+  ).toBeTruthy();
+});
+
 test("con una sola no se ofrece eliminarla, y dice por qué", async () => {
   passkeyApi([APPLE]);
   openApp(PASSKEYS_PATH);
@@ -71,12 +82,17 @@ test("con una sola no se ofrece eliminarla, y dice por qué", async () => {
   expect(screen.queryByRole("button", { name: /^Eliminar/ })).toBeNull();
 });
 
-test("sin ninguna lo dice y ofrece crearla", async () => {
+test("sin ninguna lo dice, ofrece crearla y avisa qué cambia con la primera", async () => {
   passkeyApi();
   openApp(PASSKEYS_PATH);
 
   expect(await screen.findByText("Aún no hay passkeys")).toBeTruthy();
   expect(await button("Nueva passkey")).toBeTruthy();
+  expect(
+    screen.getByText(
+      "Con una entras con Face ID, tu huella o el código de tu dispositivo. Al crear la primera, tu contraseña sola deja de abrir la app.",
+    ),
+  ).toBeTruthy();
 });
 
 test("si la lista no carga lo dice, y al reintentar se ve", async () => {

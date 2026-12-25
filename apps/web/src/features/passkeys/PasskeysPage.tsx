@@ -24,7 +24,7 @@ const SIGN_IN_AGAIN = "sign-in-again";
 const isNotRecent = (error: unknown) =>
   error instanceof ApiError && error.code === "session_not_fresh";
 
-/** Con qué se entra a la app además de la contraseña: ver las passkeys, crear una o eliminarla. */
+/** Las passkeys: verlas, crear una o eliminarla. Desde la primera, la contraseña sola ya no abre la app (ADR 0015). */
 export function PasskeysPage() {
   return (
     <Screen title="Passkeys" back={<BackButton fallback={SETTINGS_PATH} />}>
@@ -75,12 +75,14 @@ function Passkeys() {
     <>
       {query.data.length === 0 ? (
         <EmptyState title="Aún no hay passkeys">
-          Con una entras con Face ID, tu huella o el código de tu dispositivo.
+          Con una entras con Face ID, tu huella o el código de tu dispositivo. Al crear la primera,
+          tu contraseña sola deja de abrir la app.
         </EmptyState>
       ) : (
         <>
           <p className="mt-4 px-2 text-pretty text-secondary-foreground">
-            Entras con Face ID, tu huella o el código de tu dispositivo.
+            Entras con Face ID, tu huella o el código de tu dispositivo. Tu contraseña sola ya no
+            abre la app.
           </p>
           <PasskeyRows
             passkeys={query.data}

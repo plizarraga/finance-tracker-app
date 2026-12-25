@@ -19,13 +19,16 @@ import { currentTheme, THEMES } from "./theme/theme.ts";
 /** La hoja que pregunta y, si falta algo por enviar, avisa que se pierde. */
 const SIGN_OUT = "sign-out";
 
+/** Qué hace falta para volver a entrar. Si la lista no llegó no se sabe, y se dicen los dos casos. */
+function neededToReturn(passkeys: unknown[] | undefined): string {
+  if (!passkeys) return "una passkey o, si no tienes, tu correo y tu contraseña";
+  return passkeys.length > 0 ? "una passkey" : "tu correo y tu contraseña";
+}
+
 export function SettingsPage() {
   const { signOut, loss, action } = useLeave();
   const { sheet, open, close, closeThen } = useSheet();
   const { data: passkeys } = useQuery(passkeysQuery);
-  const needed = passkeys?.length
-    ? "una passkey, o tu correo y tu contraseña"
-    : "tu correo y tu contraseña";
   const theme = THEMES.find((option) => option.theme === currentTheme());
   return (
     <>
@@ -54,7 +57,7 @@ export function SettingsPage() {
       {sheet === SIGN_OUT && (
         <ConfirmSheet
           title="¿Cerrar sesión?"
-          consequence={loss || `Para volver a entrar vas a necesitar ${needed}.`}
+          consequence={loss || `Para volver a entrar vas a necesitar ${neededToReturn(passkeys)}.`}
           action={action}
           onConfirm={() => closeThen(() => signOut.mutate())}
           onClose={close}
