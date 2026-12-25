@@ -30,6 +30,27 @@ test("no hace nada si ya hay un usuario, aunque el correo sea otro", async () =>
   expect(await countAccounts()).toBe(1);
 });
 
+test("con `allowOthers` crea uno más, con su propia cuenta, y el primero no cambia", async () => {
+  await runSql(await buildCreateUserSql(valid));
+  const readFirst = async () =>
+    (
+      await env.DB.prepare(
+        `SELECT * FROM user u JOIN account a ON a.user_id = u.id WHERE u.email = 'prueba@example.com'`,
+      ).all()
+    ).results;
+  const before = await readFirst();
+
+  await runSql(
+    await buildCreateUserSql({ ...valid, email: "otra@example.com" }, { allowOthers: true }),
+  );
+
+  const emails = (await users()).map(({ email }) => email);
+  expect(new Set(emails)).toEqual(new Set(["prueba@example.com", "otra@example.com"]));
+  expect(await countAccounts()).toBe(2);
+  expect(before).toHaveLength(1);
+  expect(await readFirst()).toEqual(before);
+});
+
 test("el SQL nunca lleva la contraseña en claro", async () => {
   const sql = await buildCreateUserSql(valid);
 

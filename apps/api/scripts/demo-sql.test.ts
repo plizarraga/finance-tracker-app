@@ -32,6 +32,59 @@ async function withUser(): Promise<string> {
   return id;
 }
 
+const OTHER = "otra@example.com";
+
+/** Un usuario más, como los que crea `e2e/`. */
+async function withOtherUser(): Promise<string> {
+  await runSql(
+    await buildCreateUserSql(
+      { email: OTHER, name: "Otra", password: "una-clave-de-prueba" },
+      { allowOthers: true },
+    ),
+  );
+  const id = await env.DB.prepare("SELECT id FROM user WHERE email = ?1")
+    .bind(OTHER)
+    .first<string>("id");
+  if (!id) throw new Error("No se creó el otro usuario de prueba");
+  return id;
+}
+
+/** Las tablas que llena la siembra. */
+const SEEDED = [
+  "accounts",
+  "credit_limits",
+  "categories",
+  "templates",
+  "movements",
+  "assistants",
+  "assistant_changes",
+];
+
+/** Todo lo sembrado de un usuario, por tabla. */
+async function readSeeded(userId: string) {
+  const tables = await env.DB.batch<Record<string, unknown>>(
+    SEEDED.map((table) =>
+      env.DB.prepare(`SELECT * FROM ${table} WHERE user_id = ?1 ORDER BY rowid`).bind(userId),
+    ),
+  );
+  return new Map(SEEDED.map((table, i) => [table, tables[i]?.results ?? []]));
+}
+
+/** Lo que sí cambia entre dos siembras iguales: de quién son, la huella del asistente y la hora en que corrieron. */
+const withoutOwner = (seeded: Awaited<ReturnType<typeof readSeeded>>) =>
+  [...seeded].map(([table, rows]) => ({
+    table,
+    rows: rows.map((row) => ({
+      ...row,
+      user_id: null,
+      token_hash: null,
+      created_at: null,
+      updated_at: null,
+      archived_at: row.archived_at == null ? null : "archivada",
+      last_used_at: table === "assistants" ? null : row.last_used_at,
+    })),
+  }));
+
 type Range = { type: string; first: string; last: string };
 /** El primer y el último día de cada tipo de movimiento. */
 const rangesByType = async () => {
@@ -312,4 +365,53 @@ test("detecta una cuenta ajena con el mismo nombre que una de prueba", async () 
   ).run();
 
   expect(await blockers()).toEqual({ users: 1, movements: 0, names: 1 });
+});
+
+test("con dos usuarios y sin elegir a uno no escribe nada", async () => {
+  await withUser();
+  await withOtherUser();
+
+  await runSql(buildDemoSql(TODAY));
+
+  expect(await blockers()).toMatchObject({ users: 2 });
+  expect(await count()).toBe(0);
+});
+
+test("el usuario elegido recibe lo mismo que el primero, que no cambia", async () => {
+  const firstId = await withUser();
+  await runSql(buildDemoSql(TODAY));
+  const first = await readSeeded(firstId);
+  const otherId = await withOtherUser();
+
+  await runSql(buildDemoSql(TODAY, { onlyFor: OTHER }));
+
+  expect([...first].filter(([, rows]) => rows.length === 0)).toEqual([]);
+  expect(withoutOwner(await readSeeded(otherId))).toEqual(withoutOwner(first));
+  expect(await readSeeded(firstId)).toEqual(first);
+});
+
+test("un movimiento ajeno de otro usuario no estorba al elegido", async () => {
+  await withUser();
+  await runSql(buildDemoSql("2024-02-01"));
+  await env.DB.prepare("UPDATE movements SET source = 'app'").run();
+  const otherId = await withOtherUser();
+
+  await runSql(buildDemoSql("2024-02-01", { onlyFor: OTHER }));
+
+  expect(await count(`user_id = '${otherId}'`)).toBeGreaterThan(0);
+});
+
+test("un movimiento ajeno del elegido impide sembrarlo", async () => {
+  await withUser();
+  await withOtherUser();
+  await runSql(buildDemoSql("2024-02-01", { onlyFor: OTHER }));
+  await env.DB.prepare(
+    "UPDATE movements SET source = 'app' WHERE id = (SELECT MIN(id) FROM movements)",
+  ).run();
+  const before = await count();
+
+  await runSql(buildDemoSql(TODAY, { onlyFor: OTHER }));
+
+  expect(before).toBeGreaterThan(0);
+  expect(await count()).toBe(before);
 });
