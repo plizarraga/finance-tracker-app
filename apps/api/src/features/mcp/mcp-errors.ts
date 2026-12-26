@@ -34,5 +34,5 @@ export const tooManyCalls = () =>
   new ApiError(
     429,
     "too_many_calls",
-    "No se hizo esta llamada: van demasiadas en un minuto. No se guardó nada; espera un minuto y vuelve a intentar.",
+    "No se hizo esta llamada: van demasiadas en un minuto. No se guardó nada. Espera un minuto y vuelve a intentar.",
   );

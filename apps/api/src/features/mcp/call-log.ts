@@ -18,9 +18,9 @@ const sizeOf = ({ content }: CallToolResult) =>
   content.reduce((size, block) => size + (block.type === "text" ? block.text.length : 0), 0);
 
 /**
- * Va primero, para ver también lo que se responde sin llegar a la herramienta: la falta de permiso y una herramienta
- * que no existe. El nombre que no existe lo escribe el cliente: no se copia. En Workers el reloj solo avanza con
- * entrada y salida, así que `durationMs` mide sobre todo la espera de D1.
+ * Va primero, para ver también lo que se responde sin llegar a la herramienta: el límite de llamadas, la falta de
+ * permiso y una herramienta que no existe. El nombre que no existe lo escribe el cliente: no se copia. En Workers el
+ * reloj solo avanza con entrada y salida, así que `durationMs` mide sobre todo la espera de D1.
  */
 export function logToolCalls(server: McpServer, assistantId: string, toolNames: string[]) {
   server.server.use("tools/call", async (request, context, next) => {

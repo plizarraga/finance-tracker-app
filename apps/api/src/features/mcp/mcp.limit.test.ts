@@ -10,7 +10,7 @@ import { type Recorded, recorderOf } from "./test/recorder.ts";
 const TOO_MANY_CALLS = {
   error: "too_many_calls",
   message:
-    "No se hizo esta llamada: van demasiadas en un minuto. No se guardó nada; espera un minuto y vuelve a intentar.",
+    "No se hizo esta llamada: van demasiadas en un minuto. No se guardó nada. Espera un minuto y vuelve a intentar.",
 };
 
 let my: Ledger;
@@ -46,6 +46,16 @@ test("una llamada rechazada por permiso también gasta el límite", async () => 
   const next = await mcp.use("list_accounts");
 
   expect([denied.body.error, next.body.error]).toEqual(["recording_not_allowed", "too_many_calls"]);
+});
+
+test("una herramienta que no existe también gasta el límite", async () => {
+  const { binding } = callLimitOf(1);
+  const mcp = await assistantOf(my, { bindings: { MCP_RATE_LIMIT: binding } });
+  await mcp.use("no_existe").catch(() => undefined);
+
+  const next = await mcp.use("list_accounts");
+
+  expect(next.body.error).toBe("too_many_calls");
 });
 
 test("un alta frenada no guarda nada y, repetida después con la misma clave, se guarda una sola vez", async () => {
