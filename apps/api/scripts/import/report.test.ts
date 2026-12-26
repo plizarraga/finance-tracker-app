@@ -4,7 +4,7 @@ import { buildNewAccount, buildNewAdjustment, buildNewTransfer } from "contract/
 import { createAccounts } from "../../src/features/accounts/test/accounts.ts";
 import { createMovements } from "../../src/features/movements/test/movements.ts";
 import { signedInClient } from "../../src/test/client.ts";
-import { buildExtraEntry } from "./import-config.factory.ts";
+import { buildExtraEntry, buildTemplateEntry } from "./import-config.factory.ts";
 import { differences, measure } from "./measure.ts";
 import { renderReport, reviewPlan } from "./report.ts";
 import { planOf } from "./plan-of.ts";
@@ -65,6 +65,16 @@ test("un saldo distinto solo avisa", async () => {
   const review = reviewText(plan, measured);
 
   expect(review).toEqual({ errors: "", warnings: expect.stringMatching(/Nómina.*-\$0\.01/) });
+});
+
+test("una plantilla que se salta una fecha solo avisa", async () => {
+  const { measured } = await simulate();
+  const rent = buildTemplateEntry({ name: "Renta", nextDate: "2026-03-03" });
+  const plan = planOf(source(baseRows(), baseConfig(), [rent]));
+
+  const review = reviewText(plan, measured);
+
+  expect(review).toEqual({ errors: "", warnings: expect.stringContaining("«Renta»") });
 });
 
 test("un total distinto impide importar", async () => {
