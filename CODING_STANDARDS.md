@@ -69,6 +69,7 @@ El estándar de las pruebas unitarias, de componente y de API es el skill `unit-
   - Se mide solo después de `settle` (`support/settle.ts`), que espera la letra y las animaciones; `findTargetProblems` ya la llama.
   - Lo que una prueba cambia en la base se restaura en `afterEach`, no en su última línea: la comparten todas.
   - Una prueba que guarda algo que la API no puede borrar, como un corte o un cierre, usa su propio usuario (`withOwnUser`).
+- Una prueba de orden registra en momentos distintos y compara los nombres en el orden que espera la persona. El `id` va en contra de ese orden, para que no sea lo que decide.
 - Los casos de una misma conducta van en `test.each`.
 - Un arreglo trae la prueba que fallaba. Un diff que cambia la entrada o lo esperado de una prueba existente explica por qué.
 

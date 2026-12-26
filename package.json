@@ -28,7 +28,8 @@
     "import:check": "pnpm --filter api import:check",
     "import:apply": "pnpm --filter api import:apply",
     "deploy:staging": "pnpm --filter api run deploy:staging",
-    "deploy:production": "pnpm --filter api run deploy:production"
+    "deploy:production": "pnpm --filter api run deploy:production",
+    "release": "pnpm --filter api run release"
   },
   "devDependencies": {
     "typescript": "7.1.2",
