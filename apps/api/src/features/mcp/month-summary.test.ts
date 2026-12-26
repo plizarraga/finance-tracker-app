@@ -381,14 +381,15 @@ test("con más de un año de historia reparte todo entre doce meses, también lo
 test("de dos gastos del mismo último día, da el que va primero en la lista de movimientos", async () => {
   const [low, high] = [uniqueId(), uniqueId()].toSorted();
   await spendIn(NINE_BEFORE.slice(1), {});
-  // El que va primero se registra antes y es el menor: ni el orden de alta ni el monto lo deciden.
-  await my.create(my.expense({ id: high, date: "2026-10-20", cents: 2_000 }));
-  await my.create(my.expense({ id: low, date: "2026-10-20", cents: 7_000 }));
+  // El último registrado va primero, y es el de menor id y menor monto: ninguno de los dos lo decide.
+  await my.create(my.expense({ id: high, date: "2026-10-20", cents: 7_000 }));
+  vi.setSystemTime(NOW.getTime() + 1);
+  await my.create(my.expense({ id: low, date: "2026-10-20", cents: 2_000 }));
 
   const { movements } = await my.page({ to: "2026-10-31" });
   const body = await summaryOf(MONTH);
 
-  expect(movements[0]).toMatchObject({ id: high, cents: 2_000 });
+  expect(movements[0]).toMatchObject({ id: low, cents: 2_000 });
   expect(body).toMatchObject({
     missing_habitual_categories: [{ last_expense: { date: "2026-10-20", amount: "20.00" } }],
   });

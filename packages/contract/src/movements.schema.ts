@@ -130,14 +130,15 @@ const filters = z.strictObject({
 export type MovementFilters = z.infer<typeof filters>;
 
 export const listMovementsSchema = filters.extend({
-  /** El `nextCursor` de la página anterior: `date,id`. */
+  /** El `nextCursor` de la página anterior: `date,createdAt,id`. */
   cursor: z
     .string()
     .refine((value) => {
-      const [date, lastId, ...rest] = value.split(",");
+      const [date, createdAt = "", lastId, ...rest] = value.split(",");
       return (
         rest.length === 0 &&
         localDateSchema.safeParse(date).success &&
+        /^\d{1,15}$/.test(createdAt) &&
         idSchema.safeParse(lastId).success
       );
     })

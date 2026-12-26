@@ -22,6 +22,7 @@ import { statementDateSql } from "../cards/statement-date.ts";
 import { monthIsOpen } from "../closings/closed-months.ts";
 import { followsDueDateSql, nextDueDateSql } from "../templates/template-schedule.ts";
 import { MOVEMENT_AUDIT } from "./movement-audit.ts";
+import { NEWEST_FIRST } from "./movement-order.ts";
 import { referencesAllowed } from "./movement-references.ts";
 import { ownSearchText, searchSql, wordStart } from "./movement-search.ts";
 
@@ -307,21 +308,21 @@ export async function findMovements(
 ): Promise<MovementPage> {
   const conditions = conditionsOf(userId, filters);
   if (cursor) {
-    const [date = "", id = ""] = cursor.split(",");
-    conditions.push(["(m.date, m.id) < (?, ?)", date, id]);
+    const [date = "", createdAt, id = ""] = cursor.split(",");
+    conditions.push(["(m.date, m.created_at, m.id) < (?, ?, ?)", date, Number(createdAt), id]);
   }
   // Una de más, para saber si hay otra página.
   const { results } = await db
     .prepare(
       `SELECT ${MOVEMENT_COLUMNS} FROM movements m WHERE ${whereSql(conditions)}
-       ORDER BY m.date DESC, m.id DESC LIMIT ?`,
+       ORDER BY ${NEWEST_FIRST} LIMIT ?`,
     )
     .bind(...valuesOf(conditions), limit + 1)
     .all<Movement>();
   const movements = results.slice(0, limit);
   const last = movements.at(-1);
   const hasMore = results.length > limit && last;
-  return { movements, nextCursor: hasMore ? `${last.date},${last.id}` : null };
+  return { movements, nextCursor: hasMore ? `${last.date},${last.createdAt},${last.id}` : null };
 }
 
 const GROUP_KEYS: Record<TotalGroup, string> = {
@@ -362,7 +363,7 @@ export async function findLargestMovements(
   const { results } = await db
     .prepare(
       `SELECT ${MOVEMENT_COLUMNS} FROM movements m WHERE ${whereSql(conditions)}
-       ORDER BY m.cents DESC, m.date DESC, m.id DESC LIMIT ?`,
+       ORDER BY m.cents DESC, ${NEWEST_FIRST} LIMIT ?`,
     )
     .bind(...valuesOf(conditions), limit)
     .all<Movement>();
@@ -384,10 +385,12 @@ export async function findSpendingHabits(
   { from, to }: { from: string; to: string },
 ): Promise<SpendingHabit[]> {
   // Con un solo MAX, SQLite toma las columnas sueltas de la fila que lo tiene: aquí, la del último gasto.
+  // La hora va con ceros a la izquierda para que se compare igual como texto que como número.
   const { results } = await db
     .prepare(
       `SELECT m.category_id AS categoryId, COUNT(DISTINCT substr(m.date, 1, 7)) AS months,
-         SUM(m.cents) AS cents, m.date AS lastDate, m.cents AS lastCents, MAX(m.date || m.id) AS last
+         SUM(m.cents) AS cents, m.date AS lastDate, m.cents AS lastCents,
+         MAX(m.date || printf('%015d', m.created_at) || m.id) AS last
        FROM movements m
        WHERE m.user_id = ?1 AND m.type = 'expense' AND m.date BETWEEN ?2 AND ?3
        GROUP BY m.category_id ORDER BY m.category_id`,

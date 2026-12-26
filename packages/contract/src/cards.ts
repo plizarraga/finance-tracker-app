@@ -35,7 +35,7 @@ const MAX_COMBINED = 20;
 
 /**
  * Las compras que suman exactamente `excessCents`: las menos posibles y, a igualdad, las más recientes. Vacío
- * si ninguna combinación da la cifra.
+ * si ninguna combinación da la cifra. Las del mismo día se quedan en el orden en que llegan.
  */
 export function suggestPurchases(
   purchases: readonly { id: string; date: string; cents: number }[],
@@ -43,7 +43,7 @@ export function suggestPurchases(
 ): string[] {
   const candidates = purchases
     .filter(({ cents }) => cents > 0 && cents <= excessCents)
-    .toSorted((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
+    .toSorted((a, b) => b.date.localeCompare(a.date))
     .slice(0, MAX_COMBINED);
 
   /** Prueba en orden, así que lo primero que encuentra es lo más reciente. */

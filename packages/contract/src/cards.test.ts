@@ -68,6 +68,14 @@ describe("compras que explican la diferencia", () => {
     expect(suggested).toEqual(expected);
   });
 
+  test("las del mismo día se quedan en el orden en que llegan", () => {
+    const purchases = [purchase("a", 15, 500), purchase("b", 15, 500)];
+
+    const suggested = suggestPurchases(purchases, 500);
+
+    expect(suggested).toEqual(["a"]);
+  });
+
   test.each([
     ["combina varias", 706, ["a", "b", "c"]],
     ["no se conforma con acercarse", 705, []],

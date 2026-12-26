@@ -23,6 +23,6 @@ export const stableId = (...parts: string[]): string => uuid(digest(parts), 8);
 
 export const isStableId = (id: string): boolean => id.charAt(14) === "8";
 
-/** Un UUID v7 cuyo tiempo es `createdAt`: la lista se ordena por `(date, id)`. */
+/** Un UUID v7 cuyo tiempo es `createdAt`: entre los registrados a la misma hora desempata el `id`. */
 export const timedId = (createdAt: number, importRef: string): string =>
   uuid(createdAt.toString(16).padStart(12, "0") + importRef, 7);

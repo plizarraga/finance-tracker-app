@@ -4,6 +4,7 @@ import { auditedBatch, PERSON } from "../../core/audit/audit.ts";
 import { undoneAfter } from "../assistants/assistant-changes.ts";
 import { ACCOUNT_BALANCE, MOVEMENT_EFFECT } from "../accounts/accounts.repository.ts";
 import { creditLimitSql } from "../cards/cards.repository.ts";
+import { NEWEST_FIRST } from "../movements/movement-order.ts";
 import { IS_EDITABLE, MOVEMENT_COLUMNS } from "../movements/movements.repository.ts";
 import { ANSWER_RECONCILED } from "./answer-reconciled.ts";
 import { ANSWER_AUDIT, answerId, MONTH_AUDIT } from "./closing-audit.ts";
@@ -258,7 +259,7 @@ export async function findHintMovements(
          FROM accounts a
          JOIN movements m ON m.user_id = ?1 AND (m.account_id = a.id OR m.to_account_id = a.id)
          WHERE a.user_id = ?1 AND a.id = ?2 AND m.date >= a.opening_date AND abs(m.cents) = abs(?3)
-         ORDER BY m.date DESC, m.id DESC`,
+         ORDER BY ${NEWEST_FIRST}`,
       )
       .bind(userId, accountId, differenceCents, `${month}-01`),
     // Lo que falta aquí y está en otra cuenta: salidas si el banco tiene de menos, entradas si tiene de más.
@@ -271,7 +272,7 @@ export async function findHintMovements(
            AND (m.type = 'transfer' OR m.type = CASE WHEN ?3 < 0 THEN 'expense' ELSE 'income' END)
            AND ${isRecent} AND ${IS_EDITABLE}
            AND m.date >= (SELECT opening_date FROM accounts WHERE user_id = ?1 AND id = ?2)
-         ORDER BY m.date DESC, m.id DESC LIMIT 5`,
+         ORDER BY ${NEWEST_FIRST} LIMIT 5`,
       )
       .bind(userId, accountId, differenceCents, `${month}-01`),
     db
@@ -281,7 +282,7 @@ export async function findHintMovements(
          FROM movements m
          LEFT JOIN categories c ON c.user_id = ?1 AND c.id = m.category_id
          WHERE m.user_id = ?1 AND m.account_id = ?2 AND m.type = 'income'
-         ORDER BY m.date DESC, m.id DESC LIMIT ${RECENT_INCOMES}`,
+         ORDER BY ${NEWEST_FIRST} LIMIT ${RECENT_INCOMES}`,
       )
       .bind(userId, accountId),
   ]);

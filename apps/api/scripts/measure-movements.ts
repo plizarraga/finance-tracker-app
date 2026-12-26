@@ -103,7 +103,7 @@ const CASES: [name: string, run: (db: D1Database, userId: string) => Promise<unk
   ["Historia de una cuenta", totals({ accountId: "cuenta-3" })],
   ["Historia de una categoría, por mes", totals({ categoryId: "categoria-9", groupBy: "month" })],
   ["Primera página", list({})],
-  ["Página a mitad de la historia", list({ cursor: "2019-06-01,x" })],
+  ["Página a mitad de la historia", list({ cursor: "2019-06-01,0,x" })],
   ["Primera página, solo ajustes", list({ type: "adjustment" })],
   ["Primera página de una cuenta", list({ accountId: "cuenta-3" })],
   ["Primera página de una categoría", list({ categoryId: "categoria-9" })],
