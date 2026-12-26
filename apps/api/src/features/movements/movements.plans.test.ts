@@ -123,7 +123,7 @@ const combinationsOf = (options: MovementFilters[]) =>
 /** Las dos listas (la primera página y otra) y las cuatro sumatorias con esos filtros. */
 const readWith = async (filters: MovementFilters) => {
   const { userId } = my.client;
-  const cursor = `2026-05-05,${my.food}`;
+  const cursor = `2026-05-05,0,${my.food}`;
   await findMovements(db, userId, { ...filters, limit: 50 });
   await findMovements(db, userId, { ...filters, limit: 50, cursor });
   await Promise.all(

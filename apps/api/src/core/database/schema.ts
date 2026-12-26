@@ -254,7 +254,7 @@ export const movements = sqliteTable(
       sql`(type = 'transfer') = (to_account_id IS NOT NULL) AND to_account_id IS NOT account_id`,
     ),
     check("movements_category", sql`(type IN ('expense', 'income')) = (category_id IS NOT NULL)`),
-    index("movements_user_date_idx").on(t.userId, t.date, t.id),
+    index("movements_user_date_idx").on(t.userId, t.date, t.createdAt, t.id),
     index("movements_user_type_date_idx").on(
       t.userId,
       t.type,

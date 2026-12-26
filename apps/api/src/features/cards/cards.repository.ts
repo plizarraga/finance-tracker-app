@@ -9,6 +9,7 @@ import {
 } from "contract";
 import { auditedBatch, PERSON } from "../../core/audit/audit.ts";
 import { MOVEMENT_AUDIT } from "../movements/movement-audit.ts";
+import { NEWEST_FIRST } from "../movements/movement-order.ts";
 import { cardDateId, CREDIT_LIMIT_AUDIT, STATEMENT_AUDIT } from "./card-audit.ts";
 import { EFFECTIVE_STATEMENT, NATURAL_STATEMENT } from "./statement-date.ts";
 
@@ -146,7 +147,7 @@ export async function readStatement(
          FROM accounts a JOIN movements m ON m.user_id = ?1 AND m.account_id = a.id
          WHERE a.user_id = ?1 AND a.id = ?2 AND m.type IN ('expense', 'transfer')
            AND m.date >= a.opening_date AND m.date > date(?3, '-1 month') AND m.date <= ?3
-         ORDER BY m.date DESC, m.id DESC`,
+         ORDER BY ${NEWEST_FIRST}`,
       )
       .bind(userId, accountId, date, addDays(date, -NEAR_STATEMENT_DAYS)),
     db

@@ -1,5 +1,5 @@
 import type { Movement } from "contract";
-import { beforeEach, describe, expect, test } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { signedInClient } from "../../test/client.ts";
 import { failsWith } from "../../test/fails-with.ts";
 import { createLedger, type Ledger } from "./test/ledger.ts";
@@ -40,10 +40,59 @@ describe("con 23 movimientos en 5 días", () => {
 
   test("van de lo más nuevo a lo más viejo", async () => {
     const pages = await readPages(String(PER_PAGE));
-    const order = pages.flat().map(({ date, id }) => `${date},${id}`);
+    const order = pages.flat().map(({ date }) => date);
 
-    expect(order).toHaveLength(dates.length);
-    expect(order).toEqual(order.toSorted().toReversed());
+    expect(order).toEqual(dates.toSorted().toReversed());
+  });
+});
+
+describe("los del mismo día", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Registra a esa hora. El `id` va en contra de la hora, para que no sea lo que decide. */
+  const createAt = (hour: number, idStart: string) => {
+    vi.setSystemTime(new Date(`2026-02-03T${hour}:00:00Z`));
+    const id = `${idStart}0000000-0000-4000-8000-000000000000`;
+    return my.create(my.expense({ id, name: `a las ${hour}`, date: "2026-02-03" }));
+  };
+
+  test.each(["50", "1"])(
+    "van del último registrado al primero, de a %s por página",
+    async (limit) => {
+      await createAt(10, "f");
+      await createAt(11, "8");
+      await createAt(12, "1");
+
+      const pages = await readPages(limit);
+
+      expect(pages.flat().map(({ name }) => name)).toEqual(["a las 12", "a las 11", "a las 10"]);
+    },
+  );
+
+  test("editar uno no lo cambia de lugar", async () => {
+    const { body } = await createAt(10, "f");
+    await createAt(11, "1");
+    vi.setSystemTime(new Date("2026-02-03T12:00:00Z"));
+    await my.edit(body.id, my.expense({ name: "editado", date: "2026-02-03" }));
+
+    const names = await my.names();
+
+    expect(names).toEqual(["a las 11", "editado"]);
+  });
+
+  test("a la misma hora, las páginas no repiten ni saltan ninguno", async () => {
+    await createAt(10, "1");
+    await createAt(10, "f");
+    await createAt(10, "8");
+
+    const pages = await readPages("1");
+
+    expect(pages.flat().map(({ id }) => id.charAt(0))).toEqual(["f", "8", "1"]);
   });
 });
 
@@ -79,6 +128,8 @@ describe.each(["/movements", "/movements/totals"])("%s", (path) => {
   test.each([
     "cursor=x",
     "cursor=2026-01-01",
+    "cursor=2026-01-01,00000000-0000-4000-8000-000000000000",
+    "cursor=2026-01-01,x,00000000-0000-4000-8000-000000000000",
     "limit=0",
     "limit=101",
     "type=otro",
