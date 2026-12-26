@@ -1,8 +1,13 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import type { McpServer, StandardSchemaWithJSON } from "@modelcontextprotocol/server";
+import type {
+  CallToolResult,
+  McpServer,
+  StandardSchemaWithJSON,
+} from "@modelcontextprotocol/server";
 import type { z } from "zod";
 import es from "zod/v4/locales/es.js";
 import { ApiError, errorBody } from "../../core/errors/api-error.ts";
+import { describeError } from "../../core/errors/describe-error.ts";
 import type { AssistantIdentity } from "../assistants/assistants.repository.ts";
 import type { AssistantNoticeAction } from "../notifications/notices.ts";
 
@@ -125,11 +130,26 @@ export const failure = (tool: string, error: unknown) => ({
   isError: true,
 });
 
+/** El código de una respuesta, para los logs: `ok`, el de `failure` o, si la biblioteca respondió texto suelto, el general. */
+export function outcomeOf({ content, isError }: CallToolResult): string {
+  if (!isError) return "ok";
+  const [block] = content;
+  try {
+    const { error } = JSON.parse(block?.type === "text" ? block.text : "") as { error?: unknown };
+    if (typeof error === "string") return error;
+  } catch {
+    // No lo armó `failure`.
+  }
+  return INTERNAL_ERROR;
+}
+
+export const INTERNAL_ERROR = errorBody(500).error.code;
+
 /** Un error de una regla se explica tal cual; uno inesperado solo queda en el registro. */
 function explain(tool: string, error: unknown): { error: string; message: string } {
   if (error instanceof ApiError) return { error: error.code, message: error.message };
-  const { name, message } = error instanceof Error ? error : { name: "Error", message: "" };
-  console.error("Error sin atrapar en una herramienta", { tool, name, message });
+  const described = error instanceof Error ? describeError(error) : { name: "Error", message: "" };
+  console.error("Error sin atrapar en una herramienta", { tool, ...described });
   const { error: body } = errorBody(500);
   return { error: body.code, message: body.message };
 }

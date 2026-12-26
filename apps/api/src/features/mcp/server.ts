@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { localDateIn } from "contract";
+import { logToolCalls } from "./call-log.ts";
 import { consultTools } from "./consult-tools.ts";
 import { INSTRUCTIONS } from "./instructions.ts";
 import { recordingNotAllowed } from "./mcp-errors.ts";
@@ -15,7 +16,14 @@ export function buildServer(caller: Caller): McpServer {
     { instructions: INSTRUCTIONS },
   );
   const context = { ...caller, today: localDateIn(new Date(), assistant.timeZone) };
-  const tools = assistant.canRecord ? [...consultTools, ...recordTools] : consultTools;
+  const allTools = [...consultTools, ...recordTools];
+  const tools = assistant.canRecord ? allTools : consultTools;
+  // Las de registrar cuentan aunque falte el permiso: existen, solo que este asistente no puede usarlas.
+  logToolCalls(
+    server,
+    assistant.id,
+    allTools.map(({ name }) => name),
+  );
   for (const tool of tools) tool.register(server, context);
   if (!assistant.canRecord) explainRecording(server);
   return server;
