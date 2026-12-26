@@ -4,6 +4,7 @@ import {
   isServing,
   isTransientFailure,
   publishedOrigin,
+  releaseProblem,
   tagProblem,
   versionOf,
   type CheckRun,
@@ -121,6 +122,27 @@ test.each([
   const problem = tagProblem(version);
 
   expect(problem).toContain(last);
-  expect(problem).toContain("git tag vMAYOR.MENOR.PARCHE origin/main");
-  expect(problem).toContain("git push origin vMAYOR.MENOR.PARCHE");
+  expect(problem).toContain("pnpm release vMAYOR.MENOR.PARCHE");
+});
+
+test.each([
+  ["es la primera", "v1.0.0", ""],
+  ["es mayor que la última, comparada como número", "v1.10.0", "v1.9.0 0 3\nv1.2.0 0 8"],
+  ["ya está en este commit, para retomar un despliegue", "v1.1.0", "v1.0.0 0 3\nv1.1.0 0 0"],
+])("una versión se puede publicar si %s", (_, version, tags) => {
+  const problem = releaseProblem(version, tags);
+
+  expect(problem).toBeUndefined();
+});
+
+test.each([
+  ["no se dice cuál", "", "", "Uso: pnpm release"],
+  ["no tiene la forma de una versión", "1.2.0", "v1.1.0 0 3", "Uso: pnpm release"],
+  ["ya está en un commit anterior", "v1.1.0", "v1.1.0 0 3", "la última es v1.1.0"],
+  ["ya está en un commit de otra rama", "v1.1.0", "v1.1.0 2 0", "la última es v1.1.0"],
+  ["es menor que la última", "v1.0.1", "v1.0.0 0 5\nv1.1.0 0 3", "la última es v1.1.0"],
+])("una versión no se puede publicar si %s, y dice por qué", (_, version, tags, reason) => {
+  const problem = releaseProblem(version, tags);
+
+  expect(problem).toContain(reason);
 });

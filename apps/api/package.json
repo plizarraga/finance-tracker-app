@@ -20,7 +20,8 @@
     "import:check": "node scripts/import/check.ts",
     "import:apply": "node scripts/import/apply.ts",
     "deploy:staging": "node scripts/deploy.ts staging",
-    "deploy:production": "node scripts/deploy.ts production"
+    "deploy:production": "node scripts/deploy.ts production",
+    "release": "node scripts/release.ts"
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.31",

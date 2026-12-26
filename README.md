@@ -102,7 +102,7 @@ node apps/api/scripts/vapid-keys.ts https://<dominio> | pnpm --filter api exec w
 
 Generarlas otra vez obliga a activar los avisos de nuevo en cada dispositivo. En local van en `apps/api/.dev.vars`. Qué se avisa y cómo se apaga: [ADR 0013](docs/adr/0013-notifications-belong-to-a-session.md).
 
-Después basta `pnpm deploy:staging` o `pnpm deploy:production`: construye la web, imprime el marcador de D1, aplica las migraciones, publica y espera a que `GET /health` responda con ese commit. Producción solo acepta el commit de `origin/main` con el check `check` de la CI en verde (para leerlo usa `gh` con la sesión iniciada) y con su tag de versión en `origin`.
+Después basta `pnpm deploy:staging`, o `pnpm release` para [publicar una versión](#publicar-una-versión) en producción, que termina en `pnpm deploy:production`. Los dos despliegues hacen lo mismo: construye la web, imprime el marcador de D1, aplica las migraciones, publica y espera a que `GET /health` responda con ese commit. Producción solo acepta el commit de `origin/main` con el check `check` de la CI en verde (para leerlo usa `gh` con la sesión iniciada) y con su tag de versión en `origin`.
 
 Qué versión corre lo dicen el pie de la pestaña Tú, para lo instalado en ese dispositivo, y `GET /health`, para el servidor. El pie dice el ambiente, el último tag y el commit; en `/health`, `v1.0.0+3` son 3 commits después de `v1.0.0`. Un build que no es de un despliegue dice «Local».
 
@@ -113,18 +113,16 @@ Iniciar sesión gasta unos 160 ms de CPU por el cifrado de la contraseña, así 
 
 ### Publicar una versión
 
-1. Con el cambio en `main` y su CI en verde, mira la última: `git ls-remote --tags origin`.
+1. Con el cambio en `main`, mira la última: `git ls-remote --tags origin`.
 2. Elige el número, `vMAYOR.MENOR.PARCHE`. La primera es `v1.0.0`.
    - **PARCHE**: solo arreglos (`v1.0.0` → `v1.0.1`).
    - **MENOR**: algo nuevo o distinto en la app (`v1.0.1` → `v1.1.0`).
    - **MAYOR**: obliga a hacer algo al actualizar, como volver a conectar los asistentes (`v1.1.0` → `v2.0.0`).
-3. Crea el tag, súbelo y publica desde ese commit:
+3. Publícala. Espera la CI de ese commit, sube el tag solo si queda en verde y despliega; si el despliegue falla, el mismo comando lo retoma:
 
 ```bash
 git switch main && git pull
-git tag v1.1.0 origin/main
-git push origin v1.1.0
-pnpm deploy:production
+pnpm release v1.1.0
 ```
 
 Si el commit tiene varios tags de versión, vale el mayor. Los tags con otra forma no cuentan. Uno ya publicado no se mueve: otro cambio lleva otro número.

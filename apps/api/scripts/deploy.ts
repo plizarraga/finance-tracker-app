@@ -13,13 +13,11 @@ import {
   versionOf,
   type CheckRun,
 } from "./deploy-rules.ts";
+import { read, readOriginTags, requireCleanTree, requireMain } from "./origin.ts";
 
 const ATTEMPTS = 3;
 const RETRY_MS = 3_000;
 const HEALTH_MS = 60_000;
-
-const read = (command: string, ...args: string[]) =>
-  execFileSync(command, args, { encoding: "utf8" }).trim();
 
 /** Corre Wrangler a la vista; stderr además se copia, para reconocer los errores pasajeros. */
 function wrangler(
@@ -59,26 +57,11 @@ async function retrying<T>(action: () => T | Promise<T>): Promise<T> {
 
 /** Producción solo recibe lo que está en `main` y ya pasó la CI. */
 function requireCheckedMain(): void {
-  read("git", "fetch", "--quiet", "origin", "main");
-  const head = read("git", "rev-parse", "HEAD");
-  if (head !== read("git", "rev-parse", "origin/main")) {
-    throw new Error("Producción se despliega desde `origin/main`, y este commit no es ese.");
-  }
+  const head = requireMain();
   const path = `repos/{owner}/{repo}/commits/${head}/check-runs?check_name=check`;
   const { check_runs: runs } = JSON.parse(read("gh", "api", path)) as { check_runs: CheckRun[] };
   const problem = checkProblem(runs);
   if (problem) throw new Error(`No se desplegó: el check \`check\` de ${head} ${problem}`);
-}
-
-/**
- * La versión de HEAD según los tags de `origin`. Se traen aparte de los locales: uno que solo existe aquí no cuenta, y uno
- * local con el mismo nombre no estorba.
- */
-function readVersion(): string | undefined {
-  const refs = "refs/origin-tags";
-  read("git", "fetch", "--quiet", "--prune", "--no-tags", "origin", `+refs/tags/*:${refs}/*`);
-  const format = "%(refname:lstrip=2) %(ahead-behind:HEAD)";
-  return versionOf(read("git", "for-each-ref", "--merged", "HEAD", `--format=${format}`, refs));
 }
 
 /** Publica y devuelve la dirección, que Wrangler arma con la configuración del ambiente. */
@@ -127,12 +110,10 @@ async function main() {
   if (environment !== "staging" && environment !== "production") {
     throw new Error("Uso: pnpm deploy:staging | pnpm deploy:production");
   }
-  if (read("git", "status", "--porcelain")) {
-    throw new Error("Hay cambios sin guardar: el commit publicado no diría lo que corre.");
-  }
+  requireCleanTree();
   if (environment === "production") requireCheckedMain();
   const commit = read("git", "rev-parse", "--short", "HEAD");
-  const version = readVersion();
+  const version = versionOf(readOriginTags("--merged", "HEAD"));
   const problem = environment === "production" ? tagProblem(version) : undefined;
   if (problem) throw new Error(`No se desplegó: ${commit} ${problem}`);
 
