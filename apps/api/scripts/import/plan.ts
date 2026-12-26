@@ -12,6 +12,7 @@ import { check, type ImportConfig, readConfig, readTemplates } from "./config.ts
 import { type Csv, parseCsv } from "./csv.ts";
 import { digest, stableId, timedId } from "./ids.ts";
 import { parseAmount, parseCreatedAt, parseDay, parseRelation, zonedInstant } from "./notion.ts";
+import { usesOf } from "./template-dates.ts";
 import type { ImportData, ImportMovement } from "./write.ts";
 
 type CategoryKind = Category["kind"];
@@ -316,9 +317,7 @@ export function buildPlan(source: ImportSource): { plan?: Plan; errors: string[]
     }
     if (accountId === toAccountId) errors.push(`${where}: sale y entra en la misma cuenta`);
     if (!data) return [];
-    const uses = movements
-      .filter((m) => m.type === type && normalizeText(m.name) === normalizeText(data.name))
-      .map((m) => m.createdAt);
+    const uses = usesOf({ type, name: data.name }, movements).map((m) => m.createdAt);
     return [
       {
         id: stableId("template", entry.key),

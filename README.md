@@ -68,7 +68,7 @@ plantillas.json   opcional
 
 El formato de los dos JSON está en `apps/api/scripts/import/config.ts`; un ejemplo inventado, en `test-source.ts`.
 
-1. `pnpm import:check <carpeta>` hasta que diga «Cuadra». Un total distinto del esperado impide importar; un saldo distinto solo avisa.
+1. `pnpm import:check <carpeta>` hasta que diga «Cuadra». Un total distinto del esperado impide importar; un saldo distinto, o una plantilla cuya próxima fecha se salta una sin registrar, solo avisa.
 2. Leer `reporte.md`, sobre todo el mapa de categorías y lo que hay por revisar.
 3. `pnpm import:apply <carpeta> staging` y luego `production`. Cada una pide escribir el nombre del ambiente e imprime antes el comando para regresar la base a como estaba.
 

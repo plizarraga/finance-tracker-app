@@ -8,6 +8,7 @@ import {
   type Plan,
   type Total,
 } from "./plan.ts";
+import { reviewTemplateDates } from "./template-dates.ts";
 
 export const money = (cents: number) => `${cents < 0 ? "-" : ""}$${formatCents(Math.abs(cents))}`;
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -82,6 +83,7 @@ export function reviewPlan(
       );
     }
   }
+  warnings.push(...reviewTemplateDates(plan.data));
   return { errors, warnings };
 }
 
