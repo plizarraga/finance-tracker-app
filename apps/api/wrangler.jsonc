@@ -29,6 +29,11 @@
   // Los avisos del día: cada hora, porque las 9:00 de cada dispositivo dependen de su zona. Los ambientes lo heredan.
   "triggers": { "crons": ["0 * * * *"] },
   "secrets": { "required": ["BETTER_AUTH_SECRET"] },
+  // Las llamadas a herramientas de cada asistente en `/mcp` (ADR 0012). No se hereda: va en cada ambiente, y cada uno
+  // con su `namespace_id`, porque comparten cuenta de Cloudflare y con el mismo compartirían la cuenta de llamadas.
+  "ratelimits": [
+    { "name": "MCP_RATE_LIMIT", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } },
+  ],
   "d1_databases": [
     {
       "binding": "DB",
@@ -45,6 +50,13 @@
       "routes": [{ "pattern": "finanzas-staging.grintalabs.com", "custom_domain": true }],
       "vars": { "ENVIRONMENT": "staging" },
       "secrets": { "required": ["BETTER_AUTH_SECRET"] },
+      "ratelimits": [
+        {
+          "name": "MCP_RATE_LIMIT",
+          "namespace_id": "1002",
+          "simple": { "limit": 60, "period": 60 },
+        },
+      ],
       "d1_databases": [
         {
           "binding": "DB",
@@ -60,6 +72,13 @@
       "routes": [{ "pattern": "finanzas.grintalabs.com", "custom_domain": true }],
       "vars": { "ENVIRONMENT": "production" },
       "secrets": { "required": ["BETTER_AUTH_SECRET"] },
+      "ratelimits": [
+        {
+          "name": "MCP_RATE_LIMIT",
+          "namespace_id": "1003",
+          "simple": { "limit": 60, "period": 60 },
+        },
+      ],
       "d1_databases": [
         {
           "binding": "DB",

@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import type { D1Database } from "@cloudflare/workers-types";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { app } from "../../../app.ts";
+import type { Env } from "../../../core/config/env.ts";
 
 const URL_OF_MCP = "http://app.test/mcp";
 
@@ -26,10 +27,17 @@ export const requestMcp = (headers: Record<string, string>, body: string = LIST_
   );
 const LIST_TOOLS = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" });
 
+export type ConnectOptions = {
+  protocol?: Protocol;
+  db?: D1Database;
+  /** Cambia lo que recibe el Worker, como el límite de llamadas. */
+  bindings?: Partial<Env>;
+};
+
 /** Conecta un cliente MCP de verdad con ese token, sin salir de la prueba. */
 export async function connect(
   token: string,
-  { protocol = "2026", db = env.DB }: { protocol?: Protocol; db?: D1Database } = {},
+  { protocol = "2026", db = env.DB, bindings = {} }: ConnectOptions = {},
 ) {
   const client = new Client(
     { name: "cliente-de-prueba", version: "1.0.0" },
@@ -41,7 +49,12 @@ export async function connect(
       fetch: async (url, init) => {
         const ctx = createExecutionContext();
         const request = new Request(url, init as RequestInit);
-        const response = await app.request(request, undefined, { ...env, DB: db }, ctx);
+        const response = await app.request(
+          request,
+          undefined,
+          { ...env, DB: db, ...bindings },
+          ctx,
+        );
         // Lo que queda para después de responder, como un aviso, también termina antes de seguir la prueba.
         await waitOnExecutionContext(ctx);
         return response;

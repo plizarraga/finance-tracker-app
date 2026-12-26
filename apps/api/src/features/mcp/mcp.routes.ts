@@ -26,12 +26,13 @@ const toAuthInfo = (caller: Caller): AuthInfo => ({
 
 /** El aviso sale después de responder: el asistente no espera al servicio push. */
 function callerOf(c: Context<AssistantEnv>): Caller {
-  const { DB: db } = c.env;
+  const { DB: db, MCP_RATE_LIMIT: callLimit } = c.env;
   const { assistant } = c.var;
   const vapid = readVapid(c.env);
   return {
     db,
     assistant,
+    callLimit,
     notify: (action) => {
       if (vapid) c.executionCtx.waitUntil(notifyAssistantChange(db, vapid, assistant, action));
     },

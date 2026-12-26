@@ -1,4 +1,4 @@
-import type { D1Database, Fetcher } from "@cloudflare/workers-types";
+import type { D1Database, Fetcher, RateLimit } from "@cloudflare/workers-types";
 
 export type Env = {
   ENVIRONMENT: "local" | "staging" | "production";
@@ -13,6 +13,8 @@ export type Env = {
   VAPID_SUBJECT?: string | undefined;
   DB: D1Database;
   ASSETS: Fetcher;
+  /** Cuántas herramientas llama un asistente por minuto en `/mcp` (ADR 0012). Aproximado: frena un bucle, no es cuota. */
+  MCP_RATE_LIMIT: RateLimit;
 };
 
 export type AppEnv = { Bindings: Env };
