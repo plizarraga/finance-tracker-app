@@ -1,5 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { localDateIn } from "contract";
+import type { RateLimit } from "@cloudflare/workers-types";
+import { limitToolCalls } from "./call-limit.ts";
 import { logToolCalls } from "./call-log.ts";
 import { consultTools } from "./consult-tools.ts";
 import { INSTRUCTIONS } from "./instructions.ts";
@@ -7,9 +9,9 @@ import { recordingNotAllowed } from "./mcp-errors.ts";
 import { recordTools } from "./record-tools.ts";
 import { failure, type ToolContext } from "./tool.ts";
 
-export type Caller = Omit<ToolContext, "today">;
+export type Caller = Omit<ToolContext, "today"> & { callLimit: RateLimit };
 
-export function buildServer(caller: Caller): McpServer {
+export function buildServer({ callLimit, ...caller }: Caller): McpServer {
   const { assistant } = caller;
   const server = new McpServer(
     { name: "finance-tracker", title: "Finanzas", version: "1.0.0" },
@@ -24,6 +26,8 @@ export function buildServer(caller: Caller): McpServer {
     assistant.id,
     allTools.map(({ name }) => name),
   );
+  // Después del registro, para que una llamada frenada deje su línea; antes del permiso, para que también cuente.
+  limitToolCalls(server, callLimit, assistant.id);
   for (const tool of tools) tool.register(server, context);
   if (!assistant.canRecord) explainRecording(server);
   return server;

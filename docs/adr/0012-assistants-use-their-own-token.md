@@ -17,6 +17,18 @@ Crear o corregir ajustes, cerrar o reabrir un mes, tocar cuentas, categorías, p
 - `/mcp` responde lo mismo a un token inventado, cambiado, caducado o desconectado: cuál de esos es, solo lo ve la persona en la app.
 - Eliminar es una marca (`deleted_at`) y solo vale en uno desconectado. La fila se queda porque `assistant_changes` la nombra: lo que hizo conserva su nombre y se puede deshacer. Su `id` tampoco se vuelve a usar.
 
+## Cuántas llamadas por minuto
+
+Un asistente en un bucle, o un token filtrado, podría consultar sin freno o registrar muchas veces con claves distintas. Cada asistente puede llamar 60 herramientas cada 60 segundos; la llamada que pasa del límite responde `too_many_calls` como error de la herramienta, no como un 429 de HTTP, para que el modelo lo lea.
+
+- Se cuenta con el binding de Rate Limiting de Workers (`MCP_RATE_LIMIT`). Es aproximado y cuenta aparte en cada ubicación de Cloudflare: basta para frenar un bucle, no sirve como cuota exacta. Una tabla en D1 daría la cuenta exacta, pero agregaría una escritura a cada consulta; un `Map` en memoria no sirve, porque cada instancia del Worker tendría el suyo.
+- La llave es el `id` del asistente, no su token ni la IP: cambiar el token no reinicia la cuenta, y dos asistentes de la misma persona no se estorban.
+- Cuenta toda llamada a una herramienta, también la que se rechaza por sus datos o por permiso. Conectarse y listar herramientas no cuentan.
+- Se revisa antes de la herramienta: una llamada frenada no lee ni guarda nada, y un alta se repite después con la misma `idempotency_key`.
+- Si el binding falla, la llamada pasa y el fallo queda en los logs: es un freno, no un permiso.
+- El binding no se hereda entre ambientes en `wrangler.jsonc`, y cada uno lleva su `namespace_id`: comparten cuenta de Cloudflare, y con el mismo compartirían la cuenta de llamadas.
+- 60 es provisional: se revisa con los logs de cada llamada (`mcp_tool_call`). Si en uso normal un asistente pasa de 30 por minuto, el límite sube al doble de ese máximo.
+
 ## Consecuencias
 
 - Las herramientas llaman a los mismos servicios que las rutas. Reciben una `AssistantIdentity`, que no dice cómo se autenticó: OAuth se suma en `require-assistant.middleware.ts` sin tocarlas.

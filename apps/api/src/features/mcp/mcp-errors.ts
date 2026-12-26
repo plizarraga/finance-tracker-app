@@ -29,3 +29,10 @@ export const transferHasNoCategory = () =>
 
 export const onlyTransferHasDestination = () =>
   new ApiError(422, "destination_not_allowed", "Solo una transferencia lleva to_account_id.");
+
+export const tooManyCalls = () =>
+  new ApiError(
+    429,
+    "too_many_calls",
+    "No se hizo esta llamada: van demasiadas en un minuto. No se guardó nada. Espera un minuto y vuelve a intentar.",
+  );

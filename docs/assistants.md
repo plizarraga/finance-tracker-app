@@ -99,4 +99,5 @@ Toca el nombre del asistente en la lista.
 | Claude no deja cambiar el token | Quita el conector y agrégalo otra vez con el token nuevo |
 | Lo apagué y sigue viendo mis datos | El interruptor solo quita la escritura. Usa «Desconectar» |
 | No deja deshacer | El movimiento cambió después. Corrígelo en la app |
+| Dice que van demasiadas llamadas en un minuto | Hizo más de 60 en un minuto, casi siempre porque se quedó repitiendo algo. Espera un minuto y pídele que siga; lo que frenó no se guardó, así que no queda duplicado. Si pasa seguido sin que le pidas mucho, cambia el token: alguien más pudo estar usándolo |
 | Una cifra no coincide con la app | Pregúntale qué fechas, cuentas y categorías usó. Las transferencias y los ajustes no cuentan como gasto |

@@ -1,21 +1,21 @@
-import type { D1Database } from "@cloudflare/workers-types";
 import { createAssistants } from "../../assistants/test/assistants.ts";
 import type { Ledger } from "../../movements/test/ledger.ts";
-import { connect, type Protocol } from "./connect.ts";
+import { type ConnectOptions, connect } from "./connect.ts";
 
-type Options = {
+type Options = ConnectOptions & {
   name?: string;
   canRecord?: boolean;
   timeZone?: string;
-  db?: D1Database;
-  protocol?: Protocol;
 };
 
 /** Un asistente de la dueña de ese libro, ya conectado a `/mcp`. */
-export async function assistantOf({ client }: Ledger, { db, protocol, ...options }: Options = {}) {
+export async function assistantOf(
+  { client }: Ledger,
+  { db, protocol, bindings, ...options }: Options = {},
+) {
   const assistants = createAssistants(client);
   const { id, token } = await assistants.connect({ canRecord: true, ...options });
-  return { id, ...assistants, ...(await connect(token, { db, protocol })) };
+  return { id, ...assistants, ...(await connect(token, { db, protocol, bindings })) };
 }
 
 export type ConnectedAssistant = Awaited<ReturnType<typeof assistantOf>>;
