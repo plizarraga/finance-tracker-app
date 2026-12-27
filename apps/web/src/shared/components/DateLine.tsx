@@ -37,7 +37,7 @@ export function DateLine({ label, points, today }: Props) {
 
   return (
     <div className="rounded-card bg-card p-4">
-      <div aria-hidden className="relative mx-[7px] mt-6 mb-3.5 h-1.5 rounded-full bg-segment">
+      <div aria-hidden className="relative mx-[7px] mt-6 mb-4 h-1.5 rounded-full bg-segment">
         <span
           className="absolute inset-y-0 left-0 rounded-full bg-switch-off"
           style={{ width: now.left }}

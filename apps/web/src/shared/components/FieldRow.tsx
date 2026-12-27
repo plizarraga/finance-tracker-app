@@ -35,14 +35,18 @@ export function FieldRow<Field extends object>(props: Props<Field>) {
           <Label
             htmlFor={id}
             className={cn(
-              "flex min-w-12 items-center text-base text-secondary-foreground",
-              !hint && "min-h-12",
+              "flex min-h-12 min-w-12 text-base text-secondary-foreground",
+              // Con `hint`, la etiqueta también lo cubre por debajo: así se toca en 48 px y la fila no crece.
+              hint ? "items-start pt-0.5" : "items-center",
             )}
           >
             {label}
           </Label>
           {hint && (
-            <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+            <p
+              id={`${id}-hint`}
+              className="pointer-events-none -mt-5.5 pb-0.5 text-sm text-muted-foreground"
+            >
               {hint}
             </p>
           )}
