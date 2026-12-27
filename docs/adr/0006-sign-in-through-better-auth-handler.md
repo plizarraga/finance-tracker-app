@@ -27,4 +27,4 @@ Acordado el 27 de diciembre de 2026. Al programarlo, cada punto pasa a su lugar 
 
 Se descartó pedir Face ID cada vez que se abre la app: Registrar tiene que ser inmediato y el teléfono ya se bloquea solo. A cambio, con el teléfono prestado y desbloqueado los saldos se ven. También se descartó renovar la sesión sin salir: es más cómodo, pero agrega otra forma de entrar que cuidar para algo que se hace pocas veces al año.
 
-Better Auth solo renueva una sesión, y su `updated_at`, cuando le quedan 29 días o menos. Una abierta con el plazo de 90 tarda unos 61 días en llegar ahí, y mientras tanto su último día de uso no cambia: la pantalla no puede enseñarlo como cierto.
+Las sesiones ya abiertas pasan también a 30 días, contados desde su `updated_at`, con una migración que se publica junto con el cambio. Better Auth solo renueva una sesión, y su `updated_at`, cuando le quedan 29 días o menos: con el plazo de 90 tardarían unos 61 días en llegar ahí, y mientras tanto la pantalla enseñaría un último día de uso equivocado. A cambio, quien lleve más de 30 días sin abrir la app en un dispositivo tiene que volver a entrar ahí.
