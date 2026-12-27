@@ -11,7 +11,7 @@ import { auditedBatch, PERSON } from "../../core/audit/audit.ts";
 import { MOVEMENT_AUDIT } from "../movements/movement-audit.ts";
 import { NEWEST_FIRST } from "../movements/movement-order.ts";
 import { cardDateId, CREDIT_LIMIT_AUDIT, STATEMENT_AUDIT } from "./card-audit.ts";
-import { EFFECTIVE_STATEMENT, NATURAL_STATEMENT } from "./statement-date.ts";
+import { EFFECTIVE_STATEMENT, NATURAL_STATEMENT, statementDateSql } from "./statement-date.ts";
 
 /** El límite de la tarjeta `a` que valía el día `date`. `?1` es el usuario. */
 export const creditLimitSql = (date: string) =>
@@ -90,6 +90,67 @@ export async function deleteCreditLimit(
   ]);
 }
 
+/**
+ * Lo que entró y salió de las tarjetas `a` que cumplan `which`, sin contar la apertura. Una salida lleva la fecha del
+ * corte en que cuenta; una entrada, la suya.
+ */
+const cardFlowsSql = (which: string) => `
+  SELECT a.id AS account_id, 1 AS is_out, ${EFFECTIVE_STATEMENT} AS date, abs(m.cents) AS cents
+  FROM accounts a JOIN movements m ON m.user_id = ?1 AND m.account_id = a.id
+  WHERE a.user_id = ?1 AND ${which} AND m.date >= a.opening_date
+    AND (m.type IN ('expense', 'transfer') OR m.cents < 0)
+  UNION ALL
+  SELECT a.id, 0, m.date, m.cents
+  FROM accounts a JOIN movements m ON m.user_id = ?1 AND m.account_id = a.id
+  WHERE a.user_id = ?1 AND ${which} AND m.date >= a.opening_date
+    AND m.type IN ('income', 'adjustment') AND m.cents > 0
+  UNION ALL
+  SELECT a.id, 0, m.date, m.cents
+  FROM accounts a JOIN movements m ON m.user_id = ?1 AND m.to_account_id = a.id
+  WHERE a.user_id = ?1 AND ${which} AND m.date >= a.opening_date`;
+
+type CardFigures = {
+  accountId: string;
+  limitCents: number | null;
+  /** El último corte ya pasado. `null` sin día de corte o si fue antes de la apertura. */
+  statementDate: string | null;
+  /** Lo registrado hasta ese corte y lo que entró después. */
+  askedCents: number;
+  paidCents: number;
+  /** Lo que se capturó del banco; sin capturar, `null`. */
+  bankCents: number | null;
+  dueDate: string | null;
+};
+
+/** Lo del último corte de todas las tarjetas de la persona, leído de una vez. */
+export async function findCardFigures(
+  db: D1Database,
+  userId: string,
+  today: string,
+): Promise<CardFigures[]> {
+  const { results } = await db
+    .prepare(
+      `WITH last_cuts AS (
+         SELECT a.id, date(${statementDateSql("?2", "a.statement_day")}, '-1 month') AS date
+         FROM accounts a WHERE a.user_id = ?1 AND a.kind = 'credit')
+       SELECT a.id AS accountId, ${creditLimitSql("?2")} AS limitCents,
+         k.date AS statementDate, cs.bank_cents AS bankCents, cs.due_date AS dueDate,
+         COALESCE(SUM(CASE WHEN f.date <= k.date THEN IIF(f.is_out, f.cents, -f.cents) END), 0)
+           - a.opening_cents AS askedCents,
+         COALESCE(SUM(CASE WHEN NOT f.is_out AND f.date > k.date THEN f.cents END), 0) AS paidCents
+       FROM accounts a
+       LEFT JOIN last_cuts k ON k.id = a.id AND k.date >= a.opening_date
+       LEFT JOIN card_statements cs
+         ON cs.user_id = ?1 AND cs.account_id = a.id AND cs.statement_date = k.date
+       LEFT JOIN (${cardFlowsSql("a.kind = 'credit'")}) AS f ON f.account_id = a.id
+       WHERE a.user_id = ?1 AND a.kind = 'credit'
+       GROUP BY a.id`,
+    )
+    .bind(userId, today)
+    .all<CardFigures>();
+  return results;
+}
+
 type StatementFigures = {
   /** Salidas con corte hasta esta fecha, y las de después. */
   outUntil: number;
@@ -124,20 +185,7 @@ export async function readStatement(
            COALESCE(SUM(CASE WHEN f.is_out AND f.date > ?3 THEN f.cents END), 0) AS outAfter,
            COALESCE(SUM(CASE WHEN NOT f.is_out AND f.date <= ?3 THEN f.cents END), 0) AS inUntil,
            COALESCE(SUM(CASE WHEN NOT f.is_out AND f.date > ?3 THEN f.cents END), 0) AS inAfter
-         FROM (
-           SELECT 1 AS is_out, ${EFFECTIVE_STATEMENT} AS date, abs(m.cents) AS cents
-           FROM accounts a JOIN movements m ON m.user_id = ?1 AND m.account_id = a.id
-           WHERE a.user_id = ?1 AND a.id = ?2 AND m.date >= a.opening_date
-             AND (m.type IN ('expense', 'transfer') OR m.cents < 0)
-           UNION ALL
-           SELECT 0, m.date, m.cents
-           FROM accounts a JOIN movements m ON m.user_id = ?1 AND m.account_id = a.id
-           WHERE a.user_id = ?1 AND a.id = ?2 AND m.date >= a.opening_date
-             AND m.type IN ('income', 'adjustment') AND m.cents > 0
-           UNION ALL
-           SELECT 0, m.date, m.cents
-           FROM accounts a JOIN movements m ON m.user_id = ?1 AND m.to_account_id = a.id
-           WHERE a.user_id = ?1 AND a.id = ?2 AND m.date >= a.opening_date) AS f`,
+         FROM (${cardFlowsSql("a.id = ?2")}) AS f`,
       )
       .bind(userId, accountId, date),
     db

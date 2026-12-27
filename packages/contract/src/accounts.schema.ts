@@ -39,4 +39,33 @@ export const accountSchema = fields.extend({
 });
 export type Account = z.infer<typeof accountSchema>;
 
-export const accountListSchema = z.strictObject({ accounts: z.array(accountSchema) });
+/**
+ * `today` es el día local de quien pide; sin él, como lo pide una app de antes, no llegan los datos de tarjeta. No se
+ * exige que se parezca al del servidor: con la fecha del teléfono mal puesta, los saldos se siguen viendo.
+ */
+export const accountListQuerySchema = z.strictObject({ today: localDateSchema.optional() });
+
+/** Lo que la lista dice de una tarjeta de crédito, igual que su pantalla. */
+export const cardOverviewSchema = z.strictObject({
+  /** El vigente hoy. `null` si no se ha capturado ninguno. */
+  limitCents: z.int().nullable(),
+  /** El último corte ya pasado. `null` sin día de corte o si fue antes de la apertura. */
+  statement: z
+    .strictObject({
+      /** Lo que falta pagar; nunca menos de cero. */
+      remainingCents: z.int(),
+      /** La del banco o, si no se ha comparado, la que se supone. */
+      dueDate: localDateSchema,
+    })
+    .nullable(),
+  nextStatementDate: localDateSchema.nullable(),
+});
+export type CardOverview = z.infer<typeof cardOverviewSchema>;
+
+export const listedAccountSchema = accountSchema.extend({
+  /** Solo en las de crédito, y si se dijo qué día es. */
+  card: cardOverviewSchema.nullable(),
+});
+export type ListedAccount = z.infer<typeof listedAccountSchema>;
+
+export const accountListSchema = z.strictObject({ accounts: z.array(listedAccountSchema) });

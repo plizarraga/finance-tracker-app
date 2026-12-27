@@ -37,8 +37,22 @@ const useCard = async (purchaseId: string) => [
   await card.capture(1),
   await card.movePurchases([purchaseId]),
   await my.client.call("GET", `/cards/${my.card}?today=${TODAY}`),
-  await my.client.call("GET", "/accounts"),
+  await my.client.call("GET", `/accounts?today=${TODAY}`),
 ];
+
+test("la lista de cuentas lee todas las tarjetas con las mismas consultas que una", async () => {
+  const countQueries = async () => {
+    queries.clear();
+    await my.accounts.list(TODAY);
+    return queriesOn(queries, TABLES).size;
+  };
+  const withOne = await countQueries();
+  await my.account("Otra", { kind: "credit", statementDay: 20 });
+
+  const withTwo = await countQueries();
+
+  expect({ withOne, withTwo }).toEqual({ withOne: 2, withTwo: 2 });
+});
 
 test("ninguna consulta de la tarjeta recorre una tabla completa", async () => {
   const purchaseId = await card.buy("2026-03-10", 1_000);

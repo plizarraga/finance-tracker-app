@@ -8,5 +8,9 @@ export const createAccounts = ({ call }: TestClient) => ({
   edit: (id: string, change: AccountChange) => call<Account>("PATCH", `/accounts/${id}`, change),
   archive: (id: string) => call<Account>("POST", `/accounts/${id}/archive`),
   restore: (id: string) => call<Account>("POST", `/accounts/${id}/restore`),
-  list: async () => accountListSchema.parse((await call("GET", "/accounts")).body).accounts,
+  /** Con `today`, las tarjetas traen lo que se paga. */
+  list: async (today?: string) => {
+    const { body } = await call("GET", today ? `/accounts?today=${today}` : "/accounts");
+    return accountListSchema.parse(body).accounts;
+  },
 });

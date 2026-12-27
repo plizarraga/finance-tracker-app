@@ -229,6 +229,75 @@ const CARD_STATES: Screen[] = Object.entries({
   },
 }));
 
+/** Una tarjeta de la lista de cuentas, con lo que se debe de ella. */
+const listedCard = (name: string, owedCents: number, card: object) => ({
+  id: name,
+  name,
+  kind: "credit",
+  earnsYield: false,
+  archived: false,
+  balanceCents: -owedCents,
+  card: { limitCents: null, statement: null, nextStatementDate: null, ...card },
+});
+const money = (name: string, kind: string, balanceCents: number) => ({
+  ...listedCard(name, -balanceCents, {}),
+  kind,
+  card: null,
+});
+const statementOf = (remainingCents: number, days: number) => ({
+  remainingCents,
+  dueDate: addDays(TODAY, days),
+});
+
+/** Cómo se ven las tarjetas en Cuentas: las del diseño, y lo que puede faltarles. */
+const ACCOUNT_STATES: Screen[] = Object.entries({
+  "dos tarjetas": [
+    listedCard("Tarjeta Azul", 1_157_050, {
+      limitCents: 6_000_000,
+      statement: statementOf(845_000, 10),
+      nextStatementDate: addDays(TODAY, 21),
+    }),
+    listedCard("Tarjeta Verde", 124_000, {
+      limitCents: 2_000_000,
+      statement: statementOf(0, 5),
+      nextStatementDate: addDays(TODAY, 14),
+    }),
+  ],
+  "tarjetas con datos que faltan": [
+    listedCard("Sin límite", 1_157_050, {
+      statement: statementOf(845_000, -3),
+      nextStatementDate: addDays(TODAY, 21),
+    }),
+    listedCard("Sin día de corte", 1_157_050, { limitCents: 6_000_000 }),
+    listedCard("Recién creada", 0, {}),
+    listedCard("Con saldo a favor", -20_000, {
+      limitCents: 6_000_000,
+      statement: statementOf(0, 5),
+      nextStatementDate: addDays(TODAY, 14),
+    }),
+    listedCard("Pasada del límite", 6_050_000, {
+      limitCents: 6_000_000,
+      statement: statementOf(5_900_000, 0),
+      nextStatementDate: addDays(TODAY, 21),
+    }),
+  ],
+}).map(([state, cards]) => ({
+  name: `Cuentas, ${state}`,
+  ...START,
+  open: async (page) => {
+    await visit(page, "/cuentas", () =>
+      changeResponse(page, /\/api\/v1\/accounts\?/, () => ({
+        accounts: [
+          ...cards,
+          money("Débito", "checking", 2_430_000),
+          money("Efectivo", "cash", 85_000),
+        ],
+      })),
+    );
+    await expect(page.getByRole("button", { name: /^Débito/ })).toBeVisible();
+  },
+}));
+
 const STATES = [...VACANT, ...LOADING, ...FAILED];
 
 const TEMPLATES: Screen = {
@@ -244,6 +313,7 @@ export const EXTRA_PHONE: Screen[] = [
   NOT_FOUND,
   BROKEN,
   ...CARD_STATES,
+  ...ACCOUNT_STATES,
   ...STATES,
 ];
 
@@ -297,6 +367,7 @@ export const EXTRA_DESKTOP: Screen[] = [
   },
   NOT_FOUND,
   ...CARD_STATES,
+  ...ACCOUNT_STATES,
   ...STATES.filter(({ name }) => /^(Registrar|Movimientos|Mes|Cuentas),/.test(name)),
 ];
 

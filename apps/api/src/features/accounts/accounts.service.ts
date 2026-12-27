@@ -1,10 +1,27 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import type { Account, AccountChange, NewAccount } from "contract";
+import type { Account, AccountChange, ListedAccount, NewAccount } from "contract";
 import { idAlreadyUsed } from "../../core/errors/api-error.ts";
 import { statementDayNotCredit } from "../cards/card-errors.ts";
+import { getCardOverviews } from "../cards/cards.service.ts";
 import { closedMonthRejection } from "../closings/closed-months.ts";
 import { accountNameTaken, accountNotFound, openingDateHasMovements } from "./account-errors.ts";
-import { insertAccount, updateAccountArchived, updateAccount } from "./accounts.repository.ts";
+import {
+  findAccounts,
+  insertAccount,
+  updateAccountArchived,
+  updateAccount,
+} from "./accounts.repository.ts";
+
+export async function listAccounts(
+  db: D1Database,
+  userId: string,
+  today: string | undefined,
+): Promise<ListedAccount[]> {
+  const accounts = await findAccounts(db, userId);
+  const hasCards = accounts.some(({ kind }) => kind === "credit");
+  const cards = today && hasCards ? await getCardOverviews(db, userId, accounts, today) : undefined;
+  return accounts.map((account) => ({ ...account, card: cards?.get(account.id) ?? null }));
+}
 
 /** `created` es `false` si ya existía con el mismo `id` y el mismo contenido. */
 export async function createAccount(

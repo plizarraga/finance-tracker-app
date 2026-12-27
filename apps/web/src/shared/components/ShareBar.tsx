@@ -44,10 +44,12 @@ export function ShareBar({ share, mark, segments, className }: Props) {
   }
   return (
     <span aria-hidden className={cn("relative block h-2 rounded-full bg-icon", className)}>
-      <span
-        className="absolute inset-y-0 left-0 min-w-2 rounded-full bg-primary"
-        style={{ width: percent(share) }}
-      />
+      {share > 0 && (
+        <span
+          className="absolute inset-y-0 left-0 min-w-2 rounded-full bg-primary"
+          style={{ width: percent(share) }}
+        />
+      )}
       {mark !== undefined && (
         <span
           className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground ring-2 ring-card"

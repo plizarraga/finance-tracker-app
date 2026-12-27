@@ -49,7 +49,7 @@ test("al guardarlo se piden otra vez la tarjeta y los saldos", async () => {
 
   await waitFor(() =>
     expect(requests).toEqual(
-      expect.arrayContaining([`/cards/${CARD}?today=${TODAY}`, "/accounts"]),
+      expect.arrayContaining([`/cards/${CARD}?today=${TODAY}`, `/accounts?today=${TODAY}`]),
     ),
   );
 });

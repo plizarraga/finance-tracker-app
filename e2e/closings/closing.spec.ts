@@ -12,6 +12,12 @@ async function balanceOf(page: Page, name: string): Promise<number> {
   return parseCents((/[−-]?\$[\d,]+\.\d\d/.exec(text)?.[0] ?? "").replace("−", "-")) ?? 0;
 }
 
+/** Lo que se debe de una tarjeta, que va debajo de lo que toca pagar. */
+async function debtOf(page: Page, name: string): Promise<number> {
+  const text = await page.getByRole("listitem").filter({ hasText: name }).innerText();
+  return parseCents(/Debes\s+(\$[\d,]+\.\d\d)/.exec(text)?.[1] ?? "") ?? 0;
+}
+
 async function answer(page: Page, question: string, cents: number) {
   await expect(page.getByRole("heading", { name: question })).toBeVisible();
   await expect(button(page, "Punto decimal")).toBeVisible();
@@ -31,7 +37,7 @@ test("cuadra las cuentas, corrige un duplicado, cierra el mes y lo reabre", asyn
   const cash = await balanceOf(page, "Efectivo");
   const vouchers = await balanceOf(page, "Vales de despensa");
   const investment = await balanceOf(page, "Inversión a plazo");
-  const card = await balanceOf(page, "Tarjeta Azul");
+  const debt = await debtOf(page, "Tarjeta Azul");
   await start.click();
   await expect(page.getByRole("heading", { name: /^Cierre de/ })).toBeVisible();
   const month = /\d{4}-\d\d/.exec(page.url())?.[0];
@@ -60,7 +66,7 @@ test("cuadra las cuentas, corrige un duplicado, cierra el mes y lo reabre", asyn
   await answer(
     page,
     "¿Cuánto crédito disponible tienes hoy en «Tarjeta Azul»?",
-    LIMIT_CENTS + card,
+    LIMIT_CENTS - debt,
   );
   await button(page, /^Cerrar /).click();
   await expect(page.getByRole("heading", { name: /quedó cerrado$/ })).toBeVisible();

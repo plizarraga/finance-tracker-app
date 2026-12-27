@@ -107,7 +107,8 @@ test.describe("flujos", () => {
     const cash = await balance("Efectivo");
     const vouchers = await balance("Vales de despensa");
     const investment = await balance("Inversión a plazo");
-    const card = await balance("Tarjeta Azul");
+    const card = await page.getByRole("listitem").filter({ hasText: "Tarjeta Azul" }).innerText();
+    const debt = cents(/Debes\s+\S+/.exec(card)?.[0] ?? "");
     const check = exact(page, "Comprobar");
     const answer = async (question: string, value: number) => {
       await expect(heading(question)(page)).toBeVisible();
@@ -139,7 +140,7 @@ test.describe("flujos", () => {
     await answer("¿Cuánto hay hoy en «Inversión a plazo»?", investment);
     await check.click();
     await exact(page, "Seguir con «Tarjeta Azul»").click();
-    await answer("¿Cuánto crédito disponible tienes hoy en «Tarjeta Azul»?", LIMIT_CENTS + card);
+    await answer("¿Cuánto crédito disponible tienes hoy en «Tarjeta Azul»?", LIMIT_CENTS - debt);
     await step("8. El crédito disponible", check, "Comprobar");
     await check.click();
     const close = button(/^Cerrar /)(page);
