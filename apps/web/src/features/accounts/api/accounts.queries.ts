@@ -6,7 +6,10 @@ import { api, send } from "@/core/http/client";
 export const accountsQuery = queryOptions({
   queryKey: ["accounts"],
   queryFn: async () => {
+    // Se guarda con qué día se pidió: la respuesta puede llegar ya pasada la medianoche.
     const today = localDate(new Date());
-    return (await (await send(api.accounts.$get({ query: { today } }))).json()).accounts;
+    const { accounts } = await (await send(api.accounts.$get({ query: { today } }))).json();
+    return { today, accounts };
   },
+  select: ({ accounts }) => accounts,
 });

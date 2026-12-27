@@ -136,7 +136,7 @@ function save(queryClient: QueryClient) {
   const accounts =
     queryClient
       .getQueryData(accountsQuery.queryKey)
-      ?.map(({ id, name, archived }) => ({ id, name, archived })) ?? saved?.accounts;
+      ?.accounts.map(({ id, name, archived }) => ({ id, name, archived })) ?? saved?.accounts;
   const categories = queryClient.getQueryData(categoriesQuery.queryKey) ?? saved?.categories;
   const templates = queryClient.getQueryData(templatesQuery.queryKey) ?? saved?.templates;
   if (!accounts || !categories || !templates) return;

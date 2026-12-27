@@ -145,6 +145,32 @@ test("pide las cuentas una vez, con el día de hoy, y otra al cambiar el día", 
   );
 });
 
+test("si la respuesta de antes de medianoche llega después, las pide otra vez", async () => {
+  vi.setSystemTime(new Date("2026-12-22T23:59:59"));
+  let answer = () => {};
+  const midnight = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const requests = stubApi({
+    ...signedInApi(),
+    "/accounts": async () => {
+      await midnight;
+      return { accounts: [CARD] };
+    },
+    "/templates": () => ({ templates: [] }),
+  });
+  openApp("/cuentas");
+  const lists = () => requests.filter((one) => one.startsWith("/accounts"));
+  await waitFor(() => expect(lists()).toEqual(["/accounts?today=2026-12-22"]));
+
+  vi.setSystemTime(new Date("2026-12-23T00:00:01"));
+  answer();
+
+  await waitFor(() =>
+    expect(lists()).toEqual(["/accounts?today=2026-12-22", "/accounts?today=2026-12-23"]),
+  );
+});
+
 test("las demás abren una hoja que dice de qué tipo son y su saldo", async () => {
   openAccounts();
 
