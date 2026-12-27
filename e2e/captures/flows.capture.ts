@@ -80,7 +80,9 @@ test.describe("flujos", () => {
     await step("1. Cuentas", CARD.ready(page), "Tarjeta Azul");
     await openCard(page);
     const compare = page.getByRole("link", { name: /^Comparar con/ });
-    const asked = cents(await page.getByRole("main").innerText());
+    // El monto principal es lo que falta; el banco pide eso más lo que ya se pagó.
+    const text = await page.getByRole("main").innerText();
+    const asked = cents(text) + cents(/Pagaste \$[\d,.]+/.exec(text)?.[0] ?? "");
     await step("2. Tarjeta sin comparar", compare, "Comparar con Tarjeta Azul");
     await compare.click();
     await expect(button("Punto decimal")(page)).toBeVisible();
