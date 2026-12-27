@@ -57,7 +57,7 @@ test.each([
     }),
   });
 
-  await follow(/Lo que pide el banco/);
+  await follow(/^Corte del/);
 
   expect(await screen.findByRole("button", { name: "Es saldo a mi favor", pressed })).toBeTruthy();
   expect(await typedAmount()).toBe(amount);

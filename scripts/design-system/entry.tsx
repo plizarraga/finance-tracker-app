@@ -12,6 +12,8 @@ export { NavRow } from "@/shared/components/NavRow";
 export { CountBadge } from "@/shared/components/CountBadge";
 export { IconCircle } from "@/shared/components/IconCircle";
 export { ShareBar } from "@/shared/components/ShareBar";
+export { DateLine } from "@/shared/components/DateLine";
+export { StatusLine } from "@/shared/components/StatusLine";
 export { BigTotal } from "@/shared/components/BigTotal";
 export { Label } from "@/components/ui/label";
 export { Input } from "@/components/ui/input";

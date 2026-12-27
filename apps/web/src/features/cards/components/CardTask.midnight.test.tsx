@@ -35,7 +35,7 @@ const AFTER_MIDNIGHT = new Date(`${TOMORROW}T00:05:00`);
 
 async function openLimit(options?: Parameters<typeof openCard>[0]) {
   const opened = openCard(options);
-  await follow(/Disponible de/);
+  await follow(/^Disponible/);
   await title("¿Cuál es tu nuevo límite?");
   return opened;
 }

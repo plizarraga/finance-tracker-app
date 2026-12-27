@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { addDays, localDate } from "contract";
 import { changeResponse } from "../support/api.ts";
 import {
   AMOUNTS,
@@ -132,6 +133,102 @@ const NO_RESULTS: Screen = {
   },
 };
 
+/** La tarjeta del diseño: se cortó hace diez días, y las fechas cuentan desde hoy para que siempre digan lo mismo. */
+const TODAY = localDate(new Date());
+const STATEMENT = {
+  date: addDays(TODAY, -10),
+  askedCents: 845_000,
+  paidCents: 0,
+  remainingCents: 845_000,
+  overpaidCents: 0,
+  afterCents: 312_050,
+  suggestedDueDate: addDays(TODAY, 10),
+  movedPurchases: [],
+};
+const CAPTURED = {
+  bankCents: 845_000,
+  dueDate: addDays(TODAY, 10),
+  minimumCents: 42_000,
+  differenceCents: 0,
+  candidates: [],
+  suggestedIds: [],
+};
+const PAID = { ...STATEMENT, remainingCents: 0, captured: CAPTURED };
+const CARD_DATA = {
+  limitCents: 6_000_000,
+  availableCents: 4_842_950,
+  owedCents: 1_157_050,
+  currentStatement: { ...STATEMENT, captured: CAPTURED },
+  nextStatement: { date: addDays(TODAY, 21), suggestedDueDate: addDays(TODAY, 41) },
+};
+const dueOn = (days: number) => ({
+  currentStatement: {
+    ...STATEMENT,
+    captured: { ...CAPTURED, dueDate: addDays(TODAY, days) },
+  },
+});
+
+/** En qué puede ir la tarjeta. Se cambia lo que contesta la API: guardarlo cambiaría a las demás. */
+const CARD_STATES: Screen[] = Object.entries({
+  "por pagar": {},
+  "sin comparar": { currentStatement: { ...STATEMENT, captured: null } },
+  "último día": dueOn(0),
+  vencida: dueOn(-3),
+  pagada: {
+    owedCents: 312_050,
+    availableCents: 5_687_950,
+    currentStatement: { ...PAID, paidCents: 845_000 },
+  },
+  "pagaste de más": {
+    owedCents: 292_050,
+    availableCents: 5_707_950,
+    currentStatement: { ...PAID, paidCents: 865_000, overpaidCents: 20_000 },
+  },
+  "el banco pide más": {
+    owedCents: 1_122_050,
+    availableCents: 4_877_950,
+    currentStatement: {
+      ...STATEMENT,
+      askedCents: 810_000,
+      captured: { ...CAPTURED, differenceCents: 35_000 },
+    },
+  },
+  "el banco pide menos": {
+    owedCents: 1_192_050,
+    availableCents: 4_807_950,
+    currentStatement: {
+      ...STATEMENT,
+      askedCents: 880_000,
+      captured: { ...CAPTURED, differenceCents: -35_000 },
+    },
+  },
+  "saldo a favor": {
+    owedCents: -20_000,
+    availableCents: 6_020_000,
+    currentStatement: {
+      ...STATEMENT,
+      askedCents: -20_000,
+      remainingCents: 0,
+      afterCents: 0,
+      captured: { ...CAPTURED, bankCents: -20_000, minimumCents: null },
+    },
+  },
+  "sin límite": { limitCents: null, availableCents: null },
+  "sin día de corte": { statementDay: null, currentStatement: null, nextStatement: null },
+  "antes del primer corte": { currentStatement: null },
+}).map(([state, change]) => ({
+  name: `Tarjeta, ${state}`,
+  ...CARD,
+  open: async (page) => {
+    await changeResponse(page, /\/api\/v1\/cards\//, (card) => ({
+      ...card,
+      ...CARD_DATA,
+      ...change,
+    }));
+    await openCard(page);
+  },
+}));
+
 const STATES = [...VACANT, ...LOADING, ...FAILED];
 
 const TEMPLATES: Screen = {
@@ -141,7 +238,14 @@ const TEMPLATES: Screen = {
 };
 
 /** Una con el mismo nombre que otra de `SCREENS` va en su lugar: la de Plantillas se mide con la lista filtrada. */
-export const EXTRA_PHONE: Screen[] = [TEMPLATES, NO_RESULTS, NOT_FOUND, BROKEN, ...STATES];
+export const EXTRA_PHONE: Screen[] = [
+  TEMPLATES,
+  NO_RESULTS,
+  NOT_FOUND,
+  BROKEN,
+  ...CARD_STATES,
+  ...STATES,
+];
 
 /** En la computadora las cuentas del cierre están a un lado y el monto se escribe en un campo. */
 const openCashOnDesktop = async (page: Page) => {
@@ -158,7 +262,6 @@ const openCashOnDesktop = async (page: Page) => {
 export const EXTRA_DESKTOP: Screen[] = [
   TEMPLATES,
   LOGIN_WITH_UNSENT,
-  { name: "Tarjeta", ...CARD, open: (page) => openCard(page) },
   { name: "Cuentas y categorías", path: CATALOG, ready: heading("Archivadas") },
   {
     name: "Notificaciones",
@@ -193,6 +296,7 @@ export const EXTRA_DESKTOP: Screen[] = [
     },
   },
   NOT_FOUND,
+  ...CARD_STATES,
   ...STATES.filter(({ name }) => /^(Registrar|Movimientos|Mes|Cuentas),/.test(name)),
 ];
 

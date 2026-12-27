@@ -69,12 +69,12 @@ export const CARD = {
 };
 export const openCard = async (page: Page, link?: RegExp) => {
   await page.getByRole("link", { name: /Azul/ }).click();
-  await expect(page.getByText("Debes en total")).toBeVisible();
+  await expect(page.getByText(/^(Debes en total|Saldo a tu favor)$/)).toBeVisible();
   if (!link) return;
   await page.getByRole("link", { name: link }).click();
   await expect(page.getByRole("button", { name: "Punto decimal" })).toBeVisible();
 };
-const COMPARE = /^(Comparar con|Lo que pide el banco)/;
+const COMPARE = /^Corte del/;
 /** Tan lejos de lo registrado que sirven con cualquier dato. Las capturas las cambian por unas creíbles. */
 export const AMOUNTS = { more: "99999", less: "1", cash: "1" };
 /** Compara el corte con un monto en pesos, para no depender de cómo quedó en otra prueba. */
@@ -911,6 +911,7 @@ export const DESKTOP_SCREENS: Screen[] = [
     },
   },
   { name: "Cuentas", path: "/cuentas", ready: button(/^Nómina/) },
+  { name: "Tarjeta", ...CARD, open: (page) => openCard(page) },
   { name: "Registrar", path: "/registrar", ready: button(/^Celular/) },
   { name: "Preferencias", ...SETTINGS },
   ...PHOTO_SCREENS,

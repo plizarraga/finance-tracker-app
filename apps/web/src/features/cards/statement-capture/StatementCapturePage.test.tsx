@@ -127,7 +127,7 @@ test.each([
 test("lo capturado se corrige desde la tarjeta", async () => {
   openCard({ card: buildCard({ currentStatement: BALANCED }) });
 
-  await follow(/Lo que pide el banco/);
+  await follow(/^Corte del/);
 
   expect(await typedAmount()).toBe("$4,339");
 });

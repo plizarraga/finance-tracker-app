@@ -5,19 +5,17 @@ import { errorMessage } from "@/core/http/client";
 import { ACCOUNTS_PATH, accountPath } from "@/features/accounts/account-paths";
 import { UnsentNote } from "@/features/templates/outbox/components/UnsentNote";
 import { BackButton } from "@/shared/components/BackButton";
-import { Card } from "@/shared/components/Card";
 import { EmptyState } from "@/shared/components/EmptyState";
 import { LoadError } from "@/shared/components/LoadError";
 import { Loading } from "@/shared/components/Loading";
 import { Screen } from "@/shared/components/Screen";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
 import { fullDate } from "@/shared/utils/dates";
-import { formatMoney, shortMoney } from "@/shared/utils/money";
 import { type CardView, useCard } from "../api/useCard.ts";
-import { cardLimitPath, cardStatementPath } from "../card-paths.ts";
 import { CardAmount } from "./components/CardAmount.tsx";
-import { CardFact } from "./components/CardFact.tsx";
+import { LimitSection } from "./components/LimitSection.tsx";
 import { MovedPurchases } from "./components/MovedPurchases.tsx";
+import { StatementDates } from "./components/StatementDates.tsx";
 import { StatementSummary } from "./components/StatementSummary.tsx";
 
 /** La tarjeta de crédito: cuánto se paga del último corte, hasta cuándo y qué falta para que cuadre. */
@@ -49,44 +47,30 @@ export function CardPage() {
 }
 
 function CardDetail({ view }: { view: CardView }) {
-  const { account, card, statement, refresh } = view;
-  const { owedCents, limitCents, availableCents } = card;
-  const captured = statement?.captured;
-  const debt =
-    owedCents < 0
-      ? { label: "Saldo a tu favor", value: formatMoney(-owedCents) }
-      : { label: "Debes en total", value: formatMoney(owedCents) };
+  const { card, statement, refresh, today } = view;
+  const { nextStatement } = card;
 
   return (
     <>
       {refresh.error ? <RefreshError {...refresh} /> : null}
-      {statement ? (
-        <StatementSummary view={view} statement={statement} />
-      ) : (
-        <NoStatement view={view} />
-      )}
-      <Card as="ul" className="mt-6">
-        {captured && (
-          <CardFact
-            label="Lo que pide el banco"
-            value={formatMoney(captured.bankCents)}
-            to={cardStatementPath(account.id)}
-          />
-        )}
-        {statement && statement.paidCents > 0 && (
-          <CardFact label="Ya pagaste" value={formatMoney(statement.paidCents)} />
-        )}
-        {statement && (
-          <CardFact label="Compras después del corte" value={formatMoney(statement.afterCents)} />
-        )}
-        <CardFact {...debt} />
-        <CardFact
-          label={limitCents === null ? "Disponible" : `Disponible de ${shortMoney(limitCents)}`}
-          value={availableCents === null ? "Captura tu límite" : formatMoney(availableCents)}
-          to={cardLimitPath(account.id)}
-        />
-      </Card>
-      {statement && <MovedPurchases view={view} statement={statement} />}
+      <div data-wide className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
+        <div>
+          {statement ? (
+            <StatementSummary view={view} statement={statement} />
+          ) : (
+            <NoStatement view={view} />
+          )}
+          {statement && nextStatement && (
+            <div className="mt-6">
+              <StatementDates statement={statement} nextDate={nextStatement.date} today={today} />
+            </div>
+          )}
+        </div>
+        <div>
+          <LimitSection view={view} />
+          {statement && <MovedPurchases view={view} statement={statement} />}
+        </div>
+      </div>
     </>
   );
 }

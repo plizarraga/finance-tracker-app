@@ -29,7 +29,7 @@ const overStatement = () => fail(422, "No puede pasar de $4,339.00.", "minimum_o
 
 async function openCaptured() {
   const opened = openCard({ card: WITH_MINIMUM });
-  await follow(/Lo que pide el banco/);
+  await follow(/^Corte del/);
   return opened;
 }
 const savedMinimum = (bodies: Awaited<ReturnType<typeof openCapture>>["bodies"], cents: unknown) =>

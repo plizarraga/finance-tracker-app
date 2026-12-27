@@ -20,6 +20,7 @@
   --border: light-dark(#e8ebf0, #262b3b);
   --primary: light-dark(#145aff, #7da2ff);
   --primary-soft: light-dark(#e6eeff, #1b2750);
+  --primary-muted: color-mix(in srgb, var(--primary) 55%, var(--card));
   --selection: light-dark(#d5dffb, #2a3a6b);
   --destructive: light-dark(#c8322b, #ff7b72);
   --destructive-soft: light-dark(#fbe9e8, #3a1d22);
@@ -78,6 +79,7 @@
   --color-border: var(--border);
   --color-primary: var(--primary);
   --color-primary-soft: var(--primary-soft);
+  --color-primary-muted: var(--primary-muted);
   --color-destructive: var(--destructive);
   --color-destructive-soft: var(--destructive-soft);
   --color-warning: var(--warning);
