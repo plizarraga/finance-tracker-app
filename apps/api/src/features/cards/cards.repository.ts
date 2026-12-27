@@ -99,7 +99,7 @@ type StatementFigures = {
   inAfter: number;
 };
 type StatementPurchase = CardPurchase & { isHere: number; isNear: number };
-type Captured = Pick<StatementCapture, "bankCents" | "dueDate">;
+type Captured = Omit<StatementCapture, "today" | "minimumCents"> & { minimumCents: number | null };
 
 /** Todo lo que dice la base de un corte, leído de una vez. Sin contar la apertura. */
 export async function readStatement(
@@ -152,7 +152,8 @@ export async function readStatement(
       .bind(userId, accountId, date, addDays(date, -NEAR_STATEMENT_DAYS)),
     db
       .prepare(
-        `SELECT bank_cents AS bankCents, due_date AS dueDate FROM card_statements
+        `SELECT bank_cents AS bankCents, due_date AS dueDate, minimum_cents AS minimumCents
+         FROM card_statements
          WHERE user_id = ?1 AND account_id = ?2 AND statement_date = ?3`,
       )
       .bind(userId, accountId, date),
@@ -168,27 +169,42 @@ export async function readStatement(
   };
 }
 
-/** Capturar otra vez el mismo corte lo corrige. Devuelve si se guardó. */
+/**
+ * Capturar otra vez el mismo corte lo corrige. Sin `minimumCents`, como lo manda una app de antes, conserva el que
+ * haya mientras quepa en lo que ahora pide el banco. Devuelve si se guardó.
+ */
 export async function saveStatement(
   db: D1Database,
   userId: string,
   accountId: string,
   date: string,
-  { bankCents, dueDate }: Captured,
+  { bankCents, dueDate, minimumCents }: Omit<StatementCapture, "today">,
 ): Promise<boolean> {
   const save = db
     .prepare(
       `INSERT INTO card_statements (user_id, account_id, statement_date, bank_cents, due_date,
-         created_at, updated_at)
-       SELECT ?1, a.id, ?3, ?4, ?5, ?6, ?6 FROM accounts a
+         minimum_cents, created_at, updated_at)
+       SELECT ?1, a.id, ?3, ?4, ?5, ?7, ?6, ?6 FROM accounts a
        WHERE a.user_id = ?1 AND a.id = ?2 AND a.kind = 'credit'
          AND a.statement_day = CAST(substr(?3, 9) AS INTEGER)
        ON CONFLICT (user_id, account_id, statement_date) DO UPDATE SET
          bank_cents = excluded.bank_cents, due_date = excluded.due_date,
+         minimum_cents = CASE WHEN ?8 THEN excluded.minimum_cents
+           WHEN card_statements.minimum_cents <= excluded.bank_cents
+             THEN card_statements.minimum_cents END,
          updated_at = excluded.updated_at
        RETURNING statement_date`,
     )
-    .bind(userId, accountId, date, bankCents, dueDate, Date.now());
+    .bind(
+      userId,
+      accountId,
+      date,
+      bankCents,
+      dueDate,
+      Date.now(),
+      minimumCents ?? null,
+      Number(minimumCents !== undefined),
+    );
   const ids = [cardDateId(accountId, date)];
   const [saved] = await auditedBatch(
     db,

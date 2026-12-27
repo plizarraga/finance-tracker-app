@@ -45,6 +45,7 @@ test.each([
   ["audit_log", {}],
   ["passkeys", {}],
   ["movements_order", {}],
+  ["minimum_payment", {}],
 ])(
   "la migración %s se aplica sobre una base con datos y no los cambia",
   async (name, newColumns) => {
@@ -122,6 +123,52 @@ test.each([
   const update = env.DB.prepare(`UPDATE assistants SET ${change} WHERE id = ?`).bind(id).run();
 
   await expect(update).resolves.toMatchObject({ success: true });
+});
+
+/** Con todas las migraciones, sobre una base que ya tenía dos cortes comparados. Devuelve lo que había antes. */
+async function migrateWithStatements() {
+  await prepareBefore("minimum_payment");
+  await env.DB.batch(
+    [
+      ["2026-02-12", 845_000, "2026-03-04"],
+      ["2026-03-12", -500, "2026-04-01"],
+    ].map((values) =>
+      env.DB.prepare(
+        `INSERT INTO card_statements (user_id, account_id, statement_date, bank_cents, due_date,
+           created_at, updated_at) VALUES ('u', 'a', ?, ?, ?, 7, 8)`,
+      ).bind(...values),
+    ),
+  );
+  const before = await statementRows();
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+  return before;
+}
+const statementRows = async () =>
+  (await env.DB.prepare("SELECT * FROM card_statements ORDER BY statement_date").all<Row>())
+    .results;
+
+test("los cortes ya comparados se conservan y se quedan sin pago mínimo", async () => {
+  const before = await migrateWithStatements();
+
+  expect(before).toHaveLength(2);
+  expect(await statementRows()).toEqual(before.map((row) => ({ ...row, minimum_cents: null })));
+});
+
+test.each([
+  ["uno de cero", "2026-02-12", "0"],
+  ["uno mayor que lo que pide el banco", "2026-02-12", "845001"],
+  ["uno con saldo a favor", "2026-03-12", "1"],
+  ["uno con decimales", "2026-02-12", "1.5"],
+])("la base rechaza un pago mínimo: %s", async (_case, date, minimum) => {
+  await migrateWithStatements();
+
+  const update = env.DB.prepare(
+    `UPDATE card_statements SET minimum_cents = ${minimum} WHERE statement_date = ?`,
+  )
+    .bind(date)
+    .run();
+
+  await expect(update).rejects.toThrow("CHECK constraint failed: card_statements_minimum_cents");
 });
 
 /** Una fila en cada tabla que ganó fechas, escrita como lo hace el Worker de antes de agregarlas. */

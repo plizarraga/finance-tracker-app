@@ -554,6 +554,17 @@ export const SCREENS: Screen[] = [
     },
   },
   {
+    name: "Pago mínimo del corte",
+    ...CARD,
+    open: async (page) => {
+      await openCard(page, COMPARE);
+      await page.keyboard.type(AMOUNTS.more);
+      await page.getByRole("button", { name: "Pago mínimo", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "¿Cuál es el pago mínimo?" })).toBeVisible();
+      for (const key of ["4", "2", "0"]) await button(key)(page).click();
+    },
+  },
+  {
     name: "Compras en proceso",
     ...CARD,
     open: async (page) => {

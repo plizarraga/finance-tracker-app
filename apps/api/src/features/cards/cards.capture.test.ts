@@ -31,6 +31,7 @@ test("si coincide no hay nada que explicar", async () => {
   expect(cardStatementSchema.parse(body).captured).toEqual({
     bankCents: 30_000,
     dueDate: DUE_DATE,
+    minimumCents: null,
     differenceCents: 0,
     candidates: [],
     suggestedIds: [],
@@ -103,4 +104,62 @@ test("el mismo día del corte todavía no se compara", async () => {
   const res = await card.capture(30_000, { today: CUT });
 
   expect(res).toMatchObject(failsWith(422, "statement_not_finished"));
+});
+
+describe("el pago mínimo", () => {
+  const minimum = async () => (await card.statement()).captured?.minimumCents;
+
+  test("se guarda con el corte, se corrige y se quita", async () => {
+    await card.prepareCaptured(30_000, { minimumCents: 1_500 });
+    const saved = await minimum();
+    await card.prepareCaptured(30_000, { minimumCents: 1_800 });
+    const corrected = await minimum();
+    await card.prepareCaptured(30_000, { minimumCents: null });
+    const removed = await minimum();
+
+    expect({ saved, corrected, removed }).toEqual({
+      saved: 1_500,
+      corrected: 1_800,
+      removed: null,
+    });
+  });
+
+  test.each([
+    ["un centavo", 1],
+    ["todo lo que pide el banco", 30_000],
+  ])("puede ser %s", async (_, minimumCents) => {
+    const { status, body } = await card.capture(30_000, { minimumCents });
+
+    expect(status).toBe(200);
+    expect(body.captured).toMatchObject({ minimumCents });
+  });
+
+  test.each([
+    ["pasar de lo que pide el banco", 30_000, 30_001, "minimum_over_statement"],
+    ["existir si el banco no pide nada", 0, 1, "minimum_over_statement"],
+    ["existir con saldo a favor", -500, 1, "minimum_over_statement"],
+  ])("no puede %s", async (_, bankCents, minimumCents, code) => {
+    const res = await card.capture(bankCents, { minimumCents });
+
+    expect(res).toMatchObject(failsWith(422, code));
+    expect((await card.statement()).captured).toBeNull();
+  });
+
+  test("no puede ser de cero", async () => {
+    const res = await card.capture(30_000, { minimumCents: 0 });
+
+    expect(res).toMatchObject(failsWith(400, "invalid_request"));
+  });
+
+  test.each([
+    ["conserva el que ya estaba", 25_000, 1_500],
+    ["lo quita si pasa de lo que ahora pide el banco", 1_499, null],
+  ])("una app de antes, que no lo manda, %s", async (_, bankCents, expected) => {
+    await card.prepareCaptured(30_000, { minimumCents: 1_500 });
+
+    const { status, body } = await card.capture(bankCents);
+
+    expect(status).toBe(200);
+    expect(body.captured).toMatchObject({ bankCents, minimumCents: expected });
+  });
 });

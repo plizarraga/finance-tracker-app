@@ -15,5 +15,5 @@ export const STATEMENT_AUDIT: AuditTarget = {
   table: "card_statements",
   id: "account_id || '/' || statement_date",
   state: `json_object('accountId', account_id, 'statementDate', statement_date,
-    'bankCents', bank_cents, 'dueDate', due_date)`,
+    'bankCents', bank_cents, 'dueDate', due_date, 'minimumCents', minimum_cents)`,
 };

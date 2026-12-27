@@ -18,6 +18,7 @@ import { accountNotFound } from "../accounts/account-errors.ts";
 import { findAccount } from "../accounts/accounts.repository.ts";
 import {
   dueDateBeforeStatement,
+  minimumOverStatement,
   notACreditCard,
   purchasesNotInStatement,
   statementNotFinished,
@@ -148,6 +149,9 @@ export async function captureStatement(
   const card = await requireStatement(db, userId, id, date);
   if (date >= today) throw statementNotFinished(date);
   if (captured.dueDate < date) throw dueDateBeforeStatement(date);
+  if (captured.minimumCents && captured.minimumCents > captured.bankCents) {
+    throw minimumOverStatement(captured.bankCents);
+  }
   if (!(await saveStatement(db, userId, id, date, captured))) throw changedMeanwhile();
   return statementOf(db, userId, card, date);
 }

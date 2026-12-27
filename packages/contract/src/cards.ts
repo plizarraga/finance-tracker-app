@@ -27,6 +27,15 @@ type StatementAmounts = { paidCents: number } & (
 export const statementPendingCents = (statement: StatementAmounts): number =>
   (statement.bankCents ?? statement.askedCents ?? 0) - statement.paidCents;
 
+/** Lo que falta para cubrir el pago mínimo. `null` si no se capturó o si lo pagado ya lo cubre: entonces no se pide. */
+export function minimumPendingCents(statement: {
+  minimumCents: number | null;
+  paidCents: number;
+}): number | null {
+  const pendingCents = (statement.minimumCents ?? 0) - statement.paidCents;
+  return pendingCents > 0 ? pendingCents : null;
+}
+
 /** Cuántos días antes del corte se busca una compra que el banco pudo dejar para el siguiente. */
 export const NEAR_STATEMENT_DAYS = 7;
 

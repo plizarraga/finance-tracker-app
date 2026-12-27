@@ -26,6 +26,7 @@ export const buildCaptured = (
   change: Pick<Captured, "bankCents"> & Partial<Captured>,
 ): Captured => ({
   dueDate: "2026-12-31",
+  minimumCents: null,
   differenceCents: 0,
   candidates: [],
   suggestedIds: [],

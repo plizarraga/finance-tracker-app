@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import {
   lastStatementDate,
+  minimumPendingCents,
   shiftStatementDate,
   statementDateOf,
   statementPendingCents,
@@ -130,6 +131,20 @@ describe("lo que falta pagar de un corte", () => {
     ["en cero no pide nada, aunque haya compras registradas", 0, 20_000, 0, 0],
   ])("%s", (_, bankCents, askedCents, paidCents, expected) => {
     const pending = statementPendingCents({ bankCents, askedCents, paidCents });
+
+    expect(pending).toBe(expected);
+  });
+});
+
+describe("lo que falta del pago mínimo", () => {
+  test.each([
+    ["sin pagos, es completo", 420, 0, 420],
+    ["un pago parcial lo baja", 420, 419, 1],
+    ["ya cubierto, no se pide", 420, 420, null],
+    ["pagado de más, tampoco", 420, 8_450, null],
+    ["sin capturar, no se inventa", null, 0, null],
+  ])("%s", (_, minimumCents, paidCents, expected) => {
+    const pending = minimumPendingCents({ minimumCents, paidCents });
 
     expect(pending).toBe(expected);
   });

@@ -1,4 +1,4 @@
-import { type Account, longDate } from "contract";
+import { type Account, formatMoney, longDate } from "contract";
 import { ApiError } from "../../core/errors/api-error.ts";
 
 export const notACreditCard = ({ name }: Account) =>
@@ -37,6 +37,15 @@ export const dueDateBeforeStatement = (date: string) =>
     422,
     "due_date_before_statement",
     `La fecha límite no puede ser anterior al corte, que es el ${longDate(date)}.`,
+  );
+
+export const minimumOverStatement = (bankCents: number) =>
+  new ApiError(
+    422,
+    "minimum_over_statement",
+    bankCents > 0
+      ? `El pago mínimo no puede pasar de lo que pide el banco, que son ${formatMoney(bankCents)}.`
+      : "Si el banco no pide nada, no hay pago mínimo. Quítalo.",
   );
 
 export const purchasesNotInStatement = () =>

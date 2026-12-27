@@ -24,7 +24,8 @@ const PURCHASES = ["Café", "Súper de la semana", "Regalo de cumpleaños para t
 
 /** El corte como quedaría al compararlo con lo que pide el banco. */
 function compare(statement: CardStatement, capture: StatementCapture): CardStatement {
-  const { today: _, ...captured } = capture;
+  const { today: _, minimumCents = null, ...bank } = capture;
+  const captured = { ...bank, minimumCents };
   const { askedCents, paidCents } = statement;
   const pendingCents = statementPendingCents({ ...captured, askedCents, paidCents });
   const differenceCents = captured.bankCents - askedCents;

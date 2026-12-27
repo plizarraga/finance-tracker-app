@@ -164,7 +164,7 @@ test("si a medianoche hay otro corte, lo tecleado se guarda en el que se estaba 
   await title("Azul");
   expect(requests).toContain(`PUT /cards/${CARD}/statements/2026-12-12`);
   expect(bodies("capture")).toEqual([
-    { today: "2027-01-13", bankCents: 433_950, dueDate: "2026-12-31" },
+    { today: "2027-01-13", bankCents: 433_950, dueDate: "2026-12-31", minimumCents: null },
   ]);
 });
 

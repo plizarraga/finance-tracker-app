@@ -20,6 +20,11 @@ export const captureStatementSchema = z.strictObject({
   today: todaySchema,
   bankCents: centsSchema,
   dueDate: localDateSchema,
+  /**
+   * El pago mínimo. `null` lo quita; sin el campo, como lo manda una app de antes, se conserva el que haya mientras
+   * quepa en lo que pide el banco.
+   */
+  minimumCents: z.int().min(1).max(MAX_CENTS).nullable().optional(),
 });
 export type StatementCapture = z.infer<typeof captureStatementSchema>;
 
@@ -59,6 +64,8 @@ export const cardStatementSchema = z.strictObject({
     .strictObject({
       bankCents: z.int(),
       dueDate: localDateSchema,
+      /** El pago mínimo completo, sin descontar lo pagado. `null` si no se capturó. */
+      minimumCents: z.int().nullable(),
       /** Banco − app: negativo si la app tiene de más. */
       differenceCents: z.int(),
       /** Si la app tiene de más, las compras cercanas al corte. */

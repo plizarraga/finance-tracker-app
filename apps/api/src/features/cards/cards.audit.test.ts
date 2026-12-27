@@ -28,11 +28,12 @@ afterEach(() => {
 });
 
 const limit = (cents: number) => ({ accountId: my.card, fromDate: FROM, cents });
-const statement = (bankCents: number) => ({
+const statement = (bankCents: number, minimumCents: number | null = null) => ({
   accountId: my.card,
   statementDate: CUT,
   bankCents,
   dueDate: DUE_DATE,
+  minimumCents,
 });
 
 test("un límite deja una fila al ponerlo, al corregirlo y al quitarlo", async () => {
@@ -61,6 +62,24 @@ test("un corte deja una fila al compararlo y al corregirlo", async () => {
     { ...base, what: "card_statement.create", before: null, after: statement(30_000) },
     { ...base, what: "card_statement.edit", before: statement(30_000), after: statement(31_000) },
   ]);
+});
+
+test("el pago mínimo queda en la bitácora, y volver a capturar lo de antes lo regresa", async () => {
+  await card.prepareCaptured(30_000, { minimumCents: 1_500 });
+
+  const { added } = await auditedBy(my.client, async () => {
+    await card.prepareCaptured(1_000, { minimumCents: null });
+    await card.prepareCaptured(30_000, { minimumCents: 1_500 });
+  });
+
+  expect(added).toMatchObject([
+    { before: statement(30_000, 1_500), after: statement(1_000) },
+    { before: statement(1_000), after: statement(30_000, 1_500) },
+  ]);
+  expect((await card.statement()).captured).toMatchObject({
+    bankCents: 30_000,
+    minimumCents: 1_500,
+  });
 });
 
 test("mover compras de corte deja una fila por cada una", async () => {
@@ -124,6 +143,15 @@ describe("lo que no cambia nada no deja fila", () => {
     const { result, added } = await auditedBy(my.client, () => card.capture(30_000));
 
     expect(result.status).toBe(200);
+    expect(added).toEqual([]);
+  });
+
+  test("un pago mínimo que no se acepta", async () => {
+    const { result, added } = await auditedBy(my.client, () =>
+      card.capture(30_000, { minimumCents: 30_001 }),
+    );
+
+    expect(result.status).toBe(422);
     expect(added).toEqual([]);
   });
 
