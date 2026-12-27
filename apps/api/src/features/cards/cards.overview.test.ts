@@ -199,10 +199,12 @@ describe("dice lo mismo que la pantalla de la tarjeta", () => {
     ],
   ];
 
-  test.each(CASES)("%s", async (_, prepare) => {
-    await prepare();
+  const DAYS = [TODAY, CUT, "2026-03-16"];
 
-    for (const today of [TODAY, CUT, "2026-03-16"]) {
+  test.each(CASES.flatMap(([name, prepare]) => DAYS.map((today) => ({ name, today, prepare }))))(
+    "$name, el $today",
+    async ({ today, prepare }) => {
+      await prepare();
       vi.setSystemTime(`${today}T18:00:00Z`);
       const { limitCents, currentStatement, nextStatement } = await card.get(today);
 
@@ -216,6 +218,6 @@ describe("dice lo mismo que la pantalla de la tarjeta", () => {
         },
         nextStatementDate: nextStatement?.date,
       });
-    }
-  });
+    },
+  );
 });

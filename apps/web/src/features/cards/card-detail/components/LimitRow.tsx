@@ -23,7 +23,7 @@ export function LimitRow({ dot, title, detail, value, to }: Props) {
   const content = (
     <>
       {dot && <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", DOTS[dot])} />}
-      <RowText title={title} detail={detail} />{" "}
+      <RowText title={title} detail={detail} isDetailFull />{" "}
       <span className="flex shrink-0 items-center gap-2 font-medium">
         {value}
         {to ? (

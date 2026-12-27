@@ -34,7 +34,10 @@ export const accountSchema = fields.extend({
   balanceCents: z.int(),
   /** El último día en que su saldo coincidió con lo que había en el banco. */
   lastReconciledDate: localDateSchema.nullable(),
-  /** Hasta cuándo se paga el último corte comparado de una tarjeta. `null` si no falta nada por pagar. */
+  /**
+   * Hasta cuándo se paga el último corte comparado de una tarjeta. `null` si no falta nada por pagar. La app ya usa
+   * `card`: se conserva para las versiones de antes que siguen guardadas en el teléfono.
+   */
   paymentDueDate: localDateSchema.nullable(),
 });
 export type Account = z.infer<typeof accountSchema>;

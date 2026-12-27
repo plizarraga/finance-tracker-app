@@ -1,4 +1,4 @@
-import type { CardStatement } from "contract";
+import { type CardStatement, statementDueDate } from "contract";
 import { Link, type LinkProps } from "react-router";
 import { Button } from "@/components/ui/button";
 import { type BlankCaptureState, BLANK_CAPTURE_PATH } from "@/features/templates/template-paths";
@@ -12,7 +12,7 @@ import {
   cardPurchasesPath,
   cardStatementPath,
 } from "../../card-paths.ts";
-import { dueDateOf, paymentStatus } from "../../payment-status.ts";
+import { paymentStatus } from "../../payment-status.ts";
 import { statementStatus } from "../../statement-status.ts";
 import { CardAmount } from "./CardAmount.tsx";
 
@@ -51,8 +51,8 @@ export function StatementSummary({ view, statement }: Props) {
       return (
         <CardAmount
           status={payment}
-          cents={statement.askedCents}
-          text={`Es lo que registraste hasta el corte del ${date}`}
+          cents={remainingCents}
+          text={`${uncomparedText(statement)} hasta el corte del ${date}`}
         >
           <Button asChild variant="primary">
             <Link to={cardStatementPath(account.id)}>
@@ -170,8 +170,15 @@ function ConfirmedLink(props: ConfirmedLinkProps) {
   );
 }
 
+/** Sin saber lo que pide el banco, solo se habla de lo registrado en la app. */
+function uncomparedText({ askedCents, paidCents, remainingCents }: CardStatement): string {
+  if (askedCents <= 0) return "No registraste nada que pagar";
+  if (remainingCents === 0) return "Ya pagaste lo que registraste";
+  return paidCents > 0 ? "Es lo que falta de lo que registraste" : "Es lo que registraste";
+}
+
 function dueText(statement: CardStatement, today: string): string {
-  const dueDate = dueDateOf(statement);
+  const dueDate = statementDueDate(statement);
   if (dueDate === today) return "Hoy es el último día para pagar sin generar intereses";
   const day = fullDate(dueDate, today);
   return dueDate < today

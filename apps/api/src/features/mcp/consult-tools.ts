@@ -260,7 +260,7 @@ const getUpcoming = defineTool({
   name: "get_upcoming",
   title: "Ver lo que toca",
   description: `Los pagos que vienen y lo demás que la persona tiene por hacer: plantillas que ya tocaban, las de los próximos ${UPCOMING_DAYS} días, tarjetas por pagar y el mes que falta cerrar. Cerrar el mes solo se hace en la app.
-En cards_to_pay, \`amount\` es lo que hay que pagar para no generar intereses; \`minimum_payment\`, lo que falta del pago mínimo, o nulo si no se capturó o ya está cubierto. Pagar solo el mínimo evita el atraso, pero genera intereses: si lo mencionas, dilo, y no lo des en lugar de \`amount\`.
+En cards_to_pay, \`amount\` es lo que hay que pagar para no generar intereses; \`minimum_payment\`, lo que falta del pago mínimo, o nulo si no se capturó o ya está cubierto. Pagar solo el pago mínimo evita el atraso, pero genera intereses: si lo mencionas, dilo, y no lo des en lugar de \`amount\`.
 Con \`month\`, en cambio, lo que falta por registrar y por pagar en ese mes:
 - totals: lo que suman sus plantillas, cada tipo aparte; una transferencia no es gasto. No es el total del mes: lo ya registrado no entra (eso lo da get_month_summary), ni lo que no tiene plantilla con fecha.
 - Las plantillas que usan una cuenta o categoría archivada también cuentan: se registran eligiendo otra.

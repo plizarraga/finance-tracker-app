@@ -172,6 +172,21 @@ const dueOn = (days: number) => ({
 const CARD_STATES: Screen[] = Object.entries({
   "por pagar": {},
   "sin comparar": { currentStatement: { ...STATEMENT, captured: null } },
+  "sin comparar, con un pago parcial": {
+    owedCents: 757_050,
+    availableCents: 5_242_950,
+    currentStatement: {
+      ...STATEMENT,
+      paidCents: 400_000,
+      remainingCents: 445_000,
+      captured: null,
+    },
+  },
+  "sin comparar, pagada": {
+    owedCents: 312_050,
+    availableCents: 5_687_950,
+    currentStatement: { ...STATEMENT, paidCents: 845_000, remainingCents: 0, captured: null },
+  },
   "último día": dueOn(0),
   vencida: dueOn(-3),
   pagada: {
@@ -190,6 +205,17 @@ const CARD_STATES: Screen[] = Object.entries({
     currentStatement: {
       ...STATEMENT,
       askedCents: 810_000,
+      captured: { ...CAPTURED, differenceCents: 35_000 },
+    },
+  },
+  "el banco pide más, con un pago parcial": {
+    owedCents: 1_102_050,
+    availableCents: 4_897_950,
+    currentStatement: {
+      ...STATEMENT,
+      askedCents: 810_000,
+      paidCents: 20_000,
+      remainingCents: 825_000,
       captured: { ...CAPTURED, differenceCents: 35_000 },
     },
   },

@@ -1,7 +1,7 @@
-import type { CardStatement } from "contract";
+import { type CardStatement, statementDueDate } from "contract";
 import { DateLine, type DatePoint } from "@/shared/components/DateLine";
 import type { StatusTone } from "@/shared/components/StatusLine";
-import { dueDateOf, paymentStatus } from "../../payment-status.ts";
+import { paymentStatus } from "../../payment-status.ts";
 
 /** El último día se avisa en el estado; en la línea, la fecha sigue pendiente. */
 const DUE_TONES = {
@@ -17,7 +17,7 @@ type Props = { statement: CardStatement; nextDate: string; today: string };
 export function StatementDates({ statement, nextDate, today }: Props) {
   const status = paymentStatus(statement, today);
   const due: DatePoint[] = status
-    ? [{ label: "Fecha límite", date: dueDateOf(statement), tone: DUE_TONES[status.tone] }]
+    ? [{ label: "Fecha límite", date: statementDueDate(statement), tone: DUE_TONES[status.tone] }]
     : [];
   return (
     <DateLine

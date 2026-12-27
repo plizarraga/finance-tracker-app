@@ -12,6 +12,8 @@ import { LimitRow } from "./LimitRow.tsx";
 export function LimitSection({ view: { account, card, statement } }: { view: CardView }) {
   const { owedCents, limitCents, availableCents, nextStatement } = card;
   const isInFavor = owedCents < 0;
+  // No es `statementPendingCents`: esa usa lo que pide el banco. Aquí se reparte lo registrado en la app, para que
+  // este corte y el siguiente sumen lo que se debe en total, aunque el corte no cuadre.
   const currentCents = statement ? Math.max(0, statement.askedCents - statement.paidCents) : 0;
   const nextCents = owedCents - currentCents;
   const hasLimit = limitCents !== null && limitCents > 0;
@@ -20,7 +22,7 @@ export function LimitSection({ view: { account, card, statement } }: { view: Car
   return (
     <Section title={limitCents === null ? withoutLimit : `Límite de ${shortMoney(limitCents)}`}>
       <Card as="ul">
-        <li className="pt-[18px] pb-4">
+        <li className="py-4">
           <div className="flex justify-between gap-4 pr-[26px]">
             <span className="text-secondary-foreground">
               {isInFavor ? "Saldo a tu favor" : "Debes en total"}
@@ -73,19 +75,21 @@ export function LimitSection({ view: { account, card, statement } }: { view: Car
   );
 }
 
-/** Lo que falta por saber del corte; si ya cuadra, lo pagado y lo que queda del pago mínimo. */
-function statementDetail(statement: CardStatement): string | undefined {
-  const { captured, paidCents } = statement;
-  const paid = paidCents > 0 ? [`Pagaste ${formatMoney(paidCents)}`] : [];
-  if (!captured) return ["Falta lo que pide el banco", ...paid].join(" · ");
-  if (captured.bankCents <= 0) return "El banco no pide nada";
-  if (captured.differenceCents !== 0) {
-    return [`El banco pide ${formatMoney(captured.bankCents)}`, ...paid].join(" · ");
+/** Lo que falta por saber o por cuadrar del corte, lo pagado y lo que queda del pago mínimo. */
+function statementDetail({ captured, paidCents }: CardStatement): string | undefined {
+  const parts: string[] = [];
+  if (!captured) parts.push("Falta lo que pide el banco");
+  else if (captured.bankCents < 0) {
+    parts.push(`El banco marca ${formatMoney(-captured.bankCents)} a tu favor`);
+  } else if (captured.bankCents === 0) parts.push("El banco no pide nada");
+  else if (captured.differenceCents !== 0) {
+    parts.push(`El banco pide ${formatMoney(captured.bankCents)}`);
   }
-  const { minimumCents } = captured;
-  const minimum = minimumCents === null ? 0 : minimumPendingCents({ minimumCents, paidCents });
-  if (!minimum) return paid[0];
-  return paid[0]
-    ? `${paid[0]} · Faltan ${formatMoney(minimum)} del pago mínimo`
-    : `Pago mínimo ${formatMoney(minimum)}`;
+  if (paidCents > 0) parts.push(`Pagaste ${formatMoney(paidCents)}`);
+  const minimum = captured && minimumPendingCents({ ...captured, paidCents });
+  if (minimum) {
+    const cents = formatMoney(minimum);
+    parts.push(paidCents > 0 ? `Faltan ${cents} del pago mínimo` : `Pago mínimo ${cents}`);
+  }
+  return parts.join(" · ") || undefined;
 }

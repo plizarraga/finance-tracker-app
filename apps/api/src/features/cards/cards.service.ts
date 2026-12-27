@@ -1,16 +1,19 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import {
   type Account,
+  availableCredit,
   type Card,
   type CardOverview,
   type CardStatement,
   type CreditLimit,
   lastStatementDate,
+  minimumPaymentError,
   monthEnd,
   type PurchaseMove,
   shiftStatementDate,
   type StatementCapture,
   statementDateOf,
+  statementDueDate,
   statementPendingCents,
   suggestPurchases,
 } from "contract";
@@ -76,7 +79,10 @@ export async function getCardOverviews(
       const { limitCents, statementDate, dueDate } = found;
       const statement = statementDate && {
         remainingCents: Math.max(0, statementPendingCents(found)),
-        dueDate: dueDate ?? suggestedDueDate(statementDate),
+        dueDate: statementDueDate({
+          captured: dueDate === null ? null : { dueDate },
+          suggestedDueDate: suggestedDueDate(statementDate),
+        }),
       };
       return [
         [
@@ -114,7 +120,7 @@ export async function getCard(
     statementDay,
     limitCents,
     limits,
-    availableCents: limitCents === null ? null : limitCents - owedCents,
+    availableCents: availableCredit(limitCents, owedCents),
     owedCents,
     currentStatement: hasStatement ? await statementOf(db, userId, card, lastDate) : null,
     nextStatement: nextDate
@@ -189,9 +195,8 @@ export async function captureStatement(
   const card = await requireStatement(db, userId, id, date);
   if (date >= today) throw statementNotFinished(date);
   if (captured.dueDate < date) throw dueDateBeforeStatement(date);
-  if (captured.minimumCents && captured.minimumCents > captured.bankCents) {
-    throw minimumOverStatement(captured.bankCents);
-  }
+  const minimumError = minimumPaymentError(captured.minimumCents ?? null, captured.bankCents);
+  if (minimumError) throw minimumOverStatement(minimumError);
   if (!(await saveStatement(db, userId, id, date, captured))) throw changedMeanwhile();
   return statementOf(db, userId, card, date);
 }

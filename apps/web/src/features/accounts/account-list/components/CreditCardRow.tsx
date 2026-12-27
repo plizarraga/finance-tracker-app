@@ -1,4 +1,4 @@
-import type { ListedAccount } from "contract";
+import { availableCredit, type ListedAccount } from "contract";
 import { Link } from "react-router";
 import { cardPath } from "@/features/cards/card-paths";
 import { dueStatus } from "@/features/cards/payment-status";
@@ -18,6 +18,7 @@ export function CreditCardRow({ account }: { account: ListedAccount }) {
   const { icon, detail: kind } = accountLook(account);
   const { limitCents = null, statement = null, nextStatementDate = null } = account.card ?? {};
   const owedCents = 0 - account.balanceCents;
+  const availableCents = availableCredit(limitCents, owedCents);
   const owed = { label: owedCents < 0 ? "A tu favor" : "Debes", cents: Math.abs(owedCents) };
   // Sin un corte no se sabe cuánto toca pagar: lo principal es la deuda, y ya no se repite abajo.
   const main = statement ? { label: "Por pagar", cents: statement.remainingCents } : owed;
@@ -54,7 +55,7 @@ export function CreditCardRow({ account }: { account: ListedAccount }) {
             )}
           >
             {statement && <Figure {...owed} />}
-            {limitCents !== null && <Figure label="Disponible" cents={limitCents - owedCents} />}
+            {availableCents !== null && <Figure label="Disponible" cents={availableCents} />}
           </span>
         )}
       </Link>

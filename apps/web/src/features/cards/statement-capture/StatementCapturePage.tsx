@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import type { CardStatement } from "contract";
+import { type CardStatement, statementDueDate } from "contract";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Navigate, useNavigate } from "react-router";
@@ -44,7 +44,7 @@ function CaptureStatement(props: { view: CardView; statement: CardStatement }) {
   // Si a medianoche hay otro corte, lo tecleado sigue siendo del que se abrió.
   const [date] = useState(props.statement.date);
   const statement = useFrozen(props.statement, props.statement.date !== date);
-  const { captured, askedCents, suggestedDueDate } = statement;
+  const { captured, askedCents } = statement;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const goBack = useGoBack(cardPath(account.id));
@@ -56,7 +56,7 @@ function CaptureStatement(props: { view: CardView; statement: CardStatement }) {
     defaultValues: {
       amount: captured ? keypadText(Math.abs(captured.bankCents)) : "",
       isInFavor: (captured?.bankCents ?? 0) < 0,
-      dueDate: captured?.dueDate ?? suggestedDueDate,
+      dueDate: statementDueDate(statement),
       minimum: keypadText(captured?.minimumCents ?? null),
     },
   });

@@ -1,5 +1,11 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { type Account, minimumPendingCents, monthToClose, toPesos } from "contract";
+import {
+  type Account,
+  minimumPendingCents,
+  monthToClose,
+  statementDueDate,
+  toPesos,
+} from "contract";
 import { getCard } from "../cards/cards.service.ts";
 import { findLastClosedMonth } from "../closings/closed-months.ts";
 
@@ -37,7 +43,7 @@ export async function findCardsToPay(
             minimumCents: statement.captured?.minimumCents ?? null,
             paidCents: statement.paidCents,
           }),
-          dueDate: statement.captured?.dueDate ?? statement.suggestedDueDate,
+          dueDate: statementDueDate(statement),
         }
       : [],
   );

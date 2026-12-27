@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vite-plus/test";
 import {
+  availableCredit,
+  minimumPaymentError,
+  statementDueDate,
   lastStatementDate,
   minimumPendingCents,
   shiftStatementDate,
@@ -148,4 +151,44 @@ describe("lo que falta del pago mínimo", () => {
 
     expect(pending).toBe(expected);
   });
+});
+
+describe("lo disponible del límite", () => {
+  test.each([
+    ["es el límite menos lo que se debe", 100_000, 30_000, 70_000],
+    ["con saldo a favor pasa del límite", 100_000, -5_000, 105_000],
+    ["pasada del límite es negativo", 100_000, 105_000, -5_000],
+    ["sin límite no se sabe", null, 30_000, null],
+  ])("%s", (_, limitCents, owedCents, expected) => {
+    const available = availableCredit(limitCents, owedCents);
+
+    expect(available).toBe(expected);
+  });
+});
+
+test.each([
+  ["la del banco", { dueDate: "2026-12-28" }, "2026-12-28"],
+  ["sin comparar, la que se supone", null, "2026-12-31"],
+])("la fecha límite es %s", (_, captured, expected) => {
+  const dueDate = statementDueDate({ captured, suggestedDueDate: "2026-12-31" });
+
+  expect(dueDate).toBe(expected);
+});
+
+test.each([
+  ["cabe", 42_000, 845_000, null],
+  ["puede ser todo lo que pide", 845_000, 845_000, null],
+  ["sin mínimo no hay nada que revisar", null, 0, null],
+  [
+    "no pasa de lo que pide",
+    845_001,
+    845_000,
+    "El pago mínimo no puede pasar de lo que pide el banco: $8,450.00.",
+  ],
+  ["no existe si no pide nada", 1, 0, "Si el banco no pide nada, no hay pago mínimo. Quítalo."],
+  ["ni con saldo a favor", 1, -500, "Si el banco no pide nada, no hay pago mínimo. Quítalo."],
+])("el pago mínimo %s", (_, minimumCents, bankCents, expected) => {
+  const error = minimumPaymentError(minimumCents, bankCents);
+
+  expect(error).toBe(expected);
 });

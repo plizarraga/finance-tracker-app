@@ -14,13 +14,16 @@ test("compara el corte, pasa la compra en proceso, paga y lo deshace", async ({ 
   await expect(cardLink).toBeVisible();
   await cardLink.click();
 
-  const asked = page.locator("p", { hasText: /^\$[\d,]+\.\d\d$/ });
-  await expect(page.getByText(/^Es lo que registraste hasta el corte del 12/)).toBeVisible();
-  const askedCents = parseCents(await asked.first().innerText()) ?? 0;
-  // En Cuentas, lo que falta del corte: lo que pide menos lo que ya se pagó.
-  const statement = await row(page, "Corte del 12").innerText();
-  const remainingCents = parseCents(/\$([\d,.]+)$/.exec(statement.trim())?.[1] ?? "") ?? 0;
+  // Los datos de ejemplo ya traen un pago parcial: la tarjeta y Cuentas dicen lo que falta.
+  const amount = page.locator("p", { hasText: /^\$[\d,]+\.\d\d$/ });
+  await expect(
+    page.getByText(/^Es lo que falta de lo que registraste hasta el corte del 12/),
+  ).toBeVisible();
+  const remainingCents = parseCents(await amount.first().innerText()) ?? 0;
   expect(remainingCents).toBeGreaterThan(18_000);
+  const statement = await row(page, "Corte del 12").innerText();
+  const paidCents = parseCents(/Pagaste \$([\d,.]+)/.exec(statement)?.[1] ?? "") ?? 0;
+  const askedCents = remainingCents + paidCents;
   await page.goto("/cuentas");
   await expect(cardLink).toContainText(`$${formatCents(remainingCents)} Por pagar`);
   await cardLink.click();

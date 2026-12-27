@@ -135,13 +135,19 @@ describe("el pago mínimo", () => {
   });
 
   test.each([
-    ["pasar de lo que pide el banco", 30_000, 30_001, "minimum_over_statement"],
-    ["existir si el banco no pide nada", 0, 1, "minimum_over_statement"],
-    ["existir con saldo a favor", -500, 1, "minimum_over_statement"],
-  ])("no puede %s", async (_, bankCents, minimumCents, code) => {
+    [
+      "pasar de lo que pide el banco",
+      30_000,
+      30_001,
+      "no puede pasar de lo que pide el banco: $300.00.",
+    ],
+    ["existir si el banco no pide nada", 0, 1, "Quítalo."],
+    ["existir con saldo a favor", -500, 1, "Quítalo."],
+  ])("no puede %s", async (_, bankCents, minimumCents, message) => {
     const res = await card.capture(bankCents, { minimumCents });
 
-    expect(res).toMatchObject(failsWith(422, code));
+    expect(res).toMatchObject(failsWith(422, "minimum_over_statement"));
+    expect(res.body).toMatchObject({ error: { message: expect.stringContaining(message) } });
     expect((await card.statement()).captured).toBeNull();
   });
 
