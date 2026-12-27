@@ -12,7 +12,8 @@ import { useGoBack } from "@/shared/hooks/useGoBack";
 import { useIsDesktop } from "@/shared/hooks/useMediaQuery";
 import { useSheet } from "@/shared/hooks/useSheet";
 import { fullDate, shortDate } from "@/shared/utils/dates";
-import { keypadCents, keypadLabel, keypadText } from "@/shared/utils/keypad";
+import { keypadCents, keypadText } from "@/shared/utils/keypad";
+import { formatMoney } from "@/shared/utils/money";
 import { captureStatement } from "../api/card-writes.ts";
 import type { CardView } from "../api/useCard.ts";
 import { cardPath, cardPurchasesPath } from "../card-paths.ts";
@@ -73,6 +74,7 @@ function CaptureStatement(props: { view: CardView; statement: CardStatement }) {
   // Si el banco no pide nada, tampoco hay mínimo. Mientras no se teclea, no se sabe.
   const bankCents = amount === "" ? null : keypadCents(amount);
   const hasMinimum = !isInFavor && bankCents !== 0;
+  const minimumCents = minimumCentsOf(minimum);
   const changeMinimum = (next: string) => {
     setValue("minimum", next);
     form.clearErrors("minimum");
@@ -136,7 +138,7 @@ function CaptureStatement(props: { view: CardView; statement: CardStatement }) {
             <AmountRow
               isSecondary
               label="Pago mínimo"
-              note="Opcional"
+              hint="Opcional"
               amount={minimum}
               error={errors.minimum?.message}
               isReadOnly={isPending}
@@ -148,7 +150,7 @@ function CaptureStatement(props: { view: CardView; statement: CardStatement }) {
               error={errors.minimum?.message}
               onClick={() => open("minimum")}
             >
-              {minimumCentsOf(minimum) ? `Pago mínimo de ${keypadLabel(minimum)}` : "Pago mínimo"}
+              {minimumCents ? `Pago mínimo de ${formatMoney(minimumCents)}` : "Pago mínimo"}
             </Pill>
           ))}
         {canBeInFavor && (

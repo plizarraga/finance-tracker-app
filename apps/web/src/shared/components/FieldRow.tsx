@@ -12,6 +12,8 @@ type InputProps<Field> = Field & {
 type Props<Field> = {
   label: string;
   note?: string | undefined;
+  /** Una o dos palabras justo bajo la etiqueta, como «Opcional». La fila no crece. */
+  hint?: string | undefined;
   error?: string | undefined;
   /** Lo que devuelve `register` o da `Controller`. Llega al campo junto con lo que lo une a su etiqueta y a su error. */
   field: Field;
@@ -20,18 +22,31 @@ type Props<Field> = {
 
 /** Un campo en una fila: a la izquierda qué es, a la derecha lo escrito y debajo su nota o su error. */
 export function FieldRow<Field extends object>(props: Props<Field>) {
-  const { label, note, error, field, children } = props;
+  const { label, note, hint, error, field, children } = props;
   const id = useId();
   const help = error ?? note;
+  const describedBy = [hint && !error && `${id}-hint`, help && `${id}-help`]
+    .filter(Boolean)
+    .join(" ");
   return (
     <div>
       <div className="flex min-h-16 items-center gap-4 max-[359px]:gap-2">
-        <Label
-          htmlFor={id}
-          className="flex min-h-12 min-w-12 shrink-0 items-center text-base text-secondary-foreground"
-        >
-          {label}
-        </Label>
+        <div className="shrink-0">
+          <Label
+            htmlFor={id}
+            className={cn(
+              "flex min-w-12 items-center text-base text-secondary-foreground",
+              !hint && "min-h-12",
+            )}
+          >
+            {label}
+          </Label>
+          {hint && (
+            <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+              {hint}
+            </p>
+          )}
+        </div>
         {children({
           ...field,
           id,
@@ -39,7 +54,7 @@ export function FieldRow<Field extends object>(props: Props<Field>) {
           className:
             "h-12 min-w-0 flex-1 rounded-lg bg-transparent text-right text-base font-medium text-foreground placeholder:text-muted-foreground",
           "aria-invalid": error ? true : undefined,
-          "aria-describedby": help ? `${id}-help` : undefined,
+          "aria-describedby": describedBy || undefined,
         })}
       </div>
       {help && (

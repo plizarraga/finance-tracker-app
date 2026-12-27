@@ -81,7 +81,7 @@ test("sin él, el corte se guarda igual", async () => {
 
 test("se quita dejándolo vacío", async () => {
   const { bodies } = await openCaptured();
-  await tap("Pago mínimo de $420");
+  await tap("Pago mínimo de $420.00");
   await title(MINIMUM);
   for (let i = 0; i < 3; i++) await tap("Borrar");
 
@@ -114,7 +114,7 @@ test("si después se baja lo que pide el banco, lo dice junto al mínimo y no gu
 
   expect(
     await screen.findByRole("button", {
-      name: "Pago mínimo de $420",
+      name: "Pago mínimo de $420.00",
       description: "El pago mínimo no puede pasar de lo que pide el banco: $43.00.",
     }),
   ).toBeTruthy();
@@ -140,7 +140,7 @@ test("lo que la API no acepta del mínimo sale junto a él", async () => {
 
   expect(
     await screen.findByRole("button", {
-      name: "Pago mínimo de $420",
+      name: "Pago mínimo de $420.00",
       description: "No puede pasar de $4,339.00.",
     }),
   ).toBeTruthy();

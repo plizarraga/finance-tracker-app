@@ -554,6 +554,19 @@ export const SCREENS: Screen[] = [
     },
   },
   {
+    name: "Corte con pago mínimo",
+    ...CARD,
+    open: async (page) => {
+      await openCard(page, COMPARE);
+      await page.keyboard.type(AMOUNTS.more);
+      await page.getByRole("button", { name: "Pago mínimo", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "¿Cuál es el pago mínimo?" })).toBeVisible();
+      await page.keyboard.type("420");
+      await button("Listo")(page).click();
+      await expect(button("Pago mínimo de $420.00")(page)).toBeVisible();
+    },
+  },
+  {
     name: "Pago mínimo del corte",
     ...CARD,
     open: async (page) => {
@@ -852,6 +865,15 @@ export const DESKTOP_FORMS: Screen[] = [
   },
   { name: "Límite de la tarjeta", ...CARD, open: openCardForm(/^Disponible/, "Nuevo límite") },
   { name: "Comparar el corte", ...CARD, open: openCardForm(COMPARE, "Monto") },
+  {
+    name: "Corte con pago mínimo",
+    ...CARD,
+    open: async (page) => {
+      await openCardForm(COMPARE, "Monto")(page);
+      await page.getByLabel("Pago mínimo").fill("420");
+      await page.getByLabel("Monto").fill(AMOUNTS.more);
+    },
+  },
   {
     name: "Pago de la tarjeta",
     ...CARD,

@@ -7,6 +7,8 @@ import { FieldRow } from "./FieldRow.tsx";
 type Props = {
   label: string;
   note?: string | undefined;
+  /** Una o dos palabras justo bajo la etiqueta, como «Opcional». */
+  hint?: string | undefined;
   /** Tal como se teclea: «845.». */
   amount: string;
   isNegative?: boolean | undefined;
@@ -25,6 +27,7 @@ export function AmountRow(props: Props) {
   const {
     label,
     note,
+    hint,
     amount,
     isNegative,
     isReadOnly,
@@ -55,7 +58,7 @@ export function AmountRow(props: Props) {
   const typed = `${isNegative ? "−" : ""}$${amount}`;
   const read = formatMoney(isNegative ? 0 - cents : cents);
   return (
-    <FieldRow label={label} note={note} error={error} field={{}}>
+    <FieldRow label={label} note={note} hint={hint} error={error} field={{}}>
       {({ className, ...field }) => (
         <input
           {...field}
