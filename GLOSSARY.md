@@ -29,6 +29,10 @@ _Avoid_: fecha de pago, cierre
 El último día para pagar lo que pide un corte sin generar intereses. Ese día aún cuenta: se paga a más tardar en ella.
 _Avoid_: día límite, fecha para pagar, vencimiento
 
+**Pago mínimo**:
+Lo menos que el banco acepta por un corte sin cobrar atraso. Pagar solo eso genera intereses: lo que toca pagar es lo que pide el corte, y el mínimo siempre va después.
+_Avoid_: mínimo a secas, pago requerido
+
 **Compra en proceso**:
 Una compra hecha antes del corte que el banco cobra en el siguiente. Ya es gasto y ya es deuda; solo cambia el corte en que entra.
 _Avoid_: compra pendiente

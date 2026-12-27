@@ -30,7 +30,7 @@ test("al crear una cuenta la devuelve completa, con su saldo de apertura, y la l
     lastReconciledDate: null,
     paymentDueDate: null,
   });
-  expect(await accounts.list()).toEqual([body]);
+  expect(await accounts.list()).toEqual([{ ...body, card: null }]);
 });
 
 test("las cuentas se listan en el orden elegido y luego por nombre", async () => {
@@ -51,7 +51,7 @@ describe("repetir el alta con el mismo id", () => {
     const again = await accounts.create(account);
 
     expect(again).toEqual({ status: 200, body: first.body });
-    expect(await accounts.list()).toEqual([first.body]);
+    expect(await accounts.list()).toEqual([{ ...first.body, card: null }]);
   });
 
   test("con otro contenido responde 409 y no la cambia", async () => {
@@ -61,7 +61,7 @@ describe("repetir el alta con el mismo id", () => {
     const res = await accounts.create({ ...account, openingCents: 1 });
 
     expect(res).toMatchObject(failsWith(409, "id_already_used"));
-    expect(await accounts.list()).toEqual([first.body]);
+    expect(await accounts.list()).toEqual([{ ...first.body, card: null }]);
   });
 });
 
@@ -169,7 +169,7 @@ describe("la cuenta de otra persona", () => {
     const res = await change(beto, body.id);
 
     expect(res).toMatchObject(failsWith(404, "account_not_found"));
-    expect(await accounts.list()).toEqual([body]);
+    expect(await accounts.list()).toEqual([{ ...body, card: null }]);
   });
 
   test("no estorba para usar el mismo nombre y el mismo id", async () => {
@@ -179,7 +179,7 @@ describe("la cuenta de otra persona", () => {
     const { status } = await beto.create({ ...account, openingCents: 7 });
 
     expect(status).toBe(201);
-    expect(await accounts.list()).toEqual([body]);
+    expect(await accounts.list()).toEqual([{ ...body, card: null }]);
   });
 });
 

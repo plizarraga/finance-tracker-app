@@ -25,7 +25,7 @@ const LIMIT = "Nuevo límite";
 
 async function openLimit(options?: CardApiOptions) {
   const opened = openCard(options);
-  await follow(/Disponible de/);
+  await follow(/^Disponible/);
   await title("Límite de «Azul»");
   return opened;
 }

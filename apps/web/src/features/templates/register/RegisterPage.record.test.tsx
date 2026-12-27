@@ -202,5 +202,5 @@ test("al volver a la pantalla las listas se piden otra vez", async () => {
   await follow(/^Registrar/);
 
   expect(await link("Ver todas")).toBeTruthy();
-  expect(requests.filter((request) => request === "/accounts").length).toBeGreaterThan(1);
+  expect(requests.filter((request) => request.startsWith("/accounts?")).length).toBeGreaterThan(1);
 });

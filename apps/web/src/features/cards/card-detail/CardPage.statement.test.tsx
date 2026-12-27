@@ -1,6 +1,7 @@
-import { screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { button, link, tap } from "@/test/actions";
+import { act, screen, waitFor } from "@testing-library/react";
+import type { CardStatement } from "contract";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { link, tap, title } from "@/test/actions";
 import { facts, openCard } from "../test/card-page.ts";
 import { buildCaptured, buildCard, buildStatement } from "../test/card.factory.ts";
 import { ASKS_LESS, ASKS_MORE, BALANCED, NOON, PAID, TAXI } from "../test/december-card.ts";
@@ -17,24 +18,134 @@ test("cuadrada y con un pago parcial, dice cuánto falta, hasta cuándo y ofrece
     }),
   });
 
-  expect(await screen.findByText("$4,000.00")).toBeTruthy();
+  expect(await screen.findByText("$4,000.00", { selector: "p" })).toBeTruthy();
   expect(
     screen.getByText("Paga a más tardar el 31 de diciembre para no generar intereses"),
   ).toBeTruthy();
   expect(await link("Ya la pagué")).toBeTruthy();
 });
 
-test("debajo dice lo que pide el banco y lo que ya se pagó", async () => {
+/** Cuadrado en $4,339.00, con un pago mínimo de $420.00 y eso ya pagado. */
+const withMinimum = (paidCents: number) => ({
+  ...BALANCED,
+  paidCents,
+  remainingCents: 433_900 - paidCents,
+  captured: buildCaptured({ bankCents: 433_900, minimumCents: 42_000 }),
+});
+
+/** Lo que pide el banco en `ASKS_MORE`, con un pago mínimo de $420.00. */
+const ASKED_WITH_MINIMUM = buildCaptured({
+  bankCents: 461_900,
+  differenceCents: 10_000,
+  minimumCents: 42_000,
+});
+
+test.each([
+  ["cuadrado y sin pago mínimo", BALANCED, "Corte del 12 dic $4,339.00"],
+  ["con pago mínimo", withMinimum(0), "Corte del 12 dicPago mínimo $420.00 $4,339.00"],
+  [
+    "con una parte del mínimo pagada",
+    withMinimum(20_000),
+    "Corte del 12 dicPagaste $200.00 · Faltan $220.00 del pago mínimo $4,139.00",
+  ],
+  ["con el mínimo cubierto", withMinimum(42_000), "Corte del 12 dicPagaste $420.00 $3,919.00"],
+  ["pagado", PAID, "Corte del 12 dicPagaste $4,339.00 $0.00"],
+  ["si el banco pide más", ASKS_MORE, "Corte del 12 dicEl banco pide $4,619.00 $4,519.00"],
+  [
+    "si no cuadra y ya se pagó algo",
+    { ...ASKS_MORE, paidCents: 10_000, remainingCents: 451_900 },
+    "Corte del 12 dicEl banco pide $4,619.00 · Pagaste $100.00 $4,419.00",
+  ],
+  [
+    "con saldo a favor",
+    { ...PAID, askedCents: -5_000, paidCents: 0, captured: buildCaptured({ bankCents: -5_000 }) },
+    "Corte del 12 dicEl banco marca $50.00 a tu favor $0.00",
+  ],
+  [
+    "con saldo a favor y lo que ya se pagó",
+    {
+      ...PAID,
+      askedCents: 10_000,
+      paidCents: 10_000,
+      overpaidCents: 15_000,
+      captured: buildCaptured({ bankCents: -5_000, differenceCents: -15_000 }),
+    },
+    "Corte del 12 dicEl banco marca $50.00 a tu favor · Pagaste $100.00 $0.00",
+  ],
+  [
+    "en ceros y con lo que ya se pagó",
+    {
+      ...PAID,
+      askedCents: 0,
+      paidCents: 10_000,
+      overpaidCents: 10_000,
+      captured: buildCaptured({ bankCents: 0 }),
+    },
+    "Corte del 12 dicEl banco no pide nada · Pagaste $100.00 $0.00",
+  ],
+  [
+    "si no cuadra y hay pago mínimo",
+    { ...ASKS_MORE, captured: ASKED_WITH_MINIMUM },
+    "Corte del 12 dicEl banco pide $4,619.00 · Pago mínimo $420.00 $4,519.00",
+  ],
+  [
+    "si no cuadra y se pagó una parte del mínimo",
+    {
+      ...ASKS_MORE,
+      paidCents: 10_000,
+      remainingCents: 451_900,
+      captured: ASKED_WITH_MINIMUM,
+    },
+    "Corte del 12 dicEl banco pide $4,619.00 · Pagaste $100.00 · Faltan $320.00 del pago mínimo $4,419.00",
+  ],
+])("la fila del corte, %s", async (_, currentStatement, text) => {
+  openCard({ card: buildCard({ currentStatement }) });
+
+  expect(await facts()).toContain(text);
+});
+
+test("lo pagado de más se descuenta del siguiente corte", async () => {
   openCard({
     card: buildCard({
-      currentStatement: { ...BALANCED, paidCents: 33_900, remainingCents: 400_000 },
+      owedCents: 386_100,
+      currentStatement: { ...PAID, paidCents: 438_900, overpaidCents: 5_000 },
     }),
   });
 
-  expect(await button("Volver")).toBeTruthy();
   expect(await facts()).toEqual(
-    expect.arrayContaining(["Lo que pide el banco $4,339.00", "Ya pagaste $339.00"]),
+    expect.arrayContaining([
+      "Corte del 12 dicPagaste $4,389.00 $0.00",
+      "Siguiente cortePaga a más tardar el 31 ene $3,861.00",
+    ]),
   );
+});
+
+test.each([
+  [
+    "mañana",
+    "2026-12-23",
+    "Falta 1 día",
+    "Paga a más tardar el 23 de diciembre para no generar intereses",
+  ],
+  ["hoy", "2026-12-22", "Último día", "Hoy es el último día para pagar sin generar intereses"],
+  ["ayer", "2026-12-21", "Pasó 1 día", "La fecha límite era el 21 de diciembre"],
+  ["hace tres días", "2026-12-19", "Pasaron 3 días", "La fecha límite era el 19 de diciembre"],
+])("si la fecha límite es %s, lo dice", async (_, dueDate, status, text) => {
+  openCard({
+    card: buildCard({
+      currentStatement: { ...BALANCED, captured: buildCaptured({ bankCents: 433_900, dueDate }) },
+    }),
+  });
+
+  expect(await screen.findByText(status)).toBeTruthy();
+  expect(screen.getByText(text)).toBeTruthy();
+});
+
+test("ya pagada lo dice, sin contar los días", async () => {
+  openCard({ card: buildCard({ currentStatement: PAID }) });
+
+  expect(await screen.findByText("Pagada")).toBeTruthy();
+  expect(screen.queryByText(/^Faltan/)).toBeNull();
 });
 
 test.each([
@@ -137,4 +248,70 @@ test("«Deshacer» vuelve a pasar la compra al siguiente corte", async () => {
       { movementIds: [TAXI.id], to: "next" },
     ]),
   );
+});
+
+test.each([
+  ["sin pagos", {}, "Es lo que registraste hasta el corte del 12 de diciembre"],
+  [
+    "con un pago parcial",
+    { paidCents: 100_000, remainingCents: 351_900 },
+    "Es lo que falta de lo que registraste hasta el corte del 12 de diciembre",
+  ],
+  [
+    "con todo pagado",
+    { paidCents: 451_900, remainingCents: 0 },
+    "Ya pagaste lo que registraste hasta el corte del 12 de diciembre",
+  ],
+  [
+    "sin nada registrado",
+    { askedCents: 0, remainingCents: 0 },
+    "No registraste nada que pagar hasta el corte del 12 de diciembre",
+  ],
+])("sin comparar y %s, lo dice y sigue ofreciendo compararlo", async (_, change, text) => {
+  openCard({ card: buildCard({ currentStatement: buildStatement(change) }) });
+
+  expect(await screen.findByText(text)).toBeTruthy();
+  expect(await link("Comparar con «Azul»")).toBeTruthy();
+});
+
+describe("el monto principal es el mismo que en Cuentas", () => {
+  test.each<[string, CardStatement, string]>([
+    ["sin comparar", buildStatement(), "$4,519.00"],
+    [
+      "sin comparar y con un pago parcial",
+      buildStatement({ paidCents: 100_000, remainingCents: 351_900 }),
+      "$3,519.00",
+    ],
+    ["sin comparar y pagado", buildStatement({ paidCents: 451_900, remainingCents: 0 }), "$0.00"],
+    [
+      "sin comparar y a favor",
+      buildStatement({ askedCents: -5_000, remainingCents: 0, overpaidCents: 5_000 }),
+      "$0.00",
+    ],
+    ["por pagar", BALANCED, "$4,339.00"],
+    [
+      "por pagar y con un pago parcial",
+      { ...BALANCED, paidCents: 33_900, remainingCents: 400_000 },
+      "$4,000.00",
+    ],
+    ["pagado", PAID, "$0.00"],
+    ["pagado de más", { ...PAID, paidCents: 438_900, overpaidCents: 5_000 }, "$0.00"],
+    ["si el banco pide menos", ASKS_LESS, "$4,339.00"],
+    ["si el banco pide más", ASKS_MORE, "$4,619.00"],
+    [
+      "si el banco no pide nada",
+      { ...PAID, askedCents: 0, paidCents: 0, captured: buildCaptured({ bankCents: 0 }) },
+      "$0.00",
+    ],
+  ])("%s", async (_, currentStatement, amount) => {
+    const { router } = openCard({ card: buildCard({ currentStatement }) });
+    await title("Azul");
+    const [header] = await screen.findAllByText(/^\$[\d,.]+$/, { selector: "p" });
+    const onCard = header?.textContent;
+
+    await act(() => router.navigate("/cuentas"));
+
+    const row = await link(/^Azul/);
+    expect([onCard, /(\S+) Por pagar/.exec(row.textContent)?.[1]]).toEqual([amount, amount]);
+  });
 });

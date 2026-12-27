@@ -7,24 +7,42 @@ import { FieldRow } from "./FieldRow.tsx";
 type Props = {
   label: string;
   note?: string | undefined;
+  /** Una o dos palabras justo bajo la etiqueta, como «Opcional». */
+  hint?: string | undefined;
   /** Tal como se teclea: «845.». */
   amount: string;
   isNegative?: boolean | undefined;
   isReadOnly?: boolean;
+  /** Acompaña al dato principal: mide lo que las demás filas y no se enfoca solo. */
+  isSecondary?: boolean;
+  error?: string | undefined;
   onChange: (amount: string) => void;
 };
 
 /**
- * El monto cuando es el dato principal: un campo que admite lo mismo que `Keypad`. Los miles se separan hasta que se
+ * Un monto en su fila, casi siempre el dato principal: un campo que admite lo mismo que `Keypad`. Los miles se separan hasta que se
  * empieza a escribir, y otra vez al salir: mientras se escribe moverían el cursor.
  */
-export function AmountRow({ label, note, amount, isNegative, isReadOnly, onChange }: Props) {
+export function AmountRow(props: Props) {
+  const {
+    label,
+    note,
+    hint,
+    amount,
+    isNegative,
+    isReadOnly,
+    isSecondary = false,
+    error,
+    onChange,
+  } = props;
   const input = useRef<HTMLInputElement>(null);
   /** Dónde queda el cursor cuando lo primero que se escribe quita las comas de los miles. */
   const caret = useRef(0);
   const [isTyping, setIsTyping] = useState(false);
 
-  useEffect(() => input.current?.focus({ preventScroll: true }), []);
+  useEffect(() => {
+    if (!isSecondary) input.current?.focus({ preventScroll: true });
+  }, [isSecondary]);
   useLayoutEffect(() => {
     if (isTyping) input.current?.setSelectionRange(caret.current, caret.current);
   }, [isTyping]);
@@ -40,7 +58,7 @@ export function AmountRow({ label, note, amount, isNegative, isReadOnly, onChang
   const typed = `${isNegative ? "−" : ""}$${amount}`;
   const read = formatMoney(isNegative ? 0 - cents : cents);
   return (
-    <FieldRow label={label} note={note} field={{}}>
+    <FieldRow label={label} note={note} hint={hint} error={error} field={{}}>
       {({ className, ...field }) => (
         <input
           {...field}
@@ -57,7 +75,7 @@ export function AmountRow({ label, note, amount, isNegative, isReadOnly, onChang
           onBlur={() => setIsTyping(false)}
           className={cn(
             className,
-            "text-xl font-semibold tracking-[-0.5px] text-heading",
+            !isSecondary && "text-xl font-semibold tracking-[-0.5px] text-heading",
             // El aro va por dentro, para no tapar la nota, y sin mover el número de la orilla.
             "-mr-2 pr-2 focus-visible:-outline-offset-2",
           )}

@@ -116,12 +116,14 @@ test("tras deshacer se piden otra vez las cuentas", async () => {
   const { requests } = assistantApi({ changes: [EDITED] });
   openApp(CHANGES_PATH);
   await row("Despensa");
-  const before = requests.filter((request) => request === "/accounts").length;
+  const before = requests.filter((request) => request.startsWith("/accounts?")).length;
 
   await tap("Deshacer Despensa");
 
   await waitFor(() =>
-    expect(requests.filter((request) => request === "/accounts").length).toBeGreaterThan(before),
+    expect(requests.filter((request) => request.startsWith("/accounts?")).length).toBeGreaterThan(
+      before,
+    ),
   );
 });
 

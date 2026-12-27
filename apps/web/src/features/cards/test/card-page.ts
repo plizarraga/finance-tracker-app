@@ -12,6 +12,12 @@ export function openCard(options?: CardApiOptions) {
   return { ...api, router: openApp(PAGE) };
 }
 
+/** Las fechas que se leen en la línea, en orden. */
+export const dates = async () =>
+  within(await screen.findByRole("list", { name: "Fechas del corte" }))
+    .getAllByRole("listitem")
+    .map(({ textContent }) => textContent);
+
 /** Abre «¿Cuánto te pide «Azul»?» desde la tarjeta. */
 export async function openCapture(options?: CardApiOptions) {
   const opened = openCard(options);
@@ -41,8 +47,8 @@ export async function openMissingPurchase() {
   return opened;
 }
 
-/** Los datos de la tarjeta, debajo del corte. */
-export const facts = async () =>
-  within(await screen.findByRole("list"))
+/** En qué se reparte el límite, y lo que se debe. */
+export const facts = async (section = "Límite de $50,000") =>
+  within(await screen.findByRole("region", { name: section }))
     .getAllByRole("listitem")
     .map(({ textContent }) => textContent);

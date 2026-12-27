@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { button, follow, link, tap, title } from "@/test/actions";
 import { openApp } from "@/test/open-app";
 import { cardApi } from "../test/card-api.ts";
-import { facts, openCard } from "../test/card-page.ts";
+import { dates, facts, openCard } from "../test/card-page.ts";
 import { buildCard, buildStatement } from "../test/card.factory.ts";
 import { CASH, NOON, PAGE } from "../test/december-card.ts";
 
@@ -18,18 +18,18 @@ test("sin comparar enseña lo registrado hasta el corte y ofrece compararlo", as
   expect(
     await screen.findByText("Es lo que registraste hasta el corte del 12 de diciembre"),
   ).toBeTruthy();
-  expect(screen.getByText("$4,519.00")).toBeTruthy();
+  expect(screen.getByText("$4,519.00", { selector: "p" })).toBeTruthy();
   expect(await link("Comparar con «Azul»")).toBeTruthy();
 });
 
-test("debajo dice lo comprado después del corte, lo que se debe y lo disponible", async () => {
+test("reparte el límite entre este corte, el siguiente y lo disponible", async () => {
   openCard();
 
-  expect(await title("Azul")).toBeTruthy();
   expect(await facts()).toEqual([
-    "Compras después del corte $3,911.00",
     "Debes en total $8,430.00",
-    "Disponible de $50,000 $41,570.00",
+    "Corte del 12 dicFalta lo que pide el banco $4,519.00",
+    "Siguiente cortePaga a más tardar el 31 ene $3,911.00",
+    "Disponible $41,570.00",
   ]);
 });
 
@@ -43,9 +43,37 @@ test("si se pagó de más, en vez de deuda enseña el saldo a favor, sin signo",
   });
 
   expect(await facts()).toEqual([
-    "Compras después del corte $0.00",
     "Saldo a tu favor $50.00",
-    "Disponible de $50,000 $50,050.00",
+    "Corte del 12 dicFalta lo que pide el banco $0.00",
+    "Siguiente corteA tu favor $50.00",
+    "Disponible $50,050.00",
+  ]);
+  expect(screen.queryByText(/^Faltan/)).toBeNull();
+});
+
+test("las fechas del corte se leen en orden, y cuántos días faltan", async () => {
+  openCard();
+
+  expect(await dates()).toEqual(["Corte 12 dic", "Fecha límite 31 dic", "Corte 12 ene"]);
+  expect(screen.getByText("Faltan 9 días")).toBeTruthy();
+});
+
+test("sin día de corte no hay línea de fechas ni reparto entre cortes", async () => {
+  openCard({
+    card: buildCard({ statementDay: null, currentStatement: null, nextStatement: null }),
+  });
+
+  expect(await facts()).toEqual(["Debes en total $8,430.00", "Disponible $41,570.00"]);
+  expect(screen.queryByRole("list", { name: "Fechas del corte" })).toBeNull();
+});
+
+test("antes del primer corte, todo lo que se debe es del siguiente", async () => {
+  openCard({ card: buildCard({ currentStatement: null }) });
+
+  expect(await facts()).toEqual([
+    "Debes en total $8,430.00",
+    "Siguiente cortePaga a más tardar el 31 ene $8,430.00",
+    "Disponible $41,570.00",
   ]);
 });
 
@@ -80,6 +108,12 @@ test("sin día de corte lleva a capturarlo", async () => {
 
 test("sin límite lleva a capturarlo", async () => {
   openCard({ card: buildCard({ limitCents: null, limits: [], availableCents: null }) });
+  expect(await facts("Lo que debes")).toEqual([
+    "Debes en total $8,430.00",
+    "Corte del 12 dicFalta lo que pide el banco $4,519.00",
+    "Siguiente cortePaga a más tardar el 31 ene $3,911.00",
+    "Disponible Captura tu límite",
+  ]);
 
   await follow(/Captura tu límite/);
 

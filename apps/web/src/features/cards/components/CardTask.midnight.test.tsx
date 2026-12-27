@@ -35,7 +35,7 @@ const AFTER_MIDNIGHT = new Date(`${TOMORROW}T00:05:00`);
 
 async function openLimit(options?: Parameters<typeof openCard>[0]) {
   const opened = openCard(options);
-  await follow(/Disponible de/);
+  await follow(/^Disponible/);
   await title("¿Cuál es tu nuevo límite?");
   return opened;
 }
@@ -164,7 +164,7 @@ test("si a medianoche hay otro corte, lo tecleado se guarda en el que se estaba 
   await title("Azul");
   expect(requests).toContain(`PUT /cards/${CARD}/statements/2026-12-12`);
   expect(bodies("capture")).toEqual([
-    { today: "2027-01-13", bankCents: 433_950, dueDate: "2026-12-31" },
+    { today: "2027-01-13", bankCents: 433_950, dueDate: "2026-12-31", minimumCents: null },
   ]);
 });
 

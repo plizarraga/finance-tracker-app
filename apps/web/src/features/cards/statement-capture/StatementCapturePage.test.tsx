@@ -29,7 +29,9 @@ test("si cuadra, vuelve a la tarjeta con lo que falta por pagar", async () => {
 
   expect(await link("Ya la pagué")).toBeTruthy();
   expect(router.state.location.pathname).toBe(PAGE);
-  expect(bodies("capture")).toEqual([{ today: TODAY, bankCents: 433_900, dueDate: "2026-12-31" }]);
+  expect(bodies("capture")).toEqual([
+    { today: TODAY, bankCents: 433_900, dueDate: "2026-12-31", minimumCents: null },
+  ]);
 });
 
 test("sin monto no guarda", async () => {
@@ -125,7 +127,7 @@ test.each([
 test("lo capturado se corrige desde la tarjeta", async () => {
   openCard({ card: buildCard({ currentStatement: BALANCED }) });
 
-  await follow(/Lo que pide el banco/);
+  await follow(/^Corte del/);
 
   expect(await typedAmount()).toBe("$4,339");
 });

@@ -80,7 +80,9 @@ test.describe("flujos", () => {
     await step("1. Cuentas", CARD.ready(page), "Tarjeta Azul");
     await openCard(page);
     const compare = page.getByRole("link", { name: /^Comparar con/ });
-    const asked = cents(await page.getByRole("main").innerText());
+    // El monto principal es lo que falta; el banco pide eso más lo que ya se pagó.
+    const text = await page.getByRole("main").innerText();
+    const asked = cents(text) + cents(/Pagaste \$[\d,.]+/.exec(text)?.[0] ?? "");
     await step("2. Tarjeta sin comparar", compare, "Comparar con Tarjeta Azul");
     await compare.click();
     await expect(button("Punto decimal")(page)).toBeVisible();
@@ -107,7 +109,8 @@ test.describe("flujos", () => {
     const cash = await balance("Efectivo");
     const vouchers = await balance("Vales de despensa");
     const investment = await balance("Inversión a plazo");
-    const card = await balance("Tarjeta Azul");
+    const card = await page.getByRole("listitem").filter({ hasText: "Tarjeta Azul" }).innerText();
+    const debt = cents(/Debes\s+\S+/.exec(card)?.[0] ?? "");
     const check = exact(page, "Comprobar");
     const answer = async (question: string, value: number) => {
       await expect(heading(question)(page)).toBeVisible();
@@ -139,7 +142,7 @@ test.describe("flujos", () => {
     await answer("¿Cuánto hay hoy en «Inversión a plazo»?", investment);
     await check.click();
     await exact(page, "Seguir con «Tarjeta Azul»").click();
-    await answer("¿Cuánto crédito disponible tienes hoy en «Tarjeta Azul»?", LIMIT_CENTS + card);
+    await answer("¿Cuánto crédito disponible tienes hoy en «Tarjeta Azul»?", LIMIT_CENTS - debt);
     await step("8. El crédito disponible", check, "Comprobar");
     await check.click();
     const close = button(/^Cerrar /)(page);

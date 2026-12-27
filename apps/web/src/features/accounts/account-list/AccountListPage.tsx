@@ -1,12 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
-import type { Account } from "contract";
+import type { Account, ListedAccount } from "contract";
 import { Plus } from "lucide-react";
-import { Link } from "react-router";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActionNotice } from "@/core/notice/ActionNoticeProvider";
 import { CaptureCircle } from "@/features/templates/components/CaptureCircle";
 import { UnsentNote } from "@/features/templates/outbox/components/UnsentNote";
-import { cardPath } from "@/features/cards/card-paths";
 import {
   ClosingCircle,
   ClosingStatus,
@@ -25,16 +22,15 @@ import { Screen } from "@/shared/components/Screen";
 import { Section } from "@/shared/components/Section";
 import { SkeletonRows } from "@/shared/components/SkeletonRows";
 import { useSheet } from "@/shared/hooks/useSheet";
-import { useToday } from "@/shared/hooks/useToday";
 import { archiveQuestion } from "@/shared/utils/archive-question";
 import { combineQueries } from "@/shared/utils/combine-queries";
-import { shortDate } from "@/shared/utils/dates";
 import { formatMoney } from "@/shared/utils/money";
 import { accountLook } from "../account-look.ts";
 import { ACCOUNTS_PATH, NEW_ACCOUNT_PATH } from "../account-paths.ts";
-import { accountsQuery } from "../api/accounts.queries.ts";
 import { useAccountActions } from "../api/useAccountActions.ts";
+import { useAccountsToday } from "../api/useAccountsToday.ts";
 import { AccountSheet } from "./components/AccountSheet.tsx";
+import { CreditCardRow } from "./components/CreditCardRow.tsx";
 import { visibleAccounts } from "../visible-accounts.ts";
 
 export function AccountListPage() {
@@ -46,7 +42,7 @@ export function AccountListPage() {
 }
 
 function Balances() {
-  const query = useQuery(accountsQuery);
+  const query = useAccountsToday();
   const { error, ...retry } = combineQueries([query]);
   const visible = error ? undefined : query.data && visibleAccounts(query.data);
   const isEmpty = visible && visible.money.length + visible.cards.length === 0;
@@ -56,8 +52,10 @@ function Balances() {
     if (!visible) {
       return (
         <Loading label="Cargando cuentas">
-          <Skeleton className="mx-2 mt-6 mb-3 h-4 w-24" />
-          <SkeletonRows count={5} detail icon />
+          <div className="lg:w-[calc(50%-16px)]">
+            <Skeleton className="mx-2 mt-6 mb-3 h-4 w-24" />
+            <SkeletonRows count={5} detail icon />
+          </div>
         </Loading>
       );
     }
@@ -70,7 +68,8 @@ function Balances() {
   }
 
   return (
-    <>
+    // El ancho se pide desde el inicio: así nada se mueve al llegar las cuentas.
+    <div data-wide className="contents">
       {!error && !isEmpty && (
         <div className="px-2 pt-2">
           <p className="text-md text-muted-foreground">Lo que tienes, ya sin lo que debes</p>
@@ -93,11 +92,11 @@ function Balances() {
       <ClosingStatus accounts={query.data} />
       {content()}
       <EarlierClosedMonth />
-    </>
+    </div>
   );
 }
 
-function AccountSections({ money, cards }: { money: Account[]; cards: Account[] }) {
+function AccountSections({ money, cards }: { money: Account[]; cards: ListedAccount[] }) {
   const { sheet, open, close, closeThen } = useSheet();
   const actions = useAccountActions();
   const notice = useActionNotice();
@@ -116,33 +115,35 @@ function AccountSections({ money, cards }: { money: Account[]; cards: Account[] 
 
   return (
     <>
-      {money.length > 0 && (
-        <Section title="Tu dinero">
-          <ul className="grid gap-2">
-            {money.map((account) => (
-              <Card as="li" key={account.id}>
-                <button
-                  type="button"
-                  aria-haspopup="dialog"
-                  className={ROW}
-                  onClick={() => open(account.id)}
-                >
-                  <AccountRow account={account} detail={accountLook(account).detail} />
-                </button>
-              </Card>
-            ))}
-          </ul>
-        </Section>
-      )}
-      {cards.length > 0 && (
-        <Section title="Tarjetas de crédito">
-          <ul className="grid gap-2">
-            {cards.map((account) => (
-              <CreditCardRow key={account.id} account={account} />
-            ))}
-          </ul>
-        </Section>
-      )}
+      <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
+        {cards.length > 0 && (
+          <Section title="Tarjetas de crédito">
+            <ul className="grid gap-2">
+              {cards.map((account) => (
+                <CreditCardRow key={account.id} account={account} />
+              ))}
+            </ul>
+          </Section>
+        )}
+        {money.length > 0 && (
+          <Section title="Tu dinero">
+            <ul className="grid gap-2">
+              {money.map((account) => (
+                <Card as="li" key={account.id}>
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    className={ROW}
+                    onClick={() => open(account.id)}
+                  >
+                    <AccountRow account={account} detail={accountLook(account).detail} />
+                  </button>
+                </Card>
+              ))}
+            </ul>
+          </Section>
+        )}
+      </div>
       {opened && (
         <AccountSheet
           account={opened}
@@ -175,24 +176,5 @@ function AccountRow({ account, detail }: { account: Account; detail: string }) {
       <RowText title={account.name} detail={detail} />{" "}
       <span className="shrink-0 font-medium">{formatMoney(account.balanceCents)}</span>
     </>
-  );
-}
-
-/** La tarjeta se abre: ahí se compara y se paga su corte. */
-function CreditCardRow({ account }: { account: Account }) {
-  const { id, paymentDueDate } = account;
-  const isOverdue = paymentDueDate !== null && paymentDueDate < useToday();
-  const dueText = isOverdue ? "La fecha límite era el" : "Paga a más tardar el";
-  return (
-    <Card as="li">
-      <Link to={cardPath(id)} className={ROW}>
-        <AccountRow
-          account={account}
-          detail={
-            paymentDueDate ? `${dueText} ${shortDate(paymentDueDate)}` : accountLook(account).detail
-          }
-        />
-      </Link>
-    </Card>
   );
 }

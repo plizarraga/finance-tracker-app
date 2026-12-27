@@ -1,15 +1,19 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import {
   type Account,
+  availableCredit,
   type Card,
+  type CardOverview,
   type CardStatement,
   type CreditLimit,
   lastStatementDate,
+  minimumPaymentError,
   monthEnd,
   type PurchaseMove,
   shiftStatementDate,
   type StatementCapture,
   statementDateOf,
+  statementDueDate,
   statementPendingCents,
   suggestPurchases,
 } from "contract";
@@ -18,6 +22,7 @@ import { accountNotFound } from "../accounts/account-errors.ts";
 import { findAccount } from "../accounts/accounts.repository.ts";
 import {
   dueDateBeforeStatement,
+  minimumOverStatement,
   notACreditCard,
   purchasesNotInStatement,
   statementNotFinished,
@@ -25,6 +30,7 @@ import {
 } from "./card-errors.ts";
 import {
   deleteCreditLimit,
+  findCardFigures,
   findCreditLimits,
   findCurrentLimit,
   movePurchases,
@@ -50,6 +56,48 @@ async function requireStatement(db: D1Database, userId: string, id: string, date
 
 const suggestedDueDate = (statementDate: string) => monthEnd(statementDate.slice(0, 7));
 
+/** El corte que sigue: el de hoy en adelante, o el primero si la cuenta todavía no abre. */
+function nextStatementDate(card: Account, today: string): string | null {
+  const from = today > card.openingDate ? today : card.openingDate;
+  return card.statementDay === null ? null : statementDateOf(from, card.statementDay);
+}
+
+/** Lo que la lista de cuentas dice de cada tarjeta, por su id. Lo mismo que `getCard`, con una sola consulta. */
+export async function getCardOverviews(
+  db: D1Database,
+  userId: string,
+  accounts: Account[],
+  today: string,
+): Promise<Map<string, CardOverview>> {
+  const figures = new Map(
+    (await findCardFigures(db, userId, today)).map((one) => [one.accountId, one]),
+  );
+  return new Map(
+    accounts.flatMap((account) => {
+      const found = figures.get(account.id);
+      if (!found) return [];
+      const { limitCents, statementDate, dueDate } = found;
+      const statement = statementDate && {
+        remainingCents: Math.max(0, statementPendingCents(found)),
+        dueDate: statementDueDate({
+          captured: dueDate === null ? null : { dueDate },
+          suggestedDueDate: suggestedDueDate(statementDate),
+        }),
+      };
+      return [
+        [
+          account.id,
+          {
+            limitCents,
+            statement: statement || null,
+            nextStatementDate: nextStatementDate(account, today),
+          },
+        ],
+      ];
+    }),
+  );
+}
+
 export async function getCard(
   db: D1Database,
   userId: string,
@@ -66,14 +114,13 @@ export async function getCard(
   const lastDate = statementDay === null ? null : lastStatementDate(today, statementDay);
   // Antes de la apertura no hay nada registrado: ese corte no se puede comparar.
   const hasStatement = lastDate !== null && lastDate >= card.openingDate;
-  const from = today > card.openingDate ? today : card.openingDate;
-  const nextDate = statementDay && statementDateOf(from, statementDay);
+  const nextDate = nextStatementDate(card, today);
   return {
     accountId: id,
     statementDay,
     limitCents,
     limits,
-    availableCents: limitCents === null ? null : limitCents - owedCents,
+    availableCents: availableCredit(limitCents, owedCents),
     owedCents,
     currentStatement: hasStatement ? await statementOf(db, userId, card, lastDate) : null,
     nextStatement: nextDate
@@ -148,6 +195,8 @@ export async function captureStatement(
   const card = await requireStatement(db, userId, id, date);
   if (date >= today) throw statementNotFinished(date);
   if (captured.dueDate < date) throw dueDateBeforeStatement(date);
+  const minimumError = minimumPaymentError(captured.minimumCents ?? null, captured.bankCents);
+  if (minimumError) throw minimumOverStatement(minimumError);
   if (!(await saveStatement(db, userId, id, date, captured))) throw changedMeanwhile();
   return statementOf(db, userId, card, date);
 }

@@ -12,7 +12,7 @@ afterEach(() => void vi.useRealTimers());
 test("pregunta por el nuevo y dice cuál es el de hoy", async () => {
   openCard();
 
-  await follow(/Disponible de/);
+  await follow(/^Disponible/);
 
   expect(await title("¿Cuál es tu nuevo límite?")).toBeTruthy();
   expect(await screen.findByText("Hoy es de $50,000.00")).toBeTruthy();
@@ -20,7 +20,7 @@ test("pregunta por el nuevo y dice cuál es el de hoy", async () => {
 
 test("se guarda con la fecha de hoy y vuelve a la tarjeta", async () => {
   const { bodies } = openCard();
-  await follow(/Disponible de/);
+  await follow(/^Disponible/);
   await typeAmount("60000");
 
   await tap("Guardar");
@@ -31,7 +31,7 @@ test("se guarda con la fecha de hoy y vuelve a la tarjeta", async () => {
 
 test("sin monto no guarda", async () => {
   const { requests } = openCard();
-  await follow(/Disponible de/);
+  await follow(/^Disponible/);
 
   await tap("Guardar");
 
@@ -41,7 +41,7 @@ test("sin monto no guarda", async () => {
 
 test("al guardarlo se piden otra vez la tarjeta y los saldos", async () => {
   const { requests } = openCard();
-  await follow(/Disponible de/);
+  await follow(/^Disponible/);
   await typeAmount("60000");
   requests.length = 0;
 
@@ -49,7 +49,7 @@ test("al guardarlo se piden otra vez la tarjeta y los saldos", async () => {
 
   await waitFor(() =>
     expect(requests).toEqual(
-      expect.arrayContaining([`/cards/${CARD}?today=${TODAY}`, "/accounts"]),
+      expect.arrayContaining([`/cards/${CARD}?today=${TODAY}`, `/accounts?today=${TODAY}`]),
     ),
   );
 });

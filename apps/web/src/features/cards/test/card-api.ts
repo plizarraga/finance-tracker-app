@@ -1,12 +1,14 @@
 import { waitFor } from "@testing-library/react";
 import {
   type Card,
+  type CardOverview,
   type CardStatement,
   captureStatementSchema,
   createMovementSchema,
   type Movement,
   movePurchasesSchema,
   setCreditLimitSchema,
+  statementDueDate,
 } from "contract";
 import { buildAccount } from "@/features/accounts/test/account.factory";
 import { buildCategory } from "@/features/categories/test/category.factory";
@@ -26,6 +28,16 @@ export type CardApiOptions = {
   /** Hay otra tarjeta, Verde, con los mismos datos. */
   hasOtherCard?: boolean;
 };
+
+/** Lo que la lista de cuentas dice de esa tarjeta, como lo manda la API. */
+const overviewOf = ({ limitCents, currentStatement, nextStatement }: Card): CardOverview => ({
+  limitCents,
+  statement: currentStatement && {
+    remainingCents: currentStatement.remainingCents,
+    dueDate: statementDueDate(currentStatement),
+  },
+  nextStatementDate: nextStatement?.date ?? null,
+});
 
 /** La tarjeta Azul de mentira: guarda lo que se le manda, y se puede caer, tardar o rechazar algo. */
 export function cardApi(options: CardApiOptions = {}) {
@@ -54,7 +66,13 @@ export function cardApi(options: CardApiOptions = {}) {
   const requests = stubApi({
     ...signedInApi({
       accounts: () => [
-        buildAccount({ id: CARD, name: "Azul", kind: "credit", statementDay: card.statementDay }),
+        buildAccount({
+          id: CARD,
+          name: "Azul",
+          kind: "credit",
+          statementDay: card.statementDay,
+          card: overviewOf(card),
+        }),
         ...(hasOtherCard ? [buildAccount({ id: OTHER_CARD, name: "Verde", kind: "credit" })] : []),
         buildAccount({ id: CHECKING, name: "Nómina" }),
         buildAccount({ id: CASH, name: "Efectivo" }),

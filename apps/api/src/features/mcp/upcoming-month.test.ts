@@ -132,6 +132,42 @@ test("la tarjeta sale solo en el mes en que vence y no se suma", async () => {
   expect(january).toMatchObject({ cards_to_pay: [] });
 });
 
+test.each([
+  ["completo si no se ha pagado nada", 0, { amount: "8450.00", minimum_payment: "420.00" }],
+  ["menos lo ya pagado", 40_000, { amount: "8050.00", minimum_payment: "20.00" }],
+  ["nulo si lo pagado ya lo cubre", 42_000, { amount: "8030.00", minimum_payment: null }],
+])("el pago mínimo de la tarjeta va aparte: %s", async (_case, paidCents, expected) => {
+  await my.accounts.edit(my.card, { statementDay: 20 });
+  const { status } = await createCards(my.client).capture(
+    my.card,
+    "2026-11-20",
+    buildStatementCapture({
+      today: "2026-12-10",
+      dueDate: "2026-12-12",
+      bankCents: 845_000,
+      minimumCents: 42_000,
+    }),
+  );
+  if (paidCents > 0) {
+    await my.create(my.transfer({ date: "2026-12-01", cents: paidCents, toAccountId: my.card }));
+  }
+
+  const { cards_to_pay: ofMonth } = await upcomingIn("2026-12");
+  const { cards_to_pay: ofToday } = (await mcp.use("get_upcoming")).body;
+
+  expect(status).toBe(200);
+  expect(ofMonth).toMatchObject([expected]);
+  expect(ofToday).toEqual(ofMonth);
+});
+
+test("una tarjeta sin comparar no inventa un pago mínimo", async () => {
+  await my.accounts.edit(my.card, { statementDay: 5 });
+
+  const { cards_to_pay } = await upcomingIn("2026-12");
+
+  expect(cards_to_pay).toMatchObject([{ minimum_payment: null }]);
+});
+
 test("en el mismo mes, el resumen separa lo que falta registrar de la tarjeta", async () => {
   await create(templates.monthly("2026-12-15", { cents: 45_000 }));
   await my.accounts.edit(my.card, { statementDay: 5 });

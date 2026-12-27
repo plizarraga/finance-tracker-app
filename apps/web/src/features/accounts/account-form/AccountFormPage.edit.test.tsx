@@ -102,7 +102,7 @@ test("al guardar se piden otra vez las cuentas", async () => {
   await tap("Guardar");
 
   expect(await title("Cuentas y categorías")).toBeTruthy();
-  expect(requests.slice(before)).toContain("/accounts");
+  expect(requests.slice(before)).toContainEqual(expect.stringMatching(/^\/accounts\?/));
 });
 
 test("al guardar, los movimientos que ya se habían visto se piden otra vez", async () => {

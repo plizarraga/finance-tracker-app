@@ -370,6 +370,8 @@ export const cardStatements = sqliteTable(
     statementDate: text("statement_date").notNull(),
     bankCents: integer("bank_cents").notNull(),
     dueDate: text("due_date").notNull(),
+    /** El pago mínimo, si se capturó. */
+    minimumCents: integer("minimum_cents"),
     ...timestamps,
   },
   (t) => [
@@ -385,6 +387,10 @@ export const cardStatements = sqliteTable(
       sql`date(due_date) IS due_date AND due_date >= statement_date`,
     ),
     check("card_statements_bank_cents", sql`typeof(bank_cents) = 'integer'`),
+    check(
+      "card_statements_minimum_cents",
+      sql`minimum_cents IS NULL OR (typeof(minimum_cents) = 'integer' AND minimum_cents BETWEEN 1 AND bank_cents)`,
+    ),
   ],
 );
 

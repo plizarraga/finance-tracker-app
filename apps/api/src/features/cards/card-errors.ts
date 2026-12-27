@@ -39,6 +39,10 @@ export const dueDateBeforeStatement = (date: string) =>
     `La fecha límite no puede ser anterior al corte, que es el ${longDate(date)}.`,
   );
 
+/** `message` es lo que da `minimumPaymentError`. */
+export const minimumOverStatement = (message: string) =>
+  new ApiError(422, "minimum_over_statement", message);
+
 export const purchasesNotInStatement = () =>
   new ApiError(
     422,
