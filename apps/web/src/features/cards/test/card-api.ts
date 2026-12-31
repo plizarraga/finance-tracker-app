@@ -9,6 +9,7 @@ import {
   movePurchasesSchema,
   setCreditLimitSchema,
   statementDueDate,
+  type Template,
 } from "contract";
 import { buildAccount } from "@/features/accounts/test/account.factory";
 import { buildCategory } from "@/features/categories/test/category.factory";
@@ -23,6 +24,8 @@ export type CardApiOptions = {
   card?: Card;
   /** Las transferencias de la tarjeta, de donde sale la cuenta que se propone al pagar. */
   transfers?: Movement[];
+  /** Las plantillas. Se llama en cada petición: puede tardar, o fallar con `fail()`. */
+  templates?: () => Template[] | Response | Promise<Template[]>;
   /** Cómo queda el corte al capturarlo o al mover una compra. */
   statementAfter?: CardStatement;
   /** Hay otra tarjeta, Verde, con los mismos datos. */
@@ -42,7 +45,7 @@ const overviewOf = ({ limitCents, currentStatement, nextStatement }: Card): Card
 /** La tarjeta Azul de mentira: guarda lo que se le manda, y se puede caer, tardar o rechazar algo. */
 export function cardApi(options: CardApiOptions = {}) {
   let { card = buildCard(), statementAfter = BALANCED } = options;
-  const { transfers = [], hasOtherCard = false } = options;
+  const { transfers = [], templates = () => [], hasOtherCard = false } = options;
   let isDown = false;
   let cardAnswers = 0;
   let failure: (() => Response) | undefined;
@@ -83,6 +86,10 @@ export function cardApi(options: CardApiOptions = {}) {
       movements: type === "transfer" ? transfers : [],
       nextCursor: null,
     }),
+    "/templates": async () => {
+      const answer = await templates();
+      return answer instanceof Response ? answer : { templates: answer };
+    },
     "/movements/totals": () => ({ totals: [] }),
     "/cards/:id": async (_, __, id) => {
       await held.card;
