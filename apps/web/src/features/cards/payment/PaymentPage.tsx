@@ -1,8 +1,12 @@
+import { sortTemplates, type Template } from "contract";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { latestAccount } from "@/features/accounts/latest-account";
 import { movementInput } from "@/features/movements/api/movement-writes";
 import { useNewMovement } from "@/features/movements/api/useNewMovement";
+import { useTemplateList } from "@/features/templates/api/useTemplateList";
+import { movementFrom } from "@/features/templates/utils/template-content";
+import { earlyNote } from "@/features/templates/utils/template-phrases";
 import { FormSkeleton } from "@/shared/components/FormSkeleton";
 import { LoadError } from "@/shared/components/LoadError";
 import { DateSheet } from "@/shared/components/DateSheet";
@@ -32,15 +36,18 @@ export function PaymentPage() {
 /** El monto se propone una vez, al abrir: hasta que la tarjeta ya cuente lo último que se registró. */
 function ConfirmedPayment({ view }: { view: CardView }) {
   const { isConfirmed, refresh } = view;
+  const { data: templates, isPending } = useTemplateList();
+  // Sin saber si hay plantilla, el pago saldría sin ella. Si no se pudieron leer, se paga igual.
+  const isReady = isConfirmed && !isPending;
   // Ya abierto se queda: guardar el pago vuelve a dejar la tarjeta sin confirmar.
-  const [isOpen, setIsOpen] = useState(isConfirmed);
-  if (isConfirmed && !isOpen) setIsOpen(true);
-  if (isOpen) return <Payment view={view} />;
+  const [isOpen, setIsOpen] = useState(isReady);
+  if (isReady && !isOpen) setIsOpen(true);
+  if (isOpen) return <Payment view={view} templates={templates ?? []} />;
   if (refresh.error) return <LoadError {...refresh} />;
   return <FormSkeleton label="Actualizando la tarjeta" rows={2} />;
 }
 
-function Payment({ view }: { view: CardView }) {
+function Payment({ view, templates }: { view: CardView; templates: Template[] }) {
   const { account, accounts, statement, today } = view;
   const goBack = useGoBack(cardPath(account.id));
   const { sheet, open, close } = useSheet();
@@ -64,7 +71,14 @@ function Payment({ view }: { view: CardView }) {
   const date = chosenDate || today;
   const cents = keypadCents(amount);
 
-  const movement = useNewMovement({ titleOf: () => `Pago de ${account.name}` });
+  const paysCard = ({ type, toAccountId }: Template) =>
+    type === "transfer" && toAccountId === account.id;
+  const [template] = sortTemplates(templates.filter(paysCard), today);
+
+  const movement = useNewMovement({
+    titleOf: ({ name }) => name,
+    noteOf: (content) => earlyNote(content, today),
+  });
   const { isPending, run } = useFormAction({
     form,
     fieldOf: {
@@ -88,16 +102,18 @@ function Payment({ view }: { view: CardView }) {
     setValue("accountId", source.id);
     run(() =>
       movement.save(JSON.stringify([amount, source.id, date]), () =>
-        movementInput({
-          type: "transfer",
-          date,
-          cents,
-          accountId: source.id,
-          toAccountId: account.id,
-          categoryId: null,
-          name: "",
-          note: "",
-        }),
+        template
+          ? movementFrom(template, today, { cents, accountId: source.id, date })
+          : movementInput({
+              type: "transfer",
+              date,
+              cents,
+              accountId: source.id,
+              toAccountId: account.id,
+              categoryId: null,
+              name: `Pago de ${account.name}`,
+              note: "",
+            }),
       ),
     );
   });

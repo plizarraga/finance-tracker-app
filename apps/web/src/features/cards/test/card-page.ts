@@ -30,8 +30,12 @@ export async function openCapture(options?: CardApiOptions) {
 export const LAST_PAYMENT = buildMovement({ type: "transfer", accountId: CASH, toAccountId: CARD });
 
 /** Abre el pago de un corte que cuadra, desde la tarjeta. */
-export async function openPayment(transfers = [LAST_PAYMENT]) {
-  const opened = openCard({ card: buildCard({ currentStatement: BALANCED }), transfers });
+export async function openPayment(
+  transfers = [LAST_PAYMENT],
+  options: Pick<CardApiOptions, "templates"> = {},
+) {
+  const card = buildCard({ currentStatement: BALANCED });
+  const opened = openCard({ card, transfers, ...options });
   await follow("Ya la pagué");
   await title("¿Cuánto pagaste?");
   if (transfers.length > 0) await button(/Efectivo/);

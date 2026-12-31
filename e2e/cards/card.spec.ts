@@ -61,11 +61,11 @@ test("compara el corte, pasa la compra en proceso, paga y lo deshace", async ({ 
   await expect(cardLink).toContainText(`$${formatCents(remainingCents - 18_000)} Por pagar`);
   await cardLink.click();
 
-  // La cuenta sale del pago anterior.
+  // La cuenta sale del pago anterior, y el nombre, de la plantilla que va a la tarjeta.
   await pay.click();
   await expect(button(page, /Nómina/)).toBeVisible();
   await button(page, "Guardar").click();
-  await expect(page.getByText(/^Pago de Tarjeta Azul, .* guardado$/)).toBeVisible();
+  await expect(page.getByText(/^Pago de la tarjeta, .* guardado$/)).toBeVisible();
   await expect(page.getByText(/^Ya pagaste el corte del 12/)).toBeVisible();
   await expect(pay).toHaveCount(0);
 
